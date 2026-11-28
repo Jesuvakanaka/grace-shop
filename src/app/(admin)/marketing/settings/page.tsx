@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { BusinessTruth } from '@/components/marketing/BusinessTruth';
+import { StopEverything } from '@/components/marketing/StopEverything';
 import { useToast } from '@/components/Toast';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/parts';
@@ -88,6 +89,8 @@ export default function SettingsPage() {
           <span className="font-medium">Live posting is {s.liveEnabled ? 'ON' : 'OFF'}</span>
         </label>
       </Card>
+
+      <StopEverything onStopped={() => { reload(); mk<{ settings: Settings; liveAllowedByEnv: boolean }>('/api/marketing/settings').then(apply).catch(() => undefined); }} />
 
       <form onSubmit={save} className="space-y-6">
         <Card className="space-y-4">
