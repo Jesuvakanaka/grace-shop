@@ -61,7 +61,7 @@ export default function ContentPage() {
     setBusy(true);
     setError(null);
     try {
-      apply((await mk<{ content: Content }>(`/api/marketing/content/${id}`, { method: 'PATCH', body: { title, brief: brief || null, imageKeys: photos, ...briefBody(plan) } })).content);
+      apply((await mk<{ content: Content }>(`/api/marketing/content/${id}`, { method: 'PATCH', body: { title, brief: brief || null, imageKeys: photos, ...briefBody(plan), revision: content?.revision } })).content);
       toast.success('Saved. Press "Write with AI" to write the posts again from this brief.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
@@ -105,7 +105,7 @@ export default function ContentPage() {
     let failed = 0;
     for (const p of (content?.posts ?? []).filter((x) => x.status === 'PENDING_APPROVAL')) {
       try {
-        await mk(`/api/marketing/posts/${p.id}/transition`, { method: 'POST', body: { action: 'approve' } });
+        await mk(`/api/marketing/posts/${p.id}/transition`, { method: 'POST', body: { action: 'approve', revision: p.revision } });
       } catch {
         failed++;
       }

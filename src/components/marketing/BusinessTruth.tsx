@@ -38,16 +38,19 @@ const availabilityText = (a: CatalogueRow['availability']) => {
 
 type Form = { market: string; currency: string; timeZone: string; salesMode: string; contactRoute: string; audienceNotes: string };
 
-export function BusinessTruth({ onSaved }: { onSaved?: () => void }) {
+export function BusinessTruth({ onSaved }: { onSaved?: (revision: number) => void }) {
   const toast = useToast();
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [form, setForm] = useState<Form>({ market: '', currency: '', timeZone: '', salesMode: '', contactRoute: '', audienceNotes: '' });
   const [products, setProducts] = useState<CatalogueRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // ZP-1120 (MM-15-AC3): the settings revision this form was loaded at, sent back with each save.
+  const [revision, setRevision] = useState<number | undefined>(undefined);
 
-  const apply = useCallback((d: { setup: SetupState }) => {
+  const apply = useCallback((d: { setup: SetupState; settings?: { revision: number } }) => {
     setSetup(d.setup);
+    if (d.settings) setRevision(d.settings.revision);
     const v = (f: TruthField) => d.setup.items.find((i) => i.field === f)?.value;
     setForm({
       market: (v('market') as string | null) ?? '',
@@ -60,7 +63,7 @@ export function BusinessTruth({ onSaved }: { onSaved?: () => void }) {
   }, []);
 
   useEffect(() => {
-    mk<{ setup: SetupState }>('/api/marketing/settings').then(apply).catch((e) => setError(e.message));
+    mk<{ setup: SetupState; settings: { revision: number } }>('/api/marketing/settings').then(apply).catch((e) => setError(e.message));
     mk<{ products: CatalogueRow[] }>('/api/marketing/catalogue').then((d) => setProducts(d.products)).catch(() => setProducts([]));
   }, [apply]);
 
@@ -68,8 +71,9 @@ export function BusinessTruth({ onSaved }: { onSaved?: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      apply(await mk<{ setup: SetupState }>('/api/marketing/settings', { method: 'PUT', body }));
-      onSaved?.();
+      const d = await mk<{ setup: SetupState; settings: { revision: number } }>('/api/marketing/settings', { method: 'PUT', body: { ...body, revision } });
+      apply(d);
+      onSaved?.(d.settings.revision);
       toast.success(done);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');

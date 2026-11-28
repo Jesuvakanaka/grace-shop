@@ -10,7 +10,7 @@ import { AD_OBJECTIVE_LABELS, AD_PLATFORM_NAMES, AD_STATUS_CLASSES, adBlockNote,
 interface Ad {
   id: number; channelKind: string; contentId: number | null; audienceId: number | null; objective: string; headline: string; primaryText: string;
   dailyBudgetCents: number; startsAt: string; endsAt: string | null; status: string; spendCents: number; error: string | null;
-  approvedBy: string | null; lastSyncedAt: string | null;
+  approvedBy: string | null; lastSyncedAt: string | null; revision: number;
 }
 interface Audience { id: number; name: string; kind: string }
 interface Budget { month: string; capCents: number; committedCents: number; remainingCents: number; recordedSpendCents: number }
@@ -94,7 +94,7 @@ export default function AdsPage() {
     if (confirmText && !window.confirm(confirmText)) return;
     setBusy(`${ad.id}:${action}`);
     setRowErrors((p) => ({ ...p, [ad.id]: '' }));
-    try { await mk(`/api/marketing/ads/${ad.id}/transition`, { method: 'POST', body: { action } }); load(); }
+    try { await mk(`/api/marketing/ads/${ad.id}/transition`, { method: 'POST', body: { action, revision: ad.revision } }); load(); }
     catch (err) { setRowErrors((p) => ({ ...p, [ad.id]: err instanceof Error ? err.message : 'That did not work.' })); load(); }
     setBusy(null);
   };

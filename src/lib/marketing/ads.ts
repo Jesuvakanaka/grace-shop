@@ -26,6 +26,7 @@ import { getSettings } from './settings'
 import type { Actor } from './state'
 import { buildTrackedLink, generateTrackingTag } from './tracking'
 import { asObject, date, imageKeys, int, onlyKeys, oneOf, requiredText, text } from './validate'
+import { assertFresh, staleError, takeRevision } from './revision'
 
 export const AD_PLATFORMS = ['META_ADS', 'GOOGLE_ADS'] as const
 export type AdPlatformKind = (typeof AD_PLATFORMS)[number]
@@ -166,9 +167,11 @@ export async function updateAd(db: Db, id: number, body: unknown, actorIn: Actor
   const actor = asActor(actorIn)
   const now = opts.now ?? new Date()
   const o = asObject(body)
+  const revision = takeRevision(o)
   onlyKeys(o, EDIT_KEYS)
   return withBudgetLock(db, async (tx) => {
     const ad = await mustGet(tx, id)
+    assertFresh(ad.revision, revision) // ZP-1120 (MM-15-AC3)
     const live = onPlatform(ad.status)
     const data: Prisma.MarketingAdUncheckedUpdateManyInput = {}
     const changes: string[] = []
@@ -216,8 +219,8 @@ export async function updateAd(db: Db, id: number, body: unknown, actorIn: Actor
     } else {
       result = transitionAd(ad, 'edit', actor)
     }
-    const res = await tx.marketingAd.updateMany({ where: { id, status: ad.status }, data: { ...data, ...result } })
-    if (res.count === 0) throw new WebsiteError(409, 'Someone else just changed this. Reload and try again.')
+    const res = await tx.marketingAd.updateMany({ where: { id, status: ad.status, revision: ad.revision }, data: { ...data, ...result } })
+    if (res.count === 0) throw staleError(ad.revision + 1)
     await writeAudit(tx, { actor: actor.username, action: live ? 'ad.edit_live' : 'ad.edit', entity: 'ad', entityId: id, detail: { fields: changes, from: ad.status, to: result.status } })
     return toAdDto(await mustGet(tx, id))
   })

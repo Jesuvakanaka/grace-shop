@@ -18,11 +18,13 @@ export default function MessagesPage() {
   const [busy, setBusy] = useState(false);
   const [cap, setCap] = useState('');
   const [costs, setCosts] = useState<Record<string, string>>({});
+  const [settingsRevision, setSettingsRevision] = useState<number | undefined>(undefined);
   const [f, setF] = useState({ channelKind: 'SMS', name: '', subject: '', text: '', templateName: '', templateLanguage: 'en', templateVars: '', sources: [] as string[], purpose: 'PROMOTION' });
 
   const load = useCallback(() => {
     mk<{ broadcasts: Row[] }>('/api/marketing/broadcasts').then((d) => setRows(d.broadcasts)).catch((e) => setError(e instanceof Error ? e.message : 'Could not load.'));
-    mk<{ settings: { messageDailyCap: number; messageCostCents: Record<string, number> } }>('/api/marketing/settings').then((d) => {
+    mk<{ settings: { messageDailyCap: number; messageCostCents: Record<string, number>; revision: number } }>('/api/marketing/settings').then((d) => {
+      setSettingsRevision(d.settings.revision);
       setCap(String(d.settings.messageDailyCap));
       setCosts(Object.fromEntries(Object.entries(d.settings.messageCostCents ?? {}).map(([k, v]) => [k, String(v)])));
     }).catch(() => {});
@@ -50,7 +52,7 @@ export default function MessagesPage() {
     setError(null);
     // MM-12-AC3: an empty cost means "not known", and approval then says so instead of guessing.
     const messageCostCents = Object.fromEntries(Object.entries(costs).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, Number(v)]));
-    try { await mk('/api/marketing/settings', { method: 'PUT', body: { messageDailyCap: Number(cap), messageCostCents } }); load(); }
+    try { await mk('/api/marketing/settings', { method: 'PUT', body: { messageDailyCap: Number(cap), messageCostCents, revision: settingsRevision } }); load(); }
     catch (err) { setError(err instanceof Error ? err.message : 'Could not save.'); }
   };
   const limit = LIMITS[f.channelKind];

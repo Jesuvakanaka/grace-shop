@@ -64,7 +64,7 @@ export function PostCard({
     setBusy(true);
     setError(null);
     try {
-      const d = await mk<{ post: Post }>(`/api/marketing/posts/${post.id}`, { method: 'PATCH', body: { text, imageKeys: keys } });
+      const d = await mk<{ post: Post }>(`/api/marketing/posts/${post.id}`, { method: 'PATCH', body: { text, imageKeys: keys, revision: post.revision } });
       onChange(d.post);
       toast.success(post.status === 'DRAFT' ? 'Saved.' : 'Saved. It is a draft again and needs approval.');
     } catch (e) {
@@ -78,7 +78,7 @@ export function PostCard({
     setBusy(true);
     setError(null);
     try {
-      const body: Record<string, unknown> = { action: a.action };
+      const body: Record<string, unknown> = { action: a.action, revision: post.revision };
       if (a.needsDate) {
         const iso = fromLocalInput(when);
         if (!iso) throw new Error('Choose a date and time first.');

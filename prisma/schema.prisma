@@ -1057,6 +1057,8 @@ model MarketingSettings {
   /// MM-12-AC3: what one message costs per channel, in US cents ({ "SMS": 3 }). A channel not listed is "not known".
   messageCostCents     Json     @default("{}")
   updatedBy            String?
+  /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
+  revision             Int      @default(1)
   updatedAt            DateTime @updatedAt
 }
 
@@ -1094,6 +1096,8 @@ model MarketingCampaign {
   notes       String?
   createdBy   String?
   createdAt   DateTime  @default(now())
+  /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
+  revision    Int       @default(1)
   updatedAt   DateTime  @updatedAt
 
   products MarketingCampaignProduct[]
@@ -1133,6 +1137,8 @@ model MarketingContent {
   imageKeys   Json     @default("[]")
   createdBy   String?
   createdAt   DateTime @default(now())
+  /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
+  revision    Int      @default(1)
   updatedAt   DateTime @updatedAt
 
   campaign MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
@@ -1172,6 +1178,8 @@ model MarketingPost {
   aiNotes      Json      @default("[]")
   createdBy    String?
   createdAt    DateTime  @default(now())
+  /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
+  revision     Int       @default(1)
   updatedAt    DateTime  @updatedAt
 
   content MarketingContent  @relation(fields: [contentId], references: [id], onDelete: Cascade)
@@ -1291,6 +1299,8 @@ model MarketingAd {
   aiCostCents        Int       @default(0)
   createdBy          String?
   createdAt          DateTime  @default(now())
+  /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
+  revision           Int       @default(1)
   updatedAt          DateTime  @updatedAt
 
   campaign MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
@@ -1421,6 +1431,8 @@ model MarketingBroadcast {
   error             String?
   createdBy         String
   createdAt         DateTime  @default(now())
+  /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
+  revision          Int       @default(1)
   updatedAt         DateTime  @updatedAt
 
   recipients MarketingBroadcastRecipient[]

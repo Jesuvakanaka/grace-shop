@@ -11,6 +11,7 @@ import { getSettings } from './settings'
 import { POST_STATUSES, transition, OWNER_ACTIONS, type Actor, type PostAction, type PostStatus, type TransitionOpts } from './state'
 import { buildTrackedLink, generateTrackingTag } from './tracking'
 import { asObject, date, imageKeys, onlyKeys, oneOf, requiredText } from './validate'
+import { assertFresh, staleError, takeRevision } from './revision'
 
 export type PostDto = Omit<MarketingPost, 'imageKeys' | 'aiOpenings' | 'aiNotes'> & { imageKeys: string[]; aiOpenings: string[]; aiNotes: string[] }
 
@@ -113,9 +114,11 @@ export async function createPostsForContent(
 export async function updatePost(db: Db, id: number, body: unknown, actor: Actor | string): Promise<PostDto> {
   const a = asActor(actor)
   const o = asObject(body)
+  const revision = takeRevision(o)
   onlyKeys(o, ['text', 'imageKeys', 'format'])
   const post = await db.marketingPost.findUnique({ where: { id } })
   if (!post) throw new WebsiteError(404, 'Post not found')
+  assertFresh(post.revision, revision) // ZP-1120 (MM-15-AC3): an edit made from an older copy is refused
   const ch = getChannel(post.channelKind) as ChannelDef
   const data: Prisma.MarketingPostUpdateManyMutationInput = {}
   const changes: string[] = []
@@ -136,10 +139,10 @@ export async function updatePost(db: Db, id: number, body: unknown, actor: Actor
   if (changes.length === 0) return toPostDto(post)
   const t = transition(post, 'edit', a) // throws 409 when the post can no longer be edited
   const res = await db.marketingPost.updateMany({
-    where: { id, status: post.status },
+    where: { id, status: post.status, revision: post.revision },
     data: { ...data, ...fieldsOf(t) },
   })
-  if (res.count === 0) throw new WebsiteError(409, 'Someone else just changed this. Reload and try again.')
+  if (res.count === 0) throw staleError(post.revision + 1)
   await writeAudit(db, {
     actor: a.username, action: 'post.edit', entity: 'post', entityId: id,
     detail: { fields: changes, from: post.status, to: t.status },

@@ -28,6 +28,8 @@ export interface Post {
   externalUrl: string | null;
   error: string | null;
   attempts: number;
+  /** ZP-1120: sent back with every edit or action; a stale one is refused. */
+  revision: number;
   aiGenerated?: boolean;
   aiCostCents?: number;
   aiOpenings?: string[];
@@ -48,6 +50,7 @@ export interface Content {
   campaignId: number | null;
   productId: number | null;
   imageKeys: string[];
+  revision: number;
   posts?: Post[];
 }
 
@@ -61,6 +64,7 @@ export interface Campaign {
   endsAt: string | null;
   budgetCents: number | null;
   notes: string | null;
+  revision: number;
   productIds: number[];
 }
 
