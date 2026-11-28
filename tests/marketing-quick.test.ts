@@ -1,0 +1,205 @@
+// ZP-1131 Quick post: tag rules, price on and off, the line check, captions per channel, the one-liner writer,
+// and (database) that sending makes ordinary posts waiting for approval and nothing goes out.
+// The database tests only touch rows they create (products "ZPQP-*").
+import { describe, test, after } from 'node:test'
+import assert from 'node:assert'
+import { createHash } from 'node:crypto'
+import Anthropic from '@anthropic-ai/sdk'
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'zpqp-test-secret-0123456789abcdef0123'
+
+import prisma from '../src/lib/db'
+import { checkLine, composeCaption, priceOn, quickPrice, suggestedTag, tagOptions, type QuickPiece } from '../src/lib/marketing/quick'
+import { QUICK_LINE_PROMPT_VERSION, quickLineSystem, writeQuickLines, type QuickLineInput } from '../src/lib/marketing/ai/quick-line'
+import { shopIdentity } from '../src/lib/marketing/ai/shop'
+import { listQuickPieces, quickLines, quickSend } from '../src/lib/marketing/quick-db'
+
+const NOW = new Date('2026-11-28T10:00:00Z')
+const days = (n: number) => new Date(NOW.getTime() - n * 86_400_000)
+const piece = (o: Partial<QuickPiece> = {}): QuickPiece => ({
+  published: true, publishedAt: days(6), listingType: 'IN_STOCK', currentQuantity: 5, preorderShipFrom: null, preorderShipTo: null,
+  priceDisplay: 'SHOW_PRICE', sellingPriceUsd: 45, lastMarketedAt: null, ...o,
+})
+const allowed = (p: QuickPiece) => new Map(tagOptions(p, NOW).map((t) => [t.tag, t.allowed]))
+
+describe('tags are only offered when true', () => {
+  test('a piece published 6 days ago is New in, and New in is suggested', () => {
+    const t = tagOptions(piece(), NOW)
+    assert.strictEqual(t.find((x) => x.tag === 'NEW_IN')?.allowed, true)
+    assert.match(t.find((x) => x.tag === 'NEW_IN')!.reason, /6 days ago/)
+    assert.strictEqual(suggestedTag(t), 'NEW_IN')
+  })
+  test('pre-order only for a pre-order piece, with its ship dates', () => {
+    const p = piece({ listingType: 'PRE_ORDER', currentQuantity: 0, preorderShipFrom: new Date('2026-12-12T00:00:00Z'), preorderShipTo: new Date('2026-12-19T00:00:00Z') })
+    const t = tagOptions(p, NOW)
+    assert.strictEqual(t.find((x) => x.tag === 'PRE_ORDER')?.allowed, true)
+    assert.match(t.find((x) => x.tag === 'PRE_ORDER')!.reason, /12 December to 19 December/)
+    assert.strictEqual(suggestedTag(t), 'PRE_ORDER')
+    assert.strictEqual(allowed(piece()).get('PRE_ORDER'), false)
+  })
+  test('still available: live over a month and not posted for a month; never for a new piece', () => {
+    assert.strictEqual(allowed(piece({ publishedAt: days(60) })).get('STILL_AVAILABLE'), true)
+    assert.strictEqual(allowed(piece({ publishedAt: days(60), lastMarketedAt: days(10) })).get('STILL_AVAILABLE'), false)
+    assert.strictEqual(allowed(piece({ publishedAt: days(60), lastMarketedAt: days(40) })).get('STILL_AVAILABLE'), true)
+    assert.strictEqual(allowed(piece()).get('STILL_AVAILABLE'), false)
+    assert.strictEqual(allowed(piece({ publishedAt: days(60) })).get('NEW_IN'), false)
+  })
+  test('special and coming soon need data the piece does not have yet; no tag is always allowed', () => {
+    const a = allowed(piece())
+    assert.strictEqual(a.get('SPECIAL'), false)
+    assert.strictEqual(a.get('COMING_SOON'), false)
+    assert.strictEqual(a.get('NONE'), true)
+    assert.strictEqual(allowed(piece({ special: { priceUsd: 32, endsOn: new Date('2026-12-07T00:00:00Z') } })).get('SPECIAL'), true)
+  })
+})
+
+describe('price on and off', () => {
+  test('the price comes from the product, and not when the website hides it', () => {
+    assert.deepStrictEqual(quickPrice(piece(), 'NEW_IN'), { usd: 45, reason: null })
+    assert.strictEqual(quickPrice(piece({ priceDisplay: 'ASK_FOR_PRICE' }), 'NEW_IN').usd, null)
+    assert.strictEqual(quickPrice(piece(), 'COMING_SOON').usd, null)
+  })
+  test('special always shows it, coming soon never does, the rest follow the owner', () => {
+    assert.strictEqual(priceOn('SPECIAL', false), true)
+    assert.strictEqual(priceOn('COMING_SOON', true), false)
+    assert.strictEqual(priceOn('NEW_IN', true), true)
+    assert.strictEqual(priceOn('NEW_IN', false), false)
+  })
+})
+
+describe('the line check', () => {
+  const ctx = { tag: 'NEW_IN' as const, quantity: 5, allowed: '' }
+  test('price off: no amount may appear', () => {
+    const c = checkLine('Walk in like you mean it. $45.', { ...ctx, priceUsd: null })
+    assert.match(c.problems[0], /price is off/)
+    assert.deepStrictEqual(checkLine('Walk in like you mean it.', { ...ctx, priceUsd: null }).problems, [])
+  })
+  test('price on: the right price passes, a wrong one is refused, a missing one is added by code', () => {
+    assert.deepStrictEqual(checkLine('Now in, $45.', { ...ctx, priceUsd: 45 }).problems, [])
+    assert.match(checkLine('Now in, $40.', { ...ctx, priceUsd: 45 }).problems[0], /price of this piece is \$45/)
+    assert.strictEqual(checkLine('Walk in like you mean it', { ...ctx, priceUsd: 45 }).line, 'Walk in like you mean it. $45.')
+  })
+  test('no made-up hurry; "last few" only with 3 or fewer left', () => {
+    assert.ok(checkLine('Hurry, they are going!', { ...ctx, priceUsd: null }).problems.length > 0)
+    assert.ok(checkLine('Last few in the shop.', { ...ctx, priceUsd: null }).problems.length > 0)
+    assert.deepStrictEqual(checkLine('Last few in the shop.', { ...ctx, quantity: 2, priceUsd: null }).problems, [])
+  })
+  test('tag words: never "forgotten", never "order now" for coming soon', () => {
+    assert.ok(checkLine('Our forgotten favourite.', { ...ctx, tag: 'STILL_AVAILABLE', priceUsd: null }).problems.some((p) => /forgotten/.test(p)))
+    assert.ok(checkLine('Coming soon. Order now!', { ...ctx, tag: 'COMING_SOON', priceUsd: null }).problems.some((p) => /order now/.test(p)))
+  })
+  test('figures must come from the facts; too long is refused', () => {
+    assert.ok(checkLine('Loved by 500 women.', { ...ctx, priceUsd: null }).problems.some((p) => /500/.test(p)))
+    assert.deepStrictEqual(checkLine('Ships 12 December.', { ...ctx, priceUsd: null, allowed: 'Ships 12 December to 19 December.' }).problems, [])
+    assert.ok(checkLine('x'.repeat(95), { ...ctx, priceUsd: null }).problems.some((p) => /under 90/.test(p)))
+  })
+})
+
+describe('captions per channel are made by code', () => {
+  const parts = { line: 'Navy, always.', link: 'https://vyra.co.zw/p/navy?src=mkabc123', whatsapp: 'https://wa.me/263771234567?text=Hi' }
+  test('Facebook: shop link, WhatsApp link, one hashtag', () => {
+    assert.strictEqual(composeCaption('FACEBOOK_PAGE', parts), 'Navy, always.\n\nShop it: https://vyra.co.zw/p/navy?src=mkabc123\nChat to order: https://wa.me/263771234567?text=Hi\n\n#VYRA')
+  })
+  test('Instagram: no link in the caption, "link in our bio" instead', () => {
+    const c = composeCaption('INSTAGRAM', parts)
+    assert.doesNotMatch(c, /https?:/)
+    assert.match(c, /link in our bio/)
+  })
+  test('WhatsApp Status: the line and the link only', () => {
+    assert.strictEqual(composeCaption('WHATSAPP_STATUS', parts), 'Navy, always.\nhttps://vyra.co.zw/p/navy?src=mkabc123')
+  })
+})
+
+describe('the one-liner writer', () => {
+  test('its standing instruction is pinned (a wording change needs a new version)', () => {
+    assert.strictEqual(QUICK_LINE_PROMPT_VERSION, 'mm-quick-line-v1')
+    assert.strictEqual(createHash('sha256').update(quickLineSystem(shopIdentity(null)), 'utf8').digest('hex'), PINNED_SHA)
+  })
+  const fake = (lines: string[]) => ({ messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ lines }) }], usage: { input_tokens: 10, output_tokens: 10 } }) } }) as unknown as Pick<Anthropic, 'messages'>
+  const input = (priceUsd: number | null): QuickLineInput => ({
+    draft: { product: { productName: 'Navy belted shirt dress', sellingPriceUsd: 45, priceDisplay: 'SHOW_PRICE' }, facts: { confirmed: [{ id: 'pf_colours', field: 'colours', value: 'Navy' }], unconfirmed: [] }, truth: null },
+    tag: 'NEW_IN', priceUsd, shop: shopIdentity(null), quantity: 5, tagFacts: [],
+  })
+  test('price on: {price} is filled by code; an amount the model wrote is dropped', async () => {
+    const r = await writeQuickLines(input(45), { client: fake(['Walk in like you mean it. Now in, {price}.', 'Navy, always. $40.', 'Belted and bold.']) })
+    assert.deepStrictEqual(r.lines, ['Walk in like you mean it. Now in, $45.', 'Belted and bold. $45.'])
+    assert.strictEqual(r.dropped.length, 1)
+  })
+  test('price off: a line with {price} or any number of dollars is dropped', async () => {
+    const r = await writeQuickLines(input(null), { client: fake(['Now in, {price}.', 'Only 45 dollars.', 'Navy, always.']) })
+    assert.deepStrictEqual(r.lines, ['Navy, always.'])
+  })
+})
+
+const PINNED_SHA = 'f66ef0e5f22f7a40733c5bd55fdf2c35061a957ba5bca47f93c9fc642f404058'
+
+describe('database: Quick post on top of the full hub', () => {
+  const made: number[] = []
+  const savedHosts = process.env.GRACE_STOREFRONT_HOSTS
+  process.env.GRACE_STOREFRONT_HOSTS = 'vyra.example'
+  after(async () => {
+    if (savedHosts === undefined) delete process.env.GRACE_STOREFRONT_HOSTS; else process.env.GRACE_STOREFRONT_HOSTS = savedHosts
+    await prisma.marketingContent.deleteMany({ where: { productId: { in: made } } })
+    await prisma.marketingAuditLog.deleteMany({ where: { actor: 'zpqp-owner' } })
+    await prisma.product.deleteMany({ where: { id: { in: made } } })
+    await prisma.$disconnect()
+  })
+  const mkProduct = async (o: Record<string, unknown> = {}) => {
+    const stamp = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+    const p = await prisma.product.create({ data: { itemNumber: `ZPQP-${stamp}`, productName: `ZPQP dress ${stamp}`, slug: `zpqp-${stamp}`, sellingPriceUsd: 45, priceDisplay: 'SHOW_PRICE', published: true, publishedAt: new Date(Date.now() - 3 * 86_400_000), currentQuantity: 4, ...o } })
+    made.push(p.id)
+    await prisma.productImage.create({ data: { productId: p.id, imageKey: `products/${'a'.repeat(31)}${made.length % 10}.webp`, isPrimary: true } })
+    return p
+  }
+
+  test('the piece is listed with New in suggested; a sold-out one is left out', async () => {
+    const p = await mkProduct()
+    const gone = await mkProduct({ currentQuantity: 0 })
+    const list = await listQuickPieces(prisma, { q: 'ZPQP' })
+    const row = list.find((x) => x.id === p.id)
+    assert.ok(row)
+    assert.strictEqual(row.suggested, 'NEW_IN')
+    assert.strictEqual(row.price.usd, 45)
+    assert.ok(!list.some((x) => x.id === gone.id))
+  })
+
+  test('a tag that is not true is refused, and price on for a hidden price is refused', async () => {
+    const p = await mkProduct()
+    await assert.rejects(quickLines(prisma, { productId: p.id, tag: 'PRE_ORDER', showPrice: false }, { actor: 'zpqp-owner', write: async () => ({ lines: [], dropped: [], costCents: 0, writer: 'claude', promptVersion: 'x' }) }), /not true for this piece/)
+    const hidden = await mkProduct({ priceDisplay: 'ASK_FOR_PRICE' })
+    await assert.rejects(quickLines(prisma, { productId: hidden.id, tag: 'NEW_IN', showPrice: true }, { actor: 'zpqp-owner', write: async () => ({ lines: [], dropped: [], costCents: 0, writer: 'claude', promptVersion: 'x' }) }), /hides the price/)
+  })
+
+  test('the writer is told the price is off and gets the confirmed facts', async () => {
+    const p = await mkProduct({ colours: 'Navy' })
+    let seen: QuickLineInput | null = null
+    const out = await quickLines(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false }, { actor: 'zpqp-owner', write: async (i) => { seen = i; return { lines: ['Navy, always.'], dropped: [], costCents: 1, writer: 'claude', promptVersion: QUICK_LINE_PROMPT_VERSION } } })
+    assert.deepStrictEqual(out.lines, ['Navy, always.'])
+    assert.strictEqual(seen!.priceUsd, null)
+    assert.ok(seen!.draft.facts!.confirmed.some((f) => f.value === 'Navy'))
+  })
+
+  test('sending makes one post per channel, captions by code, all waiting for approval; nothing is published', async () => {
+    const p = await mkProduct()
+    const out = await quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: true, line: 'Walk in like you mean it.', channels: ['FACEBOOK_PAGE', 'INSTAGRAM', 'WHATSAPP_STATUS'] }, 'zpqp-owner')
+    assert.strictEqual(out.failed.length, 0)
+    assert.deepStrictEqual(out.posts.map((x) => x.channelKind).sort(), ['FACEBOOK_PAGE', 'INSTAGRAM', 'WHATSAPP_STATUS'])
+    for (const post of out.posts) {
+      assert.strictEqual(post.status, 'PENDING_APPROVAL')
+      assert.strictEqual(post.approvedAt, null)
+      assert.ok(post.text.startsWith('Walk in like you mean it. $45.'))
+    }
+    const fb = out.posts.find((x) => x.channelKind === 'FACEBOOK_PAGE')!
+    assert.ok(fb.link && fb.text.includes(`Shop it: ${fb.link}`))
+    assert.doesNotMatch(out.posts.find((x) => x.channelKind === 'INSTAGRAM')!.text, /https?:/)
+    const content = await prisma.marketingContent.findUnique({ where: { id: out.contentId } })
+    assert.strictEqual(content?.productId, p.id)
+  })
+
+  test('sending refuses a wrong price, a number while the price is off, and a channel Quick post does not do', async () => {
+    const p = await mkProduct()
+    await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: true, line: 'Now only $30.', channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner'), /price of this piece is \$45/)
+    await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Yours for $45.', channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner'), /price is off/)
+    await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', channels: ['META_ADS'] }, 'zpqp-owner'), /cannot send/)
+  })
+})

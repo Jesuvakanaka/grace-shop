@@ -16,6 +16,7 @@ export const useHubStatus = () => useContext(HubStatusContext);
 
 const TABS = [
   ['/marketing', 'Overview'],
+  ['/marketing/quick', 'Quick post'],
   ['/marketing/campaigns', 'Campaigns'],
   ['/marketing/content', 'Content'],
   ['/marketing/approvals', 'Approvals'],

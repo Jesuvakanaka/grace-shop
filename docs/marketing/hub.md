@@ -401,3 +401,14 @@ Endpoint: `POST https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json`,
 Endpoint: `POST https://api.brevo.com/v3/smtp/email` with the `api-key` header (docs: developers.brevo.com/reference/send-transac-email, checked 26 Nov 2026).
 
 **Not verified against the real services:** all three connectors are tested only with a fake fetch. In particular: that Brevo accepts the `List-Unsubscribe` and `List-Unsubscribe-Post` custom headers on a transactional send (its docs say "standard headers are not supported"), Twilio's error codes beyond 21610, 21211 and 20429, and Meta's error codes for template problems.
+
+## Quick post (ZP-1131)
+
+A simple front door to the hub at `/marketing/quick`, for posting one piece fast: choose the piece, pick a tag, price on or off, pick one of three AI lines (or type your own), tick channels, Send for approval. It is not a second system: sending makes an ordinary content idea with one post per channel, each submitted for approval, so it appears in Approvals, Campaigns and Results like any other post and goes out only through the go-live gate.
+
+- **Tags** (`src/lib/marketing/quick.ts`, `tagOptions`) are offered only when true: New in (the website's new-arrival rule, 30 days from first publish), Pre-order (a pre-order piece, with its ship dates), Still available (live over 30 days and no marketing idea for it in 30 days), No tag. Special and Coming soon need a special price and end date, or a not-on-sale-yet flag, which the product does not record yet, so they show greyed with the reason.
+- **Price** comes from the product only. Special always shows it, Coming soon never does, a piece set to "Ask for price" cannot show it. `checkLine` refuses any amount when the price is off, refuses any amount other than the product's price when it is on (and adds the price when the line has none), refuses hurry words unless 3 or fewer are left, figures not in the facts, and words the tag bans ("forgotten", "order now" for Coming soon).
+- **Lines** come from the one-liner writer (`ai/quick-line.ts`, prompt `mm-quick-line-v1`, pinned by SHA-256 in `tests/marketing-quick.test.ts`), fed the same confirmed facts and truth as the post writer. The model writes `{price}` and code fills it; a line that fails `checkLine` is dropped.
+- **Captions** are composed by code per channel (`composeCaption`): Facebook and Telegram get the tracked shop link and the website's WhatsApp link, Instagram says "link in our bio", WhatsApp Status gets the link, X and Threads the link and `#VYRA`.
+- **Channels**: Facebook Page, Instagram, WhatsApp Status, Telegram, X, Threads. Email and WhatsApp messages stay in Messages.
+- **API** (OWNER only): `GET /api/marketing/quick/pieces?q=`, `POST /api/marketing/quick/lines` `{ productId, tag, showPrice, avoid? }`, `POST /api/marketing/quick/send` `{ productId, tag, showPrice, line, channels, imageKey? }`.
