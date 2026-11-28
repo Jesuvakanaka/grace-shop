@@ -11,7 +11,7 @@ import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/p
 import { SHOP_NAME, shopLine } from '@/lib/marketing/ai/shop';
 import { centsToUsd, usdToCents } from '@/lib/marketing/ui';
 
-interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null; revision: number }
+interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null; retentionEnabled: boolean; enquiryRetentionMonths: number; sendErrorRetentionMonths: number; revision: number }
 
 export default function SettingsPage() {
   const toast = useToast();
@@ -27,6 +27,10 @@ export default function SettingsPage() {
   const [ordering, setOrdering] = useState('');
   const [pixel, setPixel] = useState('');
   const [feed, setFeed] = useState(false);
+  // ZP-1120 (MM-15-AC5): how long personal details are kept. Off until the owner turns it on.
+  const [keepOn, setKeepOn] = useState(false);
+  const [enqMonths, setEnqMonths] = useState('24');
+  const [errMonths, setErrMonths] = useState('12');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmLive, setConfirmLive] = useState(false);
@@ -45,6 +49,9 @@ export default function SettingsPage() {
     setOrdering(d.settings.policyOrdering ?? '');
     setPixel(d.settings.metaPixelId ?? '');
     setFeed(d.settings.productFeedEnabled);
+    setKeepOn(d.settings.retentionEnabled);
+    setEnqMonths(String(d.settings.enquiryRetentionMonths));
+    setErrMonths(String(d.settings.sendErrorRetentionMonths));
   };
   useEffect(() => {
     mk<{ settings: Settings; liveAllowedByEnv: boolean }>('/api/marketing/settings').then(apply).catch((e) => setError(e.message));
@@ -72,6 +79,14 @@ export default function SettingsPage() {
     const t = Number(target);
     if (!Number.isInteger(t) || t < 0 || t > 100) return setError('The weekly post target must be a whole number from 0 to 100.');
     void put({ monthlySpendCapCents: capCents, weeklyPostTarget: t, brandVoice: voice || null, shopDescription: about || null, policyDelivery: delivery || null, policyReturns: returns || null, policyOrdering: ordering || null, metaPixelId: pixel || null, productFeedEnabled: feed }, 'Settings saved.');
+  };
+
+  const saveRetention = (e: React.FormEvent) => {
+    e.preventDefault();
+    const a = Number(enqMonths);
+    const b = Number(errMonths);
+    if (![a, b].every((n) => Number.isInteger(n) && n >= 1 && n <= 120)) return setError('Each period must be a whole number of months from 1 to 120.');
+    void put({ retentionEnabled: keepOn, enquiryRetentionMonths: a, sendErrorRetentionMonths: b }, keepOn ? 'Old personal details will be cleared each day.' : 'Old personal details are kept until you erase them.');
   };
 
   if (!s) return error ? <ErrorNote message={error} /> : <Loading />;
@@ -141,6 +156,27 @@ export default function SettingsPage() {
           <label className="flex items-center gap-3 min-h-12"><input type="checkbox" className="h-6 w-6" checked={feed} onChange={(e) => setFeed(e.target.checked)} /><span>Product feed for shopping channels</span></label>
         </Card>
         <button type="submit" className="btn btn-primary" disabled={busy} data-testid="settings-save">Save settings</button>
+      </form>
+
+      <form onSubmit={saveRetention} data-testid="retention-form">
+        <Card className="space-y-4">
+          <h2 className="font-serif text-xl font-semibold">How long to keep personal details</h2>
+          <p className="text-sm text-slate-600">When this is on, the daily job clears names, phone numbers and messages from finished enquiries, and old delivery error notes, after the periods below. Nothing is deleted: your sales, the record of who agreed or asked to stop, and the activity log stay. Check these periods suit the law where you trade.</p>
+          <label className="flex items-center gap-3 min-h-12">
+            <input type="checkbox" className="h-6 w-6" checked={keepOn} disabled={busy} onChange={(e) => setKeepOn(e.target.checked)} data-testid="retention-toggle" />
+            <span className="font-medium">Clear old personal details automatically</span>
+          </label>
+          <div>
+            <label className="label" htmlFor="s-enq-months">Finished enquiries: clear after this many months (suggested 24)</label>
+            <input id="s-enq-months" className="input" inputMode="numeric" value={enqMonths} onChange={(e) => setEnqMonths(e.target.value)} data-testid="retention-enquiry-months" />
+            <p className="text-xs text-slate-500 mt-1">An enquiry counts as finished once it is marked Won or Lost, and the period counts from its last change.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="s-err-months">Message delivery errors: clear after this many months (suggested 12)</label>
+            <input id="s-err-months" className="input" inputMode="numeric" value={errMonths} onChange={(e) => setErrMonths(e.target.value)} data-testid="retention-error-months" />
+          </div>
+          <button type="submit" className="btn btn-primary min-h-[44px]" disabled={busy} data-testid="retention-save">Save</button>
+        </Card>
       </form>
 
       <ConfirmDialog

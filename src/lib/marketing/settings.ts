@@ -13,6 +13,8 @@ export const SETTINGS_FIELDS = [
   'liveEnabled', 'monthlySpendCapCents', 'metaPixelId', 'productFeedEnabled', 'weeklyPostTarget', 'brandVoice', 'messageDailyCap', 'messageCostCents', 'shopDescription', 'policyDelivery', 'policyReturns', 'policyOrdering',
   // ZP-1106 (MM-01): the shop's truth.
   'market', 'currency', 'timeZone', 'salesMode', 'contactRoute', 'audienceNotes',
+  // ZP-1120 (MM-15-AC5): retention of personal fields.
+  'retentionEnabled', 'enquiryRetentionMonths', 'sendErrorRetentionMonths',
   /** Fields whose CURRENT value the owner says is right, without changing it. */
   'confirm',
 ] as const
@@ -34,6 +36,9 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   if ('weeklyPostTarget' in o) data.weeklyPostTarget = int(o.weeklyPostTarget, 'weeklyPostTarget', 0, 100)
   if ('messageDailyCap' in o) data.messageDailyCap = int(o.messageDailyCap, 'messageDailyCap', 0, 10000)
   if ('messageCostCents' in o) data.messageCostCents = messageCosts(o.messageCostCents)
+  if ('retentionEnabled' in o) data.retentionEnabled = bool(o.retentionEnabled, 'retentionEnabled')
+  if ('enquiryRetentionMonths' in o) data.enquiryRetentionMonths = int(o.enquiryRetentionMonths, 'enquiryRetentionMonths', 1, 120)
+  if ('sendErrorRetentionMonths' in o) data.sendErrorRetentionMonths = int(o.sendErrorRetentionMonths, 'sendErrorRetentionMonths', 1, 120)
   if ('brandVoice' in o) data.brandVoice = text(o.brandVoice, 'brandVoice', 1000)
   if ('shopDescription' in o) data.shopDescription = text(o.shopDescription, 'shopDescription', 200)
   for (const k of ['policyDelivery', 'policyReturns', 'policyOrdering'] as const) if (k in o) data[k] = text(o[k], k, 500)

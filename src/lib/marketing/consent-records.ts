@@ -58,3 +58,11 @@ export async function withdrawPending(db: Db, contactId: number, channel: Consen
   })
   return res.count
 }
+
+/**
+ * ZP-1120 (MM-15-AC5): erasing a person clears the free-text evidence on their consent rows. Every other field (channel,
+ * purpose, status, method, who and when) stays, because it is the proof of an opt-out. Returns how many rows changed.
+ */
+export async function clearConsentEvidence(db: Db, contactId: number): Promise<number> {
+  return (await db.marketingConsent.updateMany({ where: { contactId, evidence: { not: null } }, data: { evidence: null } })).count
+}
