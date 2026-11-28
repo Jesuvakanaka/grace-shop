@@ -1,6 +1,6 @@
 // VYRA Marketing hub (ZP-1200): the settings singleton. Server only.
 import type { MarketingSettings } from '@prisma/client'
-import { writeAudit, type Db } from './audit'
+import { takeReason, writeAudit, type Db } from './audit'
 import { asObject, bool, int, onlyKeys, oneOf, text } from './validate'
 import { assertFresh, staleError, takeRevision } from './revision'
 import { WebsiteError } from '@/lib/website/http'
@@ -25,6 +25,7 @@ export async function getSettings(db: Db): Promise<MarketingSettings> {
 export async function updateSettings(db: Db, body: unknown, actor: string, now?: Date): Promise<MarketingSettings> {
   const o = asObject(body)
   const revision = takeRevision(o)
+  const reason = takeReason(o)
   onlyKeys(o, SETTINGS_FIELDS)
   const data: Record<string, unknown> = {}
   if ('liveEnabled' in o) data.liveEnabled = bool(o.liveEnabled, 'liveEnabled')
@@ -84,7 +85,7 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   if (res.count === 0) throw staleError(before.revision + 1)
   const row = await getSettings(db)
   if (Object.keys(changed).length > 0 || confirm.length > 0) {
-    await writeAudit(db, { actor, action: 'settings.update', entity: 'settings', entityId: 1, detail: { ...changed, ...(confirmed.length > 0 ? { confirmed } : {}) } as never })
+    await writeAudit(db, { actor, action: 'settings.update', entity: 'settings', entityId: 1, detail: { ...changed, ...(confirmed.length > 0 ? { confirmed } : {}) } as never, changes: changed, revision: { before: before.revision }, reason })
   }
   return row
 }

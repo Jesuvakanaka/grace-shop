@@ -1,7 +1,7 @@
 // VYRA Marketing hub (ZP-1200): content ideas (one idea, many posts). Server only.
 import type { MarketingContent, MarketingPost, Prisma } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
-import { writeAudit, type Db } from './audit'
+import { changesOf, takeReason, writeAudit, type Db } from './audit'
 import { createPostsForContent, toPostDto, type PostDto } from './posts'
 import { JOBS, URGENCY_KINDS } from './brief'
 import { asObject, imageKeys, oneOf, onlyKeys, requiredText, text } from './validate'
@@ -88,6 +88,7 @@ export async function createContent(db: Db, body: unknown, actor: string, opts: 
 export async function updateContent(db: Db, id: number, body: unknown, actor: string): Promise<ContentDto> {
   const o = asObject(body)
   const revision = takeRevision(o)
+  const reason = takeReason(o)
   onlyKeys(o, ['title', 'brief', 'campaignId', 'productId', 'imageKeys', ...BRIEF_FIELDS])
   const data: Prisma.MarketingContentUncheckedUpdateInput = { ...briefData(o) }
   if ('title' in o) data.title = requiredText(o.title, 'title', 160)
@@ -96,7 +97,7 @@ export async function updateContent(db: Db, id: number, body: unknown, actor: st
   if ('productId' in o) data.productId = refId(o.productId, 'productId')
   if ('imageKeys' in o) data.imageKeys = imageKeys(o.imageKeys, 'imageKeys')
   if (Object.keys(data).length === 0) throw new WebsiteError(400, 'Nothing to change.')
-  const existing = await db.marketingContent.findUnique({ where: { id }, select: { id: true, productId: true, revision: true } })
+  const existing = await db.marketingContent.findUnique({ where: { id } })
   if (!existing) throw new WebsiteError(404, 'Content not found')
   assertFresh(existing.revision, revision) // ZP-1120 (MM-15-AC3)
   await checkRefs(db, (data.campaignId as number | null) ?? null, (data.productId as number | null) ?? null)
@@ -104,7 +105,9 @@ export async function updateContent(db: Db, id: number, body: unknown, actor: st
   if (typeof data.productId === 'number' && data.productId !== existing.productId) await assertNewProductsMarketable(db, [data.productId])
   const res = await db.marketingContent.updateMany({ where: { id, revision: existing.revision }, data: data as Prisma.MarketingContentUncheckedUpdateManyInput })
   if (res.count === 0) throw staleError(existing.revision + 1)
-  await writeAudit(db, { actor, action: 'content.update', entity: 'content', entityId: id, detail: { fields: Object.keys(o) } })
+  // ZP-1120 (MM-15-AC5): the old and new value of each field that changed, the revision and the owner's reason.
+  const changes = changesOf(existing as unknown as Record<string, unknown>, data as Record<string, unknown>, Object.keys(data))
+  await writeAudit(db, { actor, action: 'content.update', entity: 'content', entityId: id, detail: { fields: Object.keys(o) }, changes, revision: { before: existing.revision }, reason })
   return (await getContent(db, id)) as ContentDto
 }
 
