@@ -78,6 +78,9 @@ describe('the line check', () => {
     assert.deepStrictEqual(checkLine('Now in, $45.', { ...ctx, priceUsd: 45 }).problems, [])
     assert.match(checkLine('Now in, $40.', { ...ctx, priceUsd: 45 }).problems[0], /price of this piece is \$45/)
     assert.strictEqual(checkLine('Walk in like you mean it', { ...ctx, priceUsd: 45 }).line, 'Walk in like you mean it. $45.')
+
+    assert.match(checkLine('Was $39, now yours.', { ...ctx, priceUsd: 45 }).problems[0], /Remove \$39\.$/)
+    assert.deepStrictEqual(checkLine('Now $1,200.', { ...ctx, priceUsd: 1200 }).problems, [])
   })
   test('no made-up hurry; "last few" only with 3 or fewer left', () => {
     assert.ok(checkLine('Hurry, they are going!', { ...ctx, priceUsd: null }).problems.length > 0)
@@ -118,7 +121,7 @@ describe('the one-liner writer', () => {
   const fake = (lines: string[]) => ({ messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ lines }) }], usage: { input_tokens: 10, output_tokens: 10 } }) } }) as unknown as Pick<Anthropic, 'messages'>
   const input = (priceUsd: number | null): QuickLineInput => ({
     draft: { product: { productName: 'Navy belted shirt dress', sellingPriceUsd: 45, priceDisplay: 'SHOW_PRICE' }, facts: { confirmed: [{ id: 'pf_colours', field: 'colours', value: 'Navy' }], unconfirmed: [] }, truth: null },
-    tag: 'NEW_IN', priceUsd, shop: shopIdentity(null), quantity: 5, tagFacts: [],
+    tag: 'NEW_IN', priceUsd, shop: shopIdentity(null), quantity: 5, tagFacts: [], check: false,
   })
   test('price on: {price} is filled by code; an amount the model wrote is dropped', async () => {
     const r = await writeQuickLines(input(45), { client: fake(['Walk in like you mean it. Now in, {price}.', 'Navy, always. $40.', 'Belted and bold.']) })
@@ -127,6 +130,26 @@ describe('the one-liner writer', () => {
   })
   test('price off: a line with {price} or any number of dollars is dropped', async () => {
     const r = await writeQuickLines(input(null), { client: fake(['Now in, {price}.', 'Only 45 dollars.', 'Navy, always.']) })
+    assert.deepStrictEqual(r.lines, ['Navy, always.'])
+  })
+  // Two answers in turn: the writer's lines, then the hub checker's verdict.
+  const fakeTwo = (lines: string[], verdict: unknown) => {
+    let n = 0
+    const replies = [{ lines }, verdict]
+    return { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(replies[Math.min(n++, 1)]) }], usage: { input_tokens: 10, output_tokens: 10 } }) } } as unknown as Pick<Anthropic, 'messages'>
+  }
+  test("the hub's checker drops a line that is not TRUE or not SUPPORTED; other questions do not count", async () => {
+    const verdict = { drafts: [
+      { channel: 'line1', answers: [{ question: 'SUPPORTED', pass: false, fix: 'Comfort all day is not in the facts.' }] },
+      { channel: 'line2', answers: [{ question: 'ACTION', pass: false, fix: 'Add a call to action.' }] },
+    ] }
+    const r = await writeQuickLines({ ...input(null), check: true }, { client: fakeTwo(['Comfort all day.', 'Navy, always.'], verdict) })
+    assert.deepStrictEqual(r.lines, ['Navy, always.'])
+    assert.ok(r.dropped.some((d) => /not in the facts/.test(d.why)))
+  })
+  test("the writer's own truth checks apply: no unknown returns policy, no made-up hurry", async () => {
+    const truth = { facts: { availability: { kind: 'IN_STOCK', quantity: 5 }, wholesale: { ok: false, reason: 'The shop does not sell wholesale.' }, deliveryKnown: false, returnsKnown: false }, lines: [] } as unknown as QuickLineInput['draft']['truth']
+    const r = await writeQuickLines({ ...input(null), draft: { ...input(null).draft, truth }, check: false }, { client: fake(['Free returns, always.', 'Ends soon. Navy.', 'Navy, always.']) })
     assert.deepStrictEqual(r.lines, ['Navy, always.'])
   })
 })
@@ -194,6 +217,30 @@ describe('database: Quick post on top of the full hub', () => {
     assert.doesNotMatch(out.posts.find((x) => x.channelKind === 'INSTAGRAM')!.text, /https?:/)
     const content = await prisma.marketingContent.findUnique({ where: { id: out.contentId } })
     assert.strictEqual(content?.productId, p.id)
+  })
+
+  test('a second tap of Send gives back the first posts and makes nothing new', async () => {
+    const p = await mkProduct()
+    const body = { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', channels: ['FACEBOOK_PAGE', 'INSTAGRAM'] }
+    const [a, b] = await Promise.all([quickSend(prisma, body, 'zpqp-owner'), quickSend(prisma, body, 'zpqp-owner')])
+    assert.strictEqual(a.contentId, b.contentId)
+    assert.deepStrictEqual([a.already, b.already].sort(), [false, true])
+    assert.strictEqual(await prisma.marketingContent.count({ where: { productId: p.id } }), 1)
+    assert.strictEqual(await prisma.marketingPost.count({ where: { content: { productId: p.id } } }), 2)
+    const other = await quickSend(prisma, { ...body, channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner')
+    assert.strictEqual(other.already, false, 'a different choice is a new send')
+  })
+
+  test('the caption is saved through the ordinary edit, so it shows in the activity log', async () => {
+    const p = await mkProduct()
+    const out = await quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner')
+    const edit = await prisma.marketingAuditLog.findFirst({ where: { entity: 'post', entityId: out.posts[0].id, action: 'post.edit' } })
+    assert.ok(edit, 'post.edit row')
+  })
+
+  test("the owner's own line follows the truth rules: no returns policy the shop has not given", async () => {
+    const p = await mkProduct()
+    await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Free returns on every order.', channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner'), /return/i)
   })
 
   test('sending refuses a wrong price, a number while the price is off, and a channel Quick post does not do', async () => {

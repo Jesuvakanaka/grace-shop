@@ -3,6 +3,7 @@
 // product already records, so a tag is only offered when it is true and the price always comes from the product.
 // The words under the line (shop link, "link in bio", WhatsApp) are added by code per channel, never by the AI.
 import { isNewArrival, publicPriceUsd, type PriceDisplayValue } from '@/lib/storefront-model/rules'
+import { MONEY, NUMBER, URGENCY } from './ai/patterns'
 
 export const QUICK_TAGS = ['NEW_IN', 'SPECIAL', 'COMING_SOON', 'PRE_ORDER', 'STILL_AVAILABLE', 'NONE'] as const
 export type QuickTag = (typeof QUICK_TAGS)[number]
@@ -135,10 +136,8 @@ export function shipLine(p: Pick<QuickPiece, 'preorderShipFrom' | 'preorderShipT
 
 // ─── The line ─────────────────────────────────────────────────────────────────
 
-const MONEY = /(?:[$£€]\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:usd|dollars?|zwl|zig|rand|zar)\b|\busd\b)/gi
-const URGENT = /\b(hurry|last chance|last few|selling fast|going fast|don'?t miss(?: out)?|while (?:stocks?|supplies) lasts?|limited (?:stock|time|edition|quantity|numbers?)|only \w+ left|(?:almost|nearly) gone|running out|act (?:now|fast)|today only)\b/i
-const LAST_FEW = /\b(last few|only \w+ left|(?:almost|nearly) gone|selling fast|going fast|limited stock)\b/i
-const NUMBER = /\d+(?:[.,]\d+)*/g
+/** The one hurry the line may use, and only when 3 or fewer are left (the rest of URGENCY never). */
+const LAST_FEW = /\b(last few|only (?:a few|\w+) left|(?:almost|nearly) gone|selling fast|going fast|limited stock)\b/i
 
 export interface LineContext {
   tag: QuickTag
@@ -178,7 +177,8 @@ export function checkLine(raw: string, ctx: LineContext): LineCheck {
     if (amounts.length > 0) problems.push(`The price is off, so the line cannot mention ${amounts.length === 1 ? 'an amount' : 'amounts'} (${amounts.join(', ')}).`)
     else ticks.push({ ok: true, text: 'No price, as chosen.' })
   } else {
-    const wrong = amounts.filter((a) => a.replace(/\s/g, '').toLowerCase() !== price.toLowerCase() && a.replace(/\s/g, '').toLowerCase() !== `${price}.00`.toLowerCase())
+    const norm = (x: string) => x.replace(/[\s,]/g, '').toLowerCase()
+    const wrong = amounts.filter((a) => norm(a) !== norm(price) && norm(a) !== norm(`${price}.00`))
     if (wrong.length > 0) problems.push(`The price of this piece is ${price}. Remove ${wrong.join(', ')}.`)
     else {
       if (amounts.length === 0) line = `${line.replace(/[\s,;:]+$/, '')}${/[.!?]$/.test(line) ? '' : '.'} ${price}.`
@@ -186,7 +186,7 @@ export function checkLine(raw: string, ctx: LineContext): LineCheck {
     }
   }
   const lower = line.toLowerCase()
-  const urgent = line.match(URGENT)
+  const urgent = line.match(URGENCY) ?? line.match(LAST_FEW)
   if (urgent && !(LAST_FEW.test(urgent[0]) && ctx.quantity > 0 && ctx.quantity <= LAST_FEW_MAX)) {
     problems.push(LAST_FEW.test(urgent[0]) ? `"${urgent[0]}" is only allowed when ${LAST_FEW_MAX} or fewer are left.` : `Remove "${urgent[0]}": there is no true reason to hurry.`)
   }

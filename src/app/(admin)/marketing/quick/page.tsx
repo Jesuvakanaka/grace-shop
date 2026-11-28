@@ -1,7 +1,8 @@
 'use client';
 // ZP-1131 Quick post: the simple marketing tab. Choose the piece, say what we are saying (tag, price on or off),
-// pick one of three AI lines or type your own, tick channels, send for approval. The caption under the line,
+// pick one of three AI lines or type your own, tick where it goes, send for approval. The caption under the line,
 // the price and the tag ribbon all come from code and the product, never from the AI.
+// Screen rules (Michael, 28 Nov): clean, plain words, nothing only in a hover, 44px touch targets on phones.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/Toast';
@@ -14,6 +15,7 @@ interface Piece {
   id: number;
   name: string;
   slug: string | null;
+  link: string | null;
   photos: { imageKey: string; url: string }[];
   tags: TagOption[];
   suggested: QuickTag;
@@ -21,9 +23,14 @@ interface Piece {
   quantity: number;
   preOrder: boolean;
 }
-interface SendOutcome { contentId: number; posts: { id: number; channelKind: string; status: string }[]; failed: { channel: string; reason: string }[] }
+interface SendOutcome { contentId: number; posts: { id: number; channelKind: string; status: string }[]; failed: { channel: string; reason: string }[]; already: boolean }
 
-const PREVIEW_LINK = 'vyra.co.zw/p/…';
+const shortLink = (u: string | null) => (u ? u.replace(/^https?:\/\//, '') : 'your website link');
+/** Tags that need product data the shop does not keep yet: hidden, not greyed, until that data exists. */
+const NEEDS_DATA: QuickTag[] = ['SPECIAL', 'COMING_SOON'];
+const PILL = 'min-h-11 rounded-full border px-4 text-sm disabled:opacity-40 disabled:cursor-not-allowed';
+const pillOn = (on: boolean) => (on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200');
+const isReady = (st: string) => st === 'CONNECTED' || st === 'MANUAL';
 const RIBBON_CLASS: Partial<Record<QuickTag, string>> = { SPECIAL: 'bg-rose-800', COMING_SOON: 'bg-teal-800', PRE_ORDER: 'bg-violet-800' };
 
 export default function QuickPostPage() {
@@ -39,14 +46,18 @@ export default function QuickPostPage() {
   const [lines, setLines] = useState<string[]>([]);
   const [line, setLine] = useState('');
   const [writing, setWriting] = useState(false);
-  const [picked, setPicked] = useState<QuickChannel[]>(['FACEBOOK_PAGE', 'INSTAGRAM', 'WHATSAPP_STATUS']);
+  // Only ready channels start ticked; the rest can be ticked and wait in Approvals.
+  const [picked, setPicked] = useState<QuickChannel[]>([]);
   const [preview, setPreview] = useState<QuickChannel>('FACEBOOK_PAGE');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<SendOutcome | null>(null);
 
   useEffect(() => {
     mk<{ pieces: Piece[] }>('/api/marketing/quick/pieces').then((d) => setPieces(d.pieces)).catch((e) => setError(e.message));
-    mk<{ channels: ChannelItem[] }>('/api/marketing/channels').then((d) => setChannels(d.channels)).catch(() => {});
+    mk<{ channels: ChannelItem[] }>('/api/marketing/channels').then((d) => {
+      setChannels(d.channels);
+      setPicked(QUICK_CHANNELS.filter((k) => isReady(d.channels.find((c) => c.kind === k)?.effectiveStatus ?? 'NOT_CONNECTED')));
+    }).catch(() => {});
   }, []);
 
   const rule = TAG_DEFS[tag].price;
@@ -83,8 +94,11 @@ export default function QuickPostPage() {
     setSent(null);
     void write(p, p.suggested, false, []);
   };
-  const chooseTag = (t: QuickTag) => { setTag(t); setLine(''); if (piece) void write(piece, t, wantPrice, []); };
-  const choosePrice = (on: boolean) => { setWantPrice(on); if (piece && priceOn(tag, on) !== priceOn(tag, wantPrice)) { setLine(''); void write(piece, tag, on, []); } };
+  // New AI lines for a new tag or price. A line the owner typed is kept (the checks under it say if it still fits);
+  // only an AI line, which was written for the old choice, is cleared.
+  const keepOrClear = () => setLine((cur) => (cur.trim() && !lines.includes(cur) ? cur : ''));
+  const chooseTag = (t: QuickTag) => { setTag(t); keepOrClear(); if (piece) void write(piece, t, wantPrice, []); };
+  const choosePrice = (on: boolean) => { setWantPrice(on); if (piece && priceOn(tag, on) !== priceOn(tag, wantPrice)) { keepOrClear(); void write(piece, tag, on, []); } };
 
   const send = async () => {
     if (!piece || !photo) return;
@@ -93,7 +107,7 @@ export default function QuickPostPage() {
     try {
       const d = await mk<SendOutcome>('/api/marketing/quick/send', { method: 'POST', body: { productId: piece.id, tag, showPrice, line: check.line, channels: picked, imageKey: photo } });
       setSent(d);
-      toast.success(d.failed.length ? 'Sent for approval, with some channels left as drafts.' : 'Sent for approval.');
+      toast.success(d.already ? 'Already sent: it is waiting in Approvals.' : d.failed.length ? 'Sent for approval, with some places left as drafts.' : 'Sent for approval.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not send.');
     } finally {
@@ -103,7 +117,7 @@ export default function QuickPostPage() {
 
   const liveOff = !status?.live.env || !status?.live.settings;
   const channelState = (kind: string) => channels.find((c) => c.kind === kind)?.effectiveStatus ?? 'NOT_CONNECTED';
-  const caption = composeCaption(preview, { line: check.line || 'Your line goes here.', link: preview === 'INSTAGRAM' ? null : PREVIEW_LINK, whatsapp: preview === 'FACEBOOK_PAGE' || preview === 'TELEGRAM' ? 'wa.me/…' : null });
+  const caption = composeCaption(preview, { line: check.line || 'Your line goes here.', link: preview === 'INSTAGRAM' ? null : shortLink(piece?.link ?? null), whatsapp: preview === 'FACEBOOK_PAGE' || preview === 'TELEGRAM' ? 'wa.me/…' : null });
 
   if (!pieces && !error) return <Loading />;
 
@@ -137,8 +151,8 @@ export default function QuickPostPage() {
               <div className="mt-4">
                 <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mb-2">Photo for the post</p>
                 <div className="flex gap-2 overflow-x-auto">
-                  {piece.photos.map((ph) => (
-                    <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} className={`shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                  {piece.photos.map((ph, i) => (
+                    <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                     </button>
@@ -153,27 +167,31 @@ export default function QuickPostPage() {
               <h2 className="font-semibold mb-3">2. What are we saying?</h2>
               <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mb-2">Tag</p>
               <div className="flex flex-wrap gap-2" data-testid="quick-tags">
-                {piece.tags.map((t) => (
-                  <button key={t.tag} type="button" disabled={!t.allowed} title={t.reason} onClick={() => chooseTag(t.tag)} aria-pressed={tag === t.tag} data-testid={`quick-tag-${t.tag}`}
-                    className={`rounded-full border px-3.5 py-1.5 text-sm ${tag === t.tag ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'} disabled:opacity-40 disabled:cursor-not-allowed`}>
+                {piece.tags.filter((t) => t.allowed).map((t) => (
+                  <button key={t.tag} type="button" onClick={() => chooseTag(t.tag)} aria-pressed={tag === t.tag} data-testid={`quick-tag-${t.tag}`} className={`${PILL} ${pillOn(tag === t.tag)}`}>
                     {t.label}
                   </button>
                 ))}
               </div>
-              <p className="text-sm text-slate-500 mt-2">{piece.tags.find((t) => t.tag === tag)?.reason}</p>
+              <p className="text-sm text-slate-600 mt-2">{piece.tags.find((t) => t.tag === tag)?.reason}</p>
+              {piece.tags.some((t) => !t.allowed && !NEEDS_DATA.includes(t.tag)) && (
+                <p className="text-sm text-slate-500 mt-1" data-testid="quick-tags-not-offered">
+                  Not offered for this piece: {piece.tags.filter((t) => !t.allowed && !NEEDS_DATA.includes(t.tag)).map((t) => `${t.label} (${t.reason.replace(/\.$/, '').toLowerCase()})`).join('; ')}.
+                </p>
+              )}
               <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-2">Show the price?</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={rule === 'never' || piece.price.usd == null} onClick={() => choosePrice(true)} aria-pressed={showPrice} data-testid="quick-price-on"
-                  className={`rounded-full border px-3.5 py-1.5 text-sm ${showPrice ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'} disabled:opacity-40 disabled:cursor-not-allowed`}>
+                  className={`${PILL} ${pillOn(showPrice)}`}>
                   Yes, show {piece.price.usd != null ? money(piece.price.usd) : 'the price'}
                 </button>
                 <button type="button" disabled={rule === 'always'} onClick={() => choosePrice(false)} aria-pressed={!showPrice} data-testid="quick-price-off"
-                  className={`rounded-full border px-3.5 py-1.5 text-sm ${!showPrice ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'} disabled:opacity-40 disabled:cursor-not-allowed`}>
+                  className={`${PILL} ${pillOn(!showPrice)}`}>
                   No price
                 </button>
               </div>
               <p className="text-sm text-slate-500 mt-2">
-                {rule === 'never' ? `${TAG_DEFS[tag].label} never shows a price.` : rule === 'always' ? `${TAG_DEFS[tag].label} always shows the price.` : piece.price.reason ?? 'The price always comes from the product, never from the AI.'}
+                {rule === 'never' ? `${TAG_DEFS[tag].label} never shows a price.` : rule === 'always' ? `${TAG_DEFS[tag].label} always shows the price.` : piece.price.reason ?? 'The price is the one on the website.'}
               </p>
             </Card>
           )}
@@ -200,6 +218,28 @@ export default function QuickPostPage() {
               </ul>
             </Card>
           )}
+
+          {piece && (
+            <Card>
+              <h2 className="font-semibold mb-1">4. Where should it go?</h2>
+              <p className="text-sm text-slate-500 mb-3">Each one waits in <Link className="underline" href="/marketing/approvals">Approvals</Link> until you approve it.</p>
+              <div className="grid gap-2" data-testid="quick-channels">
+                {QUICK_CHANNELS.map((k) => {
+                  const on = picked.includes(k);
+                  const st = channelState(k);
+                  return (
+                    <label key={k} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${on ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`} data-testid={`quick-channel-${k}`}>
+                      <input type="checkbox" className="h-5 w-5" checked={on} onChange={() => setPicked((p) => (on ? p.filter((x) => x !== k) : [...p, k]))} />
+                      <span className="font-medium">{channelLabel(k)}</span>
+                      <span className={`ml-auto text-sm ${isReady(st) ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        {st === 'MANUAL' ? 'You share it from your phone' : st === 'CONNECTED' ? 'Connected' : 'Not connected yet'}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
         </div>
 
         {piece && (
@@ -207,7 +247,7 @@ export default function QuickPostPage() {
             <h2 className="font-semibold mb-3">How it looks</h2>
             <div className="flex flex-wrap gap-1.5 mb-3">
               {QUICK_CHANNELS.map((k) => (
-                <button key={k} type="button" onClick={() => setPreview(k)} aria-pressed={preview === k} className={`rounded-full border px-3 py-1 text-xs ${preview === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'}`}>{channelLabel(k)}</button>
+                <button key={k} type="button" onClick={() => setPreview(k)} aria-pressed={preview === k} className={`${PILL} ${pillOn(preview === k)}`}>{channelLabel(k)}</button>
               ))}
             </div>
             <div className="mx-auto max-w-sm rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm" data-testid="quick-preview">
@@ -224,7 +264,7 @@ export default function QuickPostPage() {
               )}
             </div>
             <p className="mt-3 rounded-r-lg border-l-4 border-teal-700 bg-teal-50 px-3 py-2 text-sm text-slate-700">
-              {preview === 'INSTAGRAM' ? 'Links in an Instagram caption cannot be tapped, so it says "link in our bio".' : preview === 'WHATSAPP_STATUS' ? 'WhatsApp Status has no API: you share the prepared photo and words from your phone, then mark it as shared.' : 'The shop link and WhatsApp link are added by code, with a tracking tag so Results shows which post brought the visit.'}
+              {preview === 'INSTAGRAM' ? 'Links in an Instagram caption cannot be tapped, so it says "link in our bio".' : preview === 'WHATSAPP_STATUS' ? 'WhatsApp Status cannot be posted from here: you share the photo and words from your phone, then mark it as shared.' : 'The shop link and WhatsApp link go in for you, with a tag so Results shows which post brought the visit.'}
             </p>
           </Card>
         )}
@@ -232,21 +272,9 @@ export default function QuickPostPage() {
 
       {piece && (
         <div className="no-print fixed left-0 right-0 lg:left-64 bottom-[calc(72px+var(--safe-bottom,0px))] lg:bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(30,30,30,0.06)] backdrop-blur" data-testid="quick-send-bar">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_CHANNELS.map((k) => {
-                const on = picked.includes(k);
-                const st = channelState(k);
-                return (
-                  <button key={k} type="button" aria-pressed={on} onClick={() => setPicked((p) => (on ? p.filter((x) => x !== k) : [...p, k]))} data-testid={`quick-channel-${k}`}
-                    title={st === 'CONNECTED' || st === 'MANUAL' ? 'Ready' : 'Not connected yet: the post waits in Approvals'}
-                    className={`rounded-full border px-3 py-1.5 text-xs ${on ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200'} ${st === 'CONNECTED' || st === 'MANUAL' ? '' : 'border-dashed'}`}>
-                    {channelLabel(k)}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-3">
+              {!sent && <span className="text-sm text-slate-600">{picked.length === 0 ? 'Tick at least one place in step 4' : `${picked.length} ${picked.length === 1 ? 'place' : 'places'}`}</span>}
               {sent && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-sent">Waiting in <Link className="underline" href="/marketing/approvals">Approvals</Link> ({sent.posts.length - sent.failed.length} of {sent.posts.length})</span>}
               <button type="button" className="btn btn-primary" disabled={sending || picked.length === 0 || !line.trim() || check.problems.length > 0} onClick={send} data-testid="quick-send">
                 {sending ? 'Sending…' : 'Send for approval'}

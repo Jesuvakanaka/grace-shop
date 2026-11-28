@@ -4,7 +4,9 @@
 // - sending makes an ordinary content idea with one post per ticked channel and submits each for approval,
 //   so it shows up in Approvals, Campaigns and Results like any other post. Nothing goes out from here:
 //   publishing still needs the owner's approval and the go-live gate (assertCanGoLive).
-import type { Prisma } from '@prisma/client'
+import type { Prisma, PrismaClient } from '@prisma/client'
+import { hostRoutingConfigFromEnv } from '@/lib/host-routing'
+import { productAbsoluteUrl } from '@/lib/storefront/product-route'
 import { WebsiteError } from '@/lib/website/http'
 import { aiStatus } from '@/lib/ai/config'
 import { readSiteSettings } from '@/lib/site-settings/db'
@@ -15,7 +17,8 @@ import { imageUrlForKey } from '@/lib/storage/keys'
 import { writeAudit, type Db } from './audit'
 import { productTruth } from './catalogue'
 import { createContent } from './content'
-import { createPostsForContent, toPostDto, transitionPost, type PostDto } from './posts'
+import { createPostsForContent, toPostDto, transitionPost, updatePost, type PostDto } from './posts'
+import { softProblems } from './ai/writer'
 import { loadProfileInput } from './selling-profile'
 import { getSettings } from './settings'
 import { asObject, bool, int, onlyKeys, text } from './validate'
@@ -32,6 +35,8 @@ export interface QuickPieceDto {
   id: number
   name: string
   slug: string | null
+  /** The piece's page on the website (for the preview), or null when the site address is not set. */
+  link: string | null
   photos: { imageKey: string; url: string }[]
   tags: TagOption[]
   suggested: QuickTag
@@ -59,6 +64,7 @@ function toDto(p: PieceRow, lastMarketedAt: Date | null, now: Date): QuickPieceD
     id: p.id,
     name: displayName(p),
     slug: p.slug,
+    link: p.slug ? productAbsoluteUrl({ slug: p.slug, storefrontHosts: hostRoutingConfigFromEnv().storefrontHosts, host: null }) : null,
     photos: p.images.filter((i) => PHOTO_KEY.test(i.imageKey)).map((i) => ({ imageKey: i.imageKey, url: imageUrlForKey(i.imageKey) })),
     tags,
     suggested: suggestedTag(tags),
@@ -169,48 +175,87 @@ export interface QuickSendOutcome {
   posts: PostDto[]
   /** Channels that could not be submitted, with the plain reason (the post stays as a draft). */
   failed: { channel: string; reason: string }[]
+  /** True when the same choice was sent a moment ago: nothing new was made (a second tap of Send). */
+  already: boolean
 }
 
-/**
- * Send a quick post for approval: one content idea, one post per ticked channel with the caption composed by code,
- * each submitted for approval. Body: { productId, tag, showPrice, line, channels, imageKey? }.
- */
-export async function quickSend(db: Db, body: unknown, actor: string, opts: { host?: string | null; now?: Date } = {}): Promise<QuickSendOutcome> {
-  const o = asObject(body)
-  onlyKeys(o, ['productId', 'tag', 'showPrice', 'line', 'channels', 'imageKey'])
+/** Minutes within which the same piece, line and channels count as one send (a double tap or a retry). */
+export const SEND_REPEAT_MINUTES = 10
+const QUICK_LOCK = 1_131
+
+/** One send per piece at a time, so two taps of Send cannot both make posts. */
+async function withPieceLock<T>(db: Db, productId: number, fn: (tx: Db) => Promise<T>): Promise<T> {
+  if ('$transaction' in db) {
+    return (db as PrismaClient).$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUICK_LOCK}::int, ${productId}::int)`
+      return fn(tx)
+    }, { timeout: 30_000 })
+  }
+  return fn(db)
+}
+
+/** The checked choice: a true tag, the product's price or none, and a line that passes every check. */
+async function resolveChoice(db: Db, o: Record<string, unknown>, now: Date) {
   const productId = int(o.productId, 'productId', 1, 2_147_483_647)
-  const now = opts.now ?? new Date()
-  const { piece, row, dto } = await loadPiece(db, productId, now)
+  const { piece, row, dto, truth } = await loadPiece(db, productId, now)
   const tag = chosenTag(dto, o.tag)
   const priceUsd = chosenPrice(piece, tag, 'showPrice' in o ? bool(o.showPrice, 'showPrice') : false)
   const raw = text(o.line, 'line', LINE_MAX + 40, { required: true }) ?? ''
-  const check = checkLine(raw, { tag, priceUsd, quantity: piece.listingType === 'PRE_ORDER' ? 0 : piece.currentQuantity, allowed: tagFacts(piece, tag).join('\n') + '\n' + (await confirmedText(db, productId)) })
+  const confirmed = await confirmedText(db, productId)
+  const check = checkLine(raw, { tag, priceUsd, quantity: piece.listingType === 'PRE_ORDER' ? 0 : piece.currentQuantity, allowed: tagFacts(piece, tag).join('\n') + '\n' + confirmed })
   if (check.problems.length > 0) throw new WebsiteError(400, check.problems[0], { field: 'line' })
+  // The post writer's truth rules apply to the owner's own words too: no unknown policy, pre-order stock or wholesale.
+  // (Hurry words and figures were already checked above, with the "last few" exception.)
+  if (truth) {
+    const soft = softProblems({ text: check.line, headline: null, description: null, subject: null }, { urgency: 'checked above', allowed: `${check.line}\n${confirmed}`, names: [], truth: truth.facts, truthAllowed: confirmed })
+    if (soft.truth.length > 0) throw new WebsiteError(400, soft.truth[0], { field: 'line' })
+  }
+  return { productId, piece, row, dto, tag, priceUsd, line: check.line }
+}
+
+export async function quickSend(db: Db, body: unknown, actor: string, opts: { host?: string | null; now?: Date } = {}): Promise<QuickSendOutcome> {
+  const o = asObject(body)
+  onlyKeys(o, ['productId', 'tag', 'showPrice', 'line', 'channels', 'imageKey'])
+  const now = opts.now ?? new Date()
+  const { productId, row, dto, tag, priceUsd, line } = await resolveChoice(db, o, now)
   if (!Array.isArray(o.channels) || o.channels.length === 0) throw new WebsiteError(400, 'Tick at least one channel.', { field: 'channels' })
   const channels = [...new Set(o.channels)]
   for (const c of channels) if (!isQuickChannel(c)) throw new WebsiteError(400, `Quick post cannot send to "${String(c)}". Use the full hub for that channel.`, { field: 'channels' })
   const imageKey = o.imageKey === undefined || o.imageKey === null ? dto.photos[0]?.imageKey : String(o.imageKey)
   if (!imageKey || !dto.photos.some((p) => p.imageKey === imageKey)) throw new WebsiteError(400, 'Choose one of this piece\'s photos.', { field: 'imageKey' })
-
+  const kinds = QUICK_CHANNELS.filter((k) => channels.includes(k))
   const label = TAG_DEFS[tag].label
-  const content = await createContent(db, { title: `${dto.name}${tag === 'NONE' ? '' : ` · ${label}`} (Quick post)`.slice(0, 160), brief: check.line, productId, imageKeys: [imageKey] }, actor, { host: opts.host })
-  const site = await readSiteSettings(db)
-  const posts: PostDto[] = []
-  const failed: { channel: string; reason: string }[] = []
-  for (const kind of QUICK_CHANNELS.filter((k) => channels.includes(k))) {
-    const [post] = await createPostsForContent(db, content.id, [kind], actor, { host: opts.host, text: check.line })
-    const whatsapp = buildWhatsAppLink({ contacts: site }, { product: dto.name, url: post.link, ref: publicProductRef(row.id) })
-    const caption = composeCaption(kind, { line: check.line, link: post.link, whatsapp })
-    await db.marketingPost.update({ where: { id: post.id }, data: { text: caption } })
-    try {
-      posts.push(await transitionPost(db, post.id, 'submit', actor, { now }))
-    } catch (error) {
-      failed.push({ channel: kind, reason: error instanceof Error ? error.message : 'Could not send it for approval.' })
-      posts.push(toPostDto((await db.marketingPost.findUnique({ where: { id: post.id } }))!))
+  const title = `${dto.name}${tag === 'NONE' ? '' : ` · ${label}`} (Quick post)`.slice(0, 160)
+
+  return withPieceLock(db, productId, async (tx) => {
+    // A second tap of Send (or a retry) with the same choice gives back what the first one made.
+    const recent = await tx.marketingContent.findMany({
+      where: { productId, title, brief: line, createdBy: actor, createdAt: { gte: new Date(Date.now() - SEND_REPEAT_MINUTES * 60_000) } },
+      orderBy: { id: 'desc' }, take: 5, include: { posts: true },
+    })
+    const same = recent.find((c) => JSON.stringify(c.imageKeys) === JSON.stringify([imageKey]) && c.posts.map((p) => p.channelKind).sort().join() === [...kinds].sort().join())
+    if (same) return { contentId: same.id, posts: same.posts.map(toPostDto), failed: [], already: true }
+
+    const content = await createContent(tx, { title, brief: line, productId, imageKeys: [imageKey] }, actor, { host: opts.host })
+    const site = await readSiteSettings(tx)
+    const posts: PostDto[] = []
+    const failed: { channel: string; reason: string }[] = []
+    for (const kind of kinds) {
+      const [post] = await createPostsForContent(tx, content.id, [kind], actor, { host: opts.host, text: line })
+      const whatsapp = buildWhatsAppLink({ contacts: site }, { product: dto.name, url: post.link, ref: publicProductRef(row.id) })
+      const caption = composeCaption(kind, { line, link: post.link, whatsapp })
+      try {
+        // The caption goes through the ordinary edit, with its checks and its activity row.
+        await updatePost(tx, post.id, { text: caption }, actor)
+        posts.push(await transitionPost(tx, post.id, 'submit', actor, { now }))
+      } catch (error) {
+        failed.push({ channel: kind, reason: error instanceof Error ? error.message : 'Could not send it for approval.' })
+        posts.push(toPostDto((await tx.marketingPost.findUnique({ where: { id: post.id } }))!))
+      }
     }
-  }
-  await writeAudit(db, { actor, action: 'quick.send', entity: 'content', entityId: content.id, detail: { productId, tag, priceOn: priceUsd !== null, channels, failed: failed.length } })
-  return { contentId: content.id, posts, failed }
+    await writeAudit(tx, { actor, action: 'quick.send', entity: 'content', entityId: content.id, detail: { productId, tag, priceOn: priceUsd !== null, channels: kinds, failed: failed.length } })
+    return { contentId: content.id, posts, failed, already: false }
+  })
 }
 
 async function confirmedText(db: Db, productId: number): Promise<string> {

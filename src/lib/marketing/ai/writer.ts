@@ -11,6 +11,8 @@ import { JOB_PROMPT, type BriefPlan } from '../brief'
 import { getChannel, type ChannelDef } from '../channels'
 import { callJson, hasAiKey, type AiFns } from './call'
 import { checkDrafts } from './check'
+// The money, urgency and number patterns are shared with Quick post (ZP-1131), so both check the same words.
+import { INVENTED_PRICE, NUMBER, URGENCY } from './patterns'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
 import { truthProblems, type TruthFacts } from '../product-truth'
 
@@ -315,8 +317,6 @@ export function parseModelOutput(json: unknown): ModelPost[] {
   return out
 }
 
-/** A model that wrote its own money amount broke the rule: never accept it. */
-const INVENTED_PRICE = /(?:[$£€]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:usd|dollars?|zwl|rand|zar)\b|\busd\b)/i
 const UNKNOWN_PLACEHOLDER = /\{(?!price\}|sizes\}|link\}|wholesale\})[^{}\s]*\}/
 
 /** Drop the sentence or line holding a placeholder we cannot fill. */
@@ -410,9 +410,6 @@ export function assemblePost(mp: ModelPost, ch: ChannelDef, product: DraftProduc
   return { text, template: mp.text, ...(cut ? { cut } : {}) }
 }
 
-/** Words that push the reader to hurry. Only allowed when the brief gives a true reason to act now. */
-const URGENCY = /\b(hurry|last chance|selling fast|going fast|don'?t miss(?: out)?|while (?:stocks?|supplies) lasts?|limited (?:stock|time|quantity|quantities|numbers?|availability)|only (?:a few|\w+) left|(?:almost|nearly) gone|running out|before (?:it'?s|they'?re|it is|they are) gone|ends? (?:soon|today|tonight|tomorrow)|act (?:now|fast)|today only)\b/i
-const NUMBER = /\d+(?:[.,]\d+)*/g
 const PHOTO = /\b(pictured|in (?:the|this) (?:photo|picture|image|video)|(?:see|look at|check out) the (?:photo|picture|image|video)|(?:photo|picture) (?:above|below|here))\b/i
 const OPENERS = ['introducing', 'meet ', 'we are excited', "we're excited", 'we’re excited']
 

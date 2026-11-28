@@ -2,10 +2,14 @@
 // The same writer route as the post writer (Claude first, OpenAI as the fallback, callJson) and the same facts block,
 // but it asks for three short catchy lines instead of a full post. The model never writes a price: with the price on
 // it may write {price}, which code fills from the product; with it off it is told there is no price. Every line is
-// then checked by code (checkLine in ../quick.ts) and a line that fails is dropped, never shown.
+// then checked like a post: by code (checkLine in ../quick.ts, then the writer's own softProblems with the truth
+// rules), then by the hub's checker (check.ts, mm-check-v2) for TRUE and SUPPORTED. A line that fails is dropped,
+// never shown.
 import { callJson, type AiFns } from './call'
+import { checkDrafts } from './check'
+import { INVENTED_PRICE } from './patterns'
 import { shopLine, type ShopIdentity } from './shop'
-import { factsBlock, type DraftInput } from './writer'
+import { factsBlock, softProblems, type DraftInput } from './writer'
 import { LINE_TARGET, TAG_DEFS, checkLine, money, type QuickTag } from '../quick'
 
 /**
@@ -56,6 +60,8 @@ export interface QuickLineInput {
   tagFacts: string[]
   /** Lines already shown, so "Write three more" gives new ones. */
   avoid?: string[]
+  /** Run the hub's AI checker on the lines (default true; tests turn it off). */
+  check?: boolean
 }
 
 export interface QuickLineResult {
@@ -95,6 +101,9 @@ export async function writeQuickLines(input: QuickLineInput, fns: AiFns = {}): P
   const got = (json as { lines?: unknown })?.lines
   if (!Array.isArray(got)) throw new Error('The AI reply was not in the expected shape')
   const allowed = [...input.tagFacts, ...(input.draft.facts?.confirmed ?? []).map((f) => f.value)].join('\n')
+  // Only the owner's own words can back a policy or a wholesale term, as in the post writer.
+  const truthAllowed = [input.brandVoice ?? '', allowed].join('\n')
+  const lastFewAllowed = input.quantity > 0 && input.quantity <= 3
   const price = input.priceUsd === null ? null : money(input.priceUsd)
   const lines: string[] = []
   const dropped: { line: string; why: string }[] = []
@@ -102,11 +111,30 @@ export async function writeQuickLines(input: QuickLineInput, fns: AiFns = {}): P
     if (/\{(?!price\})[^{}]*\}/.test(l)) { dropped.push({ line: l, why: 'unknown placeholder' }); continue }
     if (price === null && l.includes('{price}')) { dropped.push({ line: l, why: 'used the price while it is off' }); continue }
     // An amount the model wrote itself is never accepted, even if it happens to match.
-    if (/[$£€]\s?\d|\b\d+(?:[.,]\d+)?\s?(?:usd|dollars?)\b/i.test(l)) { dropped.push({ line: l, why: 'wrote its own price' }); continue }
+    if (INVENTED_PRICE.test(l)) { dropped.push({ line: l, why: 'wrote its own price' }); continue }
     const filled = price === null ? l : l.replace(/\{price\}/g, price)
     const c = checkLine(filled, { tag: input.tag, priceUsd: input.priceUsd, quantity: input.quantity, allowed })
     if (c.problems.length > 0) { dropped.push({ line: l, why: c.problems[0] }); continue }
+    // The post writer's own truth checks: urgency, made-up figures, unknown policies, pre-order stock, wholesale.
+    const soft = softProblems({ text: l, headline: null, description: null, subject: null }, { urgency: lastFewAllowed ? 'last few' : null, allowed, names: [], truth: input.draft.truth?.facts ?? null, truthAllowed })
+    if (soft.truth.length > 0) { dropped.push({ line: l, why: soft.truth[0] }); continue }
     if (!lines.includes(c.line) && !(input.avoid ?? []).includes(c.line)) lines.push(c.line)
   }
-  return { lines: lines.slice(0, 3), dropped, costCents: raw.costCents, writer: raw.writer, promptVersion: QUICK_LINE_PROMPT_VERSION }
+  let costCents = raw.costCents
+  let kept = lines.slice(0, 5)
+  if (input.check !== false && kept.length > 0) {
+    // The hub's checker, as for every AI post: TRUE and SUPPORTED against the confirmed facts only.
+    try {
+      const r = await checkDrafts({ briefText: `A one-line caption for ${input.draft.product.publicName || input.draft.product.productName}, shown with its photo.`, factsText: factsBlock(input.draft as DraftInput, { confirmedOnly: true }), job: 'GET_SEEN', only: ['TRUE', 'SUPPORTED'], drafts: kept.map((t, i) => ({ channel: `line${i + 1}`, text: t, short: true })) }, fns)
+      costCents += r.costCents
+      kept = kept.filter((t, i) => {
+        const fix = r.fixes[`line${i + 1}`]
+        if (fix) dropped.push({ line: t, why: fix[0] })
+        return !fix
+      })
+    } catch (error) {
+      console.warn('[marketing] quick line check skipped:', error instanceof Error ? error.message : error)
+    }
+  }
+  return { lines: kept.slice(0, 3), dropped, costCents, writer: raw.writer, promptVersion: QUICK_LINE_PROMPT_VERSION }
 }
