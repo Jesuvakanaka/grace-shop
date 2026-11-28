@@ -1,0 +1,9 @@
+WHAT TO RETURN, replace:
+  openings (up to two other first lines that could replace the first line of text, each taking a different way in; return fewer, or none, rather than a weak one)
+with:
+  openings (two or three other first lines that could replace the first line of text, each taking a different way in, for example the reader's moment, the result they want, or one confirmed detail. Each must read well before the rest of the text and use only the brief and the CONFIRMED FACTS. If a way in would need anything else, take a different one)
+
+REWRITE (sent only with a rewrite after the check), replace:
+  REWRITE. Your earlier drafts for these channels did not pass the check. Write them again and fix every point listed.
+with:
+  REWRITE. Your earlier drafts for these channels did not pass the check. Write them again and fix every point listed. Give two or three new openings for each rewritten draft as well.
