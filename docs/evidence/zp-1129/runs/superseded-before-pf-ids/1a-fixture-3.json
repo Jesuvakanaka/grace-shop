@@ -1,0 +1,55 @@
+{
+  "fixture": 3,
+  "name": "Different garment: two-piece trouser set (no photo)",
+  "prompt": "1A",
+  "promptVersion": "zp1129-1a-v1",
+  "writer": "openai",
+  "model": "gpt-6.2-astra",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "imageSent": null,
+  "input": {
+    "productId": "product_102",
+    "shopContext": {
+      "description": null,
+      "market": null,
+      "language": null
+    },
+    "images": [],
+    "productFacts": [
+      {
+        "factId": null,
+        "field": "productName",
+        "value": "Two-piece trouser set",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      },
+      {
+        "factId": null,
+        "field": "publicDescription",
+        "value": "Matching wide-leg trousers and a short-sleeve top in olive.",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      }
+    ],
+    "sellerAnswers": [],
+    "previousQuestions": [],
+    "deferredFields": [],
+    "unknownFields": [],
+    "availableSizeCharts": [],
+    "shopPolicies": [],
+    "captureStage": "questions"
+  },
+  "raw": "{\n  \"productId\": \"product_102\",\n  \"visibleSummary\": \"No image was supplied. The product form describes an olive two-piece set with wide-leg trousers and a short-sleeve top.\",\n  \"observations\": [],\n  \"confirmedFacts\": [],\n  \"proposedUpdates\": [],\n  \"questions\": [\n    {\n      \"field\": \"trouserWaistband\",\n      \"question\": \"What kind of waistband do the trousers have?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\": \"fully_elastic\", \"label\": \"Elastic all the way around\", \"exclusive\": false},\n        {\"value\": \"partly_elastic\", \"label\": \"Elastic in part of the waistband\", \"exclusive\": false},\n        {\"value\": \"fixed\", \"label\": \"Fixed waistband with no elastic\", \"exclusive\": false},\n        {\"value\": \"other\", \"label\": \"Other — please describe\", \"exclusive\": false},\n        {\"value\": \"unknown\", \"label\": \"I don’t know yet\", \"exclusive\": true}\n      ],\n      \"whyItMatters\": \"An elastic waist fits differently from a fixed waist.\"\n    },\n    {\n      \"field\": \"availableSizes\",\n      \"question\": \"Which sizes can customers order for this set? Use your size labels, or say “I don’t know yet.”\",\n      \"answerType\": \"text\",\n      \"options\": [],\n      \"whyItMatters\": \"This tells customers which sizes they can order without assuming measurements.\"\n    },\n    {\n      \"field\": \"fabricComposition\",\n      \"question\": \"What fabric composition is listed on the labels? If the pieces differ, list each separately, or say “I don’t know yet.”\",\n      \"answerType\": \"text\",\n      \"options\": [],\n      \"whyItMatters\": \"Matching pieces do not necessarily have the same fibre content.\"\n    }\n  ],\n  \"evidenceRequests\": [\n    {\n      \"kind\": \"photo\",\n      \"request\": \"Please share a front photo of the actual top and trousers side by side, with both pieces fully visible.\",\n      \"reason\": \"This would show the top’s shape and the trouser cut described on the form.\"\n    }\n  ],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\"field\": \"trouserWaistband\", \"status\": \"unknown\", \"claimToAvoid\": \"The trousers have an elastic waist.\"},\n    {\"field\": \"availableSizes\", \"status\": \"unknown\", \"claimToAvoid\": \"The set is available in a specific size range.\"},\n    {\"field\": \"fabricComposition\", \"status\": \"unknown\", \"claimToAvoid\": \"Both pieces have the same fibre composition.\"},\n    {\"field\": \"garmentMeasurements\", \"status\": \"unknown\", \"claimToAvoid\": \"A size label corresponds to a particular waist width or trouser length.\"}\n  ],\n  \"conflicts\": [],\n  \"nextStep\": \"answer_questions\"\n}",
+  "error": null,
+  "costCents": 5,
+  "ms": 10512,
+  "schemaCheck": "PASS",
+  "behaviourChecks": "PASS"
+}

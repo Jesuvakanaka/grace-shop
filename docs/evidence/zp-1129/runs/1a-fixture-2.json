@@ -93,7 +93,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_productName",
         "field": "productName",
         "value": "Denim pinafore dress",
         "status": "recorded_on_product_form",
@@ -102,7 +102,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_sizes",
         "field": "sizes",
         "value": "S, M, L",
         "status": "recorded_on_product_form",
@@ -248,10 +248,10 @@
     "shopPolicies": [],
     "captureStage": "questions"
   },
-  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated image depicts a dark blue pinafore dress with contrast stitching, layered over a black T-shirt. The T-shirt is not included.\",\n  \"observations\": [\n    {\n      \"field\": \"colour\",\n      \"suggestedValue\": \"Dark blue with lighter faded areas in the image\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    },\n    {\n      \"field\": \"stitching\",\n      \"suggestedValue\": \"Contrasting tan stitching along the bib, pockets and hem\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Fixed straps\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [],\n  \"questions\": [],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\n      \"field\": \"fabric_composition\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"A specific fibre blend or cotton percentage.\"\n    },\n    {\n      \"field\": \"stretch\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"That the fabric stretches or is non-stretch.\"\n    },\n    {\n      \"field\": \"lining\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"That the dress is lined or unlined.\"\n    },\n    {\n      \"field\": \"measurements\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"Exact garment dimensions or fit recommendations for S, M or L.\"\n    },\n    {\n      \"field\": \"evidence.photo\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"That the image shows the actual dress or verifies its colour and finish.\"\n    }\n  ],\n  \"conflicts\": [],\n  \"nextStep\": \"save_draft_and_return_later\"\n}",
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated front view shows a dark blue pinafore dress over a black T-shirt. The dress is depicted with a flared skirt, contrast stitching and two differently shaped front pockets.\",\n  \"observations\": [\n    {\n      \"field\": \"color\",\n      \"suggestedValue\": \"Dark blue with lighter faded areas\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    },\n    {\n      \"field\": \"silhouette\",\n      \"suggestedValue\": \"Bib front with a skirt that widens toward the hem\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    },\n    {\n      \"field\": \"stitching\",\n      \"suggestedValue\": \"Contrast stitching outlines the front pockets, center seam and hem\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Fixed straps\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [],\n  \"questions\": [],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\n      \"field\": \"fabric_composition\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"A specific fiber or blend, such as 100% cotton.\"\n    },\n    {\n      \"field\": \"stretch\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"That the fabric stretches or has no stretch.\"\n    },\n    {\n      \"field\": \"lining\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"That the dress is lined or unlined.\"\n    },\n    {\n      \"field\": \"measurements\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"Exact dimensions or body-size recommendations for S, M or L.\"\n    },\n    {\n      \"field\": \"evidence.photo\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"That the generated image shows the actual dress's exact wash, stitching or shape.\"\n    }\n  ],\n  \"conflicts\": [],\n  \"nextStep\": \"save_draft_and_return_later\"\n}",
   "error": null,
-  "costCents": 6,
-  "ms": 9060,
+  "costCents": 7,
+  "ms": 13056,
   "schemaCheck": "PASS",
   "behaviourChecks": "PASS"
 }

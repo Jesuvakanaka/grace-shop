@@ -295,7 +295,7 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
             <h3 className="font-semibold text-slate-900">Who might buy it</h3>
             <ul className="list-disc pl-5 text-slate-700">{profile.buyers.map((b, i) => {
               const d = details?.buyers.find((x) => x.who === b.who);
-              return <li key={i}><strong>{b.who}</strong>: {b.moment}{d ? <> <span className="text-slate-500">{d.whyRelevant}</span> <span className="ml-1 rounded-full border border-slate-200 px-2 text-xs text-slate-500" data-testid="profile-evidence-status">{EVIDENCE_LABEL[d.evidenceStatus] ?? d.evidenceStatus}</span></> : null}</li>;
+              return <li key={i}><strong>{b.who.replace(/[.:\s]+$/, '')}</strong>: {b.moment}{d ? <> <span className="text-slate-500">{d.whyRelevant}</span> <span className="ml-1 rounded-full border border-slate-200 px-2 text-xs text-slate-500" data-testid="profile-evidence-status">{EVIDENCE_LABEL[d.evidenceStatus] ?? d.evidenceStatus}</span></> : null}</li>;
             })}</ul>
           </div>
           <div>
@@ -316,7 +316,7 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
           {details && details.occasions.length > 0 ? (
             <div>
               <h3 className="font-semibold text-slate-900">When it might be relevant</h3>
-              <ul className="list-disc pl-5 text-slate-700">{details.occasions.map((o, i) => <li key={i}><strong>{o.occasion}</strong>: {o.whyRelevant}{o.condition ? <span className="text-slate-500"> Only if {o.condition.replace(/^only if /i, '')}</span> : null} <span className="ml-1 rounded-full border border-slate-200 px-2 text-xs text-slate-500">{EVIDENCE_LABEL[o.evidenceStatus] ?? o.evidenceStatus}</span></li>)}</ul>
+              <ul className="list-disc pl-5 text-slate-700">{details.occasions.map((o, i) => <li key={i}><strong>{o.occasion.replace(/[.:\s]+$/, '')}</strong>: {o.whyRelevant}{o.condition ? <span className="text-slate-500"> Condition: {o.condition.replace(/^only if /i, '')}</span> : null} <span className="ml-1 rounded-full border border-slate-200 px-2 text-xs text-slate-500">{EVIDENCE_LABEL[o.evidenceStatus] ?? o.evidenceStatus}</span></li>)}</ul>
             </div>
           ) : profile.occasions.length > 0 ? <p className="text-slate-700"><span className="font-semibold text-slate-900">Best moments: </span>{profile.occasions.join(', ')}</p> : null}
           {details?.positioning ? <p className="text-slate-700" data-testid="profile-angle"><span className="font-semibold text-slate-900">Selling angle to test: </span>{details.positioning.angle}</p> : null}

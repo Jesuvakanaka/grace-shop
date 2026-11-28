@@ -74,15 +74,17 @@ describe('1A input contract', () => {
     assert.deepStrictEqual(input.images, [{ imageId: 'img_11', source: 'unknown', view: null, altText: null }])
     assert.deepStrictEqual(input.shopPolicies, [])
     assert.deepStrictEqual(input.sellerAnswers, [{ answerId: 'ans_3', questionId: 'q_2', field: 'pockets', answer: 'I don’t know yet' }])
-    assert.deepStrictEqual(input.productFacts.map((f) => f.field), ['productName', 'listingType'], 'only fields with a value are listed')
+    assert.deepStrictEqual(input.productFacts.map((f) => [f.factId, f.field]), [['pf_productName', 'productName'], ['pf_listingType', 'listingType']], 'only fields with a value are listed, each with a citable id')
   })
 })
 
 describe('AC11: strict reply check', () => {
   const ctx = outputContext(pinafore({ answers: [{ id: 3, questionId: 2, field: 'straps', values: ['fixed'], otherText: null, dontKnow: false }], facts: [{ id: 5, field: 'straps', value: 'fixed', status: 'confirmed', source: 'seller_answer', sourceAnswerId: 3, replacesFactId: null }] }))
   const check = (o: unknown, c = ctx) => checkCaptureOutput(JSON.stringify(o), c)
-  test('a well-formed reply passes', () => {
+  test('a well-formed reply passes; a product-form value can be cited by its pf_ id', () => {
     assert.strictEqual(check(reply()).ok, true)
+    assert.strictEqual(check(reply({ confirmedFacts: [{ field: 'productName', value: 'Denim pinafore', sourceRefs: ['pf_productName'] }] })).ok, true)
+    assert.strictEqual(check(reply({ confirmedFacts: [{ field: 'fabric', value: 'Silk', sourceRefs: ['pf_fabric'] }] })).ok, false, 'no fabric on the form, so no pf_fabric')
   })
   test('malformed JSON, a non-object, missing or extra fields are refused whole', () => {
     assert.deepStrictEqual(checkCaptureOutput('{"productId": "product_7",', ctx), { ok: false, errors: ['The reply is not valid JSON.'] })

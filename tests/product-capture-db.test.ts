@@ -48,7 +48,7 @@ before(async () => {
   imgId = p.images[0].id
 })
 after(async () => {
-  await prisma.product.deleteMany({ where: { itemNumber: { startsWith: 'ZP1129-' } } })
+  await prisma.product.deleteMany({ where: { itemNumber: `ZP1129-${tag}` } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: OWNER } })
   await prisma.$disconnect()
 })

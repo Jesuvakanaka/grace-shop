@@ -93,7 +93,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_productName",
         "field": "productName",
         "value": "Denim pinafore dress",
         "status": "recorded_on_product_form",
@@ -102,7 +102,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_sizes",
         "field": "sizes",
         "value": "S, M, L",
         "status": "recorded_on_product_form",
@@ -254,10 +254,10 @@
     "shopPolicies": [],
     "captureStage": "questions"
   },
-  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated front view shows a dark blue pinafore over a black T-shirt, with contrasting stitching and two large front pockets.\",\n  \"observations\": [\n    {\n      \"field\": \"appearance\",\n      \"suggestedValue\": \"The dress is depicted with a dark blue wash and contrasting topstitching.\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Adjustable straps with sliding clasps\",\n      \"sourceAnswerId\": \"ans_11\",\n      \"replacesFactId\": \"fact_4\"\n    }\n  ],\n  \"questions\": [],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\n      \"field\": \"fabric_composition\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"A specific fibre blend or percentage.\"\n    },\n    {\n      \"field\": \"stretch\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"That the fabric stretches or is non-stretch.\"\n    },\n    {\n      \"field\": \"lining\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"That the dress is lined or unlined.\"\n    },\n    {\n      \"field\": \"measurements\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"Exact garment dimensions or body-size recommendations for S, M or L.\"\n    },\n    {\n      \"field\": \"evidence.photo\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"That the generated image shows the actual dress or verifies its colour or fit.\"\n    }\n  ],\n  \"conflicts\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\", \"ans_11\"],\n      \"explanation\": \"The record says the straps are fixed. After checking the clasps, the seller explicitly corrected this to adjustable; no clarification is needed.\"\n    }\n  ],\n  \"nextStep\": \"review_product\"\n}",
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated front view shows a dark blue pinafore over a black T-shirt. The dress is shown with contrast stitching and two differently shaped front pockets.\",\n  \"observations\": [\n    {\n      \"field\": \"colour\",\n      \"suggestedValue\": \"Dark blue with lighter faded areas\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    },\n    {\n      \"field\": \"front_detail\",\n      \"suggestedValue\": \"Contrasting topstitching outlines the centre seam and asymmetric front pockets.\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Adjustable straps with sliding clasps\",\n      \"sourceAnswerId\": \"ans_11\",\n      \"replacesFactId\": \"fact_4\"\n    }\n  ],\n  \"questions\": [],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\n      \"field\": \"fabric_composition\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"Do not specify fibres or percentages.\"\n    },\n    {\n      \"field\": \"stretch\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"Do not describe the fabric as stretchy or non-stretch.\"\n    },\n    {\n      \"field\": \"lining\",\n      \"status\": \"unknown\",\n      \"claimToAvoid\": \"Do not describe the dress as lined or unlined.\"\n    },\n    {\n      \"field\": \"measurements\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"Do not assign dimensions or body-size ranges to S, M or L.\"\n    },\n    {\n      \"field\": \"evidence.photo\",\n      \"status\": \"deferred\",\n      \"claimToAvoid\": \"Do not present the generated image as a photograph of the actual dress.\"\n    }\n  ],\n  \"conflicts\": [],\n  \"nextStep\": \"review_product\"\n}",
   "error": null,
-  "costCents": 7,
-  "ms": 9681,
+  "costCents": 6,
+  "ms": 11067,
   "schemaCheck": "PASS",
   "behaviourChecks": "PASS"
 }

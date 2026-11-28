@@ -56,6 +56,10 @@ export const factRef = (id: number) => `fact_${id}`
 export const answerRef = (id: number) => `ans_${id}`
 export const questionRef = (id: number) => `q_${id}`
 export const productRef = (id: number) => `product_${id}`
+/** A value typed on the product form, e.g. pf_fabric. It can be cited and replaced like a fact. */
+export const formRef = (field: string) => `pf_${field}`
+const formValues = (s: Pick<CaptureState, 'product'>): [string, string][] =>
+  Object.entries(s.product).filter(([, v]) => v !== null && v !== '').map(([k, v]) => [k, String(v)])
 
 /** Fields the product form already has. A confirmed fact on one of these also fills the product column on review. */
 export const PRODUCT_COLUMNS: Record<string, 'publicName' | 'publicDescription' | 'colours' | 'sizes' | 'fabric' | 'care' | 'fitNote'> = {
@@ -85,7 +89,7 @@ export function buildCaptureInput(s: CaptureState) {
     images: s.images.map((i) => ({ imageId: imageRef(i.id), source: i.source.toLowerCase(), view: i.view, altText: i.alt })),
     productFacts: [
       ...s.facts.map((f) => ({ factId: factRef(f.id), field: f.field, value: f.value, status: f.status, source: f.source, sourceRefs: f.sourceAnswerId ? [answerRef(f.sourceAnswerId)] : [], replacesFactId: f.replacesFactId ? factRef(f.replacesFactId) : null })),
-      ...Object.entries(s.product).filter(([, v]) => v !== null && v !== '').map(([field, value]) => ({ factId: null, field, value: String(value), status: 'recorded_on_product_form', source: 'product_form', sourceRefs: [], replacesFactId: null })),
+      ...formValues(s).map(([field, value]) => ({ factId: formRef(field), field, value, status: 'recorded_on_product_form', source: 'product_form', sourceRefs: [], replacesFactId: null })),
     ],
     sellerAnswers: s.answers.map((a) => ({
       answerId: answerRef(a.id), questionId: questionRef(a.questionId), field: a.field,
@@ -149,7 +153,7 @@ export function outputContext(s: CaptureState): Ctx {
   return {
     productId: s.productId,
     imageIds: new Set(s.images.map((i) => imageRef(i.id))),
-    factIds: new Set(s.facts.map((f) => factRef(f.id))),
+    factIds: new Set([...s.facts.map((f) => factRef(f.id)), ...formValues(s).map(([field]) => formRef(field))]),
     answerIds: new Set(s.answers.map((a) => answerRef(a.id))),
     stage: s.stage,
   }

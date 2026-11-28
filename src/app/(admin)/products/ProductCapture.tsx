@@ -16,7 +16,7 @@ const METHOD_LABEL: Record<string, string> = { flat_width: 'Flat width', circumf
 export const pretty = (field: string) => {
   const img = /^image_source\.img_(\d+)$/.exec(field);
   if (img) return `Photo ${img[1]}: where it came from`;
-  const t = field.replace(/[._]+/g, ' ').trim();
+  const t = field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[._]+/g, ' ').trim().toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
@@ -214,10 +214,10 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
                 <p className="text-xs uppercase text-slate-500">{pretty(p.field)}</p>
                 <input className="input mt-1 w-full" value={r.value} onChange={(e) => set({ value: e.target.value })} aria-label={`Value for ${pretty(p.field)}`} />
                 <p className="mt-1 text-xs text-slate-500">From your answer {p.sourceAnswerId.slice(4)}{p.replacesFactId ? `; replaces confirmed fact ${p.replacesFactId.slice(5)}` : ''}.</p>
-                {existing && existing.value !== r.value ? (
+                {(existing && existing.value !== r.value) || p.decision === 'CONFLICT' ? (
                   <label className="mt-2 flex min-h-12 items-center gap-2 text-sm text-amber-800">
                     <input type="checkbox" checked={r.replace || Boolean(p.replacesFactId)} disabled={Boolean(p.replacesFactId)} onChange={(e) => set({ replace: e.target.checked })} data-testid="capture-replace" />
-                    This replaces “{existing.value}”. The old value stays in the history.
+                    {existing ? <>This replaces “{existing.value}”. The old value stays in the history.</> : <>This replaces what is typed on the product form.</>}
                   </label>
                 ) : null}
                 {p.decision === 'CONFLICT' ? <p className="mt-1 text-sm text-amber-800">Not saved: this differs from the confirmed value. Tick replace if it is a correction.</p> : null}

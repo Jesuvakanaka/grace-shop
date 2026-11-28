@@ -112,6 +112,12 @@ async function versions(db: Db, productId: number) {
   return db.marketingSellingProfileVersion.count({ where: { productId } })
 }
 
+/** "garment_measurements" or "fabricStretch" → "Garment measurements" / "Fabric stretch". */
+const fieldLabel = (field: string) => {
+  const t = field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[._]+/g, ' ').trim().toLowerCase()
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 async function toDto(db: Db, row: MarketingSellingProfile, current?: ProfileInputParts): Promise<SellingProfileDto> {
   const parts = current ?? (await loadProfileInput(db, row.productId))
   const changed = changedFields(row.factSnapshot as Record<string, string> | null, factSnapshot(parts.facts))
@@ -127,7 +133,7 @@ async function toDto(db: Db, row: MarketingSellingProfile, current?: ProfileInpu
   for (const u of parts.unknowns) {
     if (u.status === 'deferred' && /^evidence\./.test(u.field)) continue
     if (covered.has(fieldKey(u.field)) || gaps.some((g) => fieldKey(g.field) === fieldKey(u.field))) continue
-    gaps.push({ field: u.field, question: u.status === 'deferred' ? 'You said you would add this later.' : 'Not known yet.', whyItMatters: u.claimToAvoid ? `Until then, posts will not say “${u.claimToAvoid}”.` : null, href: productFieldHref(row.productId, u.field) })
+    gaps.push({ field: u.field, question: `${fieldLabel(u.field)}: ${u.status === 'deferred' ? 'you said you would add this later.' : 'not known yet.'}`, whyItMatters: u.claimToAvoid ? `Until then, posts will not say “${u.claimToAvoid}”.` : null, href: productFieldHref(row.productId, u.field) })
   }
   return {
     ...cleanProfile(row),

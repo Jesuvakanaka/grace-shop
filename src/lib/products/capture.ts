@@ -67,7 +67,7 @@ export async function loadCaptureState(db: Db, productId: number): Promise<{ sta
     shop: { description: shopFact('shopDescription', settings.shopDescription), market: shopFact('market', settings.market), language: null },
     product: {
       productName: p.productName, publicName: p.publicName, publicDescription: p.publicDescription, category: p.category?.name ?? null,
-      colours: p.colours, sizes: p.sizes, fabric: p.fabric, care: p.care, fitNote: p.fitNote, listingType: p.listingType,
+      colours: p.colours, sizes: p.sizes, fabric: p.fabric, care: p.care, fitNote: p.fitNote,
     },
     images: images.map((i) => ({ id: i.id, source: (IMAGE_SOURCES as readonly string[]).includes(i.source) ? (i.source as ImageSource) : 'UNKNOWN', view: i.view, alt: i.alt })),
     facts: facts.map((f) => ({ id: f.id, field: f.field, value: f.value, status: 'confirmed', source: f.source.toLowerCase(), sourceAnswerId: f.sourceAnswerId, replacesFactId: f.replacesFactId })),
@@ -251,7 +251,7 @@ export function imageSourceFromText(v: string): ImageSource | null {
 /** Save one confirmed fact; replace the current one only when told to. Returns 'conflict' instead of overwriting. */
 async function confirmFact(
   db: Db, productId: number,
-  f: { field: string; value: string; source: 'SELLER_ANSWER' | 'OWNER_EDIT'; sourceAnswerId: number | null; replacesFactId: number | null; replace: boolean },
+  f: { field: string; value: string; source: 'SELLER_ANSWER' | 'OWNER_EDIT'; sourceAnswerId: number | null; replacesFactId: number | null; replacesForm?: boolean; replace: boolean },
   actor: string, now: Date,
 ): Promise<'saved' | 'unchanged' | 'conflict'> {
   const field = fieldKey(f.field)
@@ -261,9 +261,15 @@ async function confirmFact(
   if (current && current.value === value) return 'unchanged'
   if (f.sourceAnswerId !== null && (await db.productFact.findFirst({ where: { productId, field, sourceAnswerId: f.sourceAnswerId } }))) return 'unchanged'
   if (current && !(f.replace || f.replacesFactId === current.id)) return 'conflict'
+  const column = PRODUCT_COLUMNS[field]
+  if (!current && column) {
+    // A different value already typed on the product form is not overwritten silently either (AC04).
+    const row = await db.product.findUnique({ where: { id: productId }, select: { [column]: true } }) as Record<string, string | null> | null
+    const typed = row?.[column]?.trim()
+    if (typed && typed !== value && !(f.replace || f.replacesForm)) return 'conflict'
+  }
   if (current) await db.productFact.update({ where: { id: current.id }, data: { status: 'SUPERSEDED', supersededAt: now } })
   await db.productFact.create({ data: { productId, field, value, source: f.source, sourceAnswerId: f.sourceAnswerId, replacesFactId: current?.id ?? null, createdBy: actor } })
-  const column = PRODUCT_COLUMNS[field]
   if (column) await db.product.update({ where: { id: productId }, data: { [column]: value, updatedBy: actor } })
   // A reviewed answer about where a photo came from sets that photo's source. "image_source" without a photo id
   // applies only when the product has exactly one photo; otherwise the owner sets each photo by hand.
@@ -299,7 +305,7 @@ export async function reviewProposals(db: PrismaClient, productId: number, body:
       const value = typeof d.value === 'string' && d.value.trim() ? d.value : p.value
       const res = await confirmFact(tx, productId, {
         field: p.field, value, source: d.value !== undefined && d.value !== p.value ? 'OWNER_EDIT' : 'SELLER_ANSWER',
-        sourceAnswerId: Number(p.sourceAnswerId.slice(4)), replacesFactId: p.replacesFactId ? Number(p.replacesFactId.slice(5)) : null, replace: d.replace === true,
+        sourceAnswerId: Number(p.sourceAnswerId.slice(4)), replacesFactId: p.replacesFactId?.startsWith('fact_') ? Number(p.replacesFactId.slice(5)) : null, replacesForm: Boolean(p.replacesFactId?.startsWith('pf_')), replace: d.replace === true,
       }, actor, now)
       p.decision = res === 'conflict' ? 'CONFLICT' : 'ACCEPTED'
     }

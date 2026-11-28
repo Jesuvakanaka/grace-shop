@@ -93,7 +93,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_productName",
         "field": "productName",
         "value": "Denim pinafore dress",
         "status": "recorded_on_product_form",
@@ -102,7 +102,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_sizes",
         "field": "sizes",
         "value": "S, M, L",
         "status": "recorded_on_product_form",
@@ -111,7 +111,7 @@
         "replacesFactId": null
       },
       {
-        "factId": null,
+        "factId": "pf_fitNote",
         "field": "fitNote",
         "value": "Adjustable straps with gold clasps",
         "status": "recorded_on_product_form",
@@ -257,10 +257,10 @@
     "shopPolicies": [],
     "captureStage": "questions"
   },
-  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated image shows a dark blue pinafore dress over a black T-shirt, with contrasting stitching, gold-tone strap hardware and two differently shaped front pockets.\",\n  \"observations\": [\n    {\n      \"field\": \"appearance\",\n      \"suggestedValue\": \"Dark blue denim look with contrasting stitching and gold-tone strap hardware\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Fixed straps\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [],\n  \"questions\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"question\": \"Your answer says the strap length is fixed, but the fit note says it’s adjustable. Which is correct for the dress you sell?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\": \"fixed\", \"label\": \"The strap length is fixed\", \"exclusive\": true},\n        {\"value\": \"adjustable\", \"label\": \"The strap length can be adjusted\", \"exclusive\": true},\n        {\"value\": \"other\", \"label\": \"Other — please describe\", \"exclusive\": true},\n        {\"value\": \"unknown\", \"label\": \"I don’t know yet\", \"exclusive\": true}\n      ],\n      \"whyItMatters\": \"Buyers need to know whether they can change where the bib sits.\"\n    }\n  ],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\"field\": \"strap_adjustment\", \"status\": \"conflicting\", \"claimToAvoid\": \"That the straps are fixed or adjustable until the discrepancy is resolved.\"},\n    {\"field\": \"fabric_composition\", \"status\": \"unknown\", \"claimToAvoid\": \"A specific fibre content or blend.\"},\n    {\"field\": \"stretch\", \"status\": \"unknown\", \"claimToAvoid\": \"That the fabric stretches or is rigid.\"},\n    {\"field\": \"lining\", \"status\": \"unknown\", \"claimToAvoid\": \"That the dress is lined or unlined.\"},\n    {\"field\": \"measurements\", \"status\": \"deferred\", \"claimToAvoid\": \"Exact garment dimensions for S, M or L.\"},\n    {\"field\": \"evidence.photo\", \"status\": \"deferred\", \"claimToAvoid\": \"That the image shows the actual dress.\"}\n  ],\n  \"conflicts\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\"],\n      \"explanation\": \"The seller confirmed fixed straps, while the product form’s fit note reads “Adjustable straps with gold clasps.” The generated image cannot resolve whether the length changes.\"\n    }\n  ],\n  \"nextStep\": \"answer_questions\"\n}",
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated image shows a dark blue pinafore dress over a black T-shirt, with contrast stitching and two large front pockets.\",\n  \"observations\": [\n    {\n      \"field\": \"appearance\",\n      \"suggestedValue\": \"Dark blue denim look with lighter faded areas and gold-tone stitching.\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Fixed straps\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [],\n  \"questions\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"question\": \"The form says “adjustable,” but your answer says “fixed.” Which describes the strap length on the actual dress?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\": \"fixed\", \"label\": \"Fixed length\", \"exclusive\": true},\n        {\"value\": \"adjustable\", \"label\": \"Can be shortened or lengthened\", \"exclusive\": true},\n        {\"value\": \"other\", \"label\": \"Other — please describe\", \"exclusive\": true},\n        {\"value\": \"unknown\", \"label\": \"I don’t know yet\", \"exclusive\": true}\n      ],\n      \"whyItMatters\": \"Buyers need to know whether they can change where the bib sits.\"\n    }\n  ],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\"field\": \"strap_adjustment\", \"status\": \"conflicting\", \"claimToAvoid\": \"Do not describe the strap length as fixed or adjustable until the records agree.\"},\n    {\"field\": \"fabric_composition\", \"status\": \"unknown\", \"claimToAvoid\": \"Do not claim a specific fibre or blend.\"},\n    {\"field\": \"stretch\", \"status\": \"unknown\", \"claimToAvoid\": \"Do not describe the fabric as stretchy or rigid.\"},\n    {\"field\": \"lining\", \"status\": \"unknown\", \"claimToAvoid\": \"Do not describe the dress as lined or unlined.\"},\n    {\"field\": \"measurements\", \"status\": \"deferred\", \"claimToAvoid\": \"Do not give dimensions or body-size recommendations based on S, M or L alone.\"},\n    {\"field\": \"evidence.photo\", \"status\": \"deferred\", \"claimToAvoid\": \"Do not present the generated image as a photo of the actual dress.\"}\n  ],\n  \"conflicts\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"sourceRefs\": [\"pf_fitNote\", \"fact_4\", \"ans_4\"],\n      \"explanation\": \"The product form describes adjustable straps, while the seller confirmed fixed straps. Visible clasps in the generated image do not establish whether the strap length can change.\"\n    }\n  ],\n  \"nextStep\": \"answer_questions\"\n}",
   "error": null,
   "costCents": 7,
-  "ms": 11112,
+  "ms": 14570,
   "schemaCheck": "PASS",
   "behaviourChecks": "PASS"
 }

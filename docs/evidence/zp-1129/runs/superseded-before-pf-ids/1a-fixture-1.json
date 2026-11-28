@@ -1,0 +1,53 @@
+{
+  "fixture": 1,
+  "name": "Image-only pinafore, source unknown",
+  "prompt": "1A",
+  "promptVersion": "zp1129-1a-v1",
+  "writer": "openai",
+  "model": "gpt-6.2-astra",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "imageSent": "docs/evidence/zp-1129/inputs/pinafore-generated-standing.webp",
+  "input": {
+    "productId": "product_101",
+    "shopContext": {
+      "description": null,
+      "market": null,
+      "language": null
+    },
+    "images": [
+      {
+        "imageId": "img_1",
+        "source": "unknown",
+        "view": null,
+        "altText": null
+      }
+    ],
+    "productFacts": [
+      {
+        "factId": null,
+        "field": "productName",
+        "value": "New item",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      }
+    ],
+    "sellerAnswers": [],
+    "previousQuestions": [],
+    "deferredFields": [],
+    "unknownFields": [],
+    "availableSizeCharts": [],
+    "shopPolicies": [],
+    "captureStage": "questions"
+  },
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The image shows a dark blue, denim-look pinafore dress worn over a black short-sleeve top. The dress has a square bib front, narrow straps with gold-tone hardware, contrast stitching and two large front pocket details.\",\n  \"observations\": [\n    {\n      \"field\": \"garmentStyle\",\n      \"suggestedValue\": \"Bib-front pinafore dress with a gently flared skirt\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    },\n    {\n      \"field\": \"appearance\",\n      \"suggestedValue\": \"Dark blue denim look with lighter patches and contrast stitching\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    },\n    {\n      \"field\": \"frontDetails\",\n      \"suggestedValue\": \"Narrow shoulder straps with gold-tone hardware and two differently shaped front pocket details\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [],\n  \"proposedUpdates\": [],\n  \"questions\": [\n    {\n      \"field\": \"imageSource\",\n      \"question\": \"What kind of image is this?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\":\"actual_photo\",\"label\":\"Photo of the actual garment for sale\",\"exclusive\":false},\n        {\"value\":\"generated\",\"label\":\"AI-generated promotional image\",\"exclusive\":false},\n        {\"value\":\"other\",\"label\":\"Other — please describe\",\"exclusive\":false},\n        {\"value\":\"unknown\",\"label\":\"I don’t know yet\",\"exclusive\":true}\n      ],\n      \"whyItMatters\": \"This determines whether the image can be used to check garment details.\"\n    },\n    {\n      \"field\": \"purchaseContents\",\n      \"question\": \"Which pieces does the customer receive?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\":\"dress_only\",\"label\":\"Pinafore dress only\",\"exclusive\":false},\n        {\"value\":\"dress_and_top\",\"label\":\"Pinafore dress and separate black top\",\"exclusive\":false},\n        {\"value\":\"one_piece\",\"label\":\"One dress with the black top attached\",\"exclusive\":false},\n        {\"value\":\"other\",\"label\":\"Other — please describe\",\"exclusive\":false},\n        {\"value\":\"unknown\",\"label\":\"I don’t know yet\",\"exclusive\":true}\n      ],\n      \"whyItMatters\": \"The layered look does not show whether the black top is included.\"\n    },\n    {\n      \"field\": \"strapAdjustment\",\n      \"question\": \"Can the shoulder straps be made longer or shorter?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\":\"adjustable\",\"label\":\"Yes, the length adjusts\",\"exclusive\":false},\n        {\"value\":\"fixed\",\"label\":\"No, the length is fixed\",\"exclusive\":false},\n        {\"value\":\"other\",\"label\":\"Other — please describe\",\"exclusive\":false},\n        {\"value\":\"unknown\",\"label\":\"I don’t know yet\",\"exclusive\":true}\n      ],\n      \"whyItMatters\": \"Strap length affects where the bib and hem sit.\"\n    },\n    {\n      \"field\": \"availableSizes\",\n      \"question\": \"Which sizes are available? Use the exact size labels, or say “I don’t know yet.”\",\n      \"answerType\": \"text\",\n      \"options\": [],\n      \"whyItMatters\": \"The size labels identify the options customers can order.\"\n    }\n  ],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\"field\":\"fabricComposition\",\"status\":\"unknown\",\"claimToAvoid\":\"Do not describe the dress as cotton based on its denim look.\"},\n    {\"field\":\"pocketFunction\",\"status\":\"unknown\",\"claimToAvoid\":\"Do not promise that both front pocket details are usable pockets.\"},\n    {\"field\":\"measurementsBySize\",\"status\":\"unknown\",\"claimToAvoid\":\"Do not state garment lengths or widths by size until a size chart is captured.\"}\n  ],\n  \"conflicts\": [],\n  \"nextStep\": \"answer_questions\"\n}",
+  "error": null,
+  "costCents": 7,
+  "ms": 14111,
+  "schemaCheck": "PASS",
+  "behaviourChecks": "PASS"
+}
