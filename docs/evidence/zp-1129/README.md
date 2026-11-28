@@ -2,6 +2,8 @@
 
 **Short version.** Both prompts are in the app word for word. Seven of the eight model fixtures passed every check against the real model. Fixture 8 (prompt 1B) failed one check: it asked again for original photos that the seller had already said were not available. The app now hides that repeated request, but the prompt itself has no rule against it. That is a wording decision for Michael, not something changed quietly here. Desktop and phone walkthroughs show the whole journey, from Add Product to the selling profile and back.
 
+A readable version with every screenshot is `report.html` in this folder, also published at https://claude.ai/artifact/WhXBM3jBmRm6dhYyhrB1dy (private to the owner).
+
 ## What was run
 
 | | |
