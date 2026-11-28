@@ -14,6 +14,7 @@ import { productTruth } from '../catalogue'
 import { availabilityLine, shopTruth, truthProblems, type Availability, type TruthFacts } from '../product-truth'
 import { getSettings } from '../settings'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
+import { REMOVED_MARKER, REMOVED_MARKER_MESSAGE, redactForModel } from '@/lib/security/model-input'
 
 export interface AdCopyInput {
   objective: string
@@ -84,9 +85,9 @@ export const defaultGenerator: AdCopyGenerator = async (input) => {
   const msg = await client.messages.create({
     model: process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5',
     max_tokens: 1000,
-    system: adSystemPrompt(input.shop, input.market),
+    system: redactForModel(adSystemPrompt(input.shop, input.market)), // ZP-1120 (MM-15-AC4)
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    messages: [{ role: 'user', content: lines.join('\n') }],
+    messages: [{ role: 'user', content: redactForModel(lines.join('\n')) }],
   })
   const block = msg.content.find((b) => b.type === 'text')
   if (!block || block.type !== 'text') throw new WebsiteError(502, 'The AI returned no ad copy.')
@@ -103,6 +104,7 @@ export const defaultGenerator: AdCopyGenerator = async (input) => {
 export function validateAdCopy(c: AdCopy): AdCopy {
   const all = [c.headline, c.primaryText, c.description ?? '']
   if (!c.headline || !c.primaryText) throw new WebsiteError(502, 'The AI did not write a headline and text. Try again.')
+  if (all.some((t) => REMOVED_MARKER.test(t))) throw new WebsiteError(502, REMOVED_MARKER_MESSAGE) // ZP-1120
   if (all.some((t) => /\{\w+\}/.test(t))) throw new WebsiteError(502, 'The AI left a placeholder in the copy. Try again.')
   if (all.some((t) => /[\d$€£%]|\busd\b/i.test(t))) {
     throw new WebsiteError(502, 'The AI wrote a number or price, which ads must not contain unless you type it. Try again.')

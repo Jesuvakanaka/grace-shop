@@ -3,6 +3,7 @@
 // was the only model that kept every garment detail.
 import OpenAI from 'openai'
 import { sniffImageType } from '@/lib/storage/images'
+import { redactForModel } from '@/lib/security/model-input' // ZP-1120 (MM-15-AC4)
 
 export const PHOTO_MODEL = 'gpt-6.2-astra'
 export const PHOTO_SIZE = '1024x1536'
@@ -52,7 +53,7 @@ export async function generateFashionPhoto(opts: {
     const type = sniffImageType(buf) ?? 'image/png'
     return { type: 'input_image', image_url: `data:${type};base64,${buf.toString('base64')}`, detail: 'high' }
   })
-  content.push({ type: 'input_text', text: `${opts.prompt}\n\nGenerate exactly one image with the image generation tool.` })
+  content.push({ type: 'input_text', text: `${redactForModel(opts.prompt)}\n\nGenerate exactly one image with the image generation tool.` })
 
   const res = await client.responses.create({
     model: PHOTO_MODEL,
