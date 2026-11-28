@@ -12,6 +12,8 @@ export interface CheckInput {
   job: Job
   /** `short` marks a channel so small that only the opening and the action fit. */
   drafts: { channel: string; text: string; short?: boolean }[]
+  /** ZP-1131: only these questions count (a one-line opening is checked for TRUE and SUPPORTED only). */
+  only?: Question[]
 }
 export interface CheckResult {
   /** Per channel: what to fix, one sentence each. A channel that passed is absent. */
@@ -87,7 +89,7 @@ export function parseCheck(json: unknown, input: CheckInput): Record<string, str
     const r = raw as { channel?: unknown; answers?: unknown }
     const draft = input.drafts.find((d) => d.channel === r.channel)
     if (!draft || !Array.isArray(r.answers)) continue
-    const applies = questionsFor(input.job, Boolean(draft.short))
+    const applies = questionsFor(input.job, Boolean(draft.short)).filter((q) => !input.only || input.only.includes(q))
     const list: string[] = []
     for (const a of r.answers) {
       if (typeof a !== 'object' || a === null) continue
@@ -109,7 +111,9 @@ export async function checkDrafts(input: CheckInput, fns: AiFns = {}): Promise<C
     '',
     'Drafts to check:',
     ...input.drafts.flatMap((d) => [
-      `--- ${d.channel}${d.short ? ' (a very short channel: only READER, ACTION, TRUE and SUPPORTED apply; answer pass for the others)' : ''}${input.job === 'GET_SEEN' ? ' (a GET SEEN piece needs no proof: answer pass for PROOF)' : ''} ---`,
+      input.only
+        ? `--- ${d.channel} (a one-line opening: only ${input.only.join(' and ')} apply; answer pass for the others) ---`
+        : `--- ${d.channel}${d.short ? ' (a very short channel: only READER, ACTION, TRUE and SUPPORTED apply; answer pass for the others)' : ''}${input.job === 'GET_SEEN' ? ' (a GET SEEN piece needs no proof: answer pass for PROOF)' : ''} ---`,
       d.text,
     ]),
     '',

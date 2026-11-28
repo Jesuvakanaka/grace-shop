@@ -48,9 +48,13 @@ const DOES: Record<string, string> = {
   size_chart_delete: 'removed the size chart from {thing}', opt_in: 'recorded that {thing} agreed to marketing messages',
   opt_out: 'recorded that {thing} does not want marketing messages', attribution_link: 'linked {thing} to a campaign',
   attribution_change: 'changed the campaign linked to {thing}', active: 'made {thing} active', paused: 'paused {thing}', draft: 'moved {thing} back to draft',
+  // ZP-1131 Quick post
+  lines: 'asked AI for lines about {thing}', send: 'sent {thing} for approval from Quick post', photo: 'made a tagged photo of {thing}',
+  clip: 'made a slideshow clip of {thing}', advert: 'made {thing} from Quick post and sent it for approval',
 }
 
 const FIELD: Record<string, string> = {
+  priceOn: 'Price', lines: 'AI lines', leftAsDrafts: 'Left as drafts', photos: 'Photos used', dailyUsd: 'A day ($)', days: 'Days', submitted: 'Sent for approval', // ZP-1131
   text: 'Words', imageKeys: 'Photos', format: 'Format', title: 'Title', brief: 'Brief', name: 'Name', campaignId: 'Campaign', contentId: 'Content', productId: 'Product',
   productIds: 'Products', startsAt: 'Start', endsAt: 'End', status: 'Status', subject: 'Subject', scheduledFor: 'Scheduled for', audienceFilter: 'Who gets it',
   purpose: 'Purpose', dailyBudgetCents: 'Daily budget', monthlySpendCapCents: 'Monthly spending limit', capCents: 'Spending limit', costCents: 'Cost',
@@ -63,7 +67,7 @@ const FIELD: Record<string, string> = {
 }
 /** Never shown: repeated elsewhere on the row, or technical (platform IDs, error codes, tracking tags). */
 const HIDDEN = new Set(['from', 'to', 'fields', 'changes', 'provider', 'reason', 'confirmed', 'code', 'adId', 'adSetId', 'creativeId', 'externalId',
-  'externalUrl', 'paused', 'trackingTag', 'aiError', 'usedAi', 'weekOf', 'id'])
+  'externalUrl', 'paused', 'trackingTag', 'aiError', 'usedAi', 'weekOf', 'id', 'writer', 'dropped', 'promptVersion', 'ms', 'bytes'])
 const PURPOSE: Record<string, string> = { PROMOTION: 'Promotion', REVIEW_REQUEST: 'Asking for a review' }
 const BROADCAST_STATUS: Record<string, string> = { SENDING: 'Sending', SENT: 'Sent' }
 const REF: Record<string, keyof ActivityNames> = { contentId: 'content', campaignId: 'campaign', productId: 'product', audienceId: 'audience', partnerId: 'partner' }
