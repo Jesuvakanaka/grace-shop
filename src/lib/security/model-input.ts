@@ -18,8 +18,23 @@ const PATTERNS: [RegExp, string][] = [
   // Personal data.
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email removed]'],
   [/(?<![\w+])\+\d[\d\s().-]{7,17}\d(?!\w)/g, '[phone removed]'], // international, e.g. +263 77 123 4567
-  [/(?<![\w.])0\d{2}[\s-]?\d{3}[\s-]?\d{3,4}(?!\w|[.,/-]\d)/g, '[phone removed]'], // local, e.g. 077 123 4567
+  // Local mobile numbers only (07x, ten digits), never sizes, measurements, item numbers or references:
+  // "Chest 090 100 110 cm", "Sizes 032 034 036", "SKU 040 123 456", "Item 0123456789" and "Ref V-0771234567" stay.
+  [/(?<![\w.+/-])07[1-9]\d[\s-]?\d{3}[\s-]?\d{3}(?![\w.,/-]?\d)(?![\w-])/g, '[phone removed]'], // 0771 234 567, 0771234567
+  [/(?<![\w.+/-])07[1-9][\s-]\d{3}[\s-]\d{4}(?![\w.,/-]?\d)(?![\w-])/g, '[phone removed]'], // 077 123 4567
+  // Any number right after a word that says it is a phone number.
+  [/\b(phone|tel|telephone|call|whatsapp|cell|mobile)(\s*(?:no\.?|number)?\s*(?:me\s+)?(?:on\s+|at\s+)?[:#]?\s*)(\d[\d\s-]{6,14}\d)(?!\w)/gi, '$1$2[phone removed]'],
 ]
+
+/** What redactForModel puts in place of a removed detail. A model answer that repeats one is never used. */
+export const REMOVED_MARKER = /\[(?:secret|key|token|connection string|email|phone) removed\]/i
+export const REMOVED_MARKER_MESSAGE = 'The AI repeated a detail that was hidden from it (a phone number, email address or key), so its answer was not used. Try again.'
+
+/** Throws when a model's answer carries a removal marker, so it never reaches a draft, a listing or advice. */
+export function assertNoRemovedMarker(text: string): string {
+  if (REMOVED_MARKER.test(text)) throw new Error(REMOVED_MARKER_MESSAGE)
+  return text
+}
 
 type Env = Record<string, string | undefined>
 

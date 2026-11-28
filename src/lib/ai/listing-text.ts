@@ -3,7 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { sniffImageType } from '@/lib/storage/images'
-import { redactForLog, redactForModel } from '@/lib/security/model-input'
+import { assertNoRemovedMarker, redactForLog, redactForModel } from '@/lib/security/model-input'
 import { parseListingDraft, type ListingDraft } from './listing'
 import { SHOP_NAME } from '@/lib/marketing/ai/shop'
 
@@ -135,7 +135,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
   const block = msg.content.find((b) => b.type === 'text')
   if (!block || block.type !== 'text') throw new Error('The AI returned no listing text')
   const costCents = Math.ceil(msg.usage.input_tokens * CLAUDE.input + msg.usage.output_tokens * CLAUDE.output)
-  return { listing: parseJson(block.text, opts), costCents, writer: 'claude' }
+  return { listing: parseJson(assertNoRemovedMarker(block.text), opts), costCents, writer: 'claude' }
 }
 
 async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'responses'>): Promise<ListingResult> {
@@ -163,5 +163,5 @@ async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'respons
   if (!res.output_text) throw new Error('The AI returned no listing text')
   const u = res.usage
   const costCents = Math.ceil((u?.input_tokens ?? 0) * GPT.input + (u?.output_tokens ?? 0) * GPT.output)
-  return { listing: parseJson(res.output_text, opts), costCents, writer: 'openai' }
+  return { listing: parseJson(assertNoRemovedMarker(res.output_text), opts), costCents, writer: 'openai' }
 }

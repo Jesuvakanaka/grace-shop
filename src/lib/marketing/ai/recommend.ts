@@ -17,7 +17,7 @@ import { SAMPLE } from '../results-truth'
 import { getSettings } from '../settings'
 import type { Actor } from '../state'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
-import { redactForModel } from '@/lib/security/model-input'
+import { assertNoRemovedMarker, redactForModel } from '@/lib/security/model-input'
 
 const DAY_MS = 86_400_000
 const HARARE_MS = 2 * 3_600_000
@@ -259,6 +259,12 @@ export function aiAvailable(ai: RecommendAi = {}): boolean {
 }
 
 async function askModel(rules: Rec[], ai: RecommendAi, systemIn: string): Promise<{ text: string; costCents: number }> {
+  const answer = await askModelRaw(rules, ai, systemIn)
+  assertNoRemovedMarker(answer.text) // ZP-1120: hidden details never come back in advice
+  return answer
+}
+
+async function askModelRaw(rules: Rec[], ai: RecommendAi, systemIn: string): Promise<{ text: string; costCents: number }> {
   // ZP-1120 (MM-15-AC4): no secret, email address or phone number reaches the model.
   const system = redactForModel(systemIn)
   const prompt = redactForModel(`Rewrite these ${rules.length} pieces of advice as JSON.\n${JSON.stringify(rules.map((r) => ({ kind: r.kind, title: r.title, body: r.body })))}`)

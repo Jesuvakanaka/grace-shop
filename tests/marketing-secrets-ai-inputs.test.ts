@@ -9,7 +9,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { legacyMarketingKeyMaterial, marketingKeyMaterial } from '../src/lib/marketing/keys'
 import { decryptSecret, encryptSecret } from '../src/lib/marketing/secrets'
 import { signUnsubscribeToken, verifyUnsubscribeToken } from '../src/lib/marketing/unsubscribe'
-import { redactForLog, redactForModel } from '../src/lib/security/model-input'
+import { REMOVED_MARKER_MESSAGE, redactForLog, redactForModel } from '../src/lib/security/model-input'
+import { validateAdCopy } from '../src/lib/marketing/ai/ad-copy'
 import { callJson } from '../src/lib/marketing/ai/call'
 import { writeListing } from '../src/lib/ai/listing-text'
 
@@ -95,6 +96,27 @@ describe('ZP-1120 MM-15-AC4: what reaches a model', () => {
   test('email addresses and phone numbers are removed; prices, sizes, codes and dates stay', () => {
     const out = redactForModel('Ask Rudo at rudo.m@example.com or +263 77 123 4567 or 077 123 4567. Price $30, sizes 8-10, code ZPWV2-123456789, 28/11/2026, 100% cotton, 2 for $50.', {})
     assert.strictEqual(out, 'Ask Rudo at [email removed] or [phone removed] or [phone removed]. Price $30, sizes 8-10, code ZPWV2-123456789, 28/11/2026, 100% cotton, 2 for $50.')
+  })
+
+  test('local phone numbers are removed in their real shapes, and sizes, measurements, item numbers and references stay', () => {
+    for (const phone of ['0771234567', '0771 234 567', '077 123 4567', '078-123-4567', 'WhatsApp: 263771234567', 'call me on 242 703 412'])
+      assert.match(redactForModel(`Order: ${phone}.`, {}), /\[phone removed\]/, phone)
+    for (const keep of ['Chest 090 100 110 cm', 'Sizes 032 034 036', 'SKU 040 123 456', 'Item 0123456789', 'Ref V-0771234567', 'Waist 070 075 080', 'Lengths 075 080 085 cm', 'Batch 07/11/2026', 'Order 0771234567890'])
+      assert.strictEqual(redactForModel(keep, {}), keep, keep)
+  })
+
+  test('a model answer that repeats a removal marker is refused, wherever the output is checked', async () => {
+    const answering = (text: string) => ({ messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } }) } }) as unknown as Pick<Anthropic, 'messages'>
+    env.JWT_SECRET = JWT
+    // Posts, checks, the one-liner, the selling profile and product capture all read answers through callJson.
+    await assert.rejects(() => callJson({ system: 's', prompt: 'p', schema: {}, name: 't', task: 't' }, { client: answering('{"posts":[{"text":"Message us on [phone removed] to order."}]}') }), (e: Error) => e.message === REMOVED_MARKER_MESSAGE)
+    await assert.rejects(() => callJson({ system: 's', prompt: 'p', schema: {}, name: 't', task: 't' }, { client: answering('{"text":"Write to [Email Removed]"}') }), (e: Error) => e.message === REMOVED_MARKER_MESSAGE)
+    const ok = await callJson({ system: 's', prompt: 'p', schema: {}, name: 't', task: 't' }, { client: answering('{"text":"Message us to order."}') })
+    assert.strictEqual(ok.text, '{"text":"Message us to order."}')
+    // Listings.
+    await assert.rejects(() => writeListing({ references: [], categories: [], notes: 'n', listingType: 'IN_STOCK', client: answering(JSON.stringify({ name: 'Dress', description: 'Call [phone removed].', categoryId: null, sizes: null, fabric: null, colour: null })) }), (e: Error) => e.message === REMOVED_MARKER_MESSAGE)
+    // Ad copy.
+    assert.throws(() => validateAdCopy({ headline: 'New in', primaryText: 'WhatsApp [phone removed] today.', description: null }), (e: Error) => e.message === REMOVED_MARKER_MESSAGE)
   })
 
   test('log lines about a failed call are redacted and short', () => {

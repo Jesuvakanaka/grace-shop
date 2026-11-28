@@ -4,7 +4,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { OPENAI_LISTING_MODEL } from '@/lib/ai/listing-text'
 import { sniffImageType } from '@/lib/storage/images'
-import { redactForLog, redactForModel } from '@/lib/security/model-input'
+import { assertNoRemovedMarker, redactForLog, redactForModel } from '@/lib/security/model-input'
 
 // Estimated pricing in cents per token (same figures as src/lib/ai/listing-text.ts).
 const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
@@ -45,6 +45,12 @@ export async function callJson(call: AiCall, fns: AiFns = {}): Promise<AiAnswer>
   if (!has.claude && !has.openai) throw new Error('No AI key is set up for the marketing writer')
   // ZP-1120 (MM-15-AC4): no secret, email address or phone number reaches the model.
   call = { ...call, system: redactForModel(call.system), prompt: redactForModel(call.prompt) }
+  const answer = await ask(call, fns, has)
+  assertNoRemovedMarker(answer.text) // and nothing hidden comes back as "[phone removed]" in a draft, listing or advice
+  return answer
+}
+
+async function ask(call: AiCall, fns: AiFns, has: { claude: boolean; openai: boolean }): Promise<AiAnswer> {
   if (has.claude) {
     try {
       return await withClaude(call, fns.client ?? new Anthropic())

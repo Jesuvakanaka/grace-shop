@@ -14,7 +14,7 @@ import { productTruth } from '../catalogue'
 import { availabilityLine, shopTruth, truthProblems, type Availability, type TruthFacts } from '../product-truth'
 import { getSettings } from '../settings'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
-import { redactForModel } from '@/lib/security/model-input'
+import { REMOVED_MARKER, REMOVED_MARKER_MESSAGE, redactForModel } from '@/lib/security/model-input'
 
 export interface AdCopyInput {
   objective: string
@@ -104,6 +104,7 @@ export const defaultGenerator: AdCopyGenerator = async (input) => {
 export function validateAdCopy(c: AdCopy): AdCopy {
   const all = [c.headline, c.primaryText, c.description ?? '']
   if (!c.headline || !c.primaryText) throw new WebsiteError(502, 'The AI did not write a headline and text. Try again.')
+  if (all.some((t) => REMOVED_MARKER.test(t))) throw new WebsiteError(502, REMOVED_MARKER_MESSAGE) // ZP-1120
   if (all.some((t) => /\{\w+\}/.test(t))) throw new WebsiteError(502, 'The AI left a placeholder in the copy. Try again.')
   if (all.some((t) => /[\d$€£%]|\busd\b/i.test(t))) {
     throw new WebsiteError(502, 'The AI wrote a number or price, which ads must not contain unless you type it. Try again.')

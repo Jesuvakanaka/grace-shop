@@ -32,7 +32,8 @@ The whole hub is built. Everything is owner-only, additive, and off until the ow
 - Channel tokens are AES-256-GCM encrypted (`src/lib/marketing/secrets.ts`). Only the last 4 characters are shown, and they can be revoked with Disconnect.
 - Every text sent to an AI model goes through `redactForModel` in `src/lib/security/model-input.ts` just before the request:
   - configured secret values, and token shapes (provider keys, Meta and Google tokens, JWTs, bearer tokens, connection strings), are removed
-  - email addresses and phone numbers are removed
+  - email addresses and phone numbers are removed: international numbers, local mobiles (07x, ten digits) and any number after a word such as phone, call or WhatsApp. Sizes, measurements, item numbers and references stay.
+- A model answer that repeats a removal marker ("[phone removed]" and the like) is refused, so it never lands in a draft, a listing, ad copy or advice (`assertNoRemovedMarker`, in `callJson`, the listing writer, the advice writer and `validateAdCopy`).
 - Log lines about failed model calls go through `redactForLog`.
 - The models never need contact details: posts use placeholders such as `{whatsapp}`, filled in afterwards.
 
