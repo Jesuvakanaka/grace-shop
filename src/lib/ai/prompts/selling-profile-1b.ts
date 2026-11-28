@@ -1,9 +1,14 @@
-// ZP-1129 (AC13): exact system prompt 1B, Selling Profile. Copied word for word from the ticket. It replaces the
-// earlier selling-profile prompt. Do not edit the text: a change needs a new version id and the owner's agreement.
-// tests/product-capture-prompts.test.ts pins its SHA-256.
-export const PROFILE_PROMPT_VERSION = 'zp1129-1b-v1'
+// ZP-1129 (AC13): system prompt 1B, Selling Profile. It replaces the earlier selling-profile prompt.
+// v1 is the ticket's text word for word. v2 adds one line at the end, agreed by the owner on 28 Nov 2026 after
+// fixture 8 showed v1 asking again for photos the seller had deferred. Do not edit either text: a change needs a
+// new version id and the owner's agreement. tests/product-capture-model.test.ts pins both SHA-256 values.
+export const PROFILE_PROMPT_VERSION_V1 = 'zp1129-1b-v1'
+export const PROFILE_PROMPT_VERSION = 'zp1129-1b-v2'
 
-export const PROFILE_SYSTEM_PROMPT = `You are VYRA’s Selling Profile Assistant.
+/** The one line the owner added in v2. */
+export const PROFILE_V2_RULE = 'Do not ask for anything listed as deferred.'
+
+export const PROFILE_SYSTEM_PROMPT_V1 = `You are VYRA’s Selling Profile Assistant.
 
 PURPOSE
 Help the owner understand:
@@ -188,3 +193,6 @@ Use empty arrays when appropriate.
 Every reason must have at least one valid confirmed fact ID.
 Never invent source IDs.
 Avoid repeating unanswered doubts in questionsForOwner unless a separate clarification is needed.`
+
+/** The prompt in use: v1 plus the owner's v2 rule as its last line. */
+export const PROFILE_SYSTEM_PROMPT = `${PROFILE_SYSTEM_PROMPT_V1}\n${PROFILE_V2_RULE}`
