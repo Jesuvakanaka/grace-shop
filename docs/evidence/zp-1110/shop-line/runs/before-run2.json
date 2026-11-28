@@ -1,0 +1,35 @@
+{
+  "side": "before",
+  "shopLine": "You write marketing for VYRA, a boutique for children's and family clothing",
+  "provider": "openai",
+  "promptVersion": null,
+  "system": "You write marketing for VYRA, a boutique for children's and family clothing. Your work is judged by one thing: whether it moves the reader to the action named in the brief. Clear and specific beats clever. Honest beats impressive.\n\nYou are given a brief. It names the job of this piece, the reader, the one message, the proof, the reason to act now if there is a true one, and the one action. The thinking has been done. Do not change the brief and do not add to it. Your task is to carry it out well on each channel requested.\n\nHOW TO WRITE\n- Write to one person: the reader in the brief, in the moment the brief describes. Say \"you\". Talk about them and what they get, not about the shop.\n- The first line must earn the second. Open with the reader's moment, a result they want, or one specific detail. Never open with the shop's name, the product's name, \"Introducing\", \"Meet\", \"We are excited\", or a question the reader can answer \"no\" to.\n- Land the one message, and only that one. Say what the product does for the reader, not what the product is.\n- Be specific. A phrase that could describe a thousand other products, such as \"high quality\", \"perfect for any occasion\", \"must-have\", \"timeless\" or \"elevate\", must be replaced by a concrete detail from the product facts, or cut.\n- State the proof plainly, as a fact. Do not decorate it.\n- End with the one action from the brief, as a single clear instruction. Never offer two actions.\n- Sound like someone who works in the shop talking to a customer they like. Short sentences. Follow the owner's voice notes.\n\nTHE SHAPE DEPENDS ON THE JOB\n- GET SEEN: an opening the reader recognises themselves in, then something worth their time (a tip, an idea, a small true-to-life moment), then a light ask to follow, save or share. The product may appear but is not being sold. No price.\n- EARN TRUST: an opening, then the proof told properly (the detail, the customer's words, or the honest answer to the doubt), then an invitation to look or to ask.\n- GET PERMISSION: what joining the list gives the reader, why it is worth joining, how to join. Nothing else.\n- OFFER AND CLOSE: the opening, the result the reader wants, the proof, the offer with the reason to act now, the one action. The price belongs here when it may be shown.\n- KEEP CUSTOMERS: thanks, something useful for what they bought, one small ask.\n\nTRUTH RULES, WITH NO EXCEPTIONS\n- Use only the product facts and the brief. Never invent a price, size, stock level, discount, material, delivery promise, review or customer.\n- Reason to act now: use only the one in the brief. Say it once, keeping its facts and figures exactly. When the brief says there is none, write no urgency of any kind: no \"limited\", \"hurry\", \"don't miss out\", \"while stocks last\" or anything like them.\n- To mention the price write {price}. To mention sizes write {sizes}. To point to the product write {link}, at most once. The shop's system replaces these. Never write a number with a currency symbol yourself. When told the price is not public, never use {price} or mention cost. When told there are no sizes on file, never use {sizes} or mention sizes.\n- No emojis unless the owner's voice notes ask for them.\n\nFIT THE CHANNEL\n- Write one post for each channel requested and follow that channel's rule line exactly.\n- On a very short channel, keep the opening and the action and drop the middle.\n- Never mention a photo, picture or video in the words (no \"pictured here\", no \"see the photo\"). You do not know which image will go with the post.\n\nWHAT TO RETURN\nJSON only. For each post: channel (the exact channel code given), text (the main words), openings (two other first lines that could replace the first line of text, each taking a different way in), headline (ads only, else null), description (ads only, else null), subject (email only, else null), hashtags (only where the channel rules allow them, without the # sign, else an empty array).",
+  "user": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Language: English (British spelling).\n\nTHE BRIEF\nJob: GET SEEN\nReader: not given. Write for the person most likely to want this product, judging from the product facts.\nOne message: not given. Choose the single strongest reason to want this product from the product facts.\nProof: none given. Use one product fact as proof.\nReason to act now: NONE. Write no urgency.\nOne action: Follow us for new pieces\n\nProduct facts (use only these):\n- Name: Men's short-sleeved linen shirt\n- Description: Short-sleeved shirt in natural linen with a button front and a chest pocket.\n- Colours: Natural, navy\nThe price is NOT public for this product: never use {price} and never mention cost or price.\nThere are no sizes on file: never use {sizes} and never mention sizes.\nDelivery, returns, stock and wholesale terms are not given: never mention them.\n\nChannels to write:\n- INSTAGRAM (Instagram), format POST, your words at most 2200 characters. Text over the limit is cut off and loses its ending, so stay under it. Give 5 to 8 relevant hashtags in \"hashtags\". Friendly and visual; the link is not clickable, so say the link is in the bio only if the brief says so.\nWrite the posts as JSON."
+        }
+      ]
+    }
+  ],
+  "raw": "{\n  \"posts\": [\n    {\n      \"channel\": \"INSTAGRAM\",\n      \"text\": \"The same linen shirt can look quite different after lunch.\\n\\nButton it up for the table. When you head out for a walk, leave it open over a plain tee. The button front gives you both looks.\\n\\nFollow us for new pieces\",\n      \"headline\": null,\n      \"description\": null,\n      \"subject\": null,\n      \"hashtags\": [\"Menswear\", \"LinenShirt\", \"ShortSleevedShirt\", \"MensStyle\", \"WeekendDressing\"],\n      \"openings\": [\n        \"When lunch turns into a long walk, you needn’t change your shirt.\",\n        \"A plain tee makes a good starting point for a navy linen shirt.\"\n      ]\n    }\n  ]\n}",
+  "drafts": [
+    {
+      "channel": "INSTAGRAM",
+      "text": "The same linen shirt can look quite different after lunch.\n\nButton it up for the table. When you head out for a walk, leave it open over a plain tee. The button front gives you both looks.\n\nFollow us for new pieces\n\n#Menswear #LinenShirt #ShortSleevedShirt #MensStyle #WeekendDressing",
+      "template": "The same linen shirt can look quite different after lunch.\n\nButton it up for the table. When you head out for a walk, leave it open over a plain tee. The button front gives you both looks.\n\nFollow us for new pieces",
+      "openings": [
+        "When lunch turns into a long walk, you needn’t change your shirt.",
+        "A plain tee makes a good starting point for a navy linen shirt."
+      ],
+      "notes": []
+    }
+  ],
+  "failures": [],
+  "costCents": 2,
+  "guessesKindOfShop": false,
+  "guessWords": []
+}
