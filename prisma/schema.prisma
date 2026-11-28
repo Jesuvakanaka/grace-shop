@@ -111,6 +111,11 @@ model Product {
   popularity              ProductPopularity?
   // ZP-1100: the capture draft this product was created from, if any.
   captureDraft            CaptureDraft?
+  // ZP-1129: the capture conversation, confirmed facts with history, and per-size charts.
+  capture                 ProductCapture?
+  facts                   ProductFact[]
+  sizeCharts              ProductSizeChart[]
+  captureRuns             ProductCaptureRun[]
 
   @@index([categoryId])
 }
@@ -305,6 +310,10 @@ model ProductImage {
   isPrimary   Boolean  @default(false)
   // ZP-1100: made by the AI photo step, not uploaded by the owner.
   aiGenerated Boolean  @default(false)
+  // ZP-1129 (AC05): ORIGINAL | GENERATED | UNKNOWN, given to the capture assistant. Set by the owner, never guessed.
+  source      String   @default("UNKNOWN")
+  // front, back, detail, label… (free text, optional)
+  view        String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -1530,4 +1539,140 @@ model MarketingEnquiryEvent {
   enquiry MarketingEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
 
   @@index([enquiryId, at])
+}
+
+// ─── ZP-1129: product capture conversation (prompt 1A) ─────────────────────────────────────────────
+// One conversation per product. Questions and answers keep stable ids; nothing the AI says is saved as a fact until
+// the owner reviews it. See src/lib/products/capture.ts.
+model ProductCapture {
+  id             Int       @id @default(autoincrement())
+  productId      Int       @unique
+  /// questions | measurements | review
+  stage          String    @default("questions")
+  /// ACTIVE | LATER (finish later) | DONE
+  status         String    @default("ACTIVE")
+  round          Int       @default(0)
+  /// Fields (or evidence.photo, evidence.video, measurements) the owner said will come later.
+  deferredFields String[]
+  /// Fields answered "I don't know yet". Unknown, never false.
+  unknownFields  String[]
+  /// The last reply that passed every check, with the application's question ids. Never an invalid reply.
+  lastOutput     Json?
+  /// Owner-facing reason the last AI round failed; answers are kept.
+  error          String?
+  busySince      DateTime?
+  aiCostCents    Int       @default(0)
+  updatedBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  product   Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  questions ProductCaptureQuestion[]
+}
+
+model ProductCaptureQuestion {
+  id           Int      @id @default(autoincrement())
+  captureId    Int
+  productId    Int
+  round        Int
+  field        String
+  question     String
+  /// single_select | multi_select | text
+  answerType   String
+  /// [{ value, label, exclusive }], always with Other and I don't know yet for choices
+  options      Json     @default("[]")
+  whyItMatters String
+  /// OPEN | ANSWERED | DEFERRED | SKIPPED
+  status       String   @default("OPEN")
+  createdAt    DateTime @default(now())
+
+  capture ProductCapture         @relation(fields: [captureId], references: [id], onDelete: Cascade)
+  answers ProductCaptureAnswer[]
+
+  @@index([productId, round])
+}
+
+/// Answers are never edited: a correction is a new answer, so history stays.
+model ProductCaptureAnswer {
+  id         Int      @id @default(autoincrement())
+  questionId Int
+  productId  Int
+  /// chosen option values
+  values     Json     @default("[]")
+  otherText  String?
+  dontKnow   Boolean  @default(false)
+  createdBy  String?
+  createdAt  DateTime @default(now())
+
+  question ProductCaptureQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+/// A confirmed product fact with where it came from. Replaced facts stay as SUPERSEDED (AC04).
+model ProductFact {
+  id             Int       @id @default(autoincrement())
+  productId      Int
+  field          String
+  value          String
+  /// CONFIRMED | SUPERSEDED
+  status         String    @default("CONFIRMED")
+  /// SELLER_ANSWER (reviewed capture answer) | OWNER_EDIT
+  source         String
+  sourceAnswerId Int?
+  replacesFactId Int?
+  supersededAt   DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, field])
+}
+
+/// One chart per kind (garment or body), variant and supplier batch; each size keeps its own values (AC06).
+model ProductSizeChart {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  /// GARMENT | BODY
+  kind       String
+  /// SELLER_MEASURED | SUPPLIER_PROVIDED
+  provenance String
+  /// cm | in
+  unit       String   @default("cm")
+  variant    String?
+  batch      String?
+  /// [{ key, name, method: flat_width|circumference|length, from, to, state }]
+  points     Json     @default("[]")
+  /// [{ size, values: { [key]: number | null } }]
+  rows       Json     @default("[]")
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+/// Every AI call for capture (1A) and selling profile (1B): exact prompt version, input, raw reply and check result.
+/// Kept as evaluation evidence (AC13). Image bytes are never stored here.
+model ProductCaptureRun {
+  id            Int      @id @default(autoincrement())
+  productId     Int
+  /// 1A | 1B
+  prompt        String
+  promptVersion String
+  writer        String?
+  input         Json
+  raw           String?
+  valid         Boolean
+  errors        Json     @default("[]")
+  costCents     Int      @default(0)
+  createdBy     String?
+  createdAt     DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
 }

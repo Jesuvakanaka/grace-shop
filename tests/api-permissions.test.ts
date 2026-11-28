@@ -110,6 +110,7 @@ import * as mkContactConsent from '../src/app/api/marketing/contacts/[id]/consen
 import * as mkContactsImport from '../src/app/api/marketing/contacts/import/route';
 import * as mkResultsTruth from '../src/app/api/marketing/results/truth/route';
 import * as mkResultsAdvice from '../src/app/api/marketing/results/advice/route';
+import * as productCapture from '../src/app/api/products/[id]/capture/route';
 import * as mkEnquiries from '../src/app/api/marketing/enquiries/route';
 import * as mkEnquiryById from '../src/app/api/marketing/enquiries/[id]/route';
 import * as mkEnquiryStatus from '../src/app/api/marketing/enquiries/[id]/status/route';
@@ -286,6 +287,9 @@ const cases: Case[] = [
   // ZP-1119 (MM-14): results meaning and advice are OWNER only.
   { method: 'GET', path: '/api/marketing/results/truth', handler: h(mkResultsTruth.GET), policy: 'OWNER' },
   { method: 'POST', path: '/api/marketing/results/advice', handler: h(mkResultsAdvice.POST), policy: 'OWNER' },
+  // ZP-1129: the product capture conversation is OWNER only.
+  { method: 'GET', path: `/api/products/${MISSING_ID}/capture`, handler: h(productCapture.GET), policy: 'OWNER', params: { id: MISSING_ID } },
+  { method: 'POST', path: `/api/products/${MISSING_ID}/capture`, handler: h(productCapture.POST), policy: 'OWNER', params: { id: MISSING_ID } },
   // ZP-1116 (MM-11): enquiries are OWNER only.
   { method: 'GET', path: '/api/marketing/enquiries', handler: h(mkEnquiries.GET), policy: 'OWNER' },
   { method: 'POST', path: '/api/marketing/enquiries', handler: h(mkEnquiries.POST), policy: 'OWNER' },
