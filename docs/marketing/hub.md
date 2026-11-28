@@ -38,6 +38,10 @@ The whole hub is built. Everything is owner-only, additive, and off until the ow
 - Log lines about failed model calls go through `redactForLog`.
 - The models never need contact details: posts use placeholders such as `{whatsapp}`, filled in afterwards.
 
+### When something goes wrong (ZP-1120 MM-15-AC6)
+
+Settings → **Stop all marketing** turns live posting off, pauses running ads and lists what the app cannot stop by itself. Backups, the restore drill (`npm run marketing:restore-drill`), migration rollback and key handling are in [runbook.md](runbook.md).
+
 ### The one go-live gate
 
 `assertCanGoLive({ settings, channel, post })` in `src/lib/marketing/flags.ts` is the only place that decides whether something may go out. ALL must hold:

@@ -364,6 +364,26 @@ describe('ad lifecycle, gate and cap', () => {
     assert.strictEqual((await act(ad.id, 'pause', fakeMeta().deps())).status, 'PAUSED_ON_PLATFORM')
   })
 
+  test('ZP-1120 MM-15-AC6: Stop all marketing turns live posting off and pauses the running ad on Meta', async () => {
+    const { haltAll } = await import('../src/lib/marketing/halt')
+    await live(true)
+    const ad = await approved()
+    await act(ad.id, 'create_on_platform', fakeMeta().deps())
+    await act(ad.id, 'start', fakeMeta().deps())
+    assert.strictEqual((await dbAd(ad.id)).status, 'ACTIVE')
+    const m = fakeMeta()
+    const r = await haltAll(prisma, owner, 'Testing the stop button.', m.deps())
+    assert.ok(r.paused.includes(ad.id))
+    assert.ok(m.calls.some((c) => c.method === 'POST' && c.params.status === 'PAUSED'), 'Meta was asked to pause')
+    assert.strictEqual((await dbAd(ad.id)).status, 'PAUSED_ON_PLATFORM')
+    assert.strictEqual((await getSettings(prisma)).liveEnabled, false)
+    assert.ok(!r.pending.some((p) => p.kind === 'ad' && p.id === ad.id), 'a paused ad is not a pending stop')
+    const audit = await prisma.marketingAuditLog.findFirstOrThrow({ where: { action: 'marketing.halt', actor: owner.username }, orderBy: { id: 'desc' } })
+    assert.strictEqual(audit.reason, 'Testing the stop button.')
+    // Nothing can start again while stopped.
+    await rejects(() => act(ad.id, 'start', fakeMeta().deps()), 409, /switched off/)
+  })
+
   test('delete only while it never reached Meta', async () => {
     const d = await newAd()
     await deleteAd(prisma, d.id, owner.username)
