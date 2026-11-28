@@ -26,6 +26,7 @@
     "analytics:rollup": "tsx scripts/analytics-rollup.ts",
     "marketing:run": "tsx scripts/marketing-run.ts",
     "marketing:results": "tsx scripts/marketing-results.ts",
+    "marketing:restore-drill": "tsx scripts/marketing-restore-drill.ts",
     "reviews:cleanup": "tsx scripts/reviews-cleanup.ts",
     "user:set": "node scripts/set-user.js"
   },
