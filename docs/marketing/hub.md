@@ -441,3 +441,8 @@ A simple front door to the hub at `/marketing/quick`, for posting one piece fast
   but have not yet been sent to Meta: check them on a real ad account before the first live advert. A second tap of
   Send (the same piece, line, goal, audience, amount, days and photos within 10 minutes) gives back the first advert,
   under the same per-piece lock as Quick post sends; the cap check names every month the advert runs in.
+- **Connections** (`/marketing/quick/connections`, `quick-connections.ts`): every channel in one list with its state
+  (Connected, Ready: you post it, Problem, Not connected, Coming soon), what you need in plain words, the usual
+  platform wait, and "Ready: N of M" (also shown on the Quick post page). The Test button checks only what is saved
+  here (connected, key saved, last problem, why posting stays off); it never contacts the platform. Keys are still
+  entered in Channels.
