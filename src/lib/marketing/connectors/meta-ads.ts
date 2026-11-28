@@ -48,6 +48,8 @@ export interface MetaAdSpec {
   link: string | null
   /** Public JPEG URL Meta downloads (used as `picture`). */
   imageUrl: string | null
+  /** ZP-1131: two to five photos make a carousel (one card each); one or none uses `imageUrl`. */
+  imageUrls?: string[]
   /** Optional: upload these bytes with /adimages and use the image hash instead of `picture`. */
   imageBase64?: string | null
   dailyBudgetCents: number
@@ -102,6 +104,8 @@ export function buildTargeting(t: TargetingSpec | null) {
   const genders = t?.genders ?? []
   if (genders.length === 1) out.genders = [genders[0] === 'MALE' ? 1 : 2] // both or none = all genders
   if (t?.interests?.length) out.flexible_spec = [{ interests: t.interests.map((i) => ({ id: i.id, name: i.name })) }]
+  // One platform only: say so. Both (or none given) leaves Meta's automatic placement, which covers both.
+  if (t?.platforms?.length === 1) out.publisher_platforms = [t.platforms[0] === 'FACEBOOK' ? 'facebook' : 'instagram']
   return out
 }
 
@@ -129,16 +133,18 @@ export function buildAdSetParams(ad: MetaAdSpec, campaignId: string, pageId: str
 export function buildCreativeParams(ad: MetaAdSpec, pageId: string, imageHash: string | null) {
   const whatsapp = ad.objective === 'CLICK_TO_WHATSAPP'
   const link = whatsapp ? WHATSAPP_LINK : ad.link ?? ''
+  const cta = { type: CTA_MAP[ad.objective], ...(whatsapp ? { value: { app_destination: 'WHATSAPP' } } : { value: { link } }) }
+  // ZP-1131: 2 to 5 photos are a carousel, one card per photo, each with the same headline, link and button.
+  const carousel = !imageHash && ad.imageUrls && ad.imageUrls.length > 1
+    ? ad.imageUrls.slice(0, 5).map((picture) => ({ link, picture, name: ad.headline, call_to_action: cta }))
+    : null
   const linkData: Record<string, unknown> = {
     link,
     message: ad.primaryText,
     name: ad.headline,
     ...(ad.description ? { description: ad.description } : {}),
-    ...(imageHash ? { image_hash: imageHash } : ad.imageUrl ? { picture: ad.imageUrl } : {}),
-    call_to_action: {
-      type: CTA_MAP[ad.objective],
-      ...(whatsapp ? { value: { app_destination: 'WHATSAPP' } } : { value: { link } }),
-    },
+    ...(carousel ? { child_attachments: carousel } : imageHash ? { image_hash: imageHash } : ad.imageUrl ? { picture: ad.imageUrl } : {}),
+    call_to_action: cta,
   }
   return {
     name: `VYRA ${ad.trackingTag} creative`,

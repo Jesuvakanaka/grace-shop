@@ -424,3 +424,12 @@ A simple front door to the hub at `/marketing/quick`, for posting one piece fast
 - **Channels**: Facebook Page, Instagram, WhatsApp Status, Telegram, X, Threads. Email and WhatsApp messages stay in Messages.
 - **API** (OWNER only): `GET /api/marketing/quick/pieces?q=`, `POST /api/marketing/quick/lines` `{ productId, tag, showPrice, avoid? }`, `POST /api/marketing/quick/send` `{ productId, tag, showPrice, line, channels, imageKey? }`.
 - **Photo and clip** (`src/lib/marketing/quick-media.ts`, `POST /api/marketing/quick/media` `{ productId, tag, showPrice, line, kind: 'photo' | 'clip', imageKeys? }`): made on request and sent back as a download, never stored. The tagged photo is a 1080-wide JPEG with the tag ribbon and price stamp drawn by code. The clip is the approved slideshow style: 1080x1920, 30 fps, 1 to 5 of the piece's own photos at full width over a blurred cover, a slow 1.00 to 1.07 zoom, 3.6 s holds with 0.6 s crossfades and a 1.8 s tail (13.2 s for three photos), the line in white serif with "VYRA" in gold, and a silent AAC track so a sound can be added in TikTok or Instagram. sharp composes the frames and ffmpeg (already in the image for product videos, run through `runTool` with an argument list and a timeout) does the zoom, fades and H.264 encoding; about 15 to 20 seconds per clip. The image installs `fonts-dejavu-core` for the drawn words. Attaching the photo or clip to the posts themselves needs the public image and video routes to serve them, which is a later step.
+- **Advertise it (Advert):** the same piece, tag, price and line become an ordinary Meta ad draft
+  (`quickAdvert` in `quick-db.ts`, choices in `quick-advert.ts`). Three plain goals map to the existing objectives
+  (Get seen = ENGAGEMENT, Visits to the website = TRAFFIC, WhatsApp chats = CLICK_TO_WHATSAPP); three audience
+  presets are saved audiences named "Quick post: ..." (made the first time, the owner's edits kept); $1, $3, $5 or $10
+  a day for 3, 7 or 14 days. The spend cap is checked before anything is made (`GET /api/marketing/quick/advert/cap`),
+  then the ad is created as a draft with the piece's name as the headline and the line as the text, and submitted.
+  Approval, creating it paused on Meta and Start stay in the Ads tab behind the go-live gate. Facebook only or
+  Instagram only is an optional `platforms` field on the audience targeting, sent as `publisher_platforms` (left out =
+  automatic placement); any ad may now have up to 5 photos, and 2 or more go to Meta as a carousel (`child_attachments`).

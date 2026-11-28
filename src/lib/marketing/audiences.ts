@@ -6,6 +6,7 @@ import { asObject, int, onlyKeys, oneOf, requiredText, text } from './validate'
 
 export const AUDIENCE_KINDS = ['AD_TARGETING', 'CONTACT_LIST'] as const
 export const GENDERS = ['MALE', 'FEMALE'] as const
+export const AD_PLATFORM_PLACES = ['FACEBOOK', 'INSTAGRAM'] as const
 
 export interface TargetingSpec {
   geo: { lat: number; lng: number; radiusKm: number }
@@ -14,6 +15,8 @@ export interface TargetingSpec {
   /** One gender, or empty / both for everyone. */
   genders: ('MALE' | 'FEMALE')[]
   interests: { id: string; name: string }[]
+  /** ZP-1131: where the ad shows. Left out (or both) = Meta's automatic placement on Facebook and Instagram. */
+  platforms?: ('FACEBOOK' | 'INSTAGRAM')[]
 }
 
 /** Harare, 25 km, adults 18 to 65. */
@@ -30,7 +33,7 @@ function num(v: unknown, field: string, min: number, max: number): number {
 export function parseTargeting(v: unknown): TargetingSpec {
   if (v === null || v === undefined) return structuredClone(DEFAULT_TARGETING)
   const o = asObject(v)
-  onlyKeys(o, ['geo', 'ageMin', 'ageMax', 'genders', 'interests'])
+  onlyKeys(o, ['geo', 'ageMin', 'ageMax', 'genders', 'interests', 'platforms'])
   const geoIn = o.geo === undefined ? DEFAULT_TARGETING.geo : asObject(o.geo)
   if (o.geo !== undefined) onlyKeys(geoIn as Record<string, unknown>, ['lat', 'lng', 'radiusKm'])
   const g = geoIn as Record<string, unknown>
@@ -59,7 +62,12 @@ export function parseTargeting(v: unknown): TargetingSpec {
       return { id, name: requiredText(io.name, 'interests.name', 100) }
     })
   }
-  return { geo, ageMin, ageMax, genders, interests }
+  const out: TargetingSpec = { geo, ageMin, ageMax, genders, interests }
+  if ('platforms' in o) {
+    if (!Array.isArray(o.platforms) || o.platforms.length < 1 || o.platforms.length > 2) throw bad('platforms must be FACEBOOK and/or INSTAGRAM.', 'platforms')
+    out.platforms = [...new Set(o.platforms.map((x) => oneOf(x, 'platforms', AD_PLATFORM_PLACES)))]
+  }
+  return out
 }
 
 /** Read a stored targeting JSON back into a spec (defaults when missing or damaged). */

@@ -23,6 +23,13 @@ import { loadProfileInput } from './selling-profile'
 import { getSettings } from './settings'
 import { asObject, bool, int, oneOf, onlyKeys, text } from './validate'
 import { MAX_CLIP_PHOTOS, slideshowClip, taggedPhoto } from './quick-media'
+import { createAd, transitionAdAction, type AdDeps, type AdDto } from './ads'
+import { createAudience } from './audiences'
+import { budgetSummary, checkAdCap } from './budget'
+import {
+  ADVERT_DAYS, DAILY_USD, GOAL_DEFS, MAX_ADVERT_PHOTOS, PLACE_DEFS, PRESET_DEFS, advertSchedule, advertTotalUsd, isAdvertGoal, isAdvertPlace,
+  isAudiencePreset, presetAudienceName, presetTargeting, type AdvertPlace, type AudiencePreset,
+} from './quick-advert'
 import { shopIdentity } from './ai/shop'
 import { writeQuickLines, type QuickLineInput, type QuickLineResult } from './ai/quick-line'
 import {
@@ -295,3 +302,90 @@ export async function quickMedia(
   return out
 }
 
+// ───────────────────────── Advert ─────────────────────────
+
+export interface AdvertCap { month: string; capCents: number; committedCents: number; remainingCents: number; wantedCents: number; ok: boolean; message: string | null }
+
+/** Would this daily amount for these days fit under the monthly spend cap? Read only. */
+export async function advertCapCheck(db: Db, body: { dailyUsd: unknown; days: unknown }, now: Date = new Date()): Promise<AdvertCap> {
+  const dailyUsd = oneOfNumber(body.dailyUsd, 'dailyUsd', DAILY_USD)
+  const days = oneOfNumber(body.days, 'days', ADVERT_DAYS)
+  const settings = await getSettings(db)
+  const summary = await budgetSummary(db, settings, now)
+  const proposal = { dailyBudgetCents: dailyUsd * 100, ...advertSchedule(now, days) }
+  let message: string | null = null
+  try {
+    await checkAdCap(db, settings, proposal, now)
+  } catch (error) {
+    if (!(error instanceof WebsiteError)) throw error
+    message = error.message
+  }
+  return { month: summary.month, capCents: summary.capCents, committedCents: summary.committedCents, remainingCents: summary.remainingCents, wantedCents: advertTotalUsd(dailyUsd, days) * 100, ok: message === null, message }
+}
+
+function oneOfNumber<T extends readonly number[]>(v: unknown, field: string, allowed: T): T[number] {
+  const n = typeof v === 'string' ? Number(v) : v
+  if (typeof n !== 'number' || !(allowed as readonly number[]).includes(n)) throw new WebsiteError(400, `${field} must be one of ${allowed.join(', ')}.`, { field })
+  return n as T[number]
+}
+
+/** The saved audience for a preset: found by its name, or made the first time. The owner's edits to it are kept. */
+async function presetAudience(db: Db, preset: AudiencePreset, where: AdvertPlace, actor: string): Promise<number> {
+  const name = presetAudienceName(preset, where)
+  const found = await db.marketingAudience.findFirst({ where: { name, kind: 'AD_TARGETING' }, orderBy: { id: 'asc' }, select: { id: true } })
+  if (found) return found.id
+  const row = await createAudience(db, { name, description: PRESET_DEFS[preset].explain, kind: 'AD_TARGETING', targeting: presetTargeting(preset, where) }, actor)
+  return row.id
+}
+
+export interface QuickAdvertOutcome { contentId: number; ad: AdDto; submitted: boolean; problem: string | null }
+
+/** The submit step needs no network; this stands in for fetch so nothing can go out from here by mistake. */
+const noFetch = (async () => { throw new Error('Quick post never calls the platform.') }) as unknown as AdDeps['fetch']
+
+/**
+ * Make an ordinary Meta ad draft from the quick choices and send it for approval.
+ * Body: { productId, tag, showPrice, line, goal, where, audience, dailyUsd, days, imageKeys? }.
+ * The line is checked like a post line; the headline is the piece's name. The cap is checked first, so an advert
+ * the cap cannot hold is refused before anything is made. Approval, creating it paused on Meta and Start stay in
+ * the Ads tab (ads.ts), behind the go-live gate.
+ */
+export async function quickAdvert(db: Db, body: unknown, actor: string, opts: { host?: string | null; now?: Date } = {}): Promise<QuickAdvertOutcome> {
+  const o = asObject(body)
+  onlyKeys(o, ['productId', 'tag', 'showPrice', 'line', 'goal', 'where', 'audience', 'dailyUsd', 'days', 'imageKeys'])
+  const now = opts.now ?? new Date()
+  if (!isAdvertGoal(o.goal)) throw new WebsiteError(400, 'Choose what the advert is for.', { field: 'goal' })
+  const where = o.where === undefined ? 'BOTH' : o.where
+  if (!isAdvertPlace(where)) throw new WebsiteError(400, 'Choose where the advert shows.', { field: 'where' })
+  if (!PLACE_DEFS[where].available) throw new WebsiteError(409, PLACE_DEFS[where].reason ?? 'Not available yet.', { field: 'where' })
+  if (!isAudiencePreset(o.audience)) throw new WebsiteError(400, 'Choose who sees it.', { field: 'audience' })
+  const dailyUsd = oneOfNumber(o.dailyUsd, 'dailyUsd', DAILY_USD)
+  const days = oneOfNumber(o.days, 'days', ADVERT_DAYS)
+  const { productId, dto, tag, priceUsd, line } = await resolveChoice(db, o, now)
+  const keys = Array.isArray(o.imageKeys) ? [...new Set(o.imageKeys.filter((k): k is string => typeof k === 'string'))] : []
+  if (keys.length === 0 && dto.photos[0]) keys.push(dto.photos[0].imageKey)
+  if (keys.length === 0 || keys.some((k) => !dto.photos.some((p) => p.imageKey === k))) throw new WebsiteError(400, 'Choose this piece\'s own photos.', { field: 'imageKeys' })
+  if (keys.length > MAX_ADVERT_PHOTOS) throw new WebsiteError(400, `An advert takes 1 to ${MAX_ADVERT_PHOTOS} photos.`, { field: 'imageKeys' })
+
+  const schedule = advertSchedule(now, days)
+  const dailyBudgetCents = dailyUsd * 100
+  await checkAdCap(db, await getSettings(db), { dailyBudgetCents, ...schedule }, now) // refused here, before anything is made
+
+  const label = TAG_DEFS[tag].label
+  const content = await createContent(db, { title: `${dto.name}${tag === 'NONE' ? '' : ` · ${label}`} (Quick advert)`.slice(0, 160), brief: line, productId, imageKeys: keys }, actor, { host: opts.host })
+  const audienceId = await presetAudience(db, o.audience, where, actor)
+  const ad = await createAd(db, {
+    channelKind: 'META_ADS', contentId: content.id, audienceId, objective: GOAL_DEFS[o.goal].objective,
+    headline: dto.name.slice(0, 80), primaryText: line, imageKeys: keys, dailyBudgetCents,
+    startsAt: schedule.startsAt.toISOString(), endsAt: schedule.endsAt.toISOString(),
+  }, actor, { host: opts.host, aiGenerated: false })
+  let out = ad
+  let problem: string | null = null
+  try {
+    out = await transitionAdAction(db, ad.id, 'submit', actor, { fetch: noFetch, now })
+  } catch (error) {
+    problem = error instanceof Error ? error.message : 'Could not send it for approval.'
+  }
+  await writeAudit(db, { actor, action: 'quick.advert', entity: 'ad', entityId: ad.id, detail: { productId, contentId: content.id, goal: GOAL_DEFS[o.goal].label, audience: PRESET_DEFS[o.audience].label, where: PLACE_DEFS[where].label, dailyUsd, days, tag, priceOn: priceUsd !== null, submitted: problem === null } })
+  return { contentId: content.id, ad: out, submitted: problem === null, problem }
+}
