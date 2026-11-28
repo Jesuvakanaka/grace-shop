@@ -195,7 +195,7 @@ describe('the second AI pass', () => {
 describe('write, check, rewrite once', () => {
   test('a draft that passes is written once and checked once; alternative openings come back filled and true', async () => {
     const ai = scripted([
-      { posts: [mp('FACEBOOK_PAGE', GOOD, { openings: ['She will be asked to sit still for exactly one photo.', 'Only $30 today!', 'Hurry, selling fast.', 'A dress for the wedding, in {sizes}.', 'A third opening that is one too many.'] })] },
+      { posts: [mp('FACEBOOK_PAGE', GOOD, { openings: ['She will be asked to sit still for exactly one photo.', 'Only $30 today!', 'Hurry, selling fast.', 'A dress for the wedding, in {sizes}.', 'A third way in, kept.', 'A fourth opening that is one too many.'] })] },
       { drafts: [pass('FACEBOOK_PAGE')] },
     ])
     const r = await draftPosts({ product: product(), channels: ['FACEBOOK_PAGE'], plan: plan() }, { client: ai.client })
@@ -206,7 +206,7 @@ describe('write, check, rewrite once', () => {
     assert.match(ai.calls[1].system, /^You are checking draft posts/)
     assert.ok(ai.calls[1].prompt.includes(GOOD))
     assert.strictEqual(r.drafts[0].text, GOOD)
-    assert.deepStrictEqual(r.drafts[0].openings, ['She will be asked to sit still for exactly one photo.', 'A dress for the wedding, in 2-8 years.'])
+    assert.deepStrictEqual(r.drafts[0].openings, ['She will be asked to sit still for exactly one photo.', 'A dress for the wedding, in 2-8 years.', 'A third way in, kept.']) // v3: up to three
     assert.deepStrictEqual(r.drafts[0].notes, [])
     assert.strictEqual(r.costCents, 4) // two calls
   })
@@ -225,6 +225,30 @@ describe('write, check, rewrite once', () => {
     assert.match(ai.calls[2].prompt, /Earlier draft: """Introducing our Linen Occasion Dress/)
     assert.strictEqual(r.drafts[0].text, GOOD)
     assert.deepStrictEqual(r.drafts[0].notes, [])
+  })
+
+  test('v3: a rewrite asks for new openings; when it gives none, the first draft\'s true openings are kept', async () => {
+    const ai = scripted([
+      { posts: [mp('FACEBOOK_PAGE', 'Introducing our Linen Occasion Dress.\n\nMessage us to order.', { openings: ['She will be asked to sit still for exactly one photo.', 'Hurry, selling fast.'] })] },
+      { drafts: [fail('FACEBOOK_PAGE', 'READER', 'Open with the parent.')] },
+      { posts: [mp('FACEBOOK_PAGE', GOOD)] },
+      { drafts: [pass('FACEBOOK_PAGE')] },
+    ])
+    const r = await draftPosts({ product: product(), channels: ['FACEBOOK_PAGE'], plan: plan() }, { client: ai.client })
+    assert.match(ai.calls[2].prompt, /Give two or three new openings for each rewritten draft as well\./)
+    assert.strictEqual(r.drafts[0].text, GOOD)
+    assert.deepStrictEqual(r.drafts[0].openings, ['She will be asked to sit still for exactly one photo.'], 'the untrue "Hurry" opening is still dropped')
+  })
+
+  test('v3: a rewrite that gives its own openings uses those', async () => {
+    const ai = scripted([
+      { posts: [mp('FACEBOOK_PAGE', 'Introducing our Linen Occasion Dress.\n\nMessage us to order.', { openings: ['An old way in.'] })] },
+      { drafts: [fail('FACEBOOK_PAGE', 'READER', 'Open with the parent.')] },
+      { posts: [mp('FACEBOOK_PAGE', GOOD, { openings: ['A new way in.', 'Another new way in.'] })] },
+      { drafts: [pass('FACEBOOK_PAGE')] },
+    ])
+    const r = await draftPosts({ product: product(), channels: ['FACEBOOK_PAGE'], plan: plan() }, { client: ai.client })
+    assert.deepStrictEqual(r.drafts[0].openings, ['A new way in.', 'Another new way in.'])
   })
 
   test('only the channels that failed are rewritten', async () => {

@@ -20,9 +20,17 @@ export const PLACEHOLDERS = ['{price}', '{sizes}', '{link}', '{wholesale}'] as c
  * The writer's standing instruction version. v2 (28 Nov 2026, from the ZP-1129 lessons in the master prompt document):
  * the shop line without a default, benefits only where a confirmed fact supports them, CONFIRMED FACTS and UNCONFIRMED
  * lists, the reader as a guess, occasions only from the brief, {wholesale}, input as data, and up to two openings.
- * tests/marketing-writer-v2.test.ts pins its SHA-256, so a wording change needs a new version.
+ * v3 (28 Nov 2026, Michael through the coordinator's recommendation): openings come back. The writer is asked for two or
+ * three other first lines built only from the brief and the confirmed facts, and a rewrite asks for new ones too.
+ * The code keeps the first draft's usable openings when a rewrite returns none, and shows up to three.
+ * docs/evidence/zp-1110/approved-text/post-writer-v3-changes.txt holds the exact change.
+ * tests/marketing-writer-v3.test.ts pins its SHA-256, so a wording change needs a new version.
  */
-export const WRITER_PROMPT_VERSION = 'mm-writer-v2'
+export const WRITER_PROMPT_VERSION = 'mm-writer-v3'
+
+/** Sent with a rewrite after the check (part of v3). */
+export const REWRITE_INSTRUCTION =
+  'REWRITE. Your earlier drafts for these channels did not pass the check. Write them again and fix every point listed. Give two or three new openings for each rewritten draft as well.'
 
 /** A fact the writer may use as a claim: the owner's reviewed answers, values typed on the product form, size charts. */
 export interface WriterFact { id: string; field: string; value: string }
@@ -180,7 +188,7 @@ FIT THE CHANNEL
 - Never mention a photo, picture or video in the words (no "pictured here", no "see the photo"). You do not know which image will go with the post.
 
 WHAT TO RETURN
-JSON only. For each post: channel (the exact channel code given), text (the main words), openings (up to two other first lines that could replace the first line of text, each taking a different way in; return fewer, or none, rather than a weak one), headline (ads only, else null), description (ads only, else null), subject (email only, else null), hashtags (only where the channel rules allow them, without the # sign, else an empty array).`
+JSON only. For each post: channel (the exact channel code given), text (the main words), openings (two or three other first lines that could replace the first line of text, each taking a different way in, for example the reader's moment, the result they want, or one confirmed detail. Each must read well before the rest of the text and use only the brief and the CONFIRMED FACTS. If a way in would need anything else, take a different one), headline (ads only, else null), description (ads only, else null), subject (email only, else null), hashtags (only where the channel rules allow them, without the # sign, else an empty array).`
 }
 
 /** What each channel wants. Pure; derived from the registry plus a few tighter writing rules. */
@@ -456,7 +464,7 @@ function usableOpenings(mp: ModelPost, product: DraftProduct, ctx: { urgency: st
     if (!t || t.length > 200 || t === fillPlaceholders(first, product) || out.includes(t)) continue
     out.push(t)
   }
-  return out.slice(0, 2)
+  return out.slice(0, 3)
 }
 
 type Fns = AiFns
@@ -561,7 +569,7 @@ export async function draftPosts(input: DraftInput, fns: Fns = {}): Promise<Draf
     const extra = [
       '',
       '',
-      'REWRITE. Your earlier drafts for these channels did not pass the check. Write them again and fix every point listed.',
+      REWRITE_INSTRUCTION,
       ...redo.flatMap((ch) => {
         const j = first.get(ch.kind) as Exclude<Judged, { error: string }>
         return [`- ${ch.kind}: ${(problems.get(ch.kind) ?? []).join(' ')}`, `  Earlier draft: """${j.mp.text}"""`]
@@ -578,7 +586,12 @@ export async function draftPosts(input: DraftInput, fns: Fns = {}): Promise<Draf
       for (const ch of redo) {
         const j = judge(second, ch)
         // A rewrite that cannot be used does not replace a usable first draft.
-        if (ok(j)) { final.set(ch.kind, j); improved.push({ ch, mp: j.mp }) }
+        if (ok(j)) {
+          // v3: openings the first draft offered still fit the rewritten text when the rewrite gave none of its own.
+          const earlier = first.get(ch.kind)
+          if (j.mp.openings.length === 0 && ok(earlier)) j.mp = { ...j.mp, openings: earlier.mp.openings }
+          final.set(ch.kind, j); improved.push({ ch, mp: j.mp })
+        }
       }
       const secondFixes = await aiCheck(improved)
       for (const ch of redo) {
