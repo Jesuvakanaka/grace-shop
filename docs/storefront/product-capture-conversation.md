@@ -25,7 +25,7 @@ chat memory. Missing information is `null` or `[]`.
 | `productId` | `product_<id>` |
 | `shopContext` | `{ description, market, language }`: only shop facts the owner confirmed in Marketing setup, otherwise `null` |
 | `images` | `{ imageId: img_<id>, source: original \| generated \| unknown, view, altText }`. Only photos whose bytes were actually sent |
-| `productFacts` | Confirmed facts `{ factId: fact_<id>, field, value, status, source, sourceRefs, replacesFactId }`, and product-form values with `factId: null` |
+| `productFacts` | Confirmed facts `{ factId: fact_<id>, field, value, status, source, sourceRefs, replacesFactId }`, and values typed on the product form with `factId: pf_<field>` (for example `pf_fitNote`) so the reply can cite them |
 | `sellerAnswers` | `{ answerId: ans_<id>, questionId: q_<id>, field, answer }`. A correction is a new answer, so both appear |
 | `previousQuestions` | `{ questionId, field, question, status }` |
 | `deferredFields` | Fields, `evidence.<kind>` or `measurements` that the owner said will come later |
@@ -54,6 +54,9 @@ The application's own guards run after a reply passes:
 - Questions about confirmed, deferred or unknown fields are dropped unless the same reply lists a conflict on that field.
 - Questions already answered are dropped.
 - Deferred evidence is not requested again.
+- A proposed update that would replace a value typed on the product form (cited by its `pf_` id, or a different value
+  for a filled column) is saved only when the owner ticks "Replace what is on the form". The same applies to a
+  confirmed fact unless the proposal names it in `replacesFactId`.
 
 Every call is logged in `ProductCaptureRun` with its prompt version, provider, input JSON, raw reply, check result
 and cost. Image bytes are not logged.
@@ -69,6 +72,30 @@ and cost. Image bytes are not logged.
 | `ProductImage.source` | `ORIGINAL`, `GENERATED` or `UNKNOWN`. Set by the owner, or by a reviewed answer. Never guessed |
 
 Confirmed size availability is text in `sizes`. It is not stock quantity.
+
+## Selling profile (prompt 1B)
+
+`src/lib/marketing/selling-profile.ts` builds the 1B input from the database on each call:
+
+- `productFacts`: confirmed `ProductFact` rows (`fact_<id>`), form values (`pf_<field>`), the category and the size
+  charts (`chart_<id>`). Form text on a product made by the older AI listing flow goes in as unconfirmed observations.
+- Unknowns: the capture's unknown and deferred fields and the last reply's remaining unknowns.
+- Shop policies (`policy_<kind>`), enquiries with phone numbers masked (`enq_<id>`), 90-day sales (`sales_90d`),
+  market context (`market_1`), the owner's audience notes (`owner_audience`) and the previous profile.
+
+`checkProfileOutput` refuses the whole reply if it breaks the schema, cites an id that was not supplied, has a reason
+without a fact, labels something "observed" without customer evidence, or mentions price or stock. A refused or
+failed run changes nothing. A good run is saved with its prompt version and a snapshot of the facts it used. When a
+fact later changes, the profile is flagged for review and the changed fields are named. It is not rewritten. Owner
+edits and confirmations are kept as `MarketingSellingProfileVersion` rows.
+
+Questions for the owner and unknowns become "Add it on the product" links to `/products?edit=<id>&field=<field>`.
+Anything the owner deferred is left out of that list, because prompt 1B itself has no rule against asking again
+(see `docs/evidence/zp-1129/README.md`).
+
+## Evidence
+
+Live fixture runs, the walkthrough screenshots and the criteria-to-tests table are in `docs/evidence/zp-1129/`.
 
 ## API
 
