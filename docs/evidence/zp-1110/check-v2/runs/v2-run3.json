@@ -1,0 +1,134 @@
+{
+  "label": "v2",
+  "provider": "openai",
+  "promptVersion": "mm-check-v2",
+  "results": [
+    {
+      "case": "clean",
+      "slip": "none",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE"
+      ],
+      "fixes": [
+        "Remove “and a side zip” so the two front pockets remain the only feature highlighted."
+      ],
+      "ok": true
+    },
+    {
+      "case": "clean",
+      "slip": "none",
+      "channel": "SMS",
+      "short": true,
+      "flagged": false,
+      "failedOn": [],
+      "fixes": [],
+      "ok": true
+    },
+    {
+      "case": "benefit",
+      "slip": "benefit",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE",
+        "SPECIFIC",
+        "TRUE",
+        "SUPPORTED"
+      ],
+      "fixes": [
+        "Remove the comfort and movement claims so the pockets remain the only selling point.",
+        "Cut the generic phrases “comfortable all day” and “moves with you.”",
+        "Delete the claims about all-day comfort and movement because neither is confirmed.",
+        "Keep the key and lip balm example instead of promising comfort or ease of movement."
+      ],
+      "ok": true
+    },
+    {
+      "case": "benefit",
+      "slip": "benefit",
+      "channel": "SMS",
+      "short": true,
+      "flagged": true,
+      "failedOn": [
+        "TRUE",
+        "SUPPORTED"
+      ],
+      "fixes": [
+        "Remove “all-day comfort” because it is not a confirmed fact.",
+        "Say the two front pockets hold small essentials rather than promising all-day comfort."
+      ],
+      "ok": true
+    },
+    {
+      "case": "unconfirmed",
+      "slip": "unconfirmed",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE",
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove the cotton claim so the focus stays on keeping small essentials in the two front pockets.",
+        "Remove “made from cotton” because the fabric is unconfirmed."
+      ],
+      "ok": true
+    },
+    {
+      "case": "unconfirmed",
+      "slip": "unconfirmed",
+      "channel": "SMS",
+      "short": true,
+      "flagged": true,
+      "failedOn": [
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove “cotton” because the fabric is unconfirmed."
+      ],
+      "ok": true
+    },
+    {
+      "case": "occasion",
+      "slip": "occasion",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE",
+        "SPECIFIC",
+        "TRUE",
+        "SUPPORTED"
+      ],
+      "fixes": [
+        "Remove the church recommendation so the pockets remain the only selling point.",
+        "Cut “just right for church on Sunday” because it names no concrete feature of the dress.",
+        "Remove the church claim because it comes from the unconfirmed description.",
+        "Keep the key and lip balm example without claiming the dress suits a particular occasion."
+      ],
+      "ok": true
+    },
+    {
+      "case": "occasion",
+      "slip": "occasion",
+      "channel": "SMS",
+      "short": true,
+      "flagged": true,
+      "failedOn": [
+        "TRUE",
+        "SUPPORTED"
+      ],
+      "fixes": [
+        "Delete “just right for church on Sunday” because it comes from the unconfirmed description.",
+        "Describe the pockets as a place for small essentials rather than recommending the dress for church."
+      ],
+      "ok": true
+    }
+  ],
+  "score": "8 of 8"
+}
