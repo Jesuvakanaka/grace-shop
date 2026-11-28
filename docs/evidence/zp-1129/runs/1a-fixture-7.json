@@ -1,0 +1,292 @@
+{
+  "fixture": 7,
+  "name": "Per-size measurements step with garment and body charts, missing values",
+  "prompt": "1A",
+  "promptVersion": "zp1129-1a-v1",
+  "writer": "openai",
+  "model": "gpt-6.2-astra",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "imageSent": "docs/evidence/zp-1129/inputs/pinafore-generated-standing.webp",
+  "input": {
+    "productId": "product_101",
+    "shopContext": {
+      "description": null,
+      "market": null,
+      "language": null
+    },
+    "images": [
+      {
+        "imageId": "img_1",
+        "source": "generated",
+        "view": "front, on model",
+        "altText": null
+      }
+    ],
+    "productFacts": [
+      {
+        "factId": "fact_1",
+        "field": "image_source.img_1",
+        "value": "generated",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_1"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_2",
+        "field": "purchase_contents",
+        "value": "Dress only (the T-shirt is styling)",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_2"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_3",
+        "field": "fastening",
+        "value": "Side zip",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_3"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_4",
+        "field": "strap_adjustment",
+        "value": "Fixed straps",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_4"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_5",
+        "field": "pockets",
+        "value": "Two functional front pockets",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_5"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_6",
+        "field": "sizes",
+        "value": "S, M, L",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_6"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "pf_productName",
+        "field": "productName",
+        "value": "Denim pinafore dress",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      },
+      {
+        "factId": "pf_sizes",
+        "field": "sizes",
+        "value": "S, M, L",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      }
+    ],
+    "sellerAnswers": [
+      {
+        "answerId": "ans_1",
+        "questionId": "q_1",
+        "field": "image_source.img_1",
+        "answer": "AI-generated image"
+      },
+      {
+        "answerId": "ans_2",
+        "questionId": "q_2",
+        "field": "purchase_contents",
+        "answer": "Dress only"
+      },
+      {
+        "answerId": "ans_3",
+        "questionId": "q_3",
+        "field": "fastening",
+        "answer": "Side zip"
+      },
+      {
+        "answerId": "ans_4",
+        "questionId": "q_4",
+        "field": "strap_adjustment",
+        "answer": "Fixed"
+      },
+      {
+        "answerId": "ans_5",
+        "questionId": "q_5",
+        "field": "pockets",
+        "answer": "Both front pockets"
+      },
+      {
+        "answerId": "ans_6",
+        "questionId": "q_6",
+        "field": "sizes",
+        "answer": "S; M; L"
+      },
+      {
+        "answerId": "ans_7",
+        "questionId": "q_7",
+        "field": "fabric_composition",
+        "answer": "I don’t know yet"
+      },
+      {
+        "answerId": "ans_8",
+        "questionId": "q_8",
+        "field": "stretch",
+        "answer": "I don’t know yet"
+      },
+      {
+        "answerId": "ans_9",
+        "questionId": "q_9",
+        "field": "lining",
+        "answer": "I don’t know yet"
+      },
+      {
+        "answerId": "ans_10",
+        "questionId": "q_10",
+        "field": "original_photos",
+        "answer": "Not available"
+      }
+    ],
+    "previousQuestions": [
+      {
+        "questionId": "q_1",
+        "field": "image_source.img_1",
+        "question": "Is this photo of the actual dress, or an AI-generated image?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_2",
+        "field": "purchase_contents",
+        "question": "What does the buyer receive?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_3",
+        "field": "fastening",
+        "question": "How does the dress fasten?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_4",
+        "field": "strap_adjustment",
+        "question": "Can the straps be adjusted?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_5",
+        "field": "pockets",
+        "question": "Which pockets open and can be used?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_6",
+        "field": "sizes",
+        "question": "Which sizes do you have?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_7",
+        "field": "fabric_composition",
+        "question": "What is the fabric made of?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_8",
+        "field": "stretch",
+        "question": "Does the fabric stretch?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_9",
+        "field": "lining",
+        "question": "Is the dress lined?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_10",
+        "field": "original_photos",
+        "question": "Can you add photos of the actual dress?",
+        "status": "answered"
+      }
+    ],
+    "deferredFields": [
+      "evidence.photo"
+    ],
+    "unknownFields": [
+      "fabric_composition",
+      "stretch",
+      "lining"
+    ],
+    "availableSizeCharts": [
+      {
+        "chartId": "chart_1",
+        "kind": "garment",
+        "provenance": "seller_measured",
+        "unit": "cm",
+        "variant": null,
+        "batch": "Nov 2026",
+        "sizes": [
+          "S",
+          "M",
+          "L"
+        ],
+        "measurements": [
+          "Bust (flat)",
+          "Length"
+        ],
+        "missingValues": 3
+      },
+      {
+        "chartId": "chart_2",
+        "kind": "body",
+        "provenance": "supplier_provided",
+        "unit": "cm",
+        "variant": null,
+        "batch": null,
+        "sizes": [
+          "S",
+          "M",
+          "L"
+        ],
+        "measurements": [
+          "Bust"
+        ],
+        "missingValues": 0
+      }
+    ],
+    "shopPolicies": [],
+    "captureStage": "measurements"
+  },
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated front view shows a dark blue pinafore with contrast stitching and two differently shaped front pockets, styled over a black T-shirt.\",\n  \"observations\": [\n    {\n      \"field\": \"appearance\",\n      \"suggestedValue\": \"Dark blue denim look with lighter faded areas and contrast stitching.\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\"field\": \"image_source.img_1\", \"value\": \"generated\", \"sourceRefs\": [\"fact_1\", \"ans_1\"]},\n    {\"field\": \"purchase_contents\", \"value\": \"Dress only (the T-shirt is styling)\", \"sourceRefs\": [\"fact_2\", \"ans_2\"]},\n    {\"field\": \"fastening\", \"value\": \"Side zip\", \"sourceRefs\": [\"fact_3\", \"ans_3\"]},\n    {\"field\": \"strap_adjustment\", \"value\": \"Fixed straps\", \"sourceRefs\": [\"fact_4\", \"ans_4\"]},\n    {\"field\": \"pockets\", \"value\": \"Two functional front pockets\", \"sourceRefs\": [\"fact_5\", \"ans_5\"]},\n    {\"field\": \"sizes\", \"value\": \"S, M, L\", \"sourceRefs\": [\"fact_6\", \"ans_6\"]}\n  ],\n  \"proposedUpdates\": [],\n  \"questions\": [],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [\n    {\n      \"measurement\": \"Bust (flat)\",\n      \"unit\": \"cm\",\n      \"method\": \"flat_width\",\n      \"instructions\": \"Fill only blank bust cells in chart_1, the seller-measured Nov 2026 garment chart. For each missing size, close the side zip and lay the dress flat without stretching it. Measure straight across from the bottom of one armhole to the bottom of the other. Record the width without doubling it.\"\n    },\n    {\n      \"measurement\": \"Length\",\n      \"unit\": \"cm\",\n      \"method\": \"length\",\n      \"instructions\": \"Fill only blank length cells in chart_1. Lay the zipped dress flat with the fixed straps extended but not stretched. Measure straight down from the top of the strap at the shoulder to the front hem, using the same points for each size. Keep chart_2 separate: its supplier-provided bust values are body measurements, not dress measurements.\"\n    }\n  ],\n  \"remainingUnknowns\": [\n    {\"field\": \"chart_1\", \"status\": \"unknown\", \"claimToAvoid\": \"The Nov 2026 garment chart is complete; three values are still missing.\"},\n    {\"field\": \"fabric_composition\", \"status\": \"unknown\", \"claimToAvoid\": \"A specific fibre content or blend.\"},\n    {\"field\": \"stretch\", \"status\": \"unknown\", \"claimToAvoid\": \"That the fabric stretches or is rigid.\"},\n    {\"field\": \"lining\", \"status\": \"unknown\", \"claimToAvoid\": \"That the dress is lined or unlined.\"},\n    {\"field\": \"evidence.photo\", \"status\": \"deferred\", \"claimToAvoid\": \"That the promotional image shows the actual garment.\"}\n  ],\n  \"conflicts\": [],\n  \"nextStep\": \"capture_measurements\"\n}",
+  "error": null,
+  "costCents": 7,
+  "ms": 13523,
+  "schemaCheck": "PASS",
+  "behaviourChecks": "PASS"
+}

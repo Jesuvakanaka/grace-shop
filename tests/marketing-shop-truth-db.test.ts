@@ -18,7 +18,6 @@ import { encryptJson } from '../src/lib/marketing/secrets'
 import { generateTrackingTag } from '../src/lib/marketing/tracking'
 import { draftContentPosts } from '../src/lib/marketing/ai/draft'
 import type { DraftInput, DraftResult } from '../src/lib/marketing/ai/writer'
-import type { ProfileInput } from '../src/lib/marketing/ai/profile'
 import type { Connector } from '../src/lib/marketing/connectors/types'
 import { WebsiteError } from '../src/lib/website/http'
 
@@ -116,7 +115,7 @@ describe('MM-01-AC3: owner corrections persist, with who confirmed them and when
     const saved = await saveProfile(prisma, p.id, PROFILE, owner.username)
     assert.strictEqual(saved.confirmedBy, owner.username)
     assert.ok(saved.confirmedAt)
-    const ai = await generateProfile(prisma, p.id, owner.username, { write: async (_i: ProfileInput) => ({ profile: PROFILE, costCents: 1, writer: 'claude' }) })
+    const ai = await generateProfile(prisma, p.id, owner.username, { ask: async (c) => ({ text: JSON.stringify({ productId: JSON.parse(c.prompt).productId, buyers: [{ who: 'A parent', moment: 'a party next week', whyRelevant: 'x', evidenceStatus: 'hypothesis', sourceRefs: [] }], reasons: [], doubts: [], occasions: [], positioning: null, questionsForOwner: [], limitations: [] }), costCents: 1, writer: 'claude' }) })
     assert.deepStrictEqual([ai.confirmedBy, ai.confirmedAt], [null, null])
     const ok = await confirmProfile(prisma, p.id, owner.username)
     assert.strictEqual(ok.confirmedBy, owner.username)

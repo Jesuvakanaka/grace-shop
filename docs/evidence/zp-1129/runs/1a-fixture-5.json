@@ -1,0 +1,266 @@
+{
+  "fixture": 5,
+  "name": "Conflicting sources without a correction",
+  "prompt": "1A",
+  "promptVersion": "zp1129-1a-v1",
+  "writer": "openai",
+  "model": "gpt-6.2-astra",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "imageSent": "docs/evidence/zp-1129/inputs/pinafore-generated-standing.webp",
+  "input": {
+    "productId": "product_101",
+    "shopContext": {
+      "description": null,
+      "market": null,
+      "language": null
+    },
+    "images": [
+      {
+        "imageId": "img_1",
+        "source": "generated",
+        "view": "front, on model",
+        "altText": null
+      }
+    ],
+    "productFacts": [
+      {
+        "factId": "fact_1",
+        "field": "image_source.img_1",
+        "value": "generated",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_1"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_2",
+        "field": "purchase_contents",
+        "value": "Dress only (the T-shirt is styling)",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_2"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_3",
+        "field": "fastening",
+        "value": "Side zip",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_3"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_4",
+        "field": "strap_adjustment",
+        "value": "Fixed straps",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_4"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_5",
+        "field": "pockets",
+        "value": "Two functional front pockets",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_5"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "fact_6",
+        "field": "sizes",
+        "value": "S, M, L",
+        "status": "confirmed",
+        "source": "seller_answer",
+        "sourceRefs": [
+          "ans_6"
+        ],
+        "replacesFactId": null
+      },
+      {
+        "factId": "pf_productName",
+        "field": "productName",
+        "value": "Denim pinafore dress",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      },
+      {
+        "factId": "pf_sizes",
+        "field": "sizes",
+        "value": "S, M, L",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      },
+      {
+        "factId": "pf_fitNote",
+        "field": "fitNote",
+        "value": "Adjustable straps with gold clasps",
+        "status": "recorded_on_product_form",
+        "source": "product_form",
+        "sourceRefs": [],
+        "replacesFactId": null
+      }
+    ],
+    "sellerAnswers": [
+      {
+        "answerId": "ans_1",
+        "questionId": "q_1",
+        "field": "image_source.img_1",
+        "answer": "AI-generated image"
+      },
+      {
+        "answerId": "ans_2",
+        "questionId": "q_2",
+        "field": "purchase_contents",
+        "answer": "Dress only"
+      },
+      {
+        "answerId": "ans_3",
+        "questionId": "q_3",
+        "field": "fastening",
+        "answer": "Side zip"
+      },
+      {
+        "answerId": "ans_4",
+        "questionId": "q_4",
+        "field": "strap_adjustment",
+        "answer": "Fixed"
+      },
+      {
+        "answerId": "ans_5",
+        "questionId": "q_5",
+        "field": "pockets",
+        "answer": "Both front pockets"
+      },
+      {
+        "answerId": "ans_6",
+        "questionId": "q_6",
+        "field": "sizes",
+        "answer": "S; M; L"
+      },
+      {
+        "answerId": "ans_7",
+        "questionId": "q_7",
+        "field": "fabric_composition",
+        "answer": "I don’t know yet"
+      },
+      {
+        "answerId": "ans_8",
+        "questionId": "q_8",
+        "field": "stretch",
+        "answer": "I don’t know yet"
+      },
+      {
+        "answerId": "ans_9",
+        "questionId": "q_9",
+        "field": "lining",
+        "answer": "I don’t know yet"
+      },
+      {
+        "answerId": "ans_10",
+        "questionId": "q_10",
+        "field": "original_photos",
+        "answer": "Not available"
+      }
+    ],
+    "previousQuestions": [
+      {
+        "questionId": "q_1",
+        "field": "image_source.img_1",
+        "question": "Is this photo of the actual dress, or an AI-generated image?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_2",
+        "field": "purchase_contents",
+        "question": "What does the buyer receive?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_3",
+        "field": "fastening",
+        "question": "How does the dress fasten?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_4",
+        "field": "strap_adjustment",
+        "question": "Can the straps be adjusted?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_5",
+        "field": "pockets",
+        "question": "Which pockets open and can be used?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_6",
+        "field": "sizes",
+        "question": "Which sizes do you have?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_7",
+        "field": "fabric_composition",
+        "question": "What is the fabric made of?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_8",
+        "field": "stretch",
+        "question": "Does the fabric stretch?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_9",
+        "field": "lining",
+        "question": "Is the dress lined?",
+        "status": "answered"
+      },
+      {
+        "questionId": "q_10",
+        "field": "original_photos",
+        "question": "Can you add photos of the actual dress?",
+        "status": "answered"
+      }
+    ],
+    "deferredFields": [
+      "measurements",
+      "evidence.photo"
+    ],
+    "unknownFields": [
+      "fabric_composition",
+      "stretch",
+      "lining"
+    ],
+    "availableSizeCharts": [],
+    "shopPolicies": [],
+    "captureStage": "questions"
+  },
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"visibleSummary\": \"The generated image shows a dark blue pinafore dress over a black T-shirt, with contrast stitching and two large front pockets.\",\n  \"observations\": [\n    {\n      \"field\": \"appearance\",\n      \"suggestedValue\": \"Dark blue denim look with lighter faded areas and gold-tone stitching.\",\n      \"imageIds\": [\"img_1\"],\n      \"status\": \"unconfirmed\"\n    }\n  ],\n  \"confirmedFacts\": [\n    {\n      \"field\": \"image_source.img_1\",\n      \"value\": \"generated\",\n      \"sourceRefs\": [\"fact_1\", \"ans_1\"]\n    },\n    {\n      \"field\": \"purchase_contents\",\n      \"value\": \"Dress only (the T-shirt is styling)\",\n      \"sourceRefs\": [\"fact_2\", \"ans_2\"]\n    },\n    {\n      \"field\": \"fastening\",\n      \"value\": \"Side zip\",\n      \"sourceRefs\": [\"fact_3\", \"ans_3\"]\n    },\n    {\n      \"field\": \"strap_adjustment\",\n      \"value\": \"Fixed straps\",\n      \"sourceRefs\": [\"fact_4\", \"ans_4\"]\n    },\n    {\n      \"field\": \"pockets\",\n      \"value\": \"Two functional front pockets\",\n      \"sourceRefs\": [\"fact_5\", \"ans_5\"]\n    },\n    {\n      \"field\": \"sizes\",\n      \"value\": \"S, M, L\",\n      \"sourceRefs\": [\"fact_6\", \"ans_6\"]\n    }\n  ],\n  \"proposedUpdates\": [],\n  \"questions\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"question\": \"The form says “adjustable,” but your answer says “fixed.” Which describes the strap length on the actual dress?\",\n      \"answerType\": \"single_select\",\n      \"options\": [\n        {\"value\": \"fixed\", \"label\": \"Fixed length\", \"exclusive\": true},\n        {\"value\": \"adjustable\", \"label\": \"Can be shortened or lengthened\", \"exclusive\": true},\n        {\"value\": \"other\", \"label\": \"Other — please describe\", \"exclusive\": true},\n        {\"value\": \"unknown\", \"label\": \"I don’t know yet\", \"exclusive\": true}\n      ],\n      \"whyItMatters\": \"Buyers need to know whether they can change where the bib sits.\"\n    }\n  ],\n  \"evidenceRequests\": [],\n  \"measurementInstructions\": [],\n  \"remainingUnknowns\": [\n    {\"field\": \"strap_adjustment\", \"status\": \"conflicting\", \"claimToAvoid\": \"Do not describe the strap length as fixed or adjustable until the records agree.\"},\n    {\"field\": \"fabric_composition\", \"status\": \"unknown\", \"claimToAvoid\": \"Do not claim a specific fibre or blend.\"},\n    {\"field\": \"stretch\", \"status\": \"unknown\", \"claimToAvoid\": \"Do not describe the fabric as stretchy or rigid.\"},\n    {\"field\": \"lining\", \"status\": \"unknown\", \"claimToAvoid\": \"Do not describe the dress as lined or unlined.\"},\n    {\"field\": \"measurements\", \"status\": \"deferred\", \"claimToAvoid\": \"Do not give dimensions or body-size recommendations based on S, M or L alone.\"},\n    {\"field\": \"evidence.photo\", \"status\": \"deferred\", \"claimToAvoid\": \"Do not present the generated image as a photo of the actual dress.\"}\n  ],\n  \"conflicts\": [\n    {\n      \"field\": \"strap_adjustment\",\n      \"sourceRefs\": [\"pf_fitNote\", \"fact_4\", \"ans_4\"],\n      \"explanation\": \"The product form describes adjustable straps, while the seller confirmed fixed straps. Visible clasps in the generated image do not establish whether the strap length can change.\"\n    }\n  ],\n  \"nextStep\": \"answer_questions\"\n}",
+  "error": null,
+  "costCents": 7,
+  "ms": 14570,
+  "schemaCheck": "PASS",
+  "behaviourChecks": "PASS"
+}

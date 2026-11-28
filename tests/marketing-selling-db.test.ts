@@ -12,7 +12,6 @@ import { generateProfile, getProfile, saveProfile } from '../src/lib/marketing/s
 import { getSettings, updateSettings } from '../src/lib/marketing/settings'
 import { draftContentPosts } from '../src/lib/marketing/ai/draft'
 import type { DraftInput, DraftResult } from '../src/lib/marketing/ai/writer'
-import type { ProfileInput } from '../src/lib/marketing/ai/profile'
 import { WebsiteError } from '../src/lib/website/http'
 import * as profileRoute from '../src/app/api/marketing/products/[id]/profile/route'
 import { createToken } from '../src/lib/auth'
@@ -35,6 +34,21 @@ const PROFILE = {
   reasons: [{ reason: 'She can play all day', fact: 'Soft cotton lining' }],
   doubts: [{ doubt: 'Will it fit?', answer: null }],
   occasions: ['Weddings'],
+}
+
+/** A fake prompt-1B model: cites the first supplied fact so the reply passes the checks. */
+const fake1B = (seen?: { input?: Record<string, unknown> }, cost = 3) => async (c: { prompt: string }) => {
+  const input = JSON.parse(c.prompt) as { productId: string; confirmedProductFacts: { factId: string }[] }
+  if (seen) seen.input = input
+  const fact = input.confirmedProductFacts[0]?.factId
+  return { text: JSON.stringify({
+    productId: input.productId,
+    buyers: [{ who: 'A parent', moment: 'a family wedding in three weeks', whyRelevant: 'It is a dress for an occasion.', evidenceStatus: 'hypothesis', sourceRefs: [] }],
+    reasons: fact ? [{ reason: 'She can play all day', factIds: [fact] }] : [],
+    doubts: [{ doubt: 'Will it fit?', answer: null, sourceRefs: [], needsOwnerAnswer: true }],
+    occasions: [{ occasion: 'Weddings', whyRelevant: 'A dressy piece.', condition: null, evidenceStatus: 'hypothesis', sourceRefs: [] }],
+    positioning: null, questionsForOwner: [], limitations: [],
+  }), costCents: cost, writer: 'claude' as const }
 }
 
 before(async () => {
@@ -60,18 +74,19 @@ after(async () => {
 })
 
 describe('selling profile', () => {
-  test('the AI is given the shop line, the policies and the product facts; the answer is saved on the product', async () => {
+  test('the AI (prompt 1B) is given the confirmed shop line, the policies and the product facts; the answer is saved on the product', async () => {
     await updateSettings(prisma, { shopDescription: 'a test boutique', policyDelivery: 'Harare in two days' }, owner.username)
-    let seen: ProfileInput | null = null
-    const p = await generateProfile(prisma, productId, owner.username, { write: async (i) => { seen = i; return { profile: PROFILE, costCents: 3, writer: 'claude' } } })
-    const input = seen as unknown as ProfileInput
-    assert.deepStrictEqual(input.shop, { name: 'VYRA', description: 'a test boutique' })
-    assert.strictEqual(input.policies?.delivery, 'Harare in two days')
-    assert.strictEqual(input.product.productName, 'ZPSELL Dress')
+    const seen: { input?: Record<string, unknown> } = {}
+    const p = await generateProfile(prisma, productId, owner.username, { ask: fake1B(seen) })
+    const input = seen.input as { shopContext: { description: string | null }; shopPolicies: { policyId: string; text: string }[]; confirmedProductFacts: { field: string }[] }
+    // The owner typed (so confirmed) the shop line; it is given as shop context.
+    assert.strictEqual(input.shopContext.description, 'a test boutique')
+    assert.deepStrictEqual(input.shopPolicies.find((x) => x.policyId === 'policy_delivery')?.text, 'Harare in two days')
     assert.deepStrictEqual(p.buyers, PROFILE.buyers)
     assert.strictEqual(p.aiGenerated, true)
+    assert.strictEqual(p.details?.buyers[0].evidenceStatus, 'hypothesis')
     assert.strictEqual((await prisma.marketingSellingProfile.findUnique({ where: { productId } }))?.aiCostCents, 3)
-    assert.strictEqual(await status(generateProfile(prisma, 999_999_999, owner.username, { write: async () => ({ profile: PROFILE, costCents: 0, writer: 'claude' }) })), 404)
+    assert.strictEqual(await status(generateProfile(prisma, 999_999_999, owner.username, { ask: fake1B() })), 404)
   })
 
   test('the owner can correct it; half-filled rows and prices are refused, not silently dropped', async () => {

@@ -5,7 +5,6 @@ import assert from 'node:assert'
 import Anthropic from '@anthropic-ai/sdk'
 import { DEFAULT_ACTION, planFromContent, resolveUrgency, urgencyOptions, type BriefPlan } from '../src/lib/marketing/brief'
 import { cleanProfile, buyerLine, doubtLine } from '../src/lib/marketing/profile-model'
-import { profileSystem, profileUserText, writeProfile } from '../src/lib/marketing/ai/profile'
 import { CHECK_SYSTEM, parseCheck, questionsFor } from '../src/lib/marketing/ai/check'
 import { shopIdentity, DEFAULT_SHOP_DESCRIPTION } from '../src/lib/marketing/ai/shop'
 import { briefBlock, draftPosts, softProblems, writerSystem, type DraftProduct } from '../src/lib/marketing/ai/writer'
@@ -310,27 +309,7 @@ describe('the selling profile', () => {
     assert.match(String(doubtLine(p.doubts[1])), /^Answer the doubt "Is linen scratchy\?": No/)
   })
 
-  test('the prompt gives only facts and policies, says when no policies are on file, and never the price', () => {
-    const input = { product: { ...product(), category: 'Dresses' }, shop: shopIdentity(null) }
-    const none = profileUserText(input)
-    assert.match(none, /- Category: Dresses/)
-    assert.match(none, /Sizes on file: yes/)
-    assert.match(none, /No shop policies are on file\./)
-    assert.ok(!none.includes('45') && !none.includes('2-8 years'))
-    assert.match(profileUserText({ ...input, policies: { delivery: 'Harare in two days', returns: null } }), /Shop policies on file:\n- Delivery: Harare in two days/)
-    const s = profileSystem(shopIdentity(null), 'English')
-    assert.match(s, /write ASK THE OWNER and do not guess/)
-    assert.match(s, /Never invent a fact, a customer, a review, a number or a policy/)
-  })
-
-  test('the AI answer is cleaned, and an empty profile is an error rather than a blank save', async () => {
-    const good = scripted([{ buyers: [{ who: 'A parent', moment: 'a wedding soon' }], reasons: [{ reason: 'Plays all day', fact: 'Cotton lining' }], doubts: [{ doubt: 'Will it fit?', answer: 'ASK THE OWNER' }], occasions: ['Weddings'] }])
-    const r = await writeProfile({ product: product(), shop: shopIdentity(null) }, { client: good.client })
-    assert.strictEqual(r.profile.doubts[0].answer, null)
-    assert.strictEqual(r.costCents, 2)
-    const empty = scripted([{ buyers: [], reasons: [], doubts: [], occasions: [] }])
-    await assert.rejects(writeProfile({ product: product(), shop: shopIdentity(null) }, { client: empty.client }), /could not work out/)
-  })
+  // ZP-1129: the old selling-profile prompt was replaced by prompt 1B; see tests/selling-profile-1b.test.ts.
 })
 
 describe('what the owner sees', () => {

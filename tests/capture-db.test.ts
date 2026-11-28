@@ -15,6 +15,8 @@ import { LocalImageStorage } from '../src/lib/storage/local'
 import { createDraft, updateDraft } from '../src/lib/capture/drafts'
 import { regenerateSlot, runNextStep, type RunDeps } from '../src/lib/capture/run'
 import { approveDraft } from '../src/lib/capture/approve'
+import { loadCaptureState } from '../src/lib/products/capture'
+import { buildCaptureInput } from '../src/lib/products/capture-model'
 import { clearHouseModel, getHouseModelKey, setHouseModel } from '../src/lib/capture/house-model'
 
 let dir = ''
@@ -250,6 +252,10 @@ describe('approve', () => {
       assert.strictEqual(p.stockMovements[0].closingBalance, 5)
       assert.strictEqual(p.images.length, 3) // the raw garment photo is not published
       assert.deepStrictEqual(p.images.map((i) => i.aiGenerated), [true, true, true])
+      // ZP-1129 AC05: the source is stored on approval, so prompt 1A is told "generated" without the owner saying it.
+      assert.deepStrictEqual(p.images.map((i) => i.source), ['GENERATED', 'GENERATED', 'GENERATED'])
+      const input = buildCaptureInput((await loadCaptureState(prisma, p.id)).state)
+      assert.deepStrictEqual(input.images.map((i) => i.source), ['generated', 'generated', 'generated'])
       assert.deepStrictEqual(p.images.map((i) => i.isPrimary), [true, false, false])
       assert.ok(p.images.every((i) => i.alt === 'Pink dress'))
       assert.strictEqual(p.imageUrl, `/api/images/${p.images[0].imageKey.slice('products/'.length)}`)
@@ -279,6 +285,9 @@ describe('approve', () => {
     assert.strictEqual(p.preorderShipTo?.toISOString().slice(0, 10), '2027-03-31')
     assert.strictEqual(p.stockMovements.length, 0)
     assert.deepStrictEqual(p.images.map((i) => i.aiGenerated), [false, false])
+    // The owner's own photos are not proof of originals: unknown until they say (ZP-1129 AC05).
+    assert.deepStrictEqual(p.images.map((i) => i.source), ['UNKNOWN', 'UNKNOWN'])
+    assert.deepStrictEqual(buildCaptureInput((await loadCaptureState(prisma, p.id)).state).images.map((i) => i.source), ['unknown', 'unknown'])
     assert.strictEqual(p.images.length, 2) // own photos only, no raw garment photo
     assert.strictEqual(p.published, false)
   })

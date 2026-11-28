@@ -3,6 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { OPENAI_LISTING_MODEL } from '@/lib/ai/listing-text'
+import { sniffImageType } from '@/lib/storage/images'
 
 // Estimated pricing in cents per token (same figures as src/lib/ai/listing-text.ts).
 const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
@@ -18,11 +19,18 @@ export interface AiCall {
   maxTokens?: number
   /** Shown when the model declines, e.g. "write this post". */
   task: string
+  /** ZP-1129: actual image bytes (webp, png or jpeg) sent before the text. */
+  images?: Buffer[]
 }
 export interface AiAnswer {
   text: string
   costCents: number
   writer: 'claude' | 'openai'
+}
+
+function mimeOf(buf: Buffer): 'image/webp' | 'image/png' | 'image/jpeg' {
+  const t = sniffImageType(buf)
+  return t === 'image/png' || t === 'image/jpeg' ? t : 'image/webp'
 }
 
 export const hasAiKey = (fns: AiFns = {}) => ({
@@ -51,7 +59,10 @@ async function withClaude(call: AiCall, client: Pick<Anthropic, 'messages'>): Pr
     max_tokens: call.maxTokens ?? 4000,
     system: call.system,
     output_config: { effort: 'low', format: { type: 'json_schema', schema: call.schema } },
-    messages: [{ role: 'user', content: [{ type: 'text' as const, text: call.prompt }] }],
+    messages: [{ role: 'user', content: [
+      ...(call.images ?? []).map((buf) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: mimeOf(buf), data: buf.toString('base64') } })),
+      { type: 'text' as const, text: call.prompt },
+    ] }],
   })
   if (msg.stop_reason === 'refusal') throw new Error(`The AI declined to ${call.task}`)
   const block = msg.content.find((b) => b.type === 'text')
@@ -65,7 +76,10 @@ async function withOpenAI(call: AiCall, client: Pick<OpenAI, 'responses'>): Prom
     model: OPENAI_LISTING_MODEL,
     instructions: call.system,
     reasoning: { effort: 'low' },
-    input: [{ role: 'user', content: [{ type: 'input_text' as const, text: call.prompt }] }],
+    input: [{ role: 'user', content: [
+      ...(call.images ?? []).map((buf) => ({ type: 'input_image' as const, image_url: `data:${mimeOf(buf)};base64,${buf.toString('base64')}`, detail: 'high' as const })),
+      { type: 'input_text' as const, text: call.prompt },
+    ] }],
     text: { format: { type: 'json_schema', name: call.name, schema: call.schema, strict: true } },
   })
   const refused = res.output.some((o) => o.type === 'message' && o.content.some((c) => c.type === 'refusal'))

@@ -1,0 +1,17 @@
+{
+  "at": "2026-11-28T16:52:38.995Z",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "summary": [
+    {
+      "fixture": 1,
+      "name": "Image-only pinafore, source unknown",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 7
+    }
+  ]
+}

@@ -5,6 +5,11 @@ import React, { useEffect, useState } from 'react';
 import { useToast } from '@/components/Toast';
 import { ACTION_CHOICES, DEFAULT_ACTION, JOBS, JOB_HINT, JOB_LABEL, isJob, type Job, type UrgencyOption } from '@/lib/marketing/brief';
 import { PROFILE_LIMITS, buyerLine, doubtLine, type SellingProfile } from '@/lib/marketing/profile-model';
+import type { SellingProfileDto } from '@/lib/marketing/selling-profile';
+
+/** ZP-1129: what the profile API returns on top of the plain profile (details from prompt 1B, review flag, gaps). */
+export type ProfileView = SellingProfile & Partial<Pick<SellingProfileDto, 'details' | 'review' | 'gaps' | 'versions' | 'confirmedBy' | 'aiGenerated'>>;
+const EVIDENCE_LABEL: Record<string, string> = { hypothesis: 'Guess to test', observed_in_supplied_customer_evidence: 'Seen in your enquiries or sales' };
 import { mk } from './api';
 import { Card, ErrorNote } from './parts';
 
@@ -44,7 +49,7 @@ export const briefProblem = (b: BriefValue): string | null =>
   b.job && b.urgencyKind === 'OWN' && !b.urgencyText.trim() ? 'Type your reason to act now, or choose "None".' : null;
 
 export interface ProductSelling {
-  profile: SellingProfile | null;
+  profile: ProfileView | null;
   urgency: UrgencyOption[];
   policiesOnFile: boolean;
 }
@@ -61,7 +66,7 @@ export function useProductSelling(productId: number | null, campaignId?: number 
       .catch((e) => { if (live) setError(e instanceof Error ? e.message : 'Could not load the selling profile.'); });
     return () => { live = false; };
   }, [productId, campaignId]);
-  const setProfile = (profile: SellingProfile) => setData((d) => (d ? { ...d, profile } : d));
+  const setProfile = (profile: ProfileView) => setData((d) => (d ? { ...d, profile } : d));
   // Never show one product's profile under another while the new one loads.
   return { data: data && data.productId === productId ? data : null, error, setProfile };
 }
@@ -189,8 +194,8 @@ const blank = (p: SellingProfile | null): SellingProfile => ({
 export function SellingProfilePanel({ productId, productName, profile, onProfile }: {
   productId: number;
   productName: string;
-  profile: SellingProfile | null;
-  onProfile: (p: SellingProfile) => void;
+  profile: ProfileView | null;
+  onProfile: (p: ProfileView) => void;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState<'ai' | 'save' | null>(null);
@@ -235,7 +240,22 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
     }
   };
 
+  const confirm = async () => {
+    setBusy('save');
+    setError(null);
+    try {
+      const d = await mk<{ profile: ProfileView }>(`${url}/confirm`, { method: 'POST' });
+      onProfile(d.profile);
+      toast.success('Confirmed for the product as it is now.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not confirm.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const unanswered = (profile?.doubts ?? []).filter((d) => !d.answer).length;
+  const details = profile?.details ?? null;
 
   return (
     <Card className="space-y-4" data-testid="selling-profile">
@@ -262,11 +282,21 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
         </div>
       ) : null}
 
+      {profile && !draft && profile.review?.needed ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="profile-review">
+          <p>The product changed since this profile was written ({profile.review.changedFields.join(', ')}). Read it again: confirm it if it still holds, or work it out again. Nothing was changed for you.</p>
+          <button type="button" className="btn btn-secondary btn-sm mt-2" onClick={confirm} disabled={busy !== null} data-testid="profile-confirm">Still right: confirm</button>
+        </div>
+      ) : null}
+
       {profile && !draft ? (
         <div className="space-y-3 text-sm" data-testid="profile-view">
           <div>
-            <h3 className="font-semibold text-slate-900">Who buys it</h3>
-            <ul className="list-disc pl-5 text-slate-700">{profile.buyers.map((b, i) => <li key={i}><strong>{b.who}</strong>: {b.moment}</li>)}</ul>
+            <h3 className="font-semibold text-slate-900">Who might buy it</h3>
+            <ul className="list-disc pl-5 text-slate-700">{profile.buyers.map((b, i) => {
+              const d = details?.buyers.find((x) => x.who === b.who);
+              return <li key={i}><strong>{b.who.replace(/[.:\s]+$/, '')}</strong>: {b.moment}{d ? <> <span className="text-slate-500">{d.whyRelevant}</span> <span className="ml-1 rounded-full border border-slate-200 px-2 text-xs text-slate-500" data-testid="profile-evidence-status">{EVIDENCE_LABEL[d.evidenceStatus] ?? d.evidenceStatus}</span></> : null}</li>;
+            })}</ul>
           </div>
           <div>
             <h3 className="font-semibold text-slate-900">Why they want it</h3>
@@ -283,7 +313,21 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
               {unanswered > 0 ? <p className="mt-1 text-xs text-slate-500">The AI never guesses an answer. Filling in delivery, returns and how to order under Settings lets it answer more of these.</p> : null}
             </div>
           ) : null}
-          {profile.occasions.length > 0 ? <p className="text-slate-700"><span className="font-semibold text-slate-900">Best moments: </span>{profile.occasions.join(', ')}</p> : null}
+          {details && details.occasions.length > 0 ? (
+            <div>
+              <h3 className="font-semibold text-slate-900">When it might be relevant</h3>
+              <ul className="list-disc pl-5 text-slate-700">{details.occasions.map((o, i) => <li key={i}><strong>{o.occasion.replace(/[.:\s]+$/, '')}</strong>: {o.whyRelevant}{o.condition ? <span className="text-slate-500"> Condition: {o.condition.replace(/^only if /i, '')}</span> : null} <span className="ml-1 rounded-full border border-slate-200 px-2 text-xs text-slate-500">{EVIDENCE_LABEL[o.evidenceStatus] ?? o.evidenceStatus}</span></li>)}</ul>
+            </div>
+          ) : profile.occasions.length > 0 ? <p className="text-slate-700"><span className="font-semibold text-slate-900">Best moments: </span>{profile.occasions.join(', ')}</p> : null}
+          {details?.positioning ? <p className="text-slate-700" data-testid="profile-angle"><span className="font-semibold text-slate-900">Selling angle to test: </span>{details.positioning.angle}</p> : null}
+          {profile.gaps && profile.gaps.length > 0 ? (
+            <div data-testid="profile-gaps">
+              <h3 className="font-semibold text-slate-900">Add on the product to make this stronger</h3>
+              <ul className="space-y-1 text-slate-700">{profile.gaps.map((g, i) => <li key={i}>{g.question}{g.whyItMatters ? <span className="text-slate-500"> {g.whyItMatters}</span> : null} <a className="text-brand-olive-700 underline" href={g.href} data-testid="profile-gap-link">Add it on the product</a></li>)}</ul>
+            </div>
+          ) : null}
+          {details && details.limitations.length > 0 ? <ul className="list-disc pl-5 text-xs text-slate-500" data-testid="profile-limitations">{details.limitations.map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
+          {profile.versions && profile.versions > 1 ? <p className="text-xs text-slate-500">Earlier versions are kept ({profile.versions - 1}), including your own edits.</p> : null}
         </div>
       ) : null}
 
