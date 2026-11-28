@@ -1,8 +1,54 @@
-import { PrismaClient } from '@prisma/client'
+import { Prisma, PrismaClient } from '@prisma/client'
+import { currentShopKey } from './shop-key'
+
+// ZP-1120 (MM-15-AC1): every marketing record carries the shop it belongs to (shopKey). The client scopes every read,
+// change and delete of those records to this deployment's shop, and stamps new ones with it, so a record of another
+// shop is simply not found, whatever code path asks for it (UI, API or job). Raw SQL is not scoped: keep it out of
+// marketing code. Nested creates through a relation get the column default ("vyra"); a second shop (MM-18) needs its own
+// isolation tests before it can launch.
+export const SHOP_SCOPED_MODELS: ReadonlySet<string> = new Set(
+  Prisma.dmmf.datamodel.models.filter((m) => m.fields.some((f) => f.name === 'shopKey')).map((m) => m.name),
+)
+
+const WHERE_OPS = new Set(['findUnique', 'findUniqueOrThrow', 'findFirst', 'findFirstOrThrow', 'findMany', 'count', 'aggregate', 'groupBy', 'update', 'updateMany', 'updateManyAndReturn', 'delete', 'deleteMany', 'upsert'])
+const CREATE_OPS = new Set(['create', 'createMany', 'createManyAndReturn'])
+
+function stamp(data: unknown, shop: string): unknown {
+  if (Array.isArray(data)) return data.map((d) => stamp(d, shop))
+  if (!data || typeof data !== 'object') return data
+  const d = data as Record<string, unknown>
+  if (d.shopKey !== undefined && d.shopKey !== shop) throw new Error('A record can only be created for this shop.')
+  return { ...d, shopKey: shop }
+}
+
+/** The query arguments with this shop's scope added. Exported for tests. */
+export function scopeArgs(model: string, operation: string, args: Record<string, unknown> | undefined, shop: string): Record<string, unknown> | undefined {
+  if (!SHOP_SCOPED_MODELS.has(model)) return args
+  const a: Record<string, unknown> = { ...(args ?? {}) }
+  if (WHERE_OPS.has(operation)) a.where = { ...((a.where as Record<string, unknown> | undefined) ?? {}), shopKey: shop }
+  if (CREATE_OPS.has(operation)) a.data = stamp(a.data, shop)
+  if (operation === 'upsert') a.create = stamp(a.create, shop)
+  if ((operation === 'update' || operation === 'updateMany' || operation === 'upsert') && a.data && typeof a.data === 'object' && 'shopKey' in (a.data as object) && (a.data as Record<string, unknown>).shopKey !== shop) {
+    throw new Error('A record cannot be moved to another shop.')
+  }
+  return a
+}
+
+function makeClient(): PrismaClient {
+  return new PrismaClient().$extends({
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }) {
+          return query(scopeArgs(model, operation, args as Record<string, unknown> | undefined, currentShopKey()) as typeof args)
+        },
+      },
+    },
+  }) as unknown as PrismaClient
+}
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
 
-export const prisma = globalForPrisma.prisma || new PrismaClient()
+export const prisma = globalForPrisma.prisma || makeClient()
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 
