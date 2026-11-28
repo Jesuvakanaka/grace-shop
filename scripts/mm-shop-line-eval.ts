@@ -35,7 +35,7 @@ async function main() {
       const out = await draftPosts({ ...input, shop }, { openai })
       total += out.costCents
       const words = out.drafts.map((d) => d.text).join('\n')
-      const run = { side, shopLine: seen.instructions?.split('.')[0], provider: out.writer, promptVersion: out.promptVersion ?? null, system: seen.instructions, user: seen.input, raw: seen.output, drafts: out.drafts, failures: out.failures, costCents: out.costCents, guessesKindOfShop: GUESS.test(words), guessWords: words.match(new RegExp(GUESS.source, 'gi')) ?? [] }
+      const run = { side, shopLine: seen.instructions?.split('.')[0], provider: out.writer, system: seen.instructions, user: seen.input, raw: seen.output, drafts: out.drafts, failures: out.failures, costCents: out.costCents, guessesKindOfShop: GUESS.test(words), guessWords: words.match(new RegExp(GUESS.source, 'gi')) ?? [] }
       fs.writeFileSync(path.join(OUT, `${side}-run${i}.json`), JSON.stringify(run, null, 2) + '\n')
       console.log(side, i, run.guessesKindOfShop ? `GUESS ${run.guessWords.join(',')}` : 'no guess', `${out.costCents}c`)
     }
