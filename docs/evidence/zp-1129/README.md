@@ -80,7 +80,7 @@ Desktop is 1280×900. Phone is iPhone 13. Each shot is what the owner sees at th
 | AC13 exact prompts, contracts and schemas, versioned and tested | Model tests "1A and 1B are pinned…", "start, end and typographic characters…", "the strict schema has exactly the 11…", 1B test "the input contract has exactly the fields…", and the run log stores the prompt version |
 | AC14 product changes flag the profile without losing owner edits | 1B tests "AC14: changed fields are named" and "AC14 and AC04…" |
 
-Full suite: 2683 tests pass. The type check is clean apart from the existing `xlsx` typings. The lint gate shows no new errors.
+Full suite: 2687 tests pass. The type check is clean apart from the existing `xlsx` typings. The lint gate shows no new errors.
 
 ## Known limitations
 
@@ -88,7 +88,9 @@ Full suite: 2683 tests pass. The type check is clean apart from the existing `xl
 2. The 1B deferral finding above remains open at the prompt level.
 3. Products created by the older "Add with AI" listing flow have AI-written form text. 1B treats that text as unconfirmed observations, not facts, until the owner confirms it in capture.
 4. These are single runs per fixture. They show the prompts can behave as required, not that they always will.
-5. Nothing here was deployed, published or migrated in production.
+5. **A deviation from the 1A input contract, for the owner to accept.** Prompt 1A lists ten input fields. The app also sends an eleventh, `unknownFields`: the fields where the seller answered "I don't know yet". The prompt says "I don't know yet" is not a negative answer and asks the model not to ask again about fields marked unknown. Without this list, the model can only work that out from the raw answers. The prompt text is unchanged. If you would rather the input match the prompt's list exactly, the field can be removed, and the same information still reaches the model through `sellerAnswers`, where the answer reads "I don’t know yet".
+6. Photos from the older "Add with AI" flow: generated model photos are now stored with source GENERATED when the draft is approved. Photos the owner uploaded there stay UNKNOWN until the owner says what they are, because an upload alone does not prove a photo is original.
+7. Nothing here was deployed, published or migrated in production.
 
 ## Rerun
 

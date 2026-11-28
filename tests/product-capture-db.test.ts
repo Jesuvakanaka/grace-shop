@@ -160,6 +160,10 @@ describe('ZP-1129 capture conversation', () => {
   })
 
   test('AC11: malformed JSON, invented ids, injection and AI failure change nothing; answers survive and retry works', async () => {
+    // An open question from a good round must still be open after every failed or refused round.
+    await runCaptureRound(prisma, pid, OWNER, { ask: fakeAi(() => base({ questions: [q('lining', 'Is the dress lined?', [['yes', 'Yes'], ['no', 'No']])] })).ask, storage })
+    const openBefore = (await getCapture(prisma, pid)).openQuestions
+    assert.ok(openBefore.some((x) => x.field === 'lining'), 'the new question is open')
     const before = JSON.stringify(await getCapture(prisma, pid))
     for (const bad of [
       '{"productId":',
@@ -173,12 +177,15 @@ describe('ZP-1129 capture conversation', () => {
     await assert.rejects(() => runCaptureRound(prisma, pid, OWNER, { ask: async () => { throw new Error('overloaded') }, storage }), (e: unknown) => e instanceof WebsiteError && e.status === 502)
     const after = await getCapture(prisma, pid)
     assert.match(after.error!, /Your answers are saved/)
-    const strip = (s: string) => { const o = JSON.parse(s); delete o.error; delete o.aiCostCents; delete o.openQuestions; return JSON.stringify(o) }
-    assert.strictEqual(strip(JSON.stringify(after)), strip(before), 'facts, answers, review and last good output are unchanged')
+    const strip = (s: string) => { const o = JSON.parse(s); delete o.error; delete o.aiCostCents; return JSON.stringify(o) }
+    assert.strictEqual(strip(JSON.stringify(after)), strip(before), 'facts, answers, open questions, review and last good output are unchanged')
+    assert.deepStrictEqual(after.openQuestions, openBefore)
     const runs = await prisma.productCaptureRun.findMany({ where: { productId: pid, valid: false } })
     assert.strictEqual(runs.length, 4)
     const ok = await runCaptureRound(prisma, pid, OWNER, { ask: fakeAi(() => base({ nextStep: 'review_product' })).ask, storage })
     assert.strictEqual(ok.error, null)
+    // Only a valid round retires the unanswered question.
+    assert.ok(!ok.openQuestions.some((x) => x.field === 'lining'))
     assert.strictEqual(ok.output?.nextStep, 'review_product')
   })
 

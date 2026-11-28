@@ -95,8 +95,8 @@ const ownerMessage = (e: unknown) => ((e instanceof Error ? e.message : '').trim
 
 /**
  * Ask for the next round of questions. Claims the conversation (busySince) so two taps never run two rounds.
- * Unanswered questions from earlier rounds become SKIPPED. Answers are never touched, so a retry after a failure
- * starts from exactly the same state.
+ * Unanswered questions from earlier rounds become SKIPPED, but only once a valid reply arrives: a failed or refused
+ * reply leaves them OPEN for the owner to answer. Answers are never touched, so a retry starts from the same state.
  */
 export async function runCaptureRound(db: PrismaClient, productId: number, actor: string, deps: CaptureDeps = {}): Promise<CaptureDto> {
   const now = deps.now?.() ?? new Date()
@@ -108,8 +108,10 @@ export async function runCaptureRound(db: PrismaClient, productId: number, actor
   })
   if (claim.count === 0) throw new WebsiteError(409, 'The assistant is already working on this product. Try again in a moment.')
   try {
-    await db.productCaptureQuestion.updateMany({ where: { captureId: capture.id, status: 'OPEN' }, data: { status: 'SKIPPED' } })
     const { state, imageKeys } = await loadCaptureState(db, productId)
+    // The model is told the unanswered questions are skipped by this new round; the database follows only after a valid reply.
+    const openIds = state.questions.filter((q) => q.status === 'OPEN').map((q) => q.id)
+    for (const q of state.questions) if (q.status === 'OPEN') q.status = 'SKIPPED'
     const input = buildCaptureInput(state)
     const storage = deps.storage ?? getImageStorage()
     const images: Buffer[] = []
@@ -140,6 +142,7 @@ export async function runCaptureRound(db: PrismaClient, productId: number, actor
       throw new WebsiteError(502, 'The assistant’s reply did not pass the checks, so nothing was changed.', { errors: checked.errors.slice(0, 10) })
     }
     const out = checked.value
+    if (openIds.length) await db.productCaptureQuestion.updateMany({ where: { id: { in: openIds }, status: 'OPEN' }, data: { status: 'SKIPPED' } })
     const { kept, dropped } = dropRepeats(out, state)
     const round = capture.round + 1
     const questionIds: number[] = []

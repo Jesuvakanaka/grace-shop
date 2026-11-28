@@ -106,6 +106,9 @@ export async function approveDraft(
           sortOrder: index,
           isPrimary: index === 0,
           aiGenerated: aiKeys.has(imageKey),
+          // ZP-1129 AC05: the source is known here, so prompt 1A gets it automatically. A photo the owner
+          // uploaded to the AI listing flow is not proof of an original, so it stays UNKNOWN until they say.
+          source: aiKeys.has(imageKey) ? 'GENERATED' : 'UNKNOWN',
         },
       })
     }
