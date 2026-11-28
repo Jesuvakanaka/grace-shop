@@ -242,3 +242,9 @@ export function composeCaption(kind: QuickChannel, parts: { line: string; link: 
 export function photoMarks(tag: QuickTag, priceUsd: number | null): { ribbon: string | null; stamp: string | null } {
   return { ribbon: TAG_DEFS[tag].ribbon, stamp: priceUsd === null ? null : money(priceUsd) }
 }
+
+/** The slideshow clip's timing (see quick-media.ts): 4.2 s per photo, 0.6 s crossfades, a 1.8 s tail. */
+export const CLIP_TIMING = { segment: 4.2, fade: 0.6, tail: 1.8 } as const
+export const MAX_CLIP_PHOTOS = 5
+/** Length of a clip of n photos, in seconds. */
+export const clipSeconds = (n: number) => Math.round((n * CLIP_TIMING.segment - (n - 1) * CLIP_TIMING.fade + CLIP_TIMING.tail) * 100) / 100

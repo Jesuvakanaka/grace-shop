@@ -53,9 +53,12 @@ WORKDIR /app
 # libx264 and the zscale (libzimg) + tonemap filters used to turn iPhone HDR
 # into SDR, and needs no install-time download. The build fails if any is
 # missing. See docs/storefront/videos.md.
+# ZP-1131: fonts-dejavu-core for the words drawn on Quick post photos and
+# slideshow clips (sharp renders them through fontconfig).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg \
+  && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg fonts-dejavu-core \
   && rm -rf /var/lib/apt/lists/* \
+  && test -f /usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf \
   && ffmpeg -hide_banner -encoders | grep -q libx264 \
   && ffmpeg -hide_banner -filters | grep -qw zscale \
   && ffmpeg -hide_banner -filters | grep -qw tonemap \

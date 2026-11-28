@@ -1,0 +1,82 @@
+// ZP-1131 Quick post: the tagged photo and the slideshow clip. Pure checks of the drawing and the ffmpeg timing,
+// then real renders with sharp and (when ffmpeg is installed) ffmpeg, from made-up photos held in memory.
+import { describe, test } from 'node:test'
+import assert from 'node:assert'
+import { spawnSync } from 'node:child_process'
+import sharp from 'sharp'
+import { CLIP, clipArgs, clipSeconds, escapeXml, marksSvg, slideshowClip, taggedPhoto, titleSvg, wrapLine } from '../src/lib/marketing/quick-media'
+import type { ImageStorage } from '../src/lib/storage/keys'
+
+const KEY_A = `products/${'a'.repeat(32)}.webp`
+const KEY_B = `products/${'b'.repeat(32)}.webp`
+
+async function memoryStorage(): Promise<ImageStorage> {
+  const make = (r: number, g: number, b: number) => sharp({ create: { width: 800, height: 1000, channels: 3, background: { r, g, b } } }).webp().toBuffer()
+  const files = new Map([[KEY_A, await make(20, 40, 90)], [KEY_B, await make(200, 90, 40)]])
+  return {
+    kind: 'local',
+    put: async () => {},
+    exists: async (k: string) => files.has(k),
+    get: async (k: string) => (files.has(k) ? { stream: new Blob([new Uint8Array(files.get(k)!)]).stream(), size: null, contentType: 'image/webp' } : null),
+    remove: async () => {},
+  } as unknown as ImageStorage
+}
+
+describe('drawing', () => {
+  test('long lines wrap at spaces into at most three rows', () => {
+    assert.deepStrictEqual(wrapLine('Walk in like you mean it. Now in, $45.'), ['Walk in like you mean it.', 'Now in, $45.'])
+    assert.strictEqual(wrapLine('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen', 10).length, 3)
+  })
+  test('text is escaped, so a line cannot break the drawing', () => {
+    assert.strictEqual(escapeXml('<b>&"\''), '&lt;b&gt;&amp;&quot;&apos;')
+    assert.ok(titleSvg('Tops & skirts <new>').includes('Tops &amp; skirts &lt;new&gt;'))
+  })
+  test('the ribbon and stamp are drawn only when asked', () => {
+    assert.ok(marksSvg(1080, 1350, { tag: 'PRE_ORDER', ribbon: 'PRE-ORDER', stamp: '$45' }).includes('PRE-ORDER'))
+    assert.ok(marksSvg(1080, 1350, { tag: 'PRE_ORDER', ribbon: 'PRE-ORDER', stamp: '$45' }).includes('$45'))
+    assert.ok(!marksSvg(1080, 1350, { tag: 'NONE', ribbon: null, stamp: null }).includes('<text'))
+  })
+})
+
+describe('clip timing', () => {
+  test('three photos make the approved 13.2 second clip', () => {
+    assert.strictEqual(clipSeconds(3), 13.2)
+    assert.strictEqual(clipSeconds(1), 6)
+  })
+  test('crossfades start 3.6 s apart, the last photo holds for the tail, and there is a silent track', () => {
+    const a = clipArgs('/tmp/x', 3, '/tmp/x/out.mp4')
+    const graph = a[a.indexOf('-filter_complex') + 1]
+    assert.match(graph, /xfade=transition=fade:duration=0\.6:offset=3\.60/)
+    assert.match(graph, /xfade=transition=fade:duration=0\.6:offset=7\.20/)
+    assert.match(graph, /fade=in:st=0:d=0\.5:alpha=1/)
+    assert.ok(a.includes('6') && a.includes('anullsrc=channel_layout=stereo:sample_rate=44100'))
+    assert.ok(a.includes('+faststart') && a.includes('yuv420p'))
+    assert.strictEqual(a[a.indexOf('-protocol_whitelist') + 1], 'file')
+  })
+})
+
+describe('rendering', () => {
+  test('the tagged photo is a 1080 wide JPEG', async () => {
+    const out = await taggedPhoto(KEY_A, { tag: 'NEW_IN', ribbon: 'NEW IN', stamp: '$45' }, await memoryStorage())
+    const meta = await sharp(out).metadata()
+    assert.strictEqual(meta.format, 'jpeg')
+    assert.strictEqual(meta.width, 1080)
+  })
+
+  const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
+  test('the clip is a vertical H.264 MP4 of the right length', { skip: !hasFfmpeg && 'ffmpeg is not installed here' }, async () => {
+    const out = await slideshowClip([KEY_A, KEY_B], 'Navy, always.', { storage: await memoryStorage() })
+    assert.strictEqual(out.subarray(4, 8).toString('latin1'), 'ftyp')
+    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_name,width,height', '-of', 'json', '-i', 'pipe:0'], { input: out })
+    const info = JSON.parse(probe.stdout.toString()) as { format: { duration: string }; streams: { codec_name: string; width?: number; height?: number }[] }
+    const video = info.streams.find((s) => s.codec_name === 'h264')!
+    assert.strictEqual(video.width, CLIP.width)
+    assert.strictEqual(video.height, CLIP.height)
+    assert.ok(info.streams.some((s) => s.codec_name === 'aac'))
+    assert.ok(Math.abs(Number(info.format.duration) - clipSeconds(2)) < 0.2)
+  })
+
+  test('a photo that is not a product photo is refused', async () => {
+    await assert.rejects(taggedPhoto('../secrets.webp', { tag: 'NONE', ribbon: null, stamp: null }, await memoryStorage()), /Not a product photo/)
+  })
+})

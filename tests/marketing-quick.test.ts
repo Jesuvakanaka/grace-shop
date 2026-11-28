@@ -12,7 +12,7 @@ import prisma from '../src/lib/db'
 import { checkLine, composeCaption, priceOn, quickPrice, suggestedTag, tagOptions, type QuickPiece } from '../src/lib/marketing/quick'
 import { QUICK_LINE_PROMPT_VERSION, quickLineSystem, writeQuickLines, type QuickLineInput } from '../src/lib/marketing/ai/quick-line'
 import { shopIdentity } from '../src/lib/marketing/ai/shop'
-import { listQuickPieces, quickLines, quickSend } from '../src/lib/marketing/quick-db'
+import { listQuickPieces, quickLines, quickMedia, quickSend } from '../src/lib/marketing/quick-db'
 
 const NOW = new Date('2026-11-28T10:00:00Z')
 const days = (n: number) => new Date(NOW.getTime() - n * 86_400_000)
@@ -291,5 +291,20 @@ describe('database: Quick post on top of the full hub', () => {
     await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: true, line: 'Now only $30.', channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner'), /price of this piece is \$45/)
     await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Yours for $45.', channels: ['FACEBOOK_PAGE'] }, 'zpqp-owner'), /price is off/)
     await assert.rejects(quickSend(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', channels: ['META_ADS'] }, 'zpqp-owner'), /cannot send/)
+  })
+
+  test("the photo and clip use the same checks, only the piece's own photos, and the tag and price of the choice", async () => {
+    const p = await mkProduct()
+    const key = (await prisma.productImage.findFirst({ where: { productId: p.id } }))!.imageKey
+    const seen: unknown[] = []
+    const render = { photo: async (k: string, marks: unknown) => { seen.push([k, marks]); return Buffer.from('jpg') }, clip: async (keys: string[], line: string) => { seen.push([keys, line]); return Buffer.from('mp4') } }
+    const photo = await quickMedia(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: true, line: 'Navy, always.', kind: 'photo' }, 'zpqp-owner', { render })
+    assert.strictEqual(photo.contentType, 'image/jpeg')
+    assert.deepStrictEqual(seen[0], [key, { tag: 'NEW_IN', ribbon: 'NEW IN', stamp: '$45' }])
+    const clip = await quickMedia(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: true, line: 'Navy, always.', kind: 'clip', imageKeys: [key] }, 'zpqp-owner', { render })
+    assert.strictEqual(clip.contentType, 'video/mp4')
+    assert.deepStrictEqual(seen[1], [[key], 'Navy, always. $45.'])
+    await assert.rejects(quickMedia(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', kind: 'clip', imageKeys: [`products/${'f'.repeat(32)}.webp`] }, 'zpqp-owner', { render }), /own photos/)
+    await assert.rejects(quickMedia(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Yours for $45.', kind: 'photo' }, 'zpqp-owner', { render }), /price is off/)
   })
 })
