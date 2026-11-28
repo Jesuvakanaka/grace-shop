@@ -4,7 +4,7 @@ import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from '../audit'
 import { toPostDto, type PostDto } from '../posts'
 import { planFromContent, resolveUrgency, urgencyOptions } from '../brief'
-import { buyerLine, getProfile } from '../selling-profile'
+import { buyerLine, getProfile, loadProfileInput } from '../selling-profile'
 import { getSettings } from '../settings'
 import { productTruth } from '../catalogue'
 import { shopTruth } from '../product-truth'
@@ -59,6 +59,10 @@ export async function draftContentPosts(
   const warnings = urgency.stale ? ['The reason to act now you chose is no longer true, so it was left out. Choose another on the brief if you want one.'] : []
   // The owner's old free-text box stays the note; with no structured message it also stands in as the message.
   const profile = product ? await getProfile(db, product.id) : null
+  // ZP-1129 L2: the same split as the selling profile. Reviewed answers, form values the owner typed and size charts
+  // are confirmed; text the old AI listing step wrote and photo observations are not.
+  const parts = product ? await loadProfileInput(db, product.id) : null
+  const facts = parts ? { confirmed: parts.facts.map((f) => ({ id: f.id, field: f.field, value: f.value })), unconfirmed: parts.observations.map((o) => ({ field: o.field, value: o.suggestedValue })) } : null
   const hasJob = Boolean(content.job)
   const plan = planFromContent(content, urgency.text, {
     reader: profile?.buyers[0] ? buyerLine(profile.buyers[0]) : null,
@@ -67,6 +71,7 @@ export async function draftContentPosts(
   const write = opts.write ?? ((i: DraftInput) => draftPosts(i))
   const result = await write({
     product: product ? { ...product, wholesaleText: truth?.wholesaleText ?? null } : { productName: content.title, sellingPriceUsd: 0, priceDisplay: 'ASK_FOR_PRICE' },
+    facts,
     truth: truth ? { facts: truth.facts, lines: truth.lines } : shopTruth({ delivery: settings.policyDelivery, returns: settings.policyReturns, ordering: settings.policyOrdering }),
     plan,
     brief: hasJob || plan.message !== content.brief ? content.brief : null,
@@ -97,7 +102,7 @@ export async function draftContentPosts(
     }
     await writeAudit(db, {
       actor: opts.actor, action: 'post.ai_draft', entity: 'post', entityId: post.id,
-      detail: { channel: post.channelKind, from: post.status, costCents: cost, writer: result.writer, job: plan.job, notes: (d.notes ?? []).length },
+      detail: { channel: post.channelKind, from: post.status, costCents: cost, writer: result.writer, promptVersion: result.promptVersion ?? null, job: plan.job, notes: (d.notes ?? []).length },
     })
     out.push(toPostDto((await db.marketingPost.findUnique({ where: { id: post.id } }))!))
   }
