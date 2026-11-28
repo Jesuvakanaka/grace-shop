@@ -410,6 +410,8 @@ export interface CaptureDto {
   facts: { id: number; field: string; value: string; status: string; source: string; sourceAnswerId: number | null; replacesFactId: number | null; createdBy: string | null; createdAt: Date; supersededAt: Date | null; productField: string | null }[]
   images: { id: number; ref: string; url: string | null; source: string; view: string | null; aiGenerated: boolean; isPrimary: boolean }[]
   sizeCharts: { id: number; kind: string; provenance: string; unit: string; variant: string | null; batch: string | null; points: ChartPoint[]; rows: ChartRow[] }[]
+  /** What the product form holds now, by field name (name, description, colours, sizes…), so the owner can confirm it as it is. */
+  formValues: Record<string, string>
 }
 
 export async function getCapture(db: Db, productId: number, now = new Date()): Promise<CaptureDto> {
@@ -444,6 +446,7 @@ export async function getCapture(db: Db, productId: number, now = new Date()): P
     facts: facts.map((f) => ({ id: f.id, field: f.field, value: f.value, status: f.status, source: f.source, sourceAnswerId: f.sourceAnswerId, replacesFactId: f.replacesFactId, createdBy: f.createdBy, createdAt: f.createdAt, supersededAt: f.supersededAt, productField: PRODUCT_COLUMNS[f.field] ?? null })),
     images: p.images.map((i) => ({ id: i.id, ref: imageRef(i.id), url: isValidImageKey(i.imageKey) ? imageUrlForKey(i.imageKey) : null, source: i.source, view: i.view, aiGenerated: i.aiGenerated, isPrimary: i.isPrimary })),
     sizeCharts: charts.map((ch) => ({ id: ch.id, kind: ch.kind, provenance: ch.provenance, unit: ch.unit, variant: ch.variant, batch: ch.batch, points: ch.points as ChartPoint[], rows: ch.rows as ChartRow[] })),
+    formValues: Object.fromEntries(Object.entries(PRODUCT_COLUMNS).map(([f, col]) => [f, p[col]?.trim() ?? '']).filter(([, v]) => v !== '')),
   }
 }
 
