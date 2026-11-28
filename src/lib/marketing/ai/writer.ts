@@ -13,6 +13,7 @@ import { callJson, hasAiKey, type AiFns } from './call'
 import { checkDrafts } from './check'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
 import { truthProblems, type TruthFacts } from '../product-truth'
+import { redactForLog } from '@/lib/security/model-input'
 
 export const PLACEHOLDERS = ['{price}', '{sizes}', '{link}', '{wholesale}'] as const
 
@@ -542,7 +543,7 @@ export async function draftPosts(input: DraftInput, fns: Fns = {}): Promise<Draf
       costCents += r.costCents
       return r.fixes
     } catch (error) {
-      console.warn('[marketing] draft check skipped:', error instanceof Error ? error.message : error)
+      console.warn('[marketing] draft check skipped:', redactForLog(error))
       return {}
     }
   }
@@ -579,7 +580,7 @@ export async function draftPosts(input: DraftInput, fns: Fns = {}): Promise<Draf
     try {
       second = await write(redo, extra)
     } catch (error) {
-      console.warn('[marketing] rewrite after the check failed, keeping the first drafts:', error instanceof Error ? error.message : error)
+      console.warn('[marketing] rewrite after the check failed, keeping the first drafts:', redactForLog(error))
     }
     if (second) {
       const improved: { ch: ChannelDef; mp: ModelPost }[] = []

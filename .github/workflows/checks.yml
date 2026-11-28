@@ -49,6 +49,9 @@ jobs:
       DIRECT_URL: postgresql://grace:grace_ci_only@localhost:5432/grace_shop_ci
       # Test-only literal (>= 32 chars). Never used outside CI.
       JWT_SECRET: grace_shop_ci_only_dummy_jwt_secret_0123456789
+      # ZP-1120 (MM-15-AC4): channel tokens and unsubscribe links need their own key outside development (NODE_ENV is
+      # unset under node --test, which counts as production). Test-only literal (>= 32 chars). Never used outside CI.
+      MARKETING_TOKEN_KEY: grace_shop_ci_only_dummy_marketing_key_0123456789
       NEXT_TELEMETRY_DISABLED: "1"
       NODE_OPTIONS: --max-old-space-size=4096
     steps:

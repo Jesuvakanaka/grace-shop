@@ -14,6 +14,7 @@ import { productTruth } from '../catalogue'
 import { availabilityLine, shopTruth, truthProblems, type Availability, type TruthFacts } from '../product-truth'
 import { getSettings } from '../settings'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
+import { redactForModel } from '@/lib/security/model-input'
 
 export interface AdCopyInput {
   objective: string
@@ -84,9 +85,9 @@ export const defaultGenerator: AdCopyGenerator = async (input) => {
   const msg = await client.messages.create({
     model: process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5',
     max_tokens: 1000,
-    system: adSystemPrompt(input.shop, input.market),
+    system: redactForModel(adSystemPrompt(input.shop, input.market)), // ZP-1120 (MM-15-AC4)
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    messages: [{ role: 'user', content: lines.join('\n') }],
+    messages: [{ role: 'user', content: redactForModel(lines.join('\n')) }],
   })
   const block = msg.content.find((b) => b.type === 'text')
   if (!block || block.type !== 'text') throw new WebsiteError(502, 'The AI returned no ad copy.')

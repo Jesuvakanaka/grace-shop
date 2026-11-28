@@ -25,7 +25,16 @@ The whole hub is built. Everything is owner-only, additive, and off until the ow
 | `GRACE_MARKETING_LIVE` | environment | absent (off) | Must be exactly `true` for anything to leave the system. Absent on UAT. |
 | `liveEnabled` | `MarketingSettings` | false | Owner switch inside the app. |
 | `monthlySpendCapCents` | `MarketingSettings` | 0 | Ads can never push the month's committed spend above this. 0 means no spend possible. |
-| `MARKETING_TOKEN_KEY` | environment | falls back to `JWT_SECRET` | Key material for encrypting channel tokens. |
+| `MARKETING_TOKEN_KEY` | environment | required outside development/test (ZP-1120) | Key material for encrypting channel tokens and signing unsubscribe links. At least 32 characters. Development and test use `JWT_SECRET` when it is absent; production never does for anything new. Tokens saved and links sent before it was set (with `JWT_SECRET`) stay readable. UAT stopgap: `MARKETING_TOKEN_KEY_FALLBACK=jwt` (set in deploy-uat.yml only, logs a warning) until the `grace-shop-uat-marketing-token-key` secret exists. |
+
+### Secrets and AI inputs (ZP-1120 MM-15-AC4)
+
+- Channel tokens are AES-256-GCM encrypted (`src/lib/marketing/secrets.ts`). Only the last 4 characters are shown, and they can be revoked with Disconnect.
+- Every text sent to an AI model goes through `redactForModel` in `src/lib/security/model-input.ts` just before the request:
+  - configured secret values, and token shapes (provider keys, Meta and Google tokens, JWTs, bearer tokens, connection strings), are removed
+  - email addresses and phone numbers are removed
+- Log lines about failed model calls go through `redactForLog`.
+- The models never need contact details: posts use placeholders such as `{whatsapp}`, filled in afterwards.
 
 ### The one go-live gate
 

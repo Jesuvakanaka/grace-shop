@@ -17,6 +17,7 @@ import { SAMPLE } from '../results-truth'
 import { getSettings } from '../settings'
 import type { Actor } from '../state'
 import { shopIdentity, shopLine, type ShopIdentity } from './shop'
+import { redactForModel } from '@/lib/security/model-input'
 
 const DAY_MS = 86_400_000
 const HARARE_MS = 2 * 3_600_000
@@ -257,8 +258,10 @@ export function aiAvailable(ai: RecommendAi = {}): boolean {
   return Boolean(ai.client || ai.openai || process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)
 }
 
-async function askModel(rules: Rec[], ai: RecommendAi, system: string): Promise<{ text: string; costCents: number }> {
-  const prompt = `Rewrite these ${rules.length} pieces of advice as JSON.\n${JSON.stringify(rules.map((r) => ({ kind: r.kind, title: r.title, body: r.body })))}`
+async function askModel(rules: Rec[], ai: RecommendAi, systemIn: string): Promise<{ text: string; costCents: number }> {
+  // ZP-1120 (MM-15-AC4): no secret, email address or phone number reaches the model.
+  const system = redactForModel(systemIn)
+  const prompt = redactForModel(`Rewrite these ${rules.length} pieces of advice as JSON.\n${JSON.stringify(rules.map((r) => ({ kind: r.kind, title: r.title, body: r.body })))}`)
   const hasClaude = Boolean(ai.client || process.env.ANTHROPIC_API_KEY)
   const hasOpenAI = Boolean(ai.openai || process.env.OPENAI_API_KEY)
   const viaOpenAI = async () => {
