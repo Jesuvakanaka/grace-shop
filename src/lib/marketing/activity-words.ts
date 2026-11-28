@@ -51,9 +51,14 @@ const DOES: Record<string, string> = {
   // ZP-1131 Quick post
   lines: 'asked AI for lines about {thing}', send: 'sent {thing} for approval from Quick post', photo: 'made a tagged photo of {thing}',
   clip: 'made a slideshow clip of {thing}', advert: 'made {thing} from Quick post and sent it for approval',
+  // ZP-1120 (MM-15-AC5) personal data
+  erase: 'erased the personal details of {thing}', export: 'downloaded the contacts as a file',
+  retention: 'cleared old personal details, as set in Settings',
 }
 
 const FIELD: Record<string, string> = {
+  count: 'People in the file', enquiriesCleared: 'Enquiries cleared', consentNotesCleared: 'Permission notes cleared', sendErrorsCleared: 'Send errors cleared', // ZP-1120
+  retentionEnabled: 'Clear old personal details', enquiryRetentionMonths: 'Keep enquiry details (months)', sendErrorRetentionMonths: 'Keep send errors (months)',
   priceOn: 'Price', lines: 'AI lines', leftAsDrafts: 'Left as drafts', photos: 'Photos used', dailyUsd: 'Dollars a day', days: 'Days', submitted: 'Sent for approval', where: 'Where', goal: 'Goal', audience: 'Who sees it', // ZP-1131
   text: 'Words', imageKeys: 'Photos', format: 'Format', title: 'Title', brief: 'Brief', name: 'Name', campaignId: 'Campaign', contentId: 'Content', productId: 'Product',
   productIds: 'Products', startsAt: 'Start', endsAt: 'End', status: 'Status', subject: 'Subject', scheduledFor: 'Scheduled for', audienceFilter: 'Who gets it',

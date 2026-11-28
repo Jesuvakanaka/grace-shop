@@ -94,7 +94,15 @@ Do not rotate it unless it leaked; if it did, rotate it, reconnect the channels,
 links will show "this link is not valid" (the recipient can still reply STOP). A previous-key setting that keeps old links
 working is a follow-up.
 
-## 5. Where to look
+## 5. A person asks you to delete their details
+
+1. Marketing → Contacts, search for them, press **Consent and privacy**, then **Erase this person** and confirm.
+2. Their name, phone, email, notes and the personal words in their enquiries go for good. The proof of when they agreed or
+   asked to stop, which messages went to them, and your sales stay (see `hub.md`, "Export, erase and retention").
+3. If they also want a copy of what you held, press **Download contacts (CSV)** first and send them only their own row.
+4. Older details can be cleared on a schedule: Settings → How long to keep personal details (off until you turn it on).
+
+## 6. Where to look
 
 - **Marketing → Activity**: every change, who made it, before and after, and what the platform answered.
 - **Cloud Run logs**: the scheduled jobs print counts and plain reasons, never tokens or contact details.

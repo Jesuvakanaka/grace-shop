@@ -1056,6 +1056,10 @@ model MarketingSettings {
   confirmations        Json     @default("{}")
   /// MM-12-AC3: what one message costs per channel, in US cents ({ "SMS": 3 }). A channel not listed is "not known".
   messageCostCents     Json     @default("{}")
+  /// ZP-1120 (MM-15-AC5): the retention clean-up of personal fields. Off until the owner turns it on; periods in months.
+  retentionEnabled         Boolean @default(false)
+  enquiryRetentionMonths   Int     @default(24)
+  sendErrorRetentionMonths Int     @default(12)
   updatedBy            String?
   /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
   revision             Int      @default(1)
@@ -1369,6 +1373,8 @@ model MarketingContact {
   createdBy String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  /// ZP-1120 (MM-15-AC5): set when the owner erased this person. Name, phone, email and notes are then empty for good.
+  erasedAt  DateTime?
 
   consents   MarketingConsent[]
   recipients MarketingBroadcastRecipient[]

@@ -137,7 +137,7 @@ export async function computeAudience(db: Db, b: { channelKind: string; audience
   // MM-12-AC2: only a recorded opt-in for this exact channel AND purpose counts. Buying or a group never does.
   const purpose = PURPOSE_FOR_BROADCAST[b.purpose ?? 'PROMOTION'] ?? 'PROMOTION'
   const f = parseFilter(b.audienceFilter)
-  const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey() }
+  const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey(), erasedAt: null } // ZP-1120: an erased person is never messaged
   if (f.sources?.length) where.source = { in: f.sources }
   if (f.contactIds?.length) where.id = { in: f.contactIds }
   const contacts = await db.marketingContact.findMany({ where, include: { consents: { where: { channel: consentChannel } } }, orderBy: { id: 'asc' } })

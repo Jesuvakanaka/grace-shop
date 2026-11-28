@@ -27,6 +27,8 @@ const toDto = (c: MarketingContact & { consents: MarketingConsent[] }): ContactD
   return { ...rest, consent: consentSummary(consents), feedbackConsent: consentSummary(consents, 'FEEDBACK') }
 }
 
+/** ZP-1120 (MM-15-AC5): an erased person stays erased. To keep in touch again, add them as a new contact. */
+const ERASED = () => new WebsiteError(409, 'This person was erased, so their details cannot be changed. Add them again as a new contact if they ask you to.')
 const bad = (m: string, field: string) => new WebsiteError(400, m, { field })
 
 function parseDetails(o: Record<string, unknown>): { name?: string | null; phone?: string | null; email?: string | null; notes?: string | null } {
@@ -69,7 +71,7 @@ export interface ContactFilter { q?: string | null; source?: string | null; chan
 
 /** Contacts, newest first. `channel` + `status` ('OPTED_IN' | 'OPTED_OUT' | 'NONE') filter on the latest consent. */
 export async function listContacts(db: Db, f: ContactFilter = {}): Promise<{ contacts: ContactDto[]; total: number }> {
-  const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey() }
+  const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey(), erasedAt: null } // ZP-1120: erased people are not listed
   const q = (f.q ?? '').trim().slice(0, 80)
   if (q) {
     const digits = q.replace(/[^\d+]/g, '')
@@ -122,6 +124,7 @@ export async function updateContact(db: Db, id: number, body: unknown, actor: st
   onlyKeys(o, ['name', 'phone', 'email', 'notes'])
   const before = await db.marketingContact.findUnique({ where: { id } })
   if (!before || before.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Contact not found')
+  if (before.erasedAt) throw ERASED()
   const d = parseDetails(o)
   if (Object.keys(d).length === 0) throw new WebsiteError(400, 'Nothing to change.')
   const phone = 'phone' in d ? d.phone : before.phone
@@ -144,6 +147,7 @@ export async function recordConsent(db: Db, contactId: number, body: unknown, ac
   const evidence = text(o.evidence, 'evidence', 1000)
   const c = await db.marketingContact.findUnique({ where: { id: contactId } })
   if (!c || c.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Contact not found')
+  if (c.erasedAt) throw ERASED()
   if (status === 'OPTED_IN') {
     if (channel === 'EMAIL' && !c.email) throw bad('This contact has no email address, so they cannot opt in to email.', 'channel')
     if (channel !== 'EMAIL' && !c.phone) throw bad('This contact has no phone number, so they cannot opt in to this channel.', 'channel')
