@@ -232,3 +232,19 @@ describe('ZP-1129 capture conversation', () => {
     await assert.rejects(() => setImageSource(prisma, pid, imgId, { source: 'LOOKS_REAL' }, OWNER), (e: unknown) => e instanceof WebsiteError && e.status === 400)
   })
 })
+
+describe('ZP-1106: a "Confirm <detail>" link offers what the form holds now', () => {
+  test('formValues carries the form text by field name, leaves out empty fields, and confirming it as it is takes one save', async () => {
+    const p = await prisma.product.create({ data: { itemNumber: `ZP1129-${tag}-form`, productName: 'ZP1129 form values', sizes: ' S, M, L ', colours: 'Indigo', fabric: '' } })
+    try {
+      const c = await getCapture(prisma, p.id)
+      assert.strictEqual(c.formValues.sizes, 'S, M, L')
+      assert.strictEqual(c.formValues.colours, 'Indigo')
+      assert.ok(!('fabric' in c.formValues), 'an empty field is not offered')
+      const after = await saveOwnerFact(prisma, p.id, { field: 'sizes', value: c.formValues.sizes }, OWNER)
+      assert.deepStrictEqual(after.facts.map((f) => [f.field, f.value, f.status]), [['sizes', 'S, M, L', 'CONFIRMED']])
+    } finally {
+      await prisma.product.delete({ where: { id: p.id } })
+    }
+  })
+})

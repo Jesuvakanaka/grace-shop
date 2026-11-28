@@ -4,7 +4,7 @@
 // are saved as they are given, so leaving and coming back (or another device) carries on where it stopped. Nothing
 // becomes a product fact until the owner reviews it below. If the assistant fails, every field can still be filled
 // by hand.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProductPicture } from '@/components/ProductPicture';
 import type { CaptureDto, ChartPoint, ChartRow } from '@/lib/products/capture';
 import { DONT_KNOW, OTHER, fieldKey } from '@/lib/products/capture-model';
@@ -39,6 +39,16 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
 
   const load = useCallback(() => { call(productId).then(setC).catch((e) => setError(e instanceof Error ? e.message : 'Could not load.')); }, [productId]);
   useEffect(() => { if (open) load(); }, [open, load]);
+  // A "Confirm <detail>" link from Marketing: offer what the form holds now, so confirming it is one press of Save fact.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!focusField || !c || prefilled.current) return;
+    prefilled.current = true;
+    const key = fieldKey(focusField);
+    const hasFact = c.facts.some((f) => f.status === 'CONFIRMED' && f.field === key);
+    const v = c.formValues?.[key] ?? c.formValues?.[focusField];
+    if (v && !hasFact) setManual((m) => (m.field === focusField && m.value === '' ? { ...m, value: v } : m));
+  }, [focusField, c]);
   useEffect(() => {
     if (!focusField || !c) return;
     const el = document.getElementById(`capture-field-${fieldKey(focusField)}`) ?? document.getElementById('capture-manual-value');
