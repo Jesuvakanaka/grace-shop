@@ -175,7 +175,7 @@ describe('the second AI pass', () => {
   test('a "get seen" piece needs no proof; a very short channel keeps only opening, action and truth', () => {
     assert.ok(!questionsFor('GET_SEEN', false).includes('PROOF'))
     assert.ok(questionsFor('EARN_TRUST', false).includes('PROOF'))
-    assert.deepStrictEqual(questionsFor('OFFER_CLOSE', true), ['READER', 'ACTION', 'TRUE'])
+    assert.deepStrictEqual(questionsFor('OFFER_CLOSE', true), ['READER', 'ACTION', 'TRUE', 'SUPPORTED'])
   })
 
   test('only failed questions that apply become fixes; unknown channels and junk are ignored', () => {
