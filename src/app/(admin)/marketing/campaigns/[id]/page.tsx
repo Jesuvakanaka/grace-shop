@@ -60,6 +60,7 @@ export default function CampaignPage() {
         budgetCents,
         notes: form.notes || null,
         productIds,
+        revision: c?.revision,
       };
       apply((await mk<{ campaign: Campaign }>(`/api/marketing/campaigns/${id}`, { method: 'PATCH', body })).campaign);
       toast.success('Campaign saved.');

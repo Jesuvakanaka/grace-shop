@@ -35,19 +35,19 @@ export default function ApprovalsPage() {
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load.'));
   }, []);
 
-  const move = async (ids: number[], action: 'approve' | 'reject') => {
+  const move = async (list: Post[], action: 'approve' | 'reject') => {
     setBusy(true);
     setError(null);
     let failed = 0;
-    for (const id of ids) {
+    for (const p of list) {
       try {
-        await mk(`/api/marketing/posts/${id}/transition`, { method: 'POST', body: { action } });
+        await mk(`/api/marketing/posts/${p.id}/transition`, { method: 'POST', body: { action, revision: p.revision } });
       } catch (e) {
         failed++;
         setError(e instanceof Error ? e.message : 'That did not work.');
       }
     }
-    if (failed < ids.length) toast.success(action === 'approve' ? 'Approved.' : 'Rejected.');
+    if (failed < list.length) toast.success(action === 'approve' ? 'Approved.' : 'Rejected.');
     await load();
     setBusy(false);
   };
@@ -69,7 +69,7 @@ export default function ApprovalsPage() {
         <Card key={contentId} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold text-slate-900">{titles[contentId] ?? `Content ${contentId}`}</h2>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => move(list.map((p) => p.id), 'approve')} data-testid={`approve-all-${contentId}`}>Approve all for this content ({list.length})</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => move(list, 'approve')} data-testid={`approve-all-${contentId}`}>Approve all for this content ({list.length})</button>
           </div>
           <ul className="space-y-4">
             {list.map((p) => {
@@ -79,8 +79,8 @@ export default function ApprovalsPage() {
                   <p className="text-sm font-medium">{channelLabel(p.channelKind)} <span className="text-xs font-normal text-slate-500">{charCount(p.text, max).count} of {max} characters</span></p>
                   <p className="whitespace-pre-wrap text-sm text-slate-700">{p.text}</p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => move([p.id], 'approve')} data-testid={`approve-${p.id}`}>Approve</button>
-                    <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => move([p.id], 'reject')} data-testid={`reject-${p.id}`}>Reject</button>
+                    <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => move([p], 'approve')} data-testid={`approve-${p.id}`}>Approve</button>
+                    <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => move([p], 'reject')} data-testid={`reject-${p.id}`}>Reject</button>
                     <Link href={`/marketing/content/${contentId}#post-${p.id}`} className="btn btn-secondary btn-sm">Edit</Link>
                   </div>
                 </li>

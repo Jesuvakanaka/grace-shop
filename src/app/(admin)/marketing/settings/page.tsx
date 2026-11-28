@@ -10,7 +10,7 @@ import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/p
 import { SHOP_NAME, shopLine } from '@/lib/marketing/ai/shop';
 import { centsToUsd, usdToCents } from '@/lib/marketing/ui';
 
-interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null }
+interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null; revision: number }
 
 export default function SettingsPage() {
   const toast = useToast();
@@ -53,7 +53,7 @@ export default function SettingsPage() {
     setBusy(true);
     setError(null);
     try {
-      apply(await mk('/api/marketing/settings', { method: 'PUT', body }));
+      apply(await mk('/api/marketing/settings', { method: 'PUT', body: { ...body, revision: s?.revision } }));
       reload();
       setVersion((v) => v + 1);
       toast.success(done);
@@ -78,7 +78,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <ErrorNote message={error} />
-      <BusinessTruth key={version} onSaved={reload} />
+      <BusinessTruth key={version} onSaved={(revision) => { reload(); setS((p) => (p ? { ...p, revision } : p)); }} />
       <Card className="space-y-3">
         <h2 className="font-serif text-xl font-semibold">Live posting</h2>
         <p className="text-sm text-slate-600">When this is on, approved posts can go out through connected channels. It only works when the server switch is also on.</p>

@@ -5,6 +5,7 @@ import prisma from '@/lib/db'
 import { AD_API_ACTIONS, transitionAdAction, type AdApiAction } from '@/lib/marketing/ads'
 import { marketingAuth } from '@/lib/marketing/guard'
 import { asObject } from '@/lib/marketing/validate'
+import { assertActionFresh } from '@/lib/marketing/revision'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
 
@@ -17,6 +18,7 @@ export async function POST(request: Request, { params }: Ctx) {
   if (!id) return badRequest('Invalid ad id')
   try {
     const body = asObject(await readJson(request))
+    await assertActionFresh(prisma, 'ad', id, body) // ZP-1120 (MM-15-AC3): nobody approves what they have not seen
     if (typeof body.action !== 'string' || !(AD_API_ACTIONS as readonly string[]).includes(body.action)) {
       return badRequest(`action must be one of: ${AD_API_ACTIONS.join(', ')}.`, 'action')
     }

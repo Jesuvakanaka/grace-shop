@@ -20,6 +20,7 @@ import { getSettings } from './settings'
 import { generateTrackingTag } from './tracking'
 import { unsubscribeUrl } from './unsubscribe'
 import { asObject, date, idList, onlyKeys, oneOf, requiredText, text } from './validate'
+import { assertFresh, staleError, takeRevision } from './revision'
 
 export const BROADCAST_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP_CLOUD'] as const
 /** MM-12: what a message is for. Each needs its own consent purpose (PURPOSE_FOR_BROADCAST). */
@@ -317,14 +318,16 @@ export async function createBroadcast(db: Db, body: unknown, actor: string): Pro
 export async function updateBroadcast(db: Db, id: number, body: unknown, actorIn: BroadcastActor | string): Promise<BroadcastDto> {
   const actor = asActor(actorIn)
   const o = asObject(body)
+  const revision = takeRevision(o)
   onlyKeys(o, ['name', 'subject', 'text', 'templateName', 'templateLanguage', 'templateVars', 'audienceFilter', 'purpose', 'scheduledFor'])
   const b = await db.marketingBroadcast.findUnique({ where: { id } })
   if (!b) throw new WebsiteError(404, 'Message not found')
+  assertFresh(b.revision, revision) // ZP-1120 (MM-15-AC3)
   const d = parseFields(o, b.channelKind)
   if (Object.keys(d).length === 0) throw new WebsiteError(400, 'Nothing to change.')
   const t = transitionBroadcast(b, 'edit', actor) // 409 when it is already being sent or finished
-  const res = await db.marketingBroadcast.updateMany({ where: { id, status: b.status }, data: { ...(d as Prisma.MarketingBroadcastUpdateManyMutationInput), ...t, ...UNFREEZE } })
-  if (res.count === 0) throw new WebsiteError(409, 'Someone else just changed this. Reload and try again.')
+  const res = await db.marketingBroadcast.updateMany({ where: { id, status: b.status, revision: b.revision }, data: { ...(d as Prisma.MarketingBroadcastUpdateManyMutationInput), ...t, ...UNFREEZE } })
+  if (res.count === 0) throw staleError(b.revision + 1)
   await writeAudit(db, { actor: actor.username, action: 'broadcast.edit', entity: 'broadcast', entityId: id, detail: { fields: Object.keys(d), from: b.status, to: t.status } })
   return toDto((await db.marketingBroadcast.findUnique({ where: { id } })) as MarketingBroadcast)
 }

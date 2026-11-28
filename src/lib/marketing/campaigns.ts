@@ -1,8 +1,9 @@
 // VYRA Marketing hub (ZP-1200): campaigns. Server only.
-import type { MarketingCampaign, Prisma } from '@prisma/client'
+import type { MarketingCampaign, Prisma, PrismaClient } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from './audit'
 import { asObject, date, idList, int, onlyKeys, oneOf, requiredText, text } from './validate'
+import { assertFresh, staleError, takeRevision } from './revision'
 import { assertNewProductsMarketable } from './catalogue'
 
 export const OBJECTIVES = ['AWARENESS', 'VISITS', 'ENQUIRIES'] as const
@@ -86,10 +87,13 @@ async function assertNoRunningAd(db: Db, campaignId: number, what: 'archive' | '
 }
 
 export async function updateCampaign(db: Db, id: number, body: unknown, actor: string): Promise<CampaignDto> {
-  const { d, productIds } = parse(asObject(body), false)
+  const o = asObject(body)
+  const revision = takeRevision(o)
+  const { d, productIds } = parse(o, false)
   if (Object.keys(d).length === 0 && !productIds) throw new WebsiteError(400, 'Nothing to change.')
   const existing = await db.marketingCampaign.findUnique({ where: { id } })
   if (!existing) throw new WebsiteError(404, 'Campaign not found')
+  assertFresh(existing.revision, revision) // ZP-1120 (MM-15-AC3)
   if (existing.status === 'ARCHIVED') throw new WebsiteError(409, 'This campaign is archived and can no longer be changed.')
   if (d.status === 'ENDED' && existing.status !== 'ENDED') await assertNoRunningAd(db, id, 'end')
   checkDates((d.startsAt as Date | null | undefined) ?? existing.startsAt, (d.endsAt as Date | null | undefined) ?? existing.endsAt)
@@ -98,19 +102,30 @@ export async function updateCampaign(db: Db, id: number, body: unknown, actor: s
     // ZP-1106 (MM-01-AC4): newly added products must be marketable; ones already chosen stay listed.
     const had = new Set((await db.marketingCampaignProduct.findMany({ where: { campaignId: id }, select: { productId: true } })).map((r) => r.productId))
     await assertNewProductsMarketable(db, productIds.filter((p) => !had.has(p)))
-    await db.marketingCampaignProduct.deleteMany({ where: { campaignId: id } })
-    await db.marketingCampaignProduct.createMany({ data: productIds.map((productId) => ({ campaignId: id, productId })) })
   }
-  const row = await db.marketingCampaign.update({ where: { id }, data: d, include })
+  // The row is claimed at the revision the owner saw (which also raises it), then the product list is replaced,
+  // both or neither. A product-only change still raises the revision, so an older copy of the list goes stale too.
+  await inTx(db, async (tx) => {
+    const res = await tx.marketingCampaign.updateMany({ where: { id, revision: existing.revision }, data: { ...(d as Prisma.MarketingCampaignUncheckedUpdateManyInput), updatedAt: new Date() } })
+    if (res.count === 0) throw staleError(existing.revision + 1)
+    if (productIds) {
+      await tx.marketingCampaignProduct.deleteMany({ where: { campaignId: id } })
+      await tx.marketingCampaignProduct.createMany({ data: productIds.map((productId) => ({ campaignId: id, productId })) })
+    }
+  })
+  const row = (await db.marketingCampaign.findUnique({ where: { id }, include })) as WithProducts
   await writeAudit(db, {
     actor,
     action: existing.status !== row.status ? `campaign.${row.status.toLowerCase()}` : 'campaign.update',
     entity: 'campaign',
     entityId: id,
-    detail: { fields: Object.keys(o2(body)) },
+    detail: { fields: Object.keys(o2(body)).filter((k) => k !== 'revision') },
   })
   return toDto(row)
 }
+
+const inTx = <T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> =>
+  '$transaction' in db ? (db as PrismaClient).$transaction((tx) => fn(tx)) : fn(db)
 
 const o2 = (b: unknown) => (typeof b === 'object' && b ? (b as Record<string, unknown>) : {})
 

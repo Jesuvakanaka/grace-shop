@@ -9,7 +9,7 @@ import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
 import { BROADCAST_STATUS_CLASSES, BROADCAST_STATUS_LABELS, MESSAGE_CHANNEL_LABELS, broadcastButtons, progressLine, type BroadcastButton } from '@/lib/marketing/messages-ui';
 
-interface Broadcast { id: number; name: string; channelKind: string; subject: string | null; text: string; templateName: string | null; status: string; purpose: string; approvedBy: string | null; approvedAt: string | null; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; error: string | null; consentChannel: string }
+interface Broadcast { id: number; name: string; channelKind: string; subject: string | null; text: string; templateName: string | null; status: string; purpose: string; approvedBy: string | null; approvedAt: string | null; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; error: string | null; consentChannel: string; revision: number }
 interface Detail {
   broadcast: Broadcast;
   audience: { eligible: number; matched: number; withheld: { noAddress: number; noConsent: number; optedOut: number } };
@@ -52,7 +52,7 @@ export default function MessagePage() {
   const run = async (b: BroadcastButton) => {
     setConfirm(null); setBusy(true); setError(null); setNote(null);
     try {
-      const r = await mk<{ run: { sent: number; failed: number; skipped: number; stoppedBecause: string | null } | null }>(`/api/marketing/broadcasts/${id}/transition`, { method: 'POST', body: { action: b.action } });
+      const r = await mk<{ run: { sent: number; failed: number; skipped: number; stoppedBecause: string | null } | null }>(`/api/marketing/broadcasts/${id}/transition`, { method: 'POST', body: b.action === 'continue' ? { action: b.action } : { action: b.action, revision: d?.broadcast.revision } });
       if (r.run) setNote(`This batch: ${r.run.sent} sent, ${r.run.failed} did not go out, ${r.run.skipped} skipped.${r.run.stoppedBecause ? ` Stopped: ${r.run.stoppedBecause}` : ''}`);
     } catch (err) { setError(err instanceof Error ? err.message : 'Something went wrong.'); }
     load(); setBusy(false);
@@ -60,7 +60,7 @@ export default function MessagePage() {
   const save = async () => {
     setBusy(true); setError(null);
     try {
-      await mk(`/api/marketing/broadcasts/${id}`, { method: 'PATCH', body: { name: edit.name, text: edit.text, ...(d?.broadcast.channelKind === 'EMAIL' ? { subject: edit.subject } : {}) } });
+      await mk(`/api/marketing/broadcasts/${id}`, { method: 'PATCH', body: { name: edit.name, text: edit.text, ...(d?.broadcast.channelKind === 'EMAIL' ? { subject: edit.subject } : {}), revision: d?.broadcast.revision } });
       setNote('Saved. If it had been approved it is a draft again: approve it again.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not save.'); }
     load(); setBusy(false);

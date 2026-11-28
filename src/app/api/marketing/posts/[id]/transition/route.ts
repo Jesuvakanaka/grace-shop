@@ -7,6 +7,7 @@ import { isOwnerAction, transitionPost } from '@/lib/marketing/posts'
 import { publishPost } from '@/lib/marketing/publish'
 import { OWNER_ACTIONS } from '@/lib/marketing/state'
 import { asObject, date, text } from '@/lib/marketing/validate'
+import { assertActionFresh } from '@/lib/marketing/revision'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
 
@@ -19,6 +20,7 @@ export async function POST(request: Request, { params }: Ctx) {
   if (!id) return badRequest('Invalid post id')
   try {
     const body = asObject(await readJson(request))
+    await assertActionFresh(prisma, 'post', id, body) // ZP-1120 (MM-15-AC3): nobody approves what they have not seen
     if (!isOwnerAction(body.action)) return badRequest(`action must be one of: ${OWNER_ACTIONS.join(', ')}.`, 'action')
     const scheduledFor = 'scheduledFor' in body ? date(body.scheduledFor, 'scheduledFor') : undefined
     const externalUrl = 'externalUrl' in body ? text(body.externalUrl, 'externalUrl', 1000) : undefined

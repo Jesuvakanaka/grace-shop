@@ -2,6 +2,7 @@
 import type { MarketingSettings } from '@prisma/client'
 import { writeAudit, type Db } from './audit'
 import { asObject, bool, int, onlyKeys, oneOf, text } from './validate'
+import { assertFresh, staleError, takeRevision } from './revision'
 import { WebsiteError } from '@/lib/website/http'
 import {
   CONTACT_ROUTES, SALES_MODES, SUPPORTED_CURRENCIES, SUPPORTED_TIME_ZONES, TRUTH_FIELDS, readAudienceNotes, readConfirmations, setupState,
@@ -23,6 +24,7 @@ export async function getSettings(db: Db): Promise<MarketingSettings> {
 
 export async function updateSettings(db: Db, body: unknown, actor: string, now?: Date): Promise<MarketingSettings> {
   const o = asObject(body)
+  const revision = takeRevision(o)
   onlyKeys(o, SETTINGS_FIELDS)
   const data: Record<string, unknown> = {}
   if ('liveEnabled' in o) data.liveEnabled = bool(o.liveEnabled, 'liveEnabled')
@@ -65,6 +67,7 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   }
   if (Object.keys(data).length === 0 && confirm.length === 0) throw new WebsiteError(400, 'Nothing to change.')
   const before = await getSettings(db)
+  assertFresh(before.revision, revision) // ZP-1120 (MM-15-AC3): a form opened before another save is refused
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
   const changed = Object.fromEntries(
     Object.entries(data)
@@ -77,7 +80,9 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   const at = (now ?? new Date()).toISOString()
   const confirmed = [...new Set([...confirm, ...TRUTH_FIELDS.filter((f) => f in changed)])]
   for (const f of confirmed) confirmations[f] = { by: actor, at }
-  const row = await db.marketingSettings.update({ where: { id: 1 }, data: { ...data, confirmations: confirmations as never, updatedBy: actor } })
+  const res = await db.marketingSettings.updateMany({ where: { id: 1, revision: before.revision }, data: { ...data, confirmations: confirmations as never, updatedBy: actor } })
+  if (res.count === 0) throw staleError(before.revision + 1)
+  const row = await getSettings(db)
   if (Object.keys(changed).length > 0 || confirm.length > 0) {
     await writeAudit(db, { actor, action: 'settings.update', entity: 'settings', entityId: 1, detail: { ...changed, ...(confirmed.length > 0 ? { confirmed } : {}) } as never })
   }
