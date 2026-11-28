@@ -2,14 +2,26 @@
 // ZP-1131 Quick post: the simple marketing tab. Choose the piece, say what we are saying (tag, price on or off),
 // pick one of three AI lines or type your own, tick where it goes, send for approval. The caption under the line,
 // the price and the tag ribbon all come from code and the product, never from the AI.
+// Step 5 makes the tagged photo or a slideshow clip for TikTok and Reels from the piece's own photos, to download.
 // Screen rules (Michael, 28 Nov): clean, plain words, nothing only in a hover, 44px touch targets on phones.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/Toast';
 import { mk, type ChannelItem } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/parts';
-import { LINE_MAX, QUICK_CHANNELS, TAG_DEFS, checkLine, composeCaption, money, photoMarks, priceOn, type QuickChannel, type QuickTag, type TagOption } from '@/lib/marketing/quick';
+import { LINE_MAX, MAX_CLIP_PHOTOS, QUICK_CHANNELS, clipSeconds, TAG_DEFS, checkLine, composeCaption, money, photoMarks, priceOn, type QuickChannel, type QuickTag, type TagOption } from '@/lib/marketing/quick';
 import { channelLabel } from '@/lib/marketing/ui';
+
+/** What each channel takes (checked against each platform's posting rules, Nov 2026). */
+const MEDIA_FORMATS: [string, string][] = [
+  ['Facebook Page', 'photos, and vertical video as a Reel'],
+  ['Instagram', 'photos in the feed, the clip as a Reel'],
+  ['WhatsApp Status', 'a photo or the clip, shared from your phone'],
+  ['TikTok', 'the clip (photo posts too, but video is what it shows most)'],
+  ['YouTube Shorts', 'the clip (vertical video up to 3 minutes)'],
+  ['Telegram, X, Threads', 'photos or video; Quick post sends the photo'],
+  ['Pinterest', 'photos (video pins need an ads account)'],
+];
 
 interface Piece {
   id: number;
@@ -51,6 +63,10 @@ export default function QuickPostPage() {
   const [preview, setPreview] = useState<QuickChannel>('FACEBOOK_PAGE');
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<SendOutcome | null>(null);
+  const [media, setMedia] = useState<'photo' | 'clip' | null>(null);
+  const [clipPhotos, setClipPhotos] = useState<string[]>([]);
+  const [clipUrl, setClipUrl] = useState<string | null>(null);
+  const [clipName, setClipName] = useState('vyra-clip.mp4');
 
   useEffect(() => {
     mk<{ pieces: Piece[] }>('/api/marketing/quick/pieces').then((d) => setPieces(d.pieces)).catch((e) => setError(e.message));
@@ -92,6 +108,9 @@ export default function QuickPostPage() {
     setWantPrice(false);
     setLine('');
     setSent(null);
+    setClipPhotos(p.photos.slice(0, 3).map((x) => x.imageKey));
+    if (clipUrl) URL.revokeObjectURL(clipUrl);
+    setClipUrl(null);
     void write(p, p.suggested, false, []);
   };
   // New AI lines for a new tag or price. A line the owner typed is kept (the checks under it say if it still fits);
@@ -99,6 +118,33 @@ export default function QuickPostPage() {
   const keepOrClear = () => setLine((cur) => (cur.trim() && !lines.includes(cur) ? cur : ''));
   const chooseTag = (t: QuickTag) => { setTag(t); keepOrClear(); if (piece) void write(piece, t, wantPrice, []); };
   const choosePrice = (on: boolean) => { setWantPrice(on); if (piece && priceOn(tag, on) !== priceOn(tag, wantPrice)) { keepOrClear(); void write(piece, tag, on, []); } };
+
+  const makeMedia = async (kind: 'photo' | 'clip') => {
+    if (!piece) return;
+    setMedia(kind);
+    setError(null);
+    try {
+      const res = await fetch('/api/marketing/quick/media', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: piece.id, tag, showPrice, line: check.line, kind, imageKeys: kind === 'clip' ? clipPhotos : [photo] }) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || `Something went wrong (${res.status}).`);
+      const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `vyra.${kind === 'clip' ? 'mp4' : 'jpg'}`;
+      const url = URL.createObjectURL(await res.blob());
+      if (kind === 'clip') {
+        if (clipUrl) URL.revokeObjectURL(clipUrl);
+        setClipUrl(url);
+        setClipName(name);
+      } else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not make it.');
+    } finally {
+      setMedia(null);
+    }
+  };
 
   const send = async () => {
     if (!piece || !photo) return;
@@ -238,6 +284,49 @@ export default function QuickPostPage() {
                   );
                 })}
               </div>
+            </Card>
+          )}
+
+          {piece && (
+            <Card data-testid="quick-media">
+              <h2 className="font-semibold mb-1">5. Photo and clip (optional)</h2>
+              <p className="text-sm text-slate-500 mb-3">Made from your own photos with the tag, price and line on them. Download them to post from your phone, or keep them.</p>
+              {(!line.trim() || check.problems.length > 0) && <p className="text-sm text-amber-800 mb-3" data-testid="quick-media-wait">Choose or type a line in step 3 first.</p>}
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className="btn btn-secondary min-h-11" disabled={!!media || !line.trim() || check.problems.length > 0} onClick={() => makeMedia('photo')} data-testid="quick-photo">
+                  {media === 'photo' ? 'Making…' : 'Download photo with tag'}
+                </button>
+              </div>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-5 mb-2">Slideshow clip for TikTok and Reels</p>
+              <p className="text-sm text-slate-500 mb-2">Pick 1 to {MAX_CLIP_PHOTOS} photos ({clipPhotos.length} chosen, about {Math.round(clipSeconds(Math.max(1, clipPhotos.length)))} seconds). It is silent, so you can add a trending sound in TikTok or Instagram.</p>
+              <div className="flex gap-2 overflow-x-auto mb-3">
+                {piece.photos.map((ph, i) => {
+                  const on = clipPhotos.includes(ph.imageKey);
+                  return (
+                    <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => setClipPhotos((c) => (on ? c.filter((k) => k !== ph.imageKey) : c.length < MAX_CLIP_PHOTOS ? [...c, ph.imageKey] : c))}
+                      aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
+                      {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{clipPhotos.indexOf(ph.imageKey) + 1}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <button type="button" className="btn btn-secondary min-h-11" disabled={!!media || clipPhotos.length === 0 || !line.trim() || check.problems.length > 0} onClick={() => makeMedia('clip')} data-testid="quick-clip">
+                {media === 'clip' ? 'Making the clip (about 20 seconds)…' : 'Make the clip'}
+              </button>
+              {clipUrl && (
+                <div className="mt-3 grid gap-2 justify-items-start">
+                  <video src={clipUrl} controls playsInline className="w-48 rounded-lg border border-slate-200" data-testid="quick-clip-video" />
+                  <a href={clipUrl} download={clipName} className="btn btn-primary min-h-11 inline-flex items-center">Download clip</a>
+                </div>
+              )}
+              <details className="mt-4 text-sm text-slate-600">
+                <summary className="cursor-pointer font-medium">Which channels take photos and which take the clip</summary>
+                <ul className="mt-2 grid gap-1">
+                  {MEDIA_FORMATS.map(([ch, fmt]) => <li key={ch}><span className="font-medium">{ch}:</span> {fmt}</li>)}
+                </ul>
+              </details>
             </Card>
           )}
         </div>
