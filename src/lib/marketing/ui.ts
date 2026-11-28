@@ -199,7 +199,7 @@ export function costText(cents: number | null | undefined): string | null {
   return cents < 100 ? `AI cost: ${cents}¢` : `AI cost: $${(cents / 100).toFixed(2)}`
 }
 
-export interface DraftOutcomeDto { posts: { id: number; aiNotes?: string[] }[]; failed: { channel: string; reason: string }[]; costCents: number; warnings?: string[] }
+export interface DraftOutcomeDto { posts: { id: number; aiNotes?: string[] }[]; failed: { channel: string; reason: string }[]; costCents: number; warnings?: string[]; unconfirmed?: { field: string; label: string; href: string }[] }
 
 /** Plain sentences for the result of "Write with AI". */
 export function draftSummary(o: DraftOutcomeDto): { message: string; failures: string[]; cost: string | null; warnings: string[] } {

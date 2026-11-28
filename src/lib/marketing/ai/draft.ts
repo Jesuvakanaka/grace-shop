@@ -4,7 +4,7 @@ import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from '../audit'
 import { toPostDto, type PostDto } from '../posts'
 import { planFromContent, resolveUrgency, urgencyOptions } from '../brief'
-import { buyerLine, getProfile, loadProfileInput } from '../selling-profile'
+import { buyerLine, fieldLabel, getProfile, loadProfileInput, productFieldHref } from '../selling-profile'
 import { getSettings } from '../settings'
 import { productTruth } from '../catalogue'
 import { shopTruth } from '../product-truth'
@@ -20,7 +20,14 @@ export interface DraftOutcome {
   writer: 'claude' | 'openai'
   /** Things the owner should know about the brief, e.g. a reason to act now that is no longer true. */
   warnings: string[]
+  /**
+   * Product details the posts could not use because the owner has not confirmed them (for example what the older
+   * "Add with AI" step wrote on the form), each with a link that opens that field on the product.
+   */
+  unconfirmed: UnconfirmedField[]
 }
+
+export interface UnconfirmedField { field: string; label: string; href: string }
 
 /**
  * Write text for this content's DRAFT/REJECTED posts (or only `channels`).
@@ -106,5 +113,11 @@ export async function draftContentPosts(
     })
     out.push(toPostDto((await db.marketingPost.findUnique({ where: { id: post.id } }))!))
   }
-  return { posts: out, failed, costCents: result.costCents, writer: result.writer, warnings }
+  // Only fields with no confirmed fact: posts are written from confirmed facts, so these were not stated as fact.
+  // The name is left off the list: posts always call the product by its name.
+  const confirmedFields = new Set([...(facts?.confirmed ?? []).map((f) => f.field), 'name'])
+  const unconfirmed = product && facts
+    ? [...new Set(facts.unconfirmed.map((o) => o.field))].filter((f) => !confirmedFields.has(f)).map((field) => ({ field, label: fieldLabel(field), href: productFieldHref(product.id, field) }))
+    : []
+  return { posts: out, failed, costCents: result.costCents, writer: result.writer, warnings, unconfirmed }
 }

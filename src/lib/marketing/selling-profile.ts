@@ -113,7 +113,7 @@ async function versions(db: Db, productId: number) {
 }
 
 /** "garment_measurements" or "fabricStretch" → "Garment measurements" / "Fabric stretch". */
-const fieldLabel = (field: string) => {
+export const fieldLabel = (field: string) => {
   const t = field.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[._]+/g, ' ').trim().toLowerCase()
   return t.charAt(0).toUpperCase() + t.slice(1)
 }

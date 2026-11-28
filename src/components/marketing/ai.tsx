@@ -22,6 +22,14 @@ export function DraftReport({ outcome, onClose }: { outcome: DraftOutcome; onClo
     <div className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm space-y-1" role="status" data-testid="draft-report">
       <p className="text-slate-900">{s.message}</p>
       {s.warnings.map((w) => <p key={w} className="text-amber-800" data-testid="draft-warning">{w}</p>)}
+      {outcome.unconfirmed && outcome.unconfirmed.length > 0 ? (
+        <div className="text-amber-800" data-testid="draft-unconfirmed">
+          <p>You have not confirmed these details yet, so the posts do not state them as fact: {outcome.unconfirmed.map((u) => u.label.toLowerCase()).join(', ')}. Confirm them and write again to use them.</p>
+          <p className="flex flex-wrap gap-x-4 gap-y-1">
+            {outcome.unconfirmed.map((u) => <a key={u.field} href={u.href} className="underline font-medium" data-testid={`confirm-${u.field}`}>Confirm {u.label.toLowerCase()}</a>)}
+          </p>
+        </div>
+      ) : null}
       {s.failures.length > 0 ? (
         <ul className="list-disc pl-5 text-rose-700" data-testid="draft-failures">
           {s.failures.map((f) => <li key={f}>{f}</li>)}
