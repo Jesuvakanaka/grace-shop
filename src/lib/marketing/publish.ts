@@ -149,7 +149,7 @@ export async function publishPost(db: Db, postId: number, actorIn: Actor | strin
   const published = await transitionPost(db, postId, 'published', SYSTEM_ACTOR, { externalId: result.externalId, externalUrl: result.externalUrl, now })
   if (channel) await db.marketingChannel.update({ where: { id: channel.id }, data: { lastError: null } })
   // Extra words from the platform connector (X cost, "sent to your TikTok inbox") go on the activity log.
-  if (result.message) await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'post.publish_note', entity: 'post', entityId: postId, detail: { message: result.message.slice(0, 300) } })
+  if (result.message) await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'post.publish_note', entity: 'post', entityId: postId, detail: { message: result.message.slice(0, 300) }, provider: { provider: post.channelKind, externalId: result.externalId, externalUrl: result.externalUrl ?? null } })
   return published
 }
 
@@ -187,7 +187,7 @@ export async function closeEndedCampaigns(db: Db, now: Date): Promise<{ ended: n
   const out = { ended: [] as number[], withdrawn: [] as number[] }
   const candidates = await db.marketingCampaign.findMany({
     where: { status: { in: ['DRAFT', 'ACTIVE', 'PAUSED'] }, endsAt: { not: null, lt: now } },
-    select: { id: true, name: true, status: true, endsAt: true },
+    select: { id: true, name: true, status: true, endsAt: true, revision: true },
   })
   for (const c of candidates) {
     if (!campaignHasEnded(c, now)) continue // the end day is not over yet in shop time
@@ -195,16 +195,16 @@ export async function closeEndedCampaigns(db: Db, now: Date): Promise<{ ended: n
       const res = await db.marketingCampaign.updateMany({ where: { id: c.id, status: c.status }, data: { status: 'ENDED' } })
       if (res.count === 1) {
         out.ended.push(c.id)
-        await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'campaign.ended', entity: 'campaign', entityId: c.id, detail: { from: c.status, reason: 'last day passed' } })
+        await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'campaign.ended', entity: 'campaign', entityId: c.id, detail: { from: c.status, reason: 'last day passed' }, revision: { before: c.revision }, reason: 'The last day of the campaign passed.' })
       }
     }
     const error = `Withdrawn: the campaign ended on ${shopDayLabel(c.endsAt as Date)} before this went out.`
-    const posts = await db.marketingPost.findMany({ where: { status: { in: UNSENT }, content: { campaignId: c.id } }, select: { id: true, status: true } })
+    const posts = await db.marketingPost.findMany({ where: { status: { in: UNSENT }, content: { campaignId: c.id } }, select: { id: true, status: true, revision: true } })
     for (const p of posts) {
       const res = await db.marketingPost.updateMany({ where: { id: p.id, status: p.status }, data: { status: 'CANCELLED', scheduledFor: null, error } })
       if (res.count === 1) {
         out.withdrawn.push(p.id)
-        await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'post.withdrawn', entity: 'post', entityId: p.id, detail: { from: p.status, to: 'CANCELLED', campaignId: c.id } })
+        await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'post.withdrawn', entity: 'post', entityId: p.id, detail: { from: p.status, to: 'CANCELLED', campaignId: c.id }, revision: { before: p.revision }, reason: error })
       }
     }
   }
@@ -213,7 +213,7 @@ export async function closeEndedCampaigns(db: Db, now: Date): Promise<{ ended: n
 
 /** ZP-1124 (MM-09-AC1): a post left PUBLISHING past the lease (the run died mid-request) becomes UNCERTAIN, never retried blind. */
 export async function markStalePublishing(db: Db, now: Date, leaseMs: number = PUBLISH_LEASE_MS): Promise<number[]> {
-  const stale = await db.marketingPost.findMany({ where: { status: 'PUBLISHING', updatedAt: { lt: new Date(now.getTime() - leaseMs) } }, select: { id: true, channelKind: true } })
+  const stale = await db.marketingPost.findMany({ where: { status: 'PUBLISHING', updatedAt: { lt: new Date(now.getTime() - leaseMs) } }, select: { id: true, channelKind: true, revision: true } })
   const out: number[] = []
   for (const p of stale) {
     const label = getChannel(p.channelKind)?.label ?? 'the platform'
@@ -221,7 +221,7 @@ export async function markStalePublishing(db: Db, now: Date, leaseMs: number = P
     const res = await db.marketingPost.updateMany({ where: { id: p.id, status: 'PUBLISHING' }, data: { status: 'UNCERTAIN', error } })
     if (res.count === 1) {
       out.push(p.id)
-      await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'post.uncertain', entity: 'post', entityId: p.id, detail: { from: 'PUBLISHING', to: 'UNCERTAIN', reason: 'lease expired' } })
+      await writeAudit(db, { actor: SYSTEM_ACTOR.username, action: 'post.uncertain', entity: 'post', entityId: p.id, detail: { from: 'PUBLISHING', to: 'UNCERTAIN', reason: 'lease expired' }, revision: { before: p.revision }, reason: `The lease expired. ${error}` })
     }
   }
   return out

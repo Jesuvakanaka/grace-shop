@@ -1236,14 +1236,18 @@ model MarketingSellingProfileVersion {
 }
 
 model MarketingAuditLog {
-  id        Int      @id @default(autoincrement())
-  shopKey   String   @default("vyra")
-  actor     String
-  action    String
-  entity    String
-  entityId  Int?
-  detail    Json?
-  createdAt DateTime @default(now())
+  id             Int      @id @default(autoincrement())
+  shopKey        String   @default("vyra")
+  actor          String
+  action         String
+  entity         String
+  entityId       Int?
+  detail         Json?
+  /// ZP-1120 (MM-15-AC5): the record's revision before and after the change, and why it happened (owner or system).
+  revisionBefore Int?
+  revisionAfter  Int?
+  reason         String?
+  createdAt      DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([createdAt])

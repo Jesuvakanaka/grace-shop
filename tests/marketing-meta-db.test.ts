@@ -158,7 +158,8 @@ describe('connect and disconnect', () => {
     const p = await publishPost(prisma, noted.id, owner, { fetch: fake(() => ({})).fn, getConnector: stub({ ok: true, externalId: 'x1', externalUrl: null, message: 'Sent to your inbox' }) })
     assert.strictEqual(p.status, 'PUBLISHED')
     const log = await prisma.marketingAuditLog.findFirst({ where: { entity: 'post', entityId: noted.id, action: 'post.publish_note' } })
-    assert.deepStrictEqual(log?.detail, { message: 'Sent to your inbox' })
+    // ZP-1120 (MM-15-AC5): the note keeps the platform's evidence too.
+    assert.deepStrictEqual(log?.detail, { message: 'Sent to your inbox', provider: { provider: 'FACEBOOK_PAGE', externalId: 'x1', externalUrl: null } })
   })
 })
 

@@ -1,7 +1,7 @@
 // VYRA Marketing hub (ZP-1200): campaigns. Server only.
 import type { MarketingCampaign, Prisma, PrismaClient } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
-import { writeAudit, type Db } from './audit'
+import { changesOf, takeReason, writeAudit, type Db } from './audit'
 import { asObject, date, idList, int, onlyKeys, oneOf, requiredText, text } from './validate'
 import { assertFresh, staleError, takeRevision } from './revision'
 import { assertNewProductsMarketable } from './catalogue'
@@ -89,9 +89,10 @@ async function assertNoRunningAd(db: Db, campaignId: number, what: 'archive' | '
 export async function updateCampaign(db: Db, id: number, body: unknown, actor: string): Promise<CampaignDto> {
   const o = asObject(body)
   const revision = takeRevision(o)
+  const reason = takeReason(o)
   const { d, productIds } = parse(o, false)
   if (Object.keys(d).length === 0 && !productIds) throw new WebsiteError(400, 'Nothing to change.')
-  const existing = await db.marketingCampaign.findUnique({ where: { id } })
+  const existing = await db.marketingCampaign.findUnique({ where: { id }, include })
   if (!existing) throw new WebsiteError(404, 'Campaign not found')
   assertFresh(existing.revision, revision) // ZP-1120 (MM-15-AC3)
   if (existing.status === 'ARCHIVED') throw new WebsiteError(409, 'This campaign is archived and can no longer be changed.')
@@ -119,13 +120,22 @@ export async function updateCampaign(db: Db, id: number, body: unknown, actor: s
     action: existing.status !== row.status ? `campaign.${row.status.toLowerCase()}` : 'campaign.update',
     entity: 'campaign',
     entityId: id,
-    detail: { fields: Object.keys(o2(body)).filter((k) => k !== 'revision') },
+    detail: { fields: Object.keys(o2(body)).filter((k) => k !== 'revision' && k !== 'reason') },
+    // ZP-1120 (MM-15-AC5): old and new values (the product list as IDs), the revision and the owner's reason.
+    changes: {
+      ...changesOf(existing as unknown as Record<string, unknown>, d as Record<string, unknown>, Object.keys(d)),
+      ...changesOf({ productIds: productIdsOf(existing) }, productIds ? { productIds: [...productIds].sort((a, b) => a - b) } : {}, ['productIds']),
+    },
+    revision: { before: existing.revision },
+    reason,
   })
   return toDto(row)
 }
 
 const inTx = <T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> =>
   '$transaction' in db ? (db as PrismaClient).$transaction((tx) => fn(tx)) : fn(db)
+
+const productIdsOf = (c: WithProducts) => c.products.map((p) => p.productId).sort((a, b) => a - b)
 
 const o2 = (b: unknown) => (typeof b === 'object' && b ? (b as Record<string, unknown>) : {})
 

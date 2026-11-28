@@ -7,7 +7,7 @@ import { primaryStorefrontHost } from '@/lib/storefront/public-url'
 import { WebsiteError } from '@/lib/website/http'
 import { transitionAd, AD_OBJECTIVES, LIVE_EDITABLE_FIELDS, onPlatform, type AdAction, type AdTransitionResult } from './ad-state'
 import { readTargeting } from './audiences'
-import { writeAudit, type Db } from './audit'
+import { changesOf, takeReason, writeAudit, type Db } from './audit'
 import { checkAdCap, monthDateBounds } from './budget'
 import { campaignBlockReason } from './campaign-window'
 import { assertContentProductMarketable } from './catalogue'
@@ -168,6 +168,7 @@ export async function updateAd(db: Db, id: number, body: unknown, actorIn: Actor
   const now = opts.now ?? new Date()
   const o = asObject(body)
   const revision = takeRevision(o)
+  const reason = takeReason(o)
   onlyKeys(o, EDIT_KEYS)
   return withBudgetLock(db, async (tx) => {
     const ad = await mustGet(tx, id)
@@ -221,7 +222,7 @@ export async function updateAd(db: Db, id: number, body: unknown, actorIn: Actor
     }
     const res = await tx.marketingAd.updateMany({ where: { id, status: ad.status, revision: ad.revision }, data: { ...data, ...result } })
     if (res.count === 0) throw staleError(ad.revision + 1)
-    await writeAudit(tx, { actor: actor.username, action: live ? 'ad.edit_live' : 'ad.edit', entity: 'ad', entityId: id, detail: { fields: changes, from: ad.status, to: result.status } })
+    await writeAudit(tx, { actor: actor.username, action: live ? 'ad.edit_live' : 'ad.edit', entity: 'ad', entityId: id, detail: { fields: changes, from: ad.status, to: result.status }, changes: changesOf(ad as unknown as Record<string, unknown>, data as Record<string, unknown>, changes), revision: { before: ad.revision }, reason })
     return toAdDto(await mustGet(tx, id))
   })
 }
@@ -405,7 +406,7 @@ async function createOnPlatform(db: Db, id: number, actor: Actor, deps: AdDeps, 
       externalCampaignId: ids.campaignId ?? null, externalAdSetId: ids.adSetId ?? null,
       externalCreativeId: ids.creativeId ?? null, externalAdId: ids.adId ?? null,
     })
-    await writeAudit(db, { actor: 'system', action: 'ad.create_failed', entity: 'ad', entityId: id, detail: { error: error.slice(0, 300) } })
+    await writeAudit(db, { actor: 'system', action: 'ad.create_failed', entity: 'ad', entityId: id, detail: { error: error.slice(0, 300) }, revision: { before: creating.revision }, reason: error, provider: { provider: creating.channelKind, externalId: ids.adId ?? ids.campaignId ?? null, status: 'failed' } })
     return toAdDto(await mustGet(db, id))
   }
   try {
@@ -416,7 +417,8 @@ async function createOnPlatform(db: Db, id: number, actor: Actor, deps: AdDeps, 
       externalCampaignId: result.ids.campaignId, externalAdSetId: result.ids.adSetId,
       externalCreativeId: result.ids.creativeId, externalAdId: result.ids.adId,
     })
-    await writeAudit(db, { actor: 'system', action: 'ad.created', entity: 'ad', entityId: id, detail: { adId: result.ids.adId, paused: true, platform: ops.label } })
+    // ZP-1120 (MM-15-AC5): what the platform said, as evidence: the IDs it gave back.
+    await writeAudit(db, { actor: 'system', action: 'ad.created', entity: 'ad', entityId: id, detail: { adId: result.ids.adId, paused: true, platform: ops.label, campaignId: result.ids.campaignId, adSetId: result.ids.adSetId, creativeId: result.ids.creativeId }, revision: { before: creating.revision }, provider: { provider: creating.channelKind, externalId: result.ids.adId, status: 'paused' } })
     return toAdDto(await mustGet(db, id))
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'Creating the ad failed.', {})
