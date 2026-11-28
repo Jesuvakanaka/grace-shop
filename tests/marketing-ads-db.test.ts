@@ -273,7 +273,8 @@ describe('ad lifecycle, gate and cap', () => {
     await setCap(100_000)
     await transitionAdAction(prisma, first.id, 'submit', owner, { fetch: fakeMeta().fn })
     await transitionAdAction(prisma, first.id, 'approve', owner, { fetch: fakeMeta().fn })
-    const committed = (await budgetSummary(prisma, await getSettings(prisma))).committedCents
+    // The month the ad runs in: it starts in 2 days, which is next month near a month's end (Harare time).
+    const committed = (await budgetSummary(prisma, await getSettings(prisma), FUTURE)).committedCents
     assert.ok(committed > 0)
     // A cap that fits what is already committed but not one more ad.
     await setCap(committed + 100)
