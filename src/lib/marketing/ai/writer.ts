@@ -11,7 +11,7 @@ import { JOB_PROMPT, type BriefPlan } from '../brief'
 import { getChannel, type ChannelDef } from '../channels'
 import { callJson, hasAiKey, type AiFns } from './call'
 import { checkDrafts } from './check'
-import { shopIdentity, type ShopIdentity } from './shop'
+import { shopIdentity, shopLine, type ShopIdentity } from './shop'
 import { truthProblems, type TruthFacts } from '../product-truth'
 
 export const PLACEHOLDERS = ['{price}', '{sizes}', '{link}', '{wholesale}'] as const
@@ -118,7 +118,7 @@ const SCHEMA = {
 
 /** The fixed instructions. The brief does the thinking; this prompt only carries it out. */
 export function writerSystem(shop: ShopIdentity): string {
-  return `You write marketing for ${shop.name}, ${shop.description}. Your work is judged by one thing: whether it moves the reader to the action named in the brief. Clear and specific beats clever. Honest beats impressive.
+  return `You write marketing for ${shopLine(shop)}. Your work is judged by one thing: whether it moves the reader to the action named in the brief. Clear and specific beats clever. Honest beats impressive.
 
 You are given a brief. It names the job of this piece, the reader, the one message, the proof, the reason to act now if there is a true one, and the one action. The thinking has been done. Do not change the brief and do not add to it. Your task is to carry it out well on each channel requested.
 

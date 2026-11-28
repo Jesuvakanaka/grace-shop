@@ -4,7 +4,8 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { adSystemPrompt, adTruthLines, adTruthProblems, validateAdCopy } from '../src/lib/marketing/ai/ad-copy'
 import { recommendSystemPrompt } from '../src/lib/marketing/ai/recommend'
-import { shopIdentity } from '../src/lib/marketing/ai/shop'
+import { writerSystem } from '../src/lib/marketing/ai/writer'
+import { shopIdentity, shopLine } from '../src/lib/marketing/ai/shop'
 import { shopTruth, truthFacts, type TruthProduct } from '../src/lib/marketing/product-truth'
 import { splitAdCopy } from '../src/lib/marketing/connectors/google-ads'
 import { WebsiteError } from '../src/lib/website/http'
@@ -25,11 +26,23 @@ describe('prompts name the shop from settings, never a hardcoded town', () => {
     assert.match(adSystemPrompt(shop, '  '), /a family clothing shop, in warm/)
   })
   test('weekly advice: the same rule', () => {
-    const shop = shopIdentity(null)
+    const shop = shopIdentity({ shopDescription: 'a family clothing shop' })
     const p = recommendSystemPrompt(shop, null)
-    assert.match(p, new RegExp(`owner of VYRA, ${shop.description}, understand`))
+    assert.match(p, /owner of VYRA, a family clothing shop, understand/)
     assert.doesNotMatch(p, /Harare/)
-    assert.match(recommendSystemPrompt(shop, 'Harare'), /in Harare, understand/)
+    assert.match(recommendSystemPrompt(shop, 'Harare'), /a family clothing shop in Harare, understand/)
+  })
+  test('ZP-1129 L7: with no shop line, every prompt names only VYRA and never guesses a kind of shop', () => {
+    const shop = shopIdentity({ shopDescription: '   ' })
+    assert.deepStrictEqual(shop, { name: 'VYRA', description: '' })
+    assert.strictEqual(shopLine(shopIdentity(null)), 'VYRA')
+    assert.strictEqual(shopLine(shop, 'Bulawayo'), 'VYRA in Bulawayo')
+    assert.match(adSystemPrompt(shop, null), /ad copy for VYRA, in warm British English/)
+    assert.match(recommendSystemPrompt(shop, null), /owner of VYRA, understand/)
+    assert.match(recommendSystemPrompt(shop, 'Harare'), /owner of VYRA in Harare, understand/)
+    for (const p of [adSystemPrompt(shop, null), recommendSystemPrompt(shop, null), writerSystem(shop)]) {
+      assert.doesNotMatch(p, /children|family|boutique/i)
+    }
   })
   test('Google Ads filler lines claim no town, visit or delivery', () => {
     const out = splitAdCopy({ headline: 'Pink dress', primaryText: 'Soft.', description: null })

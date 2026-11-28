@@ -6,7 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { DEFAULT_ACTION, planFromContent, resolveUrgency, urgencyOptions, type BriefPlan } from '../src/lib/marketing/brief'
 import { cleanProfile, buyerLine, doubtLine } from '../src/lib/marketing/profile-model'
 import { CHECK_SYSTEM, parseCheck, questionsFor } from '../src/lib/marketing/ai/check'
-import { shopIdentity, DEFAULT_SHOP_DESCRIPTION } from '../src/lib/marketing/ai/shop'
+import { shopIdentity } from '../src/lib/marketing/ai/shop'
 import { briefBlock, draftPosts, softProblems, writerSystem, type DraftProduct } from '../src/lib/marketing/ai/writer'
 import { draftSummary, swapOpening } from '../src/lib/marketing/ui'
 
@@ -130,7 +130,7 @@ describe('the brief', () => {
     assert.match(s, /Never invent a price, size, stock level, discount, material, delivery promise, review or customer/)
     assert.match(s, /write no urgency of any kind/)
     assert.match(s, /End with the one action from the brief/)
-    assert.ok(writerSystem(shopIdentity(null)).includes(`VYRA, ${DEFAULT_SHOP_DESCRIPTION}.`))
+    assert.match(writerSystem(shopIdentity(null)), /^You write marketing for VYRA\. Your work is judged/)
   })
 })
 

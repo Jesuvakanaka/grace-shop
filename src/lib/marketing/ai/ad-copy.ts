@@ -13,7 +13,7 @@ import { writeAudit, type Db } from '../audit'
 import { productTruth } from '../catalogue'
 import { availabilityLine, shopTruth, truthProblems, type Availability, type TruthFacts } from '../product-truth'
 import { getSettings } from '../settings'
-import { shopIdentity, type ShopIdentity } from './shop'
+import { shopIdentity, shopLine, type ShopIdentity } from './shop'
 
 export interface AdCopyInput {
   objective: string
@@ -35,8 +35,7 @@ export type AdCopyGenerator = (input: AdCopyInput) => Promise<{ copy: AdCopy; co
 const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
 /** The system prompt: the shop as the owner describes it, and the market only when the owner set one. Pure. */
 export function adSystemPrompt(shop: ShopIdentity, market: string | null): string {
-  const where = market?.trim() ? ` in ${market.trim()}` : ''
-  return `You write short Facebook and Instagram ad copy for ${shop.name}, ${shop.description}${where}, in warm British English.
+  return `You write short Facebook and Instagram ad copy for ${shopLine(shop, market)}, in warm British English.
 Rules: no prices, no sizes, no stock levels, no numbers at all, no discounts, no claims you cannot see in the details given. No emojis in the headline.
 Follow the "Truth" lines exactly: never mention anything they say is not known or not offered.
 headline: at most 40 characters. primaryText: at most 125 characters, one or two short sentences. description: at most 30 characters, or empty.
