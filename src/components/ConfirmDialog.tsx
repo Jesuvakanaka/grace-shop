@@ -22,7 +22,7 @@ export function ConfirmDialog({ open, title, message, onConfirm, onCancel, confi
   const box = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
-  onCancelRef.current = onCancel;
+  useEffect(() => { onCancelRef.current = onCancel; }, [onCancel]);
 
   useEffect(() => {
     if (!open) return;
