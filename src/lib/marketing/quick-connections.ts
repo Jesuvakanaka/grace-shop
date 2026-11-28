@@ -5,6 +5,10 @@
 // saved here; it does not contact the platform, so it is safe while sending is mocked.
 import { CHANNELS } from './channels'
 import { checkCanGoLive } from './flags'
+import { QUICK_CHANNELS } from './quick'
+
+/** The places Quick post itself uses: its six post channels and Meta adverts. Shown first on Connections. */
+export const QUICK_PLACES = [...QUICK_CHANNELS, 'META_ADS'] as const
 
 export interface ConnectionInfo { useFor: string; need: string; wait: string }
 
@@ -56,8 +60,11 @@ export function connectionState(c: { mode: string; connector: boolean; effective
 export const isReady = (s: ConnectionState) => s === 'READY' || s === 'BY_HAND'
 
 /** "Ready: N of M". Pure. */
-export function readyCount(items: { mode: string; connector: boolean; effectiveStatus: string }[]): { ready: number; total: number } {
-  return { ready: items.filter((c) => isReady(connectionState(c))).length, total: items.length }
+export function readyCount(items: { mode: string; connector: boolean; effectiveStatus: string }[]): { ready: number; total: number; connected: number; byHand: number } {
+  const states = items.map(connectionState)
+  const connected = states.filter((s) => s === 'READY').length
+  const byHand = states.filter((s) => s === 'BY_HAND').length
+  return { ready: connected + byHand, total: items.length, connected, byHand }
 }
 
 export interface ConnectionTest { kind: string; ok: boolean; checks: { text: string; ok: boolean }[]; note: string }

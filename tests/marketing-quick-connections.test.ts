@@ -3,7 +3,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { CHANNELS } from '../src/lib/marketing/channels'
-import { CONNECTION_INFO, connectionState, readyCount, testConnection } from '../src/lib/marketing/quick-connections'
+import { CONNECTION_INFO, QUICK_PLACES, connectionState, readyCount, testConnection } from '../src/lib/marketing/quick-connections'
 
 const item = (kind: string, effectiveStatus: string) => ({ ...CHANNELS.find((c) => c.kind === kind)!, effectiveStatus })
 
@@ -27,7 +27,7 @@ describe('Connections', () => {
 
   test('ready counts connected channels and the ones you post yourself', () => {
     const r = readyCount([item('FACEBOOK_PAGE', 'CONNECTED'), item('INSTAGRAM', 'NOT_CONNECTED'), item('WHATSAPP_STATUS', 'MANUAL')])
-    assert.deepStrictEqual(r, { ready: 2, total: 3 })
+    assert.deepStrictEqual(r, { ready: 2, total: 3, connected: 1, byHand: 1 })
   })
 
   test('the Test button: plain checks, says it sends nothing, and reports why posting stays off', () => {
@@ -49,5 +49,10 @@ describe('Connections', () => {
       assert.ok(info.need.length <= 80, `${kind}: ${info.need.length} characters`)
       assert.ok(!/vyra\.co\.zw|API|DNS|OAuth/.test(info.need), `${kind}: ${info.need}`)
     }
+  })
+
+  test('Quick post places come first: its six channels and Meta adverts, all known to the registry', () => {
+    assert.strictEqual(QUICK_PLACES.length, 7)
+    for (const k of QUICK_PLACES) assert.ok(CHANNELS.some((c) => c.kind === k), k)
   })
 })

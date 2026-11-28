@@ -33,9 +33,12 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 
   return (
     <HubStatusContext.Provider value={{ status, reload: load }}>
-      <PageHeader title="Marketing" subtitle="Plan, approve and share your posts" />
-      <MarketingTabs />
-      {children}
+      {/* The page gutter, as on the other admin pages: 16px on phones, 24px from small screens up. */}
+      <div className="min-w-0 px-4 py-4 sm:p-6">
+        <PageHeader title="Marketing" subtitle="Plan, approve and share your posts" />
+        <MarketingTabs />
+        {children}
+      </div>
     </HubStatusContext.Provider>
   );
 }
