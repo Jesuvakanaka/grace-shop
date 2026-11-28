@@ -5,6 +5,7 @@ import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { aiStatus } from '@/lib/ai/config'
 import { generateFashionPhoto } from '@/lib/ai/openai-images'
 import { writeListing } from '@/lib/ai/listing-text'
+import { shopIdentity, shopLine } from '@/lib/marketing/ai/shop'
 import { parseListingDraft } from '@/lib/ai/listing'
 import { buildPhotoPrompt, usesHouseModel, type PhotoSlot } from '@/lib/ai/master-prompt'
 import { getImageStorage, saveProductImage, type ImageStorage } from '@/lib/storage/images'
@@ -82,9 +83,12 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       if (!aiStatus().text) throw new Error(MISSING_TEXT_KEY)
       const categories = await db.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       const references = await Promise.all(row.referenceKeys.map((k) => readBytes(deps.storage, k)))
+      // ZP-1130: the shop is named only as the owner described it in Marketing settings (read, never created here).
+      const settings = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { shopDescription: true, market: true } })
       const result = await deps.writeListing({
         references,
         categories,
+        shop: shopLine(shopIdentity(settings), settings?.market),
         audience: row.audience,
         notes: row.notes,
         listingType: row.listingType,

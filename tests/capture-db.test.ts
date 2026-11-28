@@ -30,6 +30,7 @@ async function pic(r: number, g: number, b: number) {
 
 let photoCalls = 0
 let failNext = false
+const shopsSent: (string | undefined)[] = []
 const listing = () => ({
   publicName: 'ZP1100 Pink Dress',
   description: 'A soft pink dress.',
@@ -44,7 +45,8 @@ const listing = () => ({
 function deps(): RunDeps {
   return {
     storage,
-    writeListing: async () => {
+    writeListing: async (input) => {
+      shopsSent.push(input.shop)
       return { listing: listing(), costCents: 3, writer: 'claude' as const }
     },
     generateFashionPhoto: async () => {
@@ -119,6 +121,22 @@ describe('capture processing', () => {
     const calls = photoCalls
     assert.strictEqual((await runNextStep(prisma, d.id, deps())).status, 'READY')
     assert.strictEqual(photoCalls, calls)
+  })
+
+  test('ZP-1130: the listing writer is given the shop line from Marketing settings, never a made-up kind of shop', async () => {
+    const saved = await prisma.marketingSettings.findUnique({ where: { id: 1 }, select: { shopDescription: true, market: true } })
+    try {
+      await prisma.marketingSettings.upsert({ where: { id: 1 }, update: { shopDescription: null, market: null }, create: { id: 1 } })
+      shopsSent.length = 0
+      await runNextStep(prisma, (await make()).id, deps())
+      assert.deepStrictEqual(shopsSent, ['VYRA'], 'no line set: just the name')
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { shopDescription: 'clothing for women and girls.', market: 'Harare' } })
+      shopsSent.length = 0
+      await runNextStep(prisma, (await make()).id, deps())
+      assert.deepStrictEqual(shopsSent, ['VYRA, clothing for women and girls in Harare'])
+    } finally {
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { shopDescription: saved?.shopDescription ?? null, market: saved?.market ?? null } })
+    }
   })
 
   test('a failed step is FAILED with an error, and run retries it', async () => {

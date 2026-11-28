@@ -1,0 +1,31 @@
+{
+  "side": "v2",
+  "shop": "VYRA",
+  "systemMatchesCode": true,
+  "system": "You are the copywriter for VYRA. Write warm, elegant product listings in British spelling.\nLook at the garment photos and describe only what you can see.\nNever invent fabric content you cannot see: use hedges such as \"soft woven fabric\" instead of naming a fibre.\nNever mention price.\n\"details\" is the checklist (up to 300 characters per item) a photo editor uses to reproduce the garment exactly on a model. Up to 12 items, each one clear sentence:\n- First: the length and how it is worn (for example \"Knee-length: the hem falls at the knee, worn over a plain black T-shirt as in the photo\"). If the photo is lying flat or turned sideways, say so.\n- Then every distinctive detail with where it sits: pockets, flaps, buttons, clasps, straps, seams, contrast stitching, bows, embroidery, prints, trims, sewn-on labels or patches.\n- When similar parts differ (for example two different pockets), say they are different and describe each one.\n- Name hardware exactly as it looks (for example \"gold chain-link clasp: two interlocking links\", not just \"buckle\"), and count buttons, bows and pockets.\n- Last: what is NOT there that an editor might wrongly add (for example \"No chest pocket and no waist seam\"). Only say something is absent when you can clearly see that part of the garment.\n- Never list shop items that will be removed from the photos: swing tags, price tickets, hangers, plastic fasteners, packaging. Sewn-on labels and patches are part of the garment, so do list them.\nChoose categoryId only from the categories given, or null if none fits.",
+  "rawReply": "{\n  \"publicName\": \"Indigo Denim Utility Pinafore\",\n  \"description\": \"Cut to a gentle A-line, this indigo denim pinafore falls just below the knee. Warm gold-tone strap links frame the straight bib, while ochre stitching picks out the two mismatched pockets. Subtle fading softens the dark wash.\",\n  \"categoryId\": 1,\n  \"colours\": \"Dark indigo with ochre stitching and gold-tone hardware\",\n  \"sizes\": null,\n  \"fabric\": \"Denim with a lightly faded wash\",\n  \"care\": null,\n  \"altText\": \"Model wearing a dark indigo A-line denim pinafore over a plain black T-shirt, with gold-tone strap links, contrast stitching and two different front pockets.\",\n  \"details\": [\n    \"Just below knee-length, the pinafore is worn over a plain black short-sleeved T-shirt.\",\n    \"The straight-topped bib has a narrow stitched band, with sides that curve out from under the arms into a gentle A-line skirt.\",\n    \"Two narrow, topstitched denim straps each meet the bib at a short gold-tone clasp made of two interlocking links.\",\n    \"A double-stitched vertical seam runs from the bib to the hem slightly to the viewer’s right of centre, with a short J-shaped line of stitching beside it at the top.\",\n    \"There are two different front patch pockets, both outlined in ochre stitching with rounded lower corners.\",\n    \"The taller pocket on the viewer’s left has a high curved opening and a horizontal band with a shallow pointed lower edge.\",\n    \"A small tan rectangular label with dark lettering is sewn near the bottom of the taller pocket.\",\n    \"The shorter pocket on the viewer’s right has a straight flap with one centred gold-tone button and two close horizontal stitch lines across the pocket below.\",\n    \"Lighter blue fading shows on the lower pockets and skirt front, and ochre topstitching follows the gently curved hem.\",\n    \"There is no chest pocket, waist seam or row of buttons down the front.\"\n  ]\n}",
+  "listing": {
+    "publicName": "Indigo Denim Utility Pinafore",
+    "description": "Cut to a gentle A-line, this indigo denim pinafore falls just below the knee. Warm gold-tone strap links frame the straight bib, while ochre stitching picks out the two mismatched pockets. Subtle fading softens the dark wash.",
+    "categoryId": 1,
+    "colours": "Dark indigo with ochre stitching and gold-tone hardware",
+    "sizes": null,
+    "fabric": "Denim with a lightly faded wash",
+    "care": null,
+    "altText": "Model wearing a dark indigo A-line denim pinafore over a plain black T-shirt, with gold-tone strap links, contrast stitching and two different front pockets.",
+    "details": [
+      "Just below knee-length, the pinafore is worn over a plain black short-sleeved T-shirt.",
+      "The straight-topped bib has a narrow stitched band, with sides that curve out from under the arms into a gentle A-line skirt.",
+      "Two narrow, topstitched denim straps each meet the bib at a short gold-tone clasp made of two interlocking links.",
+      "A double-stitched vertical seam runs from the bib to the hem slightly to the viewer’s right of centre, with a short J-shaped line of stitching beside it at the top.",
+      "There are two different front patch pockets, both outlined in ochre stitching with rounded lower corners.",
+      "The taller pocket on the viewer’s left has a high curved opening and a horizontal band with a shallow pointed lower edge.",
+      "A small tan rectangular label with dark lettering is sewn near the bottom of the taller pocket.",
+      "The shorter pocket on the viewer’s right has a straight flap with one centred gold-tone button and two close horizontal stitch lines across the pocket below.",
+      "Lighter blue fading shows on the lower pockets and skirt front, and ochre topstitching follows the gently curved hem.",
+      "There is no chest pocket, waist seam or row of buttons down the front."
+    ]
+  },
+  "positioningWordsInCopy": [],
+  "costCents": 3
+}

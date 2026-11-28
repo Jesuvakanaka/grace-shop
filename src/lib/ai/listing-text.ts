@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { sniffImageType } from '@/lib/storage/images'
 import { parseListingDraft, type ListingDraft } from './listing'
+import { SHOP_NAME } from '@/lib/marketing/ai/shop'
 
 // Estimated pricing in cents per token. Claude: $4 / $20 per million input / output.
 const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
@@ -13,7 +14,14 @@ const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
 export const OPENAI_LISTING_MODEL = 'gpt-6.2-astra'
 const GPT = { input: 800 / 1_000_000, output: 4000 / 1_000_000 }
 
-const SYSTEM = `You are the copywriter for VYRA, a luxury boutique. Write warm, elegant product listings in British spelling.
+/**
+ * ZP-1130: the listing writer names the shop only with the owner's shop line from Marketing settings ("VYRA, <line>
+ * in <market>"), or just "VYRA" when there is none. v1 said "VYRA, a luxury boutique", which the owner never chose.
+ * Everything after the first sentence is v1 word for word (tests/listing-text-shop-line.test.ts checks this).
+ */
+export const LISTING_PROMPT_VERSION = 'listing-v2'
+
+export const listingSystem = (shop: string) => `You are the copywriter for ${shop}. Write warm, elegant product listings in British spelling.
 Look at the garment photos and describe only what you can see.
 Never invent fabric content you cannot see: use hedges such as "soft woven fabric" instead of naming a fibre.
 Never mention price.
@@ -49,6 +57,8 @@ type ListingInput = {
   audience?: string | null
   notes?: string | null
   listingType: 'IN_STOCK' | 'PRE_ORDER'
+  /** The shop line from Marketing settings (shopLine in marketing/ai/shop.ts). Defaults to just "VYRA". */
+  shop?: string
 }
 type ListingResult = { listing: ListingDraft; costCents: number; writer: 'claude' | 'openai' }
 
@@ -101,7 +111,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
   const msg = await client.messages.create({
     model: process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5',
     max_tokens: 4000,
-    system: SYSTEM,
+    system: listingSystem(opts.shop || SHOP_NAME),
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [
       {
@@ -130,7 +140,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
 async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'responses'>): Promise<ListingResult> {
   const res = await client.responses.create({
     model: OPENAI_LISTING_MODEL,
-    instructions: SYSTEM,
+    instructions: listingSystem(opts.shop || SHOP_NAME),
     reasoning: { effort: 'low' },
     input: [
       {
