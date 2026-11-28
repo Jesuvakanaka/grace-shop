@@ -37,18 +37,20 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
   const [note, setNote] = useState<string | null>(null);
   const [manual, setManual] = useState<{ field: string; value: string; replace: boolean }>({ field: focusField ?? '', value: '', replace: false });
 
-  const load = useCallback(() => { call(productId).then(setC).catch((e) => setError(e instanceof Error ? e.message : 'Could not load.')); }, [productId]);
-  useEffect(() => { if (open) load(); }, [open, load]);
-  // A "Confirm <detail>" link from Marketing: offer what the form holds now, so confirming it is one press of Save fact.
+  // A "Confirm <detail>" link from Marketing: the first load offers what the form holds now for that field (when it has
+  // no confirmed fact yet), so confirming it as it is takes one press of Save fact.
   const prefilled = useRef(false);
-  useEffect(() => {
-    if (!focusField || !c || prefilled.current) return;
-    prefilled.current = true;
-    const key = fieldKey(focusField);
-    const hasFact = c.facts.some((f) => f.status === 'CONFIRMED' && f.field === key);
-    const v = c.formValues?.[key] ?? c.formValues?.[focusField];
-    if (v && !hasFact) setManual((m) => (m.field === focusField && m.value === '' ? { ...m, value: v } : m));
-  }, [focusField, c]);
+  const load = useCallback(() => {
+    call(productId).then((d) => {
+      setC(d);
+      if (!focusField || prefilled.current) return;
+      prefilled.current = true;
+      const key = fieldKey(focusField);
+      const v = d.formValues?.[key] ?? d.formValues?.[focusField];
+      if (v && !d.facts.some((f) => f.status === 'CONFIRMED' && f.field === key)) setManual((m) => (m.field === focusField && m.value === '' ? { ...m, value: v } : m));
+    }).catch((e) => setError(e instanceof Error ? e.message : 'Could not load.'));
+  }, [productId, focusField]);
+  useEffect(() => { if (open) load(); }, [open, load]);
   useEffect(() => {
     if (!focusField || !c) return;
     const el = document.getElementById(`capture-field-${fieldKey(focusField)}`) ?? document.getElementById('capture-manual-value');
