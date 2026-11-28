@@ -1,6 +1,7 @@
 // VYRA Marketing hub (ZP-1200): partners (influencers, resellers, ambassadors). Server only.
 // The hub only REPORTS: it pays nothing. A partner's `code` is the ?src= tag on every link they share, so
 // their visits and enquiries come from AnalyticsDailySource where campaign = code.
+import { currentShopKey } from '@/lib/shop-key'
 import type { MarketingPartner } from '@prisma/client'
 import { randomBytes } from 'node:crypto'
 import { campaignFromSearch } from '@/lib/analytics/context'
@@ -101,7 +102,7 @@ export async function updatePartner(db: Db, id: number, body: unknown, actor: st
   // The code is the tag on links already shared, so it is fixed once made.
   onlyKeys(o, ['name', 'kind', 'phone', 'handle', 'commissionPercent', 'notes', 'status'])
   const before = await db.marketingPartner.findUnique({ where: { id } })
-  if (!before || before.shopKey !== 'vyra') throw new WebsiteError(404, 'Partner not found')
+  if (!before || before.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Partner not found')
   const d = parse(o)
   if (Object.keys(d).length === 0) throw new WebsiteError(400, 'Nothing to change.')
   const row = await db.marketingPartner.update({ where: { id }, data: d })
@@ -110,13 +111,13 @@ export async function updatePartner(db: Db, id: number, body: unknown, actor: st
 }
 
 export async function listPartners(db: Db, days = 30): Promise<PartnerDto[]> {
-  const rows = await db.marketingPartner.findMany({ where: { shopKey: 'vyra' }, orderBy: { id: 'desc' }, take: 300 })
+  const rows = await db.marketingPartner.findMany({ where: { shopKey: currentShopKey() }, orderBy: { id: 'desc' }, take: 300 })
   return Promise.all(rows.map(async (p) => ({ ...toDto(p), results: await partnerResults(db, p.code, days) })))
 }
 
 export async function getPartner(db: Db, id: number, days = 30): Promise<PartnerDto> {
   const p = await db.marketingPartner.findUnique({ where: { id } })
-  if (!p || p.shopKey !== 'vyra') throw new WebsiteError(404, 'Partner not found')
+  if (!p || p.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Partner not found')
   return { ...toDto(p), results: await partnerResults(db, p.code, days) }
 }
 
@@ -133,7 +134,7 @@ export interface ShareKit {
  */
 export async function shareKit(db: Db, partnerId: number, opts: { productId?: number | null; host?: string | null } = {}): Promise<ShareKit> {
   const p = await db.marketingPartner.findUnique({ where: { id: partnerId } })
-  if (!p || p.shopKey !== 'vyra') throw new WebsiteError(404, 'Partner not found')
+  if (!p || p.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Partner not found')
   let slug: string | null = null
   let productName: string | null = null
   let imageKeys: string[] = []

@@ -1,6 +1,7 @@
 // VYRA Marketing hub (ZP-1200): contacts, consent history and CSV import. Server only.
 // Nobody is ever opted in automatically: consent rows are written only from an explicit owner action
 // or an explicit "yes" in the imported file (and the owner confirms the import).
+import { currentShopKey } from '@/lib/shop-key'
 import type { MarketingConsent, MarketingContact, Prisma } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from './audit'
@@ -19,7 +20,6 @@ export type ContactDto = Omit<MarketingContact, 'shopKey'> & {
 }
 export type ConsentDto = MarketingConsent
 
-const SHOP = 'vyra'
 
 const toDto = (c: MarketingContact & { consents: MarketingConsent[] }): ContactDto => {
   const { consents, shopKey: _shopKey, ...rest } = c
@@ -56,11 +56,11 @@ function parseDetails(o: Record<string, unknown>): { name?: string | null; phone
 
 async function assertFree(db: Db, d: { phone?: string | null; email?: string | null }, exceptId?: number) {
   if (d.phone) {
-    const x = await db.marketingContact.findFirst({ where: { shopKey: SHOP, phone: d.phone, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } })
+    const x = await db.marketingContact.findFirst({ where: { shopKey: currentShopKey(), phone: d.phone, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } })
     if (x) throw new WebsiteError(409, 'Someone with this phone number is already in your contacts.', { field: 'phone', contactId: x.id })
   }
   if (d.email) {
-    const x = await db.marketingContact.findFirst({ where: { shopKey: SHOP, email: d.email, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } })
+    const x = await db.marketingContact.findFirst({ where: { shopKey: currentShopKey(), email: d.email, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { id: true } })
     if (x) throw new WebsiteError(409, 'Someone with this email address is already in your contacts.', { field: 'email', contactId: x.id })
   }
 }
@@ -69,7 +69,7 @@ export interface ContactFilter { q?: string | null; source?: string | null; chan
 
 /** Contacts, newest first. `channel` + `status` ('OPTED_IN' | 'OPTED_OUT' | 'NONE') filter on the latest consent. */
 export async function listContacts(db: Db, f: ContactFilter = {}): Promise<{ contacts: ContactDto[]; total: number }> {
-  const where: Prisma.MarketingContactWhereInput = { shopKey: SHOP }
+  const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey() }
   const q = (f.q ?? '').trim().slice(0, 80)
   if (q) {
     const digits = q.replace(/[^\d+]/g, '')
@@ -99,7 +99,7 @@ export async function listContacts(db: Db, f: ContactFilter = {}): Promise<{ con
 
 export async function getContact(db: Db, id: number): Promise<{ contact: ContactDto; history: ConsentDto[] }> {
   const c = await db.marketingContact.findUnique({ where: { id }, include: { consents: true } })
-  if (!c || c.shopKey !== SHOP) throw new WebsiteError(404, 'Contact not found')
+  if (!c || c.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Contact not found')
   const history = [...c.consents].sort((a, b) => b.recordedAt.getTime() - a.recordedAt.getTime() || b.id - a.id)
   return { contact: toDto(c), history }
 }
@@ -112,7 +112,7 @@ export async function createContact(db: Db, body: unknown, actor: string, source
   if (!d.phone && !d.email) throw new WebsiteError(400, 'Give a phone number or an email address.', { field: 'phone' })
   const src = 'source' in o ? oneOf(o.source, 'source', CONTACT_SOURCES) : (source as (typeof CONTACT_SOURCES)[number])
   await assertFree(db, d)
-  const c = await db.marketingContact.create({ data: { shopKey: SHOP, ...d, source: src, createdBy: actor }, include: { consents: true } })
+  const c = await db.marketingContact.create({ data: { shopKey: currentShopKey(), ...d, source: src, createdBy: actor }, include: { consents: true } })
   await writeAudit(db, { actor, action: 'contact.create', entity: 'contact', entityId: c.id, detail: { source: src } })
   return toDto(c)
 }
@@ -121,7 +121,7 @@ export async function updateContact(db: Db, id: number, body: unknown, actor: st
   const o = asObject(body)
   onlyKeys(o, ['name', 'phone', 'email', 'notes'])
   const before = await db.marketingContact.findUnique({ where: { id } })
-  if (!before || before.shopKey !== SHOP) throw new WebsiteError(404, 'Contact not found')
+  if (!before || before.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Contact not found')
   const d = parseDetails(o)
   if (Object.keys(d).length === 0) throw new WebsiteError(400, 'Nothing to change.')
   const phone = 'phone' in d ? d.phone : before.phone
@@ -143,7 +143,7 @@ export async function recordConsent(db: Db, contactId: number, body: unknown, ac
   const method = requiredText(o.method, 'method', 300)
   const evidence = text(o.evidence, 'evidence', 1000)
   const c = await db.marketingContact.findUnique({ where: { id: contactId } })
-  if (!c || c.shopKey !== SHOP) throw new WebsiteError(404, 'Contact not found')
+  if (!c || c.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Contact not found')
   if (status === 'OPTED_IN') {
     if (channel === 'EMAIL' && !c.email) throw bad('This contact has no email address, so they cannot opt in to email.', 'channel')
     if (channel !== 'EMAIL' && !c.phone) throw bad('This contact has no phone number, so they cannot opt in to this channel.', 'channel')
@@ -262,8 +262,8 @@ export async function planImport(db: Db, csv: string, fileName = 'the file'): Pr
     } else {
       if (phone) seenPhone.add(phone)
       if (email) seenEmail.add(email)
-      const byPhone = phone ? await db.marketingContact.findFirst({ where: { shopKey: SHOP, phone }, select: { id: true } }) : null
-      const byEmail = email ? await db.marketingContact.findFirst({ where: { shopKey: SHOP, email }, select: { id: true } }) : null
+      const byPhone = phone ? await db.marketingContact.findFirst({ where: { shopKey: currentShopKey(), phone }, select: { id: true } }) : null
+      const byEmail = email ? await db.marketingContact.findFirst({ where: { shopKey: currentShopKey(), email }, select: { id: true } }) : null
       if (byPhone && byEmail && byPhone.id !== byEmail.id) {
         problems.push('the phone number and the email belong to two different contacts')
         plan.action = 'skip'
@@ -326,7 +326,7 @@ export async function commitImport(db: Db, body: unknown, actor: string): Promis
     if (r.action === 'skip') continue
     let id = r.existingId
     if (r.action === 'create') {
-      const c = await db.marketingContact.create({ data: { shopKey: SHOP, name: r.name, phone: r.phone, email: r.email, notes: r.notes, source: 'IMPORT', createdBy: actor } })
+      const c = await db.marketingContact.create({ data: { shopKey: currentShopKey(), name: r.name, phone: r.phone, email: r.email, notes: r.notes, source: 'IMPORT', createdBy: actor } })
       id = c.id
       created++
     } else {

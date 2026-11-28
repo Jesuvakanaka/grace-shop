@@ -26,6 +26,7 @@ The whole hub is built. Everything is owner-only, additive, and off until the ow
 | `liveEnabled` | `MarketingSettings` | false | Owner switch inside the app. |
 | `monthlySpendCapCents` | `MarketingSettings` | 0 | Ads can never push the month's committed spend above this. 0 means no spend possible. |
 | `MARKETING_TOKEN_KEY` | environment | required outside development/test (ZP-1120) | Key material for encrypting channel tokens and signing unsubscribe links. At least 32 characters. Development and test use `JWT_SECRET` when it is absent; production never does for anything new. Tokens saved and links sent before it was set (with `JWT_SECRET`) stay readable. UAT stopgap: `MARKETING_TOKEN_KEY_FALLBACK=jwt` (set in deploy-uat.yml only, logs a warning) until the `grace-shop-uat-marketing-token-key` secret exists. |
+| `GRACE_SHOP_KEY` | environment | `vyra` | Which shop this deployment serves (ZP-1120, lower-case letters, digits and dashes). Sign-ins carry it: a sign-in from another shop is refused (403) and one without it must sign in again (401). Every marketing record is read, changed and created only for this shop (`src/lib/db.ts`), so a record of another shop in the same database is never shown, sent or published. Changing it signs everyone out of the hub. |
 
 ### Secrets and AI inputs (ZP-1120 MM-15-AC4)
 

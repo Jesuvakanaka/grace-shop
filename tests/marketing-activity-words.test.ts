@@ -88,6 +88,13 @@ describe('ZP-1120: activity rows in plain words', () => {
     assert.strictEqual(describeActivity(row({ action: 'settings.update', entity: 'settings', entityId: 1 })).what, 'changed the marketing settings')
   })
 
+  test('a created record is named once: its title is not repeated as a fact', () => {
+    const v = describeActivity(row({ action: 'content.create', entity: 'content', entityId: 7, detail: { title: 'Denim pinafore' } }), { content: { 7: 'Denim pinafore' } })
+    assert.strictEqual(v.what, 'created the content “Denim pinafore”')
+    assert.deepStrictEqual(v.facts, [])
+    assert.deepStrictEqual(describeActivity(row({ action: 'content.create', entity: 'content', entityId: 8, detail: { title: 'Old title' } }), { content: { 8: 'New title' } }).facts, [{ label: 'Title', value: 'Old title' }])
+  })
+
   test('the ad made on the platform: "ad number", no switch codes, no platform IDs', () => {
     const v = describeActivity(row({ actor: 'system', action: 'ad.created', entity: 'ad', detail: { adId: 'A1', paused: true, platform: 'Meta', campaignId: 'C1', adSetId: 'S1', creativeId: 'R1', provider: { provider: 'META_ADS', externalId: 'A1', status: 'paused' } } }))
     assert.deepStrictEqual(v.facts, [{ label: 'Platform', value: 'Meta' }])

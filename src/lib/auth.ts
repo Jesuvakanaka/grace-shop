@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
+import { currentShopKey } from './shop-key'
 
 export type Role = 'OWNER' | 'STAFF'
 export const ROLES: readonly Role[] = ['OWNER', 'STAFF']
@@ -8,6 +9,8 @@ export interface Session {
   userId: number
   username: string
   role: Role
+  /** ZP-1120 (MM-15-AC1): the shop the session was made for. Absent on sessions made before the claim existed. */
+  shop?: string
 }
 
 export const MIN_JWT_SECRET_LENGTH = 32
@@ -46,14 +49,14 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 export async function createToken(userId: number, username: string, role: string): Promise<string> {
-  return await new SignJWT({ userId, username, role })
+  return await new SignJWT({ userId, username, role, shop: currentShopKey() })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('24h')
     .sign(getJwtSecret())
 }
 
-export async function verifyToken(token: string): Promise<{ userId: number; username: string; role: string } | null> {
+export async function verifyToken(token: string): Promise<{ userId: number; username: string; role: string; shop?: string } | null> {
   // Resolve the key outside the try: a missing secret is a server misconfiguration
   // and must surface as an error, not be swallowed as "signed out".
   const key = getJwtSecret()
@@ -62,7 +65,7 @@ export async function verifyToken(token: string): Promise<{ userId: number; user
     if (typeof payload.userId !== 'number' || typeof payload.username !== 'string' || typeof payload.role !== 'string') {
       return null
     }
-    return { userId: payload.userId, username: payload.username, role: payload.role }
+    return { userId: payload.userId, username: payload.username, role: payload.role, ...(typeof payload.shop === 'string' ? { shop: payload.shop } : {}) }
   } catch {
     return null
   }

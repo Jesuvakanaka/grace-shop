@@ -3,6 +3,7 @@
 // assertCanGoLive (env live + live setting + connected channel + OWNER approval), and never twice to one person
 // (unique recipient row, claimed before the request). The recipient list is recomputed at send time and consent
 // is checked again right before each message, so an opt-out during a send is honoured.
+import { currentShopKey } from '@/lib/shop-key'
 import { Prisma, type MarketingBroadcast, type MarketingChannel } from '@prisma/client'
 import { hostRoutingConfigFromEnv } from '@/lib/host-routing'
 import { WebsiteError } from '@/lib/website/http'
@@ -136,7 +137,7 @@ export async function computeAudience(db: Db, b: { channelKind: string; audience
   // MM-12-AC2: only a recorded opt-in for this exact channel AND purpose counts. Buying or a group never does.
   const purpose = PURPOSE_FOR_BROADCAST[b.purpose ?? 'PROMOTION'] ?? 'PROMOTION'
   const f = parseFilter(b.audienceFilter)
-  const where: Prisma.MarketingContactWhereInput = { shopKey: 'vyra' }
+  const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey() }
   if (f.sources?.length) where.source = { in: f.sources }
   if (f.contactIds?.length) where.id = { in: f.contactIds }
   const contacts = await db.marketingContact.findMany({ where, include: { consents: { where: { channel: consentChannel } } }, orderBy: { id: 'asc' } })
@@ -252,7 +253,7 @@ export async function getBroadcastDetail(db: Db, id: number, deps: Partial<Broad
 }
 
 export async function listBroadcasts(db: Db): Promise<BroadcastDto[]> {
-  const rows = await db.marketingBroadcast.findMany({ where: { shopKey: 'vyra' }, orderBy: { id: 'desc' }, take: 200 })
+  const rows = await db.marketingBroadcast.findMany({ where: { shopKey: currentShopKey() }, orderBy: { id: 'desc' }, take: 200 })
   return rows.map(toDto)
 }
 

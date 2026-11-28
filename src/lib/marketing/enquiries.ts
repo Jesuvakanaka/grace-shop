@@ -6,6 +6,7 @@
 //   delivered (AC3). Someone who has not agreed to offers gets service facts only, with nothing promotional (AC4).
 // - Winning needs a real recorded sale and creates no money of its own. Reopening keeps every event (AC5).
 // - An enquiry never gives marketing permission (MM-12-AC2): consent is only written in consent-records.ts.
+import { currentShopKey } from '@/lib/shop-key'
 import { Prisma, type MarketingEnquiry, type MarketingEnquiryEvent } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from './audit'
@@ -13,7 +14,6 @@ import { isOptedIn, normalizePhone, type ConsentChannel } from './consent'
 import { availabilityLine, availabilityOf, type TruthProduct } from './product-truth'
 import { asObject, date, idList, int, onlyKeys, oneOf, text } from './validate'
 
-const SHOP = 'vyra'
 
 export const ENQUIRY_CHANNELS = ['WHATSAPP', 'PHONE', 'INSTAGRAM', 'FACEBOOK', 'EMAIL', 'IN_SHOP', 'OTHER'] as const
 export type EnquiryChannel = (typeof ENQUIRY_CHANNELS)[number]
@@ -50,7 +50,7 @@ async function event(db: Db, enquiryId: number, kind: string, actor: string, o: 
 
 async function load(db: Db, id: number) {
   const e = await db.marketingEnquiry.findUnique({ where: { id }, include: { contact: { select: { name: true } } } })
-  if (!e || e.shopKey !== SHOP) throw new WebsiteError(404, 'Enquiry not found')
+  if (!e || e.shopKey !== currentShopKey()) throw new WebsiteError(404, 'Enquiry not found')
   return e
 }
 
@@ -61,13 +61,13 @@ async function load(db: Db, id: number) {
 export async function matchContact(db: Db, who: { phone?: string | null; name?: string | null }): Promise<{ contactId: number | null; candidates: number[] }> {
   const phone = normalizePhone(who.phone)
   if (phone) {
-    const byPhone = await db.marketingContact.findMany({ where: { shopKey: SHOP, phone }, select: { id: true } })
+    const byPhone = await db.marketingContact.findMany({ where: { shopKey: currentShopKey(), phone }, select: { id: true } })
     if (byPhone.length === 1) return { contactId: byPhone[0].id, candidates: [] }
     if (byPhone.length > 1) return { contactId: null, candidates: byPhone.map((c) => c.id) }
   }
   const name = who.name?.trim()
   if (!name) return { contactId: null, candidates: [] }
-  const byName = await db.marketingContact.findMany({ where: { shopKey: SHOP, name: { equals: name, mode: 'insensitive' } }, select: { id: true }, take: 10 })
+  const byName = await db.marketingContact.findMany({ where: { shopKey: currentShopKey(), name: { equals: name, mode: 'insensitive' } }, select: { id: true }, take: 10 })
   return { contactId: null, candidates: byName.map((c) => c.id) }
 }
 
@@ -110,7 +110,7 @@ export async function createEnquiry(db: Db, body: unknown, actor: string): Promi
   if (o.contactId !== undefined && o.contactId !== null) {
     contactId = int(o.contactId, 'contactId', 1, 2 ** 31 - 1)
     const c = await db.marketingContact.findUnique({ where: { id: contactId }, select: { shopKey: true } })
-    if (!c || c.shopKey !== SHOP) throw bad('Contact not found.', 'contactId')
+    if (!c || c.shopKey !== currentShopKey()) throw bad('Contact not found.', 'contactId')
   } else {
     ;({ contactId, candidates } = await matchContact(db, { phone: customerPhone, name: customerName }))
   }
@@ -118,7 +118,7 @@ export async function createEnquiry(db: Db, body: unknown, actor: string): Promi
 
   const e = await db.marketingEnquiry.create({
     data: {
-      shopKey: SHOP, contactId, customerName, customerPhone, channelKind, conversation: 'OWNER_RECORDED',
+      shopKey: currentShopKey(), contactId, customerName, customerPhone, channelKind, conversation: 'OWNER_RECORDED',
       sourceEvidence: text(o.sourceEvidence, 'sourceEvidence', 500), trackingTag, campaignId, productIds,
       message: text(o.message, 'message', 4000), assignedTo: text(o.assignedTo, 'assignedTo', 100) ?? actor,
       nextFollowUpAt: o.nextFollowUpAt === undefined ? null : date(o.nextFollowUpAt, 'nextFollowUpAt'),
@@ -158,7 +158,7 @@ export async function ingestInbound(db: Db, ev: InboundEvent, provider: string):
   try {
     const e = await db.marketingEnquiry.create({
       data: {
-        shopKey: SHOP, contactId, customerName: ev.from.name?.trim().slice(0, 200) || null, customerPhone: normalizePhone(ev.from.phone) ?? ev.from.phone ?? null,
+        shopKey: currentShopKey(), contactId, customerName: ev.from.name?.trim().slice(0, 200) || null, customerPhone: normalizePhone(ev.from.phone) ?? ev.from.phone ?? null,
         channelKind: ev.channelKind, conversation: 'PROVIDER_OBSERVED', externalEventId: key, trackingTag: tag, campaignId,
         sourceEvidence: tag ? `Message carried the tag ${tag}` : null, message: ev.text?.slice(0, 4000) ?? null,
         needsContactReview: candidates.length > 0, contactCandidates: candidates, createdBy: actor,
@@ -183,7 +183,7 @@ export async function setEnquiryContact(db: Db, id: number, body: unknown, actor
   const contactId = o.contactId === null ? null : int(o.contactId, 'contactId', 1, 2 ** 31 - 1)
   if (contactId) {
     const c = await db.marketingContact.findUnique({ where: { id: contactId }, select: { shopKey: true } })
-    if (!c || c.shopKey !== SHOP) throw bad('Contact not found.', 'contactId')
+    if (!c || c.shopKey !== currentShopKey()) throw bad('Contact not found.', 'contactId')
   }
   await db.marketingEnquiry.update({ where: { id }, data: { contactId, needsContactReview: false } })
   await event(db, id, 'CONTACT_SET', actor, { detail: { from: e.contactId, to: contactId, candidates: ids(e.contactCandidates) } })
@@ -266,7 +266,7 @@ export async function setEnquiryStatus(db: Db, id: number, body: unknown, actor:
 export interface EnquiryFilter { status?: string; due?: boolean; q?: string }
 
 export async function listEnquiries(db: Db, f: EnquiryFilter = {}, now = new Date()): Promise<EnquiryDto[]> {
-  const where: Prisma.MarketingEnquiryWhereInput = { shopKey: SHOP }
+  const where: Prisma.MarketingEnquiryWhereInput = { shopKey: currentShopKey() }
   if (f.status === 'OPEN') where.status = { in: [...OPEN_STATUSES] }
   else if (f.status) where.status = oneOf(f.status, 'status', ENQUIRY_STATUSES)
   if (f.due) { where.nextFollowUpAt = { lte: now }; where.status = { in: [...OPEN_STATUSES] } }
@@ -391,8 +391,8 @@ export interface EnquiryCounts {
 /** MM-11-AC1: taps, recorded conversations and inbox conversations, never added together. */
 export async function enquiryCounts(db: Db, range: { from: Date; to: Date }): Promise<EnquiryCounts> {
   const taps = await db.analyticsDailySource.aggregate({ where: { day: { gte: range.from, lte: range.to } }, _sum: { enquiringVisits: true } })
-  const rows = await db.marketingEnquiry.groupBy({ by: ['conversation'], where: { shopKey: SHOP, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } })
-  const won = await db.marketingEnquiry.count({ where: { shopKey: SHOP, status: 'WON', createdAt: { gte: range.from, lte: range.to } } })
+  const rows = await db.marketingEnquiry.groupBy({ by: ['conversation'], where: { shopKey: currentShopKey(), createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } })
+  const won = await db.marketingEnquiry.count({ where: { shopKey: currentShopKey(), status: 'WON', createdAt: { gte: range.from, lte: range.to } } })
   const of = (k: string) => rows.find((r) => r.conversation === k)?._count._all ?? 0
   return { taps: taps._sum.enquiringVisits ?? 0, ownerRecorded: of('OWNER_RECORDED'), providerObserved: of('PROVIDER_OBSERVED'), won }
 }
