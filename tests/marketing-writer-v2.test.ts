@@ -4,6 +4,8 @@
 import { describe, test, after } from 'node:test'
 import assert from 'node:assert'
 import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'zpwv2-test-secret-0123456789abcdef0123'
@@ -22,6 +24,37 @@ describe('post writer v2: the standing instruction', () => {
   test('is pinned: version mm-writer-v2 and its SHA-256 (any wording change needs a new version)', () => {
     assert.strictEqual(WRITER_PROMPT_VERSION, 'mm-writer-v2')
     assert.strictEqual(sha(v2), '0ae3269be897330fcd1cb664a3dfe13d9a8413d95a717b6d02896abcf6ffd330')
+  })
+
+  test('equals the approved v1 text with the approved v2 changes applied, character for character', () => {
+    // Both files are copied from the Marketing manager AI prompts document; their SHA-256 prefixes are the document's
+    // own block hashes (55abfdb7 and a65c3e68), so they are byte-identical to what Michael approved.
+    const dir = path.join(__dirname, '..', 'docs', 'evidence', 'zp-1110', 'approved-text')
+    const v1 = fs.readFileSync(path.join(dir, 'post-writer-v1.txt'), 'utf8')
+    const changes = fs.readFileSync(path.join(dir, 'post-writer-v2-changes.txt'), 'utf8')
+    assert.strictEqual(sha(v1).slice(0, 8), '55abfdb7')
+    assert.strictEqual(sha(changes).slice(0, 8), 'a65c3e68')
+    let out = v1
+    for (const block of changes.split('\n\n')) {
+      const [head, ...rest] = block.split('\n')
+      const body = rest.map((l) => l.replace(/^  /, ''))
+      if (head.endsWith(', add:')) {
+        // "TRUTH RULES, add:" puts the lines at the end of that section.
+        const section = head.replace(/, add:$/, '')
+        const start = out.indexOf(`\n${section}`)
+        assert.ok(start >= 0, section)
+        const end = out.indexOf('\n\n', start + 1)
+        out = `${out.slice(0, end)}\n${body.join('\n')}${out.slice(end)}`
+        continue
+      }
+      const w = body.indexOf('with:')
+      const from = body.slice(0, w).join('\n')
+      // The first line's "[, your shop line from Settings]" with no line set is nothing after the name.
+      const to = body.slice(w + 1).join('\n').replace('[, your shop line from Settings]', '').replace(' (Nothing after the name when the line is empty.)', '')
+      assert.strictEqual(out.split(from).length, 2, from)
+      out = out.replace(from, to)
+    }
+    assert.strictEqual(v2, out)
   })
 
   test('carries each v2 line from the master prompt document word for word', () => {
