@@ -3,6 +3,8 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
 import { CHECK_PROMPT_VERSION, CHECK_SYSTEM, checkDrafts, parseCheck, questionsFor } from '../src/lib/marketing/ai/check'
 
@@ -12,6 +14,24 @@ describe('draft checker v2', () => {
   test('is pinned: version mm-check-v2 and its SHA-256 (any wording change needs a new version)', () => {
     assert.strictEqual(CHECK_PROMPT_VERSION, 'mm-check-v2')
     assert.strictEqual(sha(CHECK_SYSTEM), '6605af4fe7532cc5a8080b99af887cd5346e78128aa693f00feb136f1b7f7afd')
+  })
+
+  test('equals the approved v1 text with the approved v2 changes applied, character for character', () => {
+    // Copied from the Marketing manager AI prompts document; the SHA-256 prefixes are the document's block hashes.
+    const dir = path.join(__dirname, '..', 'docs', 'evidence', 'zp-1110', 'approved-text')
+    const v1 = fs.readFileSync(path.join(dir, 'draft-checker-v1.txt'), 'utf8')
+    const changes = fs.readFileSync(path.join(dir, 'draft-checker-v2-changes.txt'), 'utf8')
+    assert.strictEqual(sha(v1).slice(0, 8), 'cefece35')
+    assert.strictEqual(sha(changes).slice(0, 8), '6e6ee3e8')
+    const [replace, add] = changes.split('\n\n')
+    const lines = (b: string) => b.split('\n').slice(1).map((l) => l.replace(/^  /, ''))
+    const r = lines(replace)
+    const from = r.slice(0, r.indexOf('with:')).join('\n')
+    const to = r.slice(r.indexOf('with:') + 1).join('\n')
+    assert.strictEqual(v1.split(from).length, 2)
+    // "Add:" question 7 goes straight after question 6, the last question.
+    const out = v1.replace(from, `${to}\n${lines(add).join('\n')}`)
+    assert.strictEqual(CHECK_SYSTEM, out)
   })
 
   test('question 6 is replaced and question 7 is added, word for word', () => {

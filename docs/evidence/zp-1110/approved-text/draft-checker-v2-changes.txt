@@ -1,0 +1,7 @@
+Replace:
+  6. TRUE: Does everything in the post come from the brief or the product facts?
+with:
+  6. TRUE: Does every fact in the post come from the brief or the CONFIRMED product facts, with nothing taken from the UNCONFIRMED lines?
+
+Add:
+  7. SUPPORTED: Is every benefit directly supported by a confirmed fact, with no comfort, fit, movement, durability, popularity or occasion that the facts and the brief do not prove?
