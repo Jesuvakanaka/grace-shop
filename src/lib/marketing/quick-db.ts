@@ -253,7 +253,7 @@ export async function quickSend(db: Db, body: unknown, actor: string, opts: { ho
         posts.push(toPostDto((await tx.marketingPost.findUnique({ where: { id: post.id } }))!))
       }
     }
-    await writeAudit(tx, { actor, action: 'quick.send', entity: 'content', entityId: content.id, detail: { productId, tag, priceOn: priceUsd !== null, channels: kinds, failed: failed.length } })
+    await writeAudit(tx, { actor, action: 'quick.send', entity: 'content', entityId: content.id, detail: { productId, tag, priceOn: priceUsd !== null, channels: kinds, leftAsDrafts: failed.length } })
     return { contentId: content.id, posts, failed, already: false }
   })
 }
