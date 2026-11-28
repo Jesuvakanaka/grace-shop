@@ -166,4 +166,22 @@ describe('post writer v2: what the draft step hands the writer (database)', () =
     assert.strictEqual(sizesConfirmed(input), false)
     assert.match(factsBlock(input), /UNCONFIRMED \(never state these as fact\):\n- Description: Soft denim, loved by all\./)
   })
+
+  test('the owner is told which details were left out, with a link to confirm each one; a confirmed field is not listed', async () => {
+    const { p, c } = await make('tellowner')
+    const d = await prisma.captureDraft.create({ data: { imageMode: 'OWN', productId: p.id } as never })
+    made.drafts.push(d.id)
+    await prisma.productFact.create({ data: { productId: p.id, field: 'sizes', value: 'S, M, L', source: 'SELLER_ANSWER' } })
+    const out = await draftContentPosts(prisma, c.id, { actor: 'zpwv2-owner', write: async () => ({ drafts: [], failures: [], costCents: 0, writer: 'claude' }) })
+    assert.deepStrictEqual(out.unconfirmed, [
+      { field: 'description', label: 'Description', href: `/products?edit=${p.id}&field=description` },
+      { field: 'fabric', label: 'Fabric', href: `/products?edit=${p.id}&field=fabric` },
+    ])
+  })
+
+  test('nothing is listed when every detail was typed by the owner', async () => {
+    const { c } = await make('allconfirmed')
+    const out = await draftContentPosts(prisma, c.id, { actor: 'zpwv2-owner', write: async () => ({ drafts: [], failures: [], costCents: 0, writer: 'claude' }) })
+    assert.deepStrictEqual(out.unconfirmed, [])
+  })
 })
