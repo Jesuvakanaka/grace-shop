@@ -13,11 +13,23 @@ The migration is `prisma/migrations/20261129010000_marketing_audit_detail/migrat
 
 ## Screenshots (synthetic demo rows, removed after)
 
-- `desktop-activity.png` and `phone-activity.png` show:
+The activity screen says each row in plain words (`src/lib/marketing/activity-words.ts`, tested in `tests/marketing-activity-words.test.ts`):
+
+- no JSON, code names or status codes
+- automatic actions are shown as "VYRA (automatic)"
+- channels use their labels
+- fields have names ("Words", "Photos", "Title")
+- changes are labelled "Before:" and "After:"
+- the version is shown as "Version 5"
+- text contrast is at least slate-600 on white
+- the platform link is named ("Open on Facebook Page"), 44px tall, and says it opens a new tab
+
+Screenshots:
+
+- `desktop-activity.png` and `phone-activity.png` show the newest rows: an automatic publish with the platform's post number and link.
+- `desktop-activity-changes.png` and `phone-activity-changes.png` show:
   - a content edit with "Why: The launch moved to Friday." and the title before and after
-  - two post edits with the words before and after
-  - a publish with the platform's ID and link
-  - the revision on each row
+  - post edits with the words before and after
 
 ## Every writer of audit rows, and what it now keeps
 
