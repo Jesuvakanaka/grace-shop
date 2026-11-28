@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { mk } from '@/components/marketing/api';
 import { Card } from '@/components/marketing/parts';
+import { haltWords, type HaltWords } from '@/lib/marketing/halt-words';
 
 interface PendingStop { kind: 'ad' | 'message' | 'post'; id: number; name: string; state: string; todo: string; href: string }
 interface Status { halted: boolean; pending: PendingStop[]; paused?: number[]; pauseFailed?: { id: number; error: string }[] }
@@ -16,7 +17,7 @@ export function StopEverything({ onStopped }: { onStopped?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<HaltWords | null>(null);
 
   const load = useCallback(() => { mk<Status>('/api/marketing/halt').then(setS).catch((e) => setError(e.message)); }, []);
   useEffect(load, [load]);
@@ -28,8 +29,7 @@ export function StopEverything({ onStopped }: { onStopped?: () => void }) {
     try {
       const r = await mk<Status>('/api/marketing/halt', { method: 'POST', body: {} });
       setS(r);
-      const paused = r.paused?.length ?? 0;
-      setDone(`Everything is stopped. Nothing new will be posted, sent or started.${paused > 0 ? ` ${paused === 1 ? '1 ad was' : `${paused} ads were`} paused.` : ''}`);
+      setDone(haltWords(r));
       onStopped?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not stop everything. Turn live posting off below.');
@@ -48,9 +48,14 @@ export function StopEverything({ onStopped }: { onStopped?: () => void }) {
         {busy ? 'Stopping…' : 'Stop all marketing now'}
       </button>
       <div role="status" aria-live="polite">
-        {done ? <p className="text-sm font-medium text-slate-900">{done}</p> : null}
+        {done ? <p className="text-sm font-medium text-slate-900" data-testid="halt-done">{done.done}</p> : null}
         {error ? <p className="text-sm font-medium text-rose-800">{error}</p> : null}
       </div>
+      {done?.warning ? (
+        <p role="alert" className="rounded-lg border-2 border-rose-700 bg-rose-50 p-3 text-sm font-semibold text-rose-900" data-testid="halt-warning">
+          {done.warning}
+        </p>
+      ) : null}
       {s ? (
         s.pending.length === 0 ? (
           <p className="text-sm text-slate-700" data-testid="nothing-pending">Nothing is still running on a platform.</p>

@@ -48,6 +48,7 @@ export async function pendingStops(db: Db): Promise<HaltStatus> {
 
 /** Stop everything: the live switch goes off first, then each running ad is paused on its platform. */
 export async function haltAll(db: Db, actor: Actor, reason: string | null, deps: AdDeps): Promise<HaltResult> {
+  const before = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { liveEnabled: true } })
   await db.marketingSettings.upsert({ where: { id: 1 }, update: { liveEnabled: false, updatedBy: actor.username }, create: { id: 1, liveEnabled: false, updatedBy: actor.username } })
   const running = await db.marketingAd.findMany({ where: { status: 'ACTIVE' }, select: { id: true }, orderBy: { id: 'asc' } })
   const paused: number[] = []
@@ -64,7 +65,7 @@ export async function haltAll(db: Db, actor: Actor, reason: string | null, deps:
   await writeAudit(db, {
     actor: actor.username, action: 'marketing.halt', entity: 'settings', entityId: 1,
     detail: { adsPaused: paused.length, adsNotPaused: pauseFailed.length, stillPending: status.pending.length },
-    changes: { liveEnabled: { from: null, to: false } },
+    changes: { liveEnabled: { from: before?.liveEnabled ?? false, to: false } },
     reason: reason ?? 'The owner stopped all marketing.',
   })
   return { ...status, paused, pauseFailed }

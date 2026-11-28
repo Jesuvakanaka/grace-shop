@@ -12,6 +12,10 @@ import { createPostsForContent } from '../src/lib/marketing/posts'
 import { createBroadcast } from '../src/lib/marketing/broadcasts'
 import { createAd } from '../src/lib/marketing/ads'
 import { getSettings } from '../src/lib/marketing/settings'
+import { haltWords } from '../src/lib/marketing/halt-words'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { ConfirmDialog } from '../src/components/ConfirmDialog'
 
 const owner = { username: 'zp1120halt-owner', role: 'OWNER' as const }
 const made = { content: [] as number[], broadcast: [] as number[], ad: [] as number[] }
@@ -57,6 +61,7 @@ describe('ZP-1120 MM-15-AC6: halt and pending provider stops', () => {
     assert.deepStrictEqual(mine(before).filter((x) => x.kind === 'post').map((x) => x.name), ['ZP1120HALT post on Facebook Page', 'ZP1120HALT post on Telegram channel'])
 
     // This ad's account is not connected, so the platform cannot be asked: the stop stays pending, and says where to do it.
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
     const r = await haltAll(prisma, owner, null, { fetch: async () => { throw new Error('no network in tests') } })
     assert.strictEqual(r.halted, true)
     assert.strictEqual((await getSettings(prisma)).liveEnabled, false)
@@ -66,5 +71,37 @@ describe('ZP-1120 MM-15-AC6: halt and pending provider stops', () => {
     assert.strictEqual(r.pending.find((x) => x.kind === 'message' && x.id === b.id)?.todo, 'Sending stops before the next message. Nothing else to do.')
     const audit = await prisma.marketingAuditLog.findFirstOrThrow({ where: { action: 'marketing.halt', actor: owner.username }, orderBy: { id: 'desc' } })
     assert.strictEqual(audit.reason, 'The owner stopped all marketing.')
+    assert.deepStrictEqual((audit.detail as { changes: unknown }).changes, { liveEnabled: { from: true, to: false } }, 'the real previous value')
+    // The owner is never told everything stopped while an ad may still be spending.
+    const words = haltWords(r)
+    assert.strictEqual(words.allStopped, false)
+    assert.doesNotMatch(words.done, /Everything is stopped/)
+    assert.match(words.warning ?? '', /could not be paused and may still be spending money/)
+  })
+})
+
+describe('ZP-1120 MM-15-AC6: what the owner is told after the press', () => {
+  test('everything stopped is said only when nothing is pending and every pause went through', () => {
+    assert.deepStrictEqual(haltWords({ pending: [], paused: [4, 5] }), { done: 'Live posting is off, so nothing new will be posted, sent or started. 2 ads paused. Everything is stopped.', warning: null, allStopped: true })
+    assert.deepStrictEqual(haltWords({ pending: [{ kind: 'ad' }], paused: [], pauseFailed: [{ id: 7, error: 'x' }] }), {
+      done: 'Live posting is off, so nothing new will be posted, sent or started. 1 thing still needs you: see "Still to stop" below.',
+      warning: '1 ad could not be paused and may still be spending money. Pause it in the ad platform now.', allStopped: false,
+    })
+    const two = haltWords({ pending: [{ kind: 'ad' }, { kind: 'ad' }, { kind: 'post' }], paused: [1], pauseFailed: [{ id: 2, error: 'x' }, { id: 3, error: 'y' }] })
+    assert.strictEqual(two.warning, '2 ads could not be paused and may still be spending money. Pause them in the ad platform now.')
+    assert.match(two.done, /1 ad paused\. 3 things still need you/)
+    assert.strictEqual(haltWords({ pending: [{ kind: 'message' }] }).allStopped, false)
+  })
+
+  test('the confirm dialog is a labelled, described dialog with 44px buttons', () => {
+    const html = renderToStaticMarkup(createElement(ConfirmDialog, { open: true, title: 'Stop all marketing now?', message: 'This stops new posts.', confirmText: 'Stop all marketing', variant: 'danger', onConfirm: () => {}, onCancel: () => {} }))
+    assert.match(html, /role="dialog"/)
+    assert.match(html, /aria-modal="true"/)
+    const label = html.match(/aria-labelledby="([^"]+)"/)?.[1]
+    const desc = html.match(/aria-describedby="([^"]+)"/)?.[1]
+    assert.ok(label && new RegExp(`id="${label}"[^>]*>Stop all marketing now\\?<`).test(html), html)
+    assert.ok(desc && new RegExp(`id="${desc}"[^>]*>This stops new posts\\.<`).test(html), html)
+    assert.strictEqual((html.match(/<button[^>]*min-h-\[44px\]/g) ?? []).length, 2)
+    assert.strictEqual(renderToStaticMarkup(createElement(ConfirmDialog, { open: false, title: 't', message: 'm', onConfirm: () => {}, onCancel: () => {} })), '')
   })
 })
