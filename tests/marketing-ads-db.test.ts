@@ -10,7 +10,7 @@ import { connectMeta } from '../src/lib/marketing/connect'
 import { createAudience, deleteAudience, updateAudience } from '../src/lib/marketing/audiences'
 import { createAd, deleteAd, syncAd, transitionAdAction, updateAd, type AdDeps } from '../src/lib/marketing/ads'
 import { draftAdCopy, validateAdCopy } from '../src/lib/marketing/ai/ad-copy'
-import { budgetSummary } from '../src/lib/marketing/budget'
+import { budgetSummary, committedSpendCents, monthsToCheck } from '../src/lib/marketing/budget'
 import { decryptJson } from '../src/lib/marketing/secrets'
 import { getSettings } from '../src/lib/marketing/settings'
 import { serveFeed } from '../src/lib/marketing/feed-route'
@@ -78,6 +78,23 @@ const live = async (on: boolean) => {
 const iso = (d: Date) => d.toISOString()
 const FUTURE = new Date(Date.now() + 2 * 86_400_000)
 const END = new Date(Date.now() + 5 * 86_400_000)
+
+// The cap is per Harare month, and the test ads run from two to five days from now, so near a month end they fall
+// partly or wholly in the next month. These read the months the ads actually run in, never only the current one.
+/** What is committed in the month, of those the test ads run in, that carries the most. */
+async function committedWhereAdsRun(): Promise<number> {
+  const now = new Date()
+  let most = 0
+  for (const month of monthsToCheck({ startsAt: FUTURE, endsAt: END }, now)) most = Math.max(most, await committedSpendCents(prisma, now, { month }))
+  return most
+}
+/** Spend recorded in the Harare months of today and yesterday (the insights below cover both days). */
+async function recordedTodayAndYesterday(): Promise<number> {
+  const settings = await getSettings(prisma)
+  const today = await budgetSummary(prisma, settings)
+  const yesterday = await budgetSummary(prisma, settings, new Date(Date.now() - 86_400_000))
+  return today.recordedSpendCents + (yesterday.month === today.month ? 0 : yesterday.recordedSpendCents)
+}
 
 async function newAd(o: Record<string, unknown> = {}) {
   const ad = await createAd(prisma, {
@@ -273,8 +290,7 @@ describe('ad lifecycle, gate and cap', () => {
     await setCap(100_000)
     await transitionAdAction(prisma, first.id, 'submit', owner, { fetch: fakeMeta().fn })
     await transitionAdAction(prisma, first.id, 'approve', owner, { fetch: fakeMeta().fn })
-    // The month the ad runs in: it starts in 2 days, which is next month near a month's end (Harare time).
-    const committed = (await budgetSummary(prisma, await getSettings(prisma), FUTURE)).committedCents
+    const committed = await committedWhereAdsRun()
     assert.ok(committed > 0)
     // A cap that fits what is already committed but not one more ad.
     await setCap(committed + 100)
@@ -314,7 +330,7 @@ describe('ad lifecycle, gate and cap', () => {
     const ad = await approved({ dailyBudgetCents: 200 })
     await act(ad.id, 'create_on_platform', fakeMeta().deps())
     await rejects(() => updateAd(prisma, ad.id, { headline: 'new words' }, owner), 409, /already on Meta/)
-    const committed = (await budgetSummary(prisma, await getSettings(prisma))).committedCents
+    const committed = await committedWhereAdsRun()
     await setCap(committed + 100)
     await rejects(() => updateAd(prisma, ad.id, { dailyBudgetCents: 5000 }, owner), 409, /monthly cap/)
     assert.strictEqual((await dbAd(ad.id)).dailyBudgetCents, 200)
@@ -386,7 +402,7 @@ describe('sync, results and the cap safety net', () => {
     assert.strictEqual(await prisma.marketingMetric.count({ where: { entity: 'AD', entityId: ad.id } }), 2)
     assert.strictEqual((await dbAd(ad.id)).status, 'ACTIVE')
     // Recorded spend counts as committed.
-    assert.ok((await budgetSummary(prisma, await getSettings(prisma))).recordedSpendCents >= 225)
+    assert.ok((await recordedTodayAndYesterday()) >= 225)
     // Lower the cap under what was spent: the next sync pauses the running ad.
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: 1 } })
     const m2 = fakeMeta({ [`GET /${created.externalAdId}/insights`]: insights })

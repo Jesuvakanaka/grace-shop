@@ -84,9 +84,13 @@ describe('unsubscribe token', () => {
   })
   test('a token made with another key is refused', () => {
     const t = signUnsubscribeToken(7, 'SMS')
-    const saved = process.env.JWT_SECRET
+    // ZP-1120: links are signed with MARKETING_TOKEN_KEY (JWT_SECRET only for older links), so change both.
+    const saved = { j: process.env.JWT_SECRET, m: process.env.MARKETING_TOKEN_KEY }
     process.env.JWT_SECRET = 'a-completely-different-secret-0123456789'
-    try { assert.strictEqual(verifyUnsubscribeToken(t), null) } finally { process.env.JWT_SECRET = saved }
+    process.env.MARKETING_TOKEN_KEY = 'another-completely-different-key-0123456789'
+    try { assert.strictEqual(verifyUnsubscribeToken(t), null) } finally {
+      for (const [k, v] of [['JWT_SECRET', saved.j], ['MARKETING_TOKEN_KEY', saved.m]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v }
+    }
   })
   test('the link points at the public route with the token', () => {
     const u = unsubscribeUrl('https://vyra.example/', 9, 'EMAIL')

@@ -3,6 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import { sniffImageType } from '@/lib/storage/images'
+import { assertNoRemovedMarker, redactForLog, redactForModel } from '@/lib/security/model-input'
 import { parseListingDraft, type ListingDraft } from './listing'
 import { SHOP_NAME } from '@/lib/marketing/ai/shop'
 
@@ -101,7 +102,7 @@ export async function writeListing(
     } catch (error) {
       // A refusal is about the photo, so OpenAI would not help.
       if (!hasOpenAI || !(error instanceof Anthropic.APIError)) throw error
-      console.warn('[capture] Claude listing failed, using OpenAI:', error.status, error.message)
+      console.warn('[capture] Claude listing failed, using OpenAI:', error.status, redactForLog(error))
     }
   }
   return writeWithOpenAI(opts, opts.openai ?? new OpenAI({ maxRetries: 2 }))
@@ -111,7 +112,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
   const msg = await client.messages.create({
     model: process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5',
     max_tokens: 4000,
-    system: listingSystem(opts.shop || SHOP_NAME),
+    system: redactForModel(listingSystem(opts.shop || SHOP_NAME)), // ZP-1120 (MM-15-AC4)
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [
       {
@@ -125,7 +126,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
               data: buf.toString('base64'),
             },
           })),
-          { type: 'text' as const, text: userText(opts) },
+          { type: 'text' as const, text: redactForModel(userText(opts)) },
         ],
       },
     ],
@@ -134,13 +135,13 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
   const block = msg.content.find((b) => b.type === 'text')
   if (!block || block.type !== 'text') throw new Error('The AI returned no listing text')
   const costCents = Math.ceil(msg.usage.input_tokens * CLAUDE.input + msg.usage.output_tokens * CLAUDE.output)
-  return { listing: parseJson(block.text, opts), costCents, writer: 'claude' }
+  return { listing: parseJson(assertNoRemovedMarker(block.text), opts), costCents, writer: 'claude' }
 }
 
 async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'responses'>): Promise<ListingResult> {
   const res = await client.responses.create({
     model: OPENAI_LISTING_MODEL,
-    instructions: listingSystem(opts.shop || SHOP_NAME),
+    instructions: redactForModel(listingSystem(opts.shop || SHOP_NAME)),
     reasoning: { effort: 'low' },
     input: [
       {
@@ -151,7 +152,7 @@ async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'respons
             image_url: `data:${mimeOf(buf)};base64,${buf.toString('base64')}`,
             detail: 'high' as const,
           })),
-          { type: 'input_text' as const, text: userText(opts) },
+          { type: 'input_text' as const, text: redactForModel(userText(opts)) },
         ],
       },
     ],
@@ -162,5 +163,5 @@ async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'respons
   if (!res.output_text) throw new Error('The AI returned no listing text')
   const u = res.usage
   const costCents = Math.ceil((u?.input_tokens ?? 0) * GPT.input + (u?.output_tokens ?? 0) * GPT.output)
-  return { listing: parseJson(res.output_text, opts), costCents, writer: 'openai' }
+  return { listing: parseJson(assertNoRemovedMarker(res.output_text), opts), costCents, writer: 'openai' }
 }
