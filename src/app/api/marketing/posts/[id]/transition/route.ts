@@ -8,6 +8,7 @@ import { publishPost } from '@/lib/marketing/publish'
 import { OWNER_ACTIONS } from '@/lib/marketing/state'
 import { asObject, date, text } from '@/lib/marketing/validate'
 import { assertActionFresh } from '@/lib/marketing/revision'
+import { takeReason } from '@/lib/marketing/audit'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
 
@@ -30,7 +31,8 @@ export async function POST(request: Request, { params }: Ctx) {
       const post = await publishPost(prisma, id, actor, { fetch: (u, i) => fetch(u, i) })
       return NextResponse.json({ post })
     }
-    const post = await transitionPost(prisma, id, body.action, actor, { scheduledFor, externalUrl })
+    const reason = takeReason(body) // ZP-1120 (MM-15-AC5): the owner's optional words, kept on the audit row
+    const post = await transitionPost(prisma, id, body.action, actor, { scheduledFor, externalUrl, reason })
     return NextResponse.json({ post })
   } catch (error) {
     return errorResponse(error, 'change post status')

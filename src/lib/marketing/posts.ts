@@ -3,7 +3,7 @@ import type { MarketingPost, Prisma } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { assertContentProductMarketable } from './catalogue'
 import { hostRoutingConfigFromEnv } from '@/lib/host-routing'
-import { writeAudit, type Db } from './audit'
+import { takeReason, writeAudit, type Change, type Db } from './audit'
 import { campaignBlockReason, type WindowCampaign } from './campaign-window'
 import { getChannel, isChannelKind, type ChannelDef } from './channels'
 import { assertCanGoLive } from './flags'
@@ -115,6 +115,7 @@ export async function updatePost(db: Db, id: number, body: unknown, actor: Actor
   const a = asActor(actor)
   const o = asObject(body)
   const revision = takeRevision(o)
+  const reason = takeReason(o)
   onlyKeys(o, ['text', 'imageKeys', 'format'])
   const post = await db.marketingPost.findUnique({ where: { id } })
   if (!post) throw new WebsiteError(404, 'Post not found')
@@ -122,19 +123,20 @@ export async function updatePost(db: Db, id: number, body: unknown, actor: Actor
   const ch = getChannel(post.channelKind) as ChannelDef
   const data: Prisma.MarketingPostUpdateManyMutationInput = {}
   const changes: string[] = []
+  const values: Record<string, Change> = {}
   if ('text' in o) {
     const t = requiredText(o.text, 'text', 20000)
     checkText(ch, t)
-    if (t !== post.text) { data.text = t; data.aiNotes = []; changes.push('text') } // the check's notes were about the old words
+    if (t !== post.text) { data.text = t; data.aiNotes = []; changes.push('text'); values.text = { from: post.text, to: t } } // the check's notes were about the old words
   }
   if ('imageKeys' in o) {
     const k = imageKeys(o.imageKeys, 'imageKeys')
     checkImages(ch, k)
-    if (JSON.stringify(k) !== JSON.stringify(post.imageKeys)) { data.imageKeys = k; changes.push('imageKeys') }
+    if (JSON.stringify(k) !== JSON.stringify(post.imageKeys)) { data.imageKeys = k; changes.push('imageKeys'); values.imageKeys = { from: post.imageKeys, to: k } }
   }
   if ('format' in o) {
     const f = oneOf(o.format, 'format', ch.formats)
-    if (f !== post.format) { data.format = f; changes.push('format') }
+    if (f !== post.format) { data.format = f; changes.push('format'); values.format = { from: post.format, to: f } }
   }
   if (changes.length === 0) return toPostDto(post)
   const t = transition(post, 'edit', a) // throws 409 when the post can no longer be edited
@@ -146,6 +148,7 @@ export async function updatePost(db: Db, id: number, body: unknown, actor: Actor
   await writeAudit(db, {
     actor: a.username, action: 'post.edit', entity: 'post', entityId: id,
     detail: { fields: changes, from: post.status, to: t.status },
+    changes: values, revision: { before: post.revision }, reason, // ZP-1120 (MM-15-AC5)
   })
   return toPostDto((await db.marketingPost.findUnique({ where: { id } })) as MarketingPost)
 }
@@ -210,6 +213,10 @@ export async function transitionPost(
   await writeAudit(db, {
     actor: a.username, action: `post.${action}`, entity: 'post', entityId: id,
     detail: { from: post.status, to: t.status, channel: post.channelKind },
+    // ZP-1120 (MM-15-AC5): the revision, why (the owner's words, or the error the platform gave), and what the platform said.
+    revision: { before: post.revision },
+    reason: opts.reason ?? (action === 'failed' || action === 'uncertain' || action === 'confirm_not_published' ? (t.error ?? opts.error ?? null) : null),
+    provider: t.externalId || t.externalUrl ? { provider: post.channelKind, externalId: t.externalId ?? null, externalUrl: t.externalUrl ?? null } : undefined,
   })
   return toPostDto((await db.marketingPost.findUnique({ where: { id } })) as MarketingPost)
 }

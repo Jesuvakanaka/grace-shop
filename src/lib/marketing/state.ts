@@ -42,6 +42,8 @@ export interface TransitionOpts {
   externalUrl?: string | null
   error?: string | null
   now?: Date
+  /** Why, for the audit row only (ZP-1120 MM-15-AC5): the owner's words. Never changes the post. */
+  reason?: string | null
 }
 
 /** The fields that change. `status` is always set. */

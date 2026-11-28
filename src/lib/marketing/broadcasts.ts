@@ -6,7 +6,7 @@
 import { Prisma, type MarketingBroadcast, type MarketingChannel } from '@prisma/client'
 import { hostRoutingConfigFromEnv } from '@/lib/host-routing'
 import { WebsiteError } from '@/lib/website/http'
-import { writeAudit, type Db } from './audit'
+import { changesOf, takeReason, writeAudit, type Db } from './audit'
 import { BROADCAST_OWNER_ACTIONS, BROADCAST_STATUSES, transitionBroadcast, type BroadcastAction, type BroadcastActor } from './broadcast-state'
 import { getChannel } from './channels'
 import { CONSENT_FOR_CHANNEL, addressFor, isOptedIn, CONTACT_SOURCES } from './consent'
@@ -319,6 +319,7 @@ export async function updateBroadcast(db: Db, id: number, body: unknown, actorIn
   const actor = asActor(actorIn)
   const o = asObject(body)
   const revision = takeRevision(o)
+  const reason = takeReason(o)
   onlyKeys(o, ['name', 'subject', 'text', 'templateName', 'templateLanguage', 'templateVars', 'audienceFilter', 'purpose', 'scheduledFor'])
   const b = await db.marketingBroadcast.findUnique({ where: { id } })
   if (!b) throw new WebsiteError(404, 'Message not found')
@@ -328,7 +329,7 @@ export async function updateBroadcast(db: Db, id: number, body: unknown, actorIn
   const t = transitionBroadcast(b, 'edit', actor) // 409 when it is already being sent or finished
   const res = await db.marketingBroadcast.updateMany({ where: { id, status: b.status, revision: b.revision }, data: { ...(d as Prisma.MarketingBroadcastUpdateManyMutationInput), ...t, ...UNFREEZE } })
   if (res.count === 0) throw staleError(b.revision + 1)
-  await writeAudit(db, { actor: actor.username, action: 'broadcast.edit', entity: 'broadcast', entityId: id, detail: { fields: Object.keys(d), from: b.status, to: t.status } })
+  await writeAudit(db, { actor: actor.username, action: 'broadcast.edit', entity: 'broadcast', entityId: id, detail: { fields: Object.keys(d), from: b.status, to: t.status }, changes: changesOf(b as unknown as Record<string, unknown>, d as Record<string, unknown>, Object.keys(d)), revision: { before: b.revision }, reason })
   return toDto((await db.marketingBroadcast.findUnique({ where: { id } })) as MarketingBroadcast)
 }
 
@@ -387,7 +388,7 @@ export async function broadcastAction(db: Db, id: number, action: string, actorI
   }
   const res = await db.marketingBroadcast.updateMany({ where: { id, status: b.status }, data: { ...t, ...(action === 'cancel' ? {} : frozen) } })
   if (res.count === 0) throw new WebsiteError(409, 'Someone else just changed this. Reload and try again.')
-  await writeAudit(db, { actor: actor.username, action: `broadcast.${action}`, entity: 'broadcast', entityId: id, detail: { from: b.status, to: t.status, channel: b.channelKind, ...approvalDetail } })
+  await writeAudit(db, { actor: actor.username, action: `broadcast.${action}`, entity: 'broadcast', entityId: id, detail: { from: b.status, to: t.status, channel: b.channelKind, ...approvalDetail }, revision: { before: b.revision } })
   return { broadcast: toDto((await db.marketingBroadcast.findUnique({ where: { id } })) as MarketingBroadcast), run: null }
 }
 
