@@ -21,11 +21,12 @@ import { createPostsForContent, toPostDto, transitionPost, updatePost, type Post
 import { softProblems } from './ai/writer'
 import { loadProfileInput } from './selling-profile'
 import { getSettings } from './settings'
-import { asObject, bool, int, onlyKeys, text } from './validate'
+import { asObject, bool, int, oneOf, onlyKeys, text } from './validate'
+import { MAX_CLIP_PHOTOS, slideshowClip, taggedPhoto } from './quick-media'
 import { shopIdentity } from './ai/shop'
 import { writeQuickLines, type QuickLineInput, type QuickLineResult } from './ai/quick-line'
 import {
-  LINE_MAX, QUICK_CHANNELS, TAG_DEFS, checkLine, composeCaption, isQuickChannel, isQuickTag, priceOn, quickPrice,
+  LINE_MAX, QUICK_CHANNELS, TAG_DEFS, checkLine, composeCaption, isQuickChannel, isQuickTag, photoMarks, priceOn, quickPrice,
   shipLine, suggestedTag, tagOptions, type QuickPiece, type QuickTag, type TagOption,
 } from './quick'
 
@@ -262,3 +263,35 @@ async function confirmedText(db: Db, productId: number): Promise<string> {
   const parts = await loadProfileInput(db, productId)
   return parts.facts.map((f) => f.value).join('\n')
 }
+
+export type QuickMediaKind = 'photo' | 'clip'
+export interface QuickMedia { bytes: Buffer; contentType: string; fileName: string }
+
+/**
+ * The tagged photo (JPEG) or the slideshow clip (MP4) for this choice, made now and handed back, not stored.
+ * Body: { productId, tag, showPrice, line, kind: 'photo' | 'clip', imageKeys }. The photos must be the piece's own.
+ */
+export async function quickMedia(
+  db: Db,
+  body: unknown,
+  actor: string,
+  opts: { now?: Date; render?: { photo: typeof taggedPhoto; clip: typeof slideshowClip } } = {},
+): Promise<QuickMedia> {
+  const o = asObject(body)
+  onlyKeys(o, ['productId', 'tag', 'showPrice', 'line', 'kind', 'imageKeys'])
+  const kind = oneOf(o.kind, 'kind', ['photo', 'clip'] as const)
+  const { productId, dto, tag, priceUsd, line } = await resolveChoice(db, o, opts.now ?? new Date())
+  const keys = Array.isArray(o.imageKeys) ? [...new Set(o.imageKeys.filter((k): k is string => typeof k === 'string'))] : []
+  if (keys.length === 0) keys.push(...dto.photos.slice(0, kind === 'clip' ? 3 : 1).map((p) => p.imageKey))
+  if (keys.some((k) => !dto.photos.some((p) => p.imageKey === k))) throw new WebsiteError(400, 'Choose this piece\'s own photos.', { field: 'imageKeys' })
+  if (kind === 'clip' && keys.length > MAX_CLIP_PHOTOS) throw new WebsiteError(400, `A clip takes 1 to ${MAX_CLIP_PHOTOS} photos.`, { field: 'imageKeys' })
+  const render = opts.render ?? { photo: taggedPhoto, clip: slideshowClip }
+  const slug = (dto.slug ?? `piece-${productId}`).replace(/[^a-z0-9-]/gi, '').slice(0, 60) || 'vyra'
+  const started = Date.now()
+  const out: QuickMedia = kind === 'photo'
+    ? { bytes: await render.photo(keys[0], { tag, ...photoMarks(tag, priceUsd) }), contentType: 'image/jpeg', fileName: `vyra-${slug}.jpg` }
+    : { bytes: await render.clip(keys, line), contentType: 'video/mp4', fileName: `vyra-${slug}-clip.mp4` }
+  await writeAudit(db, { actor, action: kind === 'photo' ? 'quick.photo' : 'quick.clip', entity: 'product', entityId: productId, detail: { tag, priceOn: priceUsd !== null, photos: kind === 'clip' ? keys.length : 1, bytes: out.bytes.length, ms: Date.now() - started } })
+  return out
+}
+
