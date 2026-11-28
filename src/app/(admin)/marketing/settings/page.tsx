@@ -7,7 +7,7 @@ import { BusinessTruth } from '@/components/marketing/BusinessTruth';
 import { useToast } from '@/components/Toast';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/parts';
-import { DEFAULT_SHOP_DESCRIPTION, SHOP_NAME } from '@/lib/marketing/ai/shop';
+import { SHOP_NAME, shopLine } from '@/lib/marketing/ai/shop';
 import { centsToUsd, usdToCents } from '@/lib/marketing/ui';
 
 interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null }
@@ -111,8 +111,8 @@ export default function SettingsPage() {
           <p className="text-sm text-slate-600">The AI only says what it is told here and on each product. Anything you leave empty it will not mention, and it will ask you instead of guessing.</p>
           <div>
             <label className="label" htmlFor="s-about">The shop in one line</label>
-            <input id="s-about" className="input" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={200} placeholder={DEFAULT_SHOP_DESCRIPTION} data-testid="shop-description" />
-            <p className="text-xs text-slate-500 mt-1">Every AI request opens with &quot;{SHOP_NAME}, {about.trim().replace(/\.+$/, '') || DEFAULT_SHOP_DESCRIPTION}&quot;.</p>
+            <input id="s-about" className="input" value={about} onChange={(e) => setAbout(e.target.value)} maxLength={200} placeholder="For example: a family clothing shop" data-testid="shop-description" />
+            <p className="text-xs text-slate-500 mt-1">Every AI request opens with &quot;{shopLine({ name: SHOP_NAME, description: about.trim().replace(/\.+$/, '') })}&quot;.{about.trim() ? '' : ' Until you write a line, the AI is told only the name, so it never guesses what kind of shop this is.'}</p>
           </div>
           <div>
             <label className="label" htmlFor="s-delivery">Delivery</label>

@@ -16,7 +16,7 @@ import { hararedayString, resultsReport, ymd } from '../results'
 import { SAMPLE } from '../results-truth'
 import { getSettings } from '../settings'
 import type { Actor } from '../state'
-import { shopIdentity, type ShopIdentity } from './shop'
+import { shopIdentity, shopLine, type ShopIdentity } from './shop'
 
 const DAY_MS = 86_400_000
 const HARARE_MS = 2 * 3_600_000
@@ -195,8 +195,7 @@ export function ruleRecommendations(f: Facts): Rec[] {
 
 /** The system prompt, with the shop as the owner describes it and the market only when the owner set one. Pure. */
 export function recommendSystemPrompt(shop: ShopIdentity, market: string | null): string {
-  const where = market?.trim() ? ` in ${market.trim()}` : ''
-  return `You help the owner of ${shop.name}, ${shop.description}${where}, understand last month's marketing. You are given short pieces of advice that were worked out by the shop's system. Rewrite each one in warm, plain, British English that a busy shopkeeper can act on in a minute.
+  return `You help the owner of ${shopLine(shop, market)}, understand last month's marketing. You are given short pieces of advice that were worked out by the shop's system. Rewrite each one in warm, plain, British English that a busy shopkeeper can act on in a minute.
 Hard rules:
 - Use ONLY numbers, names, days and times that appear in the piece you are rewriting. Never add, round, estimate or compare numbers yourself. Never mention a price, discount or stock level.
 - Keep the same meaning and the same "kind". Do not add new advice items.
