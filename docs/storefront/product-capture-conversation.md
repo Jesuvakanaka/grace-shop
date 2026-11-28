@@ -10,10 +10,13 @@ reviews it. The selling profile (prompt 1B) is written only from confirmed facts
 | Prompt | File | Version |
 | --- | --- | --- |
 | 1A Product Capture Assistant | `src/lib/ai/prompts/product-capture-1a.ts` | `zp1129-1a-v1` |
-| 1B Selling Profile | `src/lib/ai/prompts/selling-profile-1b.ts` | `zp1129-1b-v1` |
+| 1B Selling Profile | `src/lib/ai/prompts/selling-profile-1b.ts` | `zp1129-1b-v2` (v1 plus one owner-approved line) |
 
 The text is copied word for word from Linear ZP-1129. `tests/product-capture-model.test.ts` pins each prompt's SHA-256,
 so any change to the wording fails the tests. A change needs a new version id and the owner's agreement.
+
+1B v2 (28 Nov 2026) adds one last line that the owner approved: "Do not ask for anything listed as deferred." v1 is
+kept in the code as `PROFILE_SYSTEM_PROMPT_V1`, and the test checks that v2 is exactly v1 plus that line.
 
 ## 1A input contract
 
@@ -90,8 +93,8 @@ fact later changes, the profile is flagged for review and the changed fields are
 edits and confirmations are kept as `MarketingSellingProfileVersion` rows.
 
 Questions for the owner and unknowns become "Add it on the product" links to `/products?edit=<id>&field=<field>`.
-Anything the owner deferred is left out of that list, because prompt 1B itself has no rule against asking again
-(see `docs/evidence/zp-1129/README.md`).
+Anything the owner deferred is left out of that list. 1B v2 also tells the model not to ask for it. The app check
+stays as a second layer (see `docs/evidence/zp-1129/README.md`).
 
 ## Evidence
 

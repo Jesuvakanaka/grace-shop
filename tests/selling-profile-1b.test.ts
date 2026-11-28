@@ -120,10 +120,10 @@ describe('ZP-1129 selling profile against the database', () => {
     assert.strictEqual(p.details?.buyers[0].evidenceStatus, 'hypothesis')
     assert.strictEqual(p.details?.positioning?.evidenceStatus, 'hypothesis')
     assert.match(p.reasons[0].fact, /Two functional front pockets|Dark blue/)
-    assert.strictEqual(p.promptVersion, 'zp1129-1b-v1')
+    assert.strictEqual(p.promptVersion, 'zp1129-1b-v2')
     assert.deepStrictEqual(p.review, { needed: false, changedFields: [] })
     const run = await prisma.productCaptureRun.findFirstOrThrow({ where: { productId: pid, prompt: '1B' }, orderBy: { id: 'desc' } })
-    assert.deepStrictEqual([run.valid, run.promptVersion], [true, 'zp1129-1b-v1'])
+    assert.deepStrictEqual([run.valid, run.promptVersion], [true, 'zp1129-1b-v2'])
   })
 
   test('AC10: questions for the owner and unknowns link to that field on Edit Product', async () => {

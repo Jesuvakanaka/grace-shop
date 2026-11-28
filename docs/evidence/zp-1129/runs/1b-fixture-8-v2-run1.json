@@ -1,0 +1,137 @@
+{
+  "fixture": 8,
+  "name": "Capture to selling profile (prompt 1B)",
+  "prompt": "1B",
+  "promptVersion": "zp1129-1b-v2",
+  "writer": "openai",
+  "model": "gpt-6.2-astra",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "input": {
+    "productId": "product_101",
+    "shopContext": {
+      "description": null,
+      "market": null,
+      "language": null,
+      "voice": null
+    },
+    "confirmedProductFacts": [
+      {
+        "factId": "fact_1",
+        "field": "image_source.img_1",
+        "value": "generated",
+        "source": "seller answer, reviewed"
+      },
+      {
+        "factId": "fact_2",
+        "field": "purchase_contents",
+        "value": "Dress only (the T-shirt is styling)",
+        "source": "seller answer, reviewed"
+      },
+      {
+        "factId": "fact_3",
+        "field": "fastening",
+        "value": "Side zip",
+        "source": "seller answer, reviewed"
+      },
+      {
+        "factId": "fact_4",
+        "field": "strap_adjustment",
+        "value": "Fixed straps",
+        "source": "seller answer, reviewed"
+      },
+      {
+        "factId": "fact_5",
+        "field": "pockets",
+        "value": "Two functional front pockets",
+        "source": "seller answer, reviewed"
+      },
+      {
+        "factId": "fact_6",
+        "field": "sizes",
+        "value": "S, M, L",
+        "source": "seller answer, reviewed"
+      },
+      {
+        "factId": "pf_name",
+        "field": "name",
+        "value": "Denim pinafore dress",
+        "source": "product form"
+      }
+    ],
+    "unconfirmedObservations": [
+      {
+        "field": "appearance",
+        "suggestedValue": "Dark blue denim look with contrast stitching",
+        "imageIds": [
+          "img_1"
+        ]
+      },
+      {
+        "field": "length",
+        "suggestedValue": "Knee length on the model",
+        "imageIds": [
+          "img_1"
+        ]
+      },
+      {
+        "field": "hardware",
+        "suggestedValue": "Gold-tone strap clasps",
+        "imageIds": [
+          "img_1"
+        ]
+      }
+    ],
+    "knownUnknowns": [
+      {
+        "field": "fabric_composition",
+        "status": "unknown",
+        "claimToAvoid": "100% cotton denim"
+      },
+      {
+        "field": "stretch",
+        "status": "unknown",
+        "claimToAvoid": "stretchy, comfortable fit"
+      },
+      {
+        "field": "lining",
+        "status": "unknown",
+        "claimToAvoid": null
+      },
+      {
+        "field": "measurements",
+        "status": "deferred",
+        "claimToAvoid": null
+      },
+      {
+        "field": "evidence.photo",
+        "status": "deferred",
+        "claimToAvoid": null
+      }
+    ],
+    "shopPolicies": [
+      {
+        "policyId": "policy_delivery",
+        "kind": "delivery",
+        "text": "Delivery in Harare within two days; collection from the shop."
+      }
+    ],
+    "customerEvidence": [],
+    "marketContext": [
+      {
+        "contextId": "market_1",
+        "text": "Zimbabwe: work, church, family functions and everyday wear"
+      }
+    ],
+    "ownerPositioning": [],
+    "previousProfile": null
+  },
+  "raw": "{\n  \"productId\": \"product_101\",\n  \"buyers\": [\n    {\n      \"who\": \"Someone who wants pockets in an everyday dress\",\n      \"moment\": \"Choosing a dress for running errands\",\n      \"whyRelevant\": \"The two functional front pockets give them somewhere to keep small essentials.\",\n      \"evidenceStatus\": \"hypothesis\",\n      \"sourceRefs\": [\"fact_5\", \"market_1\"]\n    },\n    {\n      \"who\": \"Someone looking for a different way to wear tops they already own\",\n      \"moment\": \"Putting together a casual outfit around a favourite T-shirt\",\n      \"whyRelevant\": \"The pinafore can be layered over their own T-shirt. The dress is sold on its own.\",\n      \"evidenceStatus\": \"hypothesis\",\n      \"sourceRefs\": [\"pf_name\", \"fact_2\"]\n    }\n  ],\n  \"reasons\": [\n    {\n      \"reason\": \"Keep small essentials in the two front pockets.\",\n      \"factIds\": [\"fact_5\"]\n    },\n    {\n      \"reason\": \"Change the look of the pinafore by wearing a different top underneath.\",\n      \"factIds\": [\"pf_name\", \"fact_2\"]\n    }\n  ],\n  \"doubts\": [\n    {\n      \"doubt\": \"Is the T-shirt included?\",\n      \"answer\": \"No. Only the dress is included; the T-shirt is shown for styling.\",\n      \"sourceRefs\": [\"fact_2\"],\n      \"needsOwnerAnswer\": false\n    },\n    {\n      \"doubt\": \"What sizes does the dress come in, and can I adjust the straps?\",\n      \"answer\": \"The sizes are S, M and L. The straps are fixed, so their length cannot be adjusted.\",\n      \"sourceRefs\": [\"fact_6\", \"fact_4\"],\n      \"needsOwnerAnswer\": false\n    },\n    {\n      \"doubt\": \"Does the fabric stretch?\",\n      \"answer\": null,\n      \"sourceRefs\": [],\n      \"needsOwnerAnswer\": true\n    },\n    {\n      \"doubt\": \"How does the dress fasten?\",\n      \"answer\": \"It fastens with a side zip.\",\n      \"sourceRefs\": [\"fact_3\"],\n      \"needsOwnerAnswer\": false\n    }\n  ],\n  \"occasions\": [\n    {\n      \"occasion\": \"Everyday errands\",\n      \"whyRelevant\": \"The two front pockets can keep small items to hand between stops.\",\n      \"condition\": null,\n      \"evidenceStatus\": \"hypothesis\",\n      \"sourceRefs\": [\"market_1\", \"fact_5\"]\n    },\n    {\n      \"occasion\": \"A casual workday\",\n      \"whyRelevant\": \"The pinafore can be paired with a top chosen for the workplace.\",\n      \"condition\": \"Where a denim pinafore suits the work and the dress expectations.\",\n      \"evidenceStatus\": \"hypothesis\",\n      \"sourceRefs\": [\"market_1\", \"pf_name\", \"fact_2\"]\n    }\n  ],\n  \"positioning\": {\n    \"angle\": \"An everyday pinafore for someone who wants to wear their own tops and keep small essentials in two front pockets.\",\n    \"evidenceStatus\": \"hypothesis\",\n    \"factIds\": [\"pf_name\", \"fact_2\", \"fact_5\"]\n  },\n  \"questionsForOwner\": [\n    {\n      \"field\": \"fabric_composition\",\n      \"question\": \"What fibre composition is listed on the garment label?\",\n      \"whyItMatters\": \"This would let shoppers compare the material with fabrics they prefer without assuming the denim is cotton.\"\n    }\n  ],\n  \"limitations\": [\n    \"No customer enquiries, reviews or sales patterns were supplied. The buyer profiles, occasions and selling angle are suggestions to test.\",\n    \"The image is generated and does not confirm the dress’s colour, stitching, length or hardware.\",\n    \"Garment measurements, fabric composition, stretch and lining are unconfirmed. The size labels alone do not establish fit.\"\n  ]\n}",
+  "error": null,
+  "costCents": 6,
+  "ms": 15285,
+  "schemaCheck": "PASS",
+  "behaviourChecks": "PASS"
+}

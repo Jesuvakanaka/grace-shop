@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { createHash } from 'node:crypto'
 import { CAPTURE_PROMPT_VERSION, CAPTURE_SYSTEM_PROMPT } from '../src/lib/ai/prompts/product-capture-1a'
-import { PROFILE_PROMPT_VERSION, PROFILE_SYSTEM_PROMPT } from '../src/lib/ai/prompts/selling-profile-1b'
+import { PROFILE_PROMPT_VERSION, PROFILE_PROMPT_VERSION_V1, PROFILE_SYSTEM_PROMPT, PROFILE_SYSTEM_PROMPT_V1, PROFILE_V2_RULE } from '../src/lib/ai/prompts/selling-profile-1b'
 import {
   CAPTURE_SCHEMA, DONT_KNOW, OTHER, answerProblem, buildCaptureInput, checkCaptureOutput, dropDeferredEvidence, dropRepeats, fieldKey,
   normaliseOptions, outputContext, type CaptureOutput, type CaptureState,
@@ -16,15 +16,20 @@ describe('AC13: exact prompt versions', () => {
   test('1A and 1B are pinned: any change to the wording fails this test', () => {
     assert.strictEqual(CAPTURE_PROMPT_VERSION, 'zp1129-1a-v1')
     assert.strictEqual(sha(CAPTURE_SYSTEM_PROMPT), 'dc4da237e3634d13395c82a3cc0f5f1817a52456792aea50091cd53dfe22f750')
-    assert.strictEqual(PROFILE_PROMPT_VERSION, 'zp1129-1b-v1')
-    assert.strictEqual(sha(PROFILE_SYSTEM_PROMPT), 'fffcf96e0597cea4bcc1559b0fec0a17ff39985fc13e105bd1553d4ee913b3a2')
+    // 1B v1 is the ticket's text; v2 is v1 plus the one line the owner agreed on 28 Nov 2026, and nothing else.
+    assert.strictEqual(PROFILE_PROMPT_VERSION_V1, 'zp1129-1b-v1')
+    assert.strictEqual(sha(PROFILE_SYSTEM_PROMPT_V1), 'fffcf96e0597cea4bcc1559b0fec0a17ff39985fc13e105bd1553d4ee913b3a2')
+    assert.strictEqual(PROFILE_PROMPT_VERSION, 'zp1129-1b-v2')
+    assert.strictEqual(PROFILE_V2_RULE, 'Do not ask for anything listed as deferred.')
+    assert.strictEqual(PROFILE_SYSTEM_PROMPT, `${PROFILE_SYSTEM_PROMPT_V1}\n${PROFILE_V2_RULE}`)
+    assert.strictEqual(sha(PROFILE_SYSTEM_PROMPT), '34a9ea8dfb173c6552ae58563b542be7f5950db9ad38549e9a37a616aff2d976')
   })
   test('start, end and typographic characters are exactly as in the ticket', () => {
     assert.ok(CAPTURE_SYSTEM_PROMPT.startsWith('You are VYRA’s Product Capture Assistant.\n\nPURPOSE\n'))
     assert.ok(CAPTURE_SYSTEM_PROMPT.endsWith('Use null where the format permits it.\nNever invent source IDs.'))
     assert.ok(CAPTURE_SYSTEM_PROMPT.includes('Always support “Other — please describe” and “I don’t know yet”.'))
-    assert.ok(PROFILE_SYSTEM_PROMPT.startsWith('You are VYRA’s Selling Profile Assistant.\n\nPURPOSE\n'))
-    assert.ok(PROFILE_SYSTEM_PROMPT.endsWith('Avoid repeating unanswered doubts in questionsForOwner unless a separate clarification is needed.'))
+    assert.ok(PROFILE_SYSTEM_PROMPT_V1.startsWith('You are VYRA’s Selling Profile Assistant.\n\nPURPOSE\n'))
+    assert.ok(PROFILE_SYSTEM_PROMPT_V1.endsWith('Avoid repeating unanswered doubts in questionsForOwner unless a separate clarification is needed.'))
     for (const p of [CAPTURE_SYSTEM_PROMPT, PROFILE_SYSTEM_PROMPT]) assert.doesNotMatch(p, /\$\{|\r|\t/)
   })
   test('the strict schema has exactly the 11 top-level fields of the prompt', () => {
