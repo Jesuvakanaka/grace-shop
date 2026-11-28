@@ -65,3 +65,13 @@ The remaining writers keep their earlier detail unchanged:
 - No code path deletes or edits audit rows. Deleting content, a contact or an ad leaves its audit rows in place.
 - Personal values are never written into `changes`, so keeping the rows keeps no personal data.
 - Financial rows, such as ad budgets, spend caps and message costs, keep their numbers.
+
+## Follow-up (after PR 90)
+
+- Every action the writers use now has its own sentence, with the record where English puts it ("sent a message for approval", "made the ad “New in” on the platform, paused").
+- Records are named by their title. The API returns `names` alongside the entries (`src/lib/marketing/activity-names.ts`, one query per kind of record). A number with no name is left out, and the settings row has no number.
+- Enum values (channel kinds, statuses, goals, purposes) are shown as their labels.
+- Platform IDs other than the one the platform reported, error codes, switch flags and tracking tags are not shown.
+- The ad row says "ad number".
+- The tests in `tests/marketing-activity-words.test.ts` read every action from the writers' source and every enum value from the code. A new action or value without words fails there.
+- Screenshots retaken. The newest rows now include a settings change with money and a switch, and an ad made on the platform.
