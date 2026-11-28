@@ -50,6 +50,8 @@ export interface AdDeps {
 
 const asActor = (a: Actor | string): Actor => (typeof a === 'string' ? { username: a, role: 'OWNER' } : a)
 export const MIN_DAILY_BUDGET_CENTS = 100
+/** ZP-1131: up to 5 photos; more than one is sent to Meta as a carousel. */
+export const MAX_AD_PHOTOS = 5
 const COPY = { headline: 80, primaryText: 500, description: 150 } as const
 
 // ───────────────────────── lock ─────────────────────────
@@ -138,7 +140,7 @@ export async function createAd(db: Db, body: unknown, actor: string, opts: { hos
   if (!startsAt) throw new WebsiteError(400, 'startsAt is required.', { field: 'startsAt' })
   const endsAt = 'endsAt' in o ? date(o.endsAt, 'endsAt') : null
   if (endsAt && endsAt.getTime() <= startsAt.getTime()) throw new WebsiteError(400, 'The end date must be after the start date.', { field: 'endsAt' })
-  let keys: string[] = 'imageKeys' in o ? imageKeys(o.imageKeys, 'imageKeys', 1) : []
+  let keys: string[] = 'imageKeys' in o ? imageKeys(o.imageKeys, 'imageKeys', MAX_AD_PHOTOS) : []
   if (keys.length === 0 && contentId) {
     const c = await db.marketingContent.findUnique({ where: { id: contentId }, select: { imageKeys: true } })
     keys = (Array.isArray(c?.imageKeys) ? (c?.imageKeys as unknown[]) : []).filter((k): k is string => typeof k === 'string').slice(0, 1)
@@ -198,7 +200,7 @@ export async function updateAd(db: Db, id: number, body: unknown, actorIn: Actor
       if ('headline' in o) { const v = requiredText(o.headline, 'headline', COPY.headline); checkCopy({ headline: v }); set('headline', v, v === ad.headline) }
       if ('primaryText' in o) { const v = requiredText(o.primaryText, 'primaryText', COPY.primaryText); set('primaryText', v, v === ad.primaryText) }
       if ('description' in o) { const v = text(o.description, 'description', COPY.description); set('description', v, v === ad.description) }
-      if ('imageKeys' in o) { const v = imageKeys(o.imageKeys, 'imageKeys', 1); set('imageKeys', v, JSON.stringify(v) === JSON.stringify(ad.imageKeys)) }
+      if ('imageKeys' in o) { const v = imageKeys(o.imageKeys, 'imageKeys', MAX_AD_PHOTOS); set('imageKeys', v, JSON.stringify(v) === JSON.stringify(ad.imageKeys)) }
       const refs = {
         campaignId: 'campaignId' in o ? refId(o.campaignId, 'campaignId') : ad.campaignId,
         contentId: 'contentId' in o ? refId(o.contentId, 'contentId') : ad.contentId,
@@ -299,10 +301,11 @@ async function specFor(db: Db, ad: MarketingAd, deps: AdDeps): Promise<MetaAdSpe
   const keys = (Array.isArray(ad.imageKeys) ? ad.imageKeys : []).filter((k): k is string => typeof k === 'string')
   const audience = ad.audienceId ? await db.marketingAudience.findUnique({ where: { id: ad.audienceId } }) : null
   // Google search ads have no picture.
-  const imageUrl = keys.length && platformKind(ad) === 'META_ADS' ? publicImageUrls(keys.slice(0, 1), origin(deps), true)[0] : null
+  const urls = keys.length && platformKind(ad) === 'META_ADS' ? publicImageUrls(keys.slice(0, MAX_AD_PHOTOS), origin(deps), true) : []
+  const imageUrl = urls[0] ?? null
   return {
     id: ad.id, trackingTag: ad.trackingTag, objective: ad.objective as MetaAdSpec['objective'], headline: ad.headline,
-    primaryText: ad.primaryText, description: ad.description, link: ad.link, imageUrl,
+    primaryText: ad.primaryText, description: ad.description, link: ad.link, imageUrl, ...(urls.length > 1 ? { imageUrls: urls } : {}),
     dailyBudgetCents: ad.dailyBudgetCents, startsAt: ad.startsAt, endsAt: ad.endsAt,
     targeting: audience?.kind === 'AD_TARGETING' ? readTargeting(audience.targeting) : null,
     existing: { campaignId: ad.externalCampaignId, adSetId: ad.externalAdSetId, creativeId: ad.externalCreativeId, adId: ad.externalAdId },

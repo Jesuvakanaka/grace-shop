@@ -12,7 +12,8 @@ import prisma from '../src/lib/db'
 import { checkLine, composeCaption, priceOn, quickPrice, suggestedTag, tagOptions, type QuickPiece } from '../src/lib/marketing/quick'
 import { QUICK_LINE_PROMPT_VERSION, quickLineSystem, writeQuickLines, type QuickLineInput } from '../src/lib/marketing/ai/quick-line'
 import { shopIdentity } from '../src/lib/marketing/ai/shop'
-import { listQuickPieces, quickLines, quickMedia, quickSend } from '../src/lib/marketing/quick-db'
+import { advertCapCheck, listQuickPieces, quickAdvert, quickLines, quickMedia, quickSend } from '../src/lib/marketing/quick-db'
+import { PRESET_DEFS, advertSchedule, advertTotalUsd, presetAudienceName } from '../src/lib/marketing/quick-advert'
 
 const NOW = new Date('2026-11-28T10:00:00Z')
 const days = (n: number) => new Date(NOW.getTime() - n * 86_400_000)
@@ -203,8 +204,17 @@ describe('database: Quick post on top of the full hub', () => {
   const made: number[] = []
   const savedHosts = process.env.GRACE_STOREFRONT_HOSTS
   process.env.GRACE_STOREFRONT_HOSTS = 'vyra.example'
+  let savedCap: number | null = null
+  const setCap = async (cents: number) => {
+    const s = await prisma.marketingSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } })
+    if (savedCap === null) savedCap = s.monthlySpendCapCents
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: cents } })
+  }
   after(async () => {
     if (savedHosts === undefined) delete process.env.GRACE_STOREFRONT_HOSTS; else process.env.GRACE_STOREFRONT_HOSTS = savedHosts
+    if (savedCap !== null) await prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: savedCap } })
+    await prisma.marketingAd.deleteMany({ where: { createdBy: 'zpqp-owner' } })
+    await prisma.marketingAudience.deleteMany({ where: { createdBy: 'zpqp-owner' } })
     await prisma.marketingContent.deleteMany({ where: { productId: { in: made } } })
     await prisma.marketingAuditLog.deleteMany({ where: { actor: 'zpqp-owner' } })
     await prisma.product.deleteMany({ where: { id: { in: made } } })
@@ -306,5 +316,94 @@ describe('database: Quick post on top of the full hub', () => {
     assert.deepStrictEqual(seen[1], [[key], 'Navy, always. $45.'])
     await assert.rejects(quickMedia(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', kind: 'clip', imageKeys: [`products/${'f'.repeat(32)}.webp`] }, 'zpqp-owner', { render }), /own photos/)
     await assert.rejects(quickMedia(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Yours for $45.', kind: 'photo' }, 'zpqp-owner', { render }), /price is off/)
+  })
+
+  test('an advert is an ordinary Meta ad draft sent for approval: paused, nothing on Meta, the name as headline', async () => {
+    await setCap(100_000_000)
+    const p = await mkProduct()
+    const out = await quickAdvert(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: true, line: 'Walk in like you mean it.', goal: 'WEBSITE', where: 'BOTH', audience: 'WOMEN_HARARE', dailyUsd: 3, days: 7 }, 'zpqp-owner', { now: NOW })
+    assert.strictEqual(out.submitted, true, out.problem ?? '')
+    assert.strictEqual(out.ad.status, 'PENDING_APPROVAL')
+    assert.strictEqual(out.ad.objective, 'TRAFFIC')
+    assert.strictEqual(out.ad.channelKind, 'META_ADS')
+    assert.strictEqual(out.ad.primaryText, 'Walk in like you mean it. $45.')
+    assert.strictEqual(out.ad.headline, p.productName)
+    assert.strictEqual(out.ad.dailyBudgetCents, 300)
+    assert.strictEqual(out.ad.endsAt!.getTime() - out.ad.startsAt.getTime(), 7 * 86_400_000)
+    assert.ok(out.ad.link && out.ad.link.includes('vyra.example'))
+    assert.strictEqual(out.ad.externalAdId, null)
+    assert.strictEqual(out.ad.approvedAt, null)
+    const audience = await prisma.marketingAudience.findUnique({ where: { id: out.ad.audienceId! } })
+    assert.strictEqual(audience?.name, presetAudienceName('WOMEN_HARARE'))
+    assert.deepStrictEqual(audience?.targeting, PRESET_DEFS.WOMEN_HARARE.targeting)
+    const again = await quickAdvert(prisma, { productId: p.id, tag: 'NONE', showPrice: false, line: 'Navy, always.', goal: 'WHATSAPP', audience: 'WOMEN_HARARE', dailyUsd: 1, days: 3 }, 'zpqp-owner', { now: NOW })
+    assert.strictEqual(again.ad.audienceId, out.ad.audienceId, 'the preset audience is reused')
+    assert.strictEqual(again.ad.objective, 'CLICK_TO_WHATSAPP')
+    assert.strictEqual(again.ad.link, null)
+  })
+
+  test('the advert is refused before anything is made when the cap cannot hold it, and for wrong choices', async () => {
+    const p = await mkProduct()
+    await setCap(1)
+    const cap = await advertCapCheck(prisma, { dailyUsd: 10, days: 14 }, NOW)
+    assert.strictEqual(cap.ok, false)
+    assert.strictEqual(cap.wantedCents, advertTotalUsd(10, 14) * 100)
+    const before = await prisma.marketingAd.count({ where: { createdBy: 'zpqp-owner' } })
+    await assert.rejects(quickAdvert(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', goal: 'SEEN', audience: 'EVERYONE_HARARE', dailyUsd: 10, days: 14 }, 'zpqp-owner', { now: NOW }), /monthly cap/)
+    assert.strictEqual(await prisma.marketingAd.count({ where: { createdBy: 'zpqp-owner' } }), before)
+    await setCap(100_000_000)
+    assert.strictEqual((await advertCapCheck(prisma, { dailyUsd: 10, days: 14 }, NOW)).ok, true)
+    const base = { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', goal: 'SEEN', audience: 'EVERYONE_HARARE', dailyUsd: 5, days: 7 }
+    await assert.rejects(quickAdvert(prisma, { ...base, dailyUsd: 7 }, 'zpqp-owner', { now: NOW }), /dailyUsd must be one of/)
+    await assert.rejects(quickAdvert(prisma, { ...base, where: 'TIKTOK' }, 'zpqp-owner', { now: NOW }), /where the advert shows/)
+    await assert.rejects(quickAdvert(prisma, { ...base, line: 'Yours for $45.' }, 'zpqp-owner', { now: NOW }), /price is off/)
+    await assert.rejects(quickAdvert(prisma, { ...base, imageKeys: [`products/${'f'.repeat(32)}.webp`] }, 'zpqp-owner', { now: NOW }), /own photos/)
+  })
+
+  test('Instagram only and several photos: the audience carries the placement, the ad keeps the photos in order', async () => {
+    await setCap(100_000_000)
+    const p = await mkProduct()
+    const second = `products/${'c'.repeat(31)}${made.length % 10}.webp`
+    await prisma.productImage.create({ data: { productId: p.id, imageKey: second, isPrimary: false, sortOrder: 1 } })
+    const first = (await prisma.productImage.findFirst({ where: { productId: p.id, isPrimary: true } }))!.imageKey
+    const out = await quickAdvert(prisma, { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', goal: 'SEEN', where: 'INSTAGRAM', audience: 'HARARE_WIDE', dailyUsd: 1, days: 3, imageKeys: [second, first] }, 'zpqp-owner', { now: NOW })
+    assert.strictEqual(out.submitted, true, out.problem ?? '')
+    assert.deepStrictEqual(out.ad.imageKeys, [second, first])
+    const audience = await prisma.marketingAudience.findUnique({ where: { id: out.ad.audienceId! } })
+    assert.strictEqual(audience?.name, presetAudienceName('HARARE_WIDE', 'INSTAGRAM'))
+    assert.deepStrictEqual((audience?.targeting as { platforms?: string[] }).platforms, ['INSTAGRAM'])
+  })
+
+  test('two taps of Send advert make one advert: the second gives back the first', async () => {
+    await setCap(100_000_000)
+    const p = await mkProduct()
+    const body = { productId: p.id, tag: 'NEW_IN', showPrice: false, line: 'Navy, always.', goal: 'SEEN', where: 'BOTH', audience: 'EVERYONE_HARARE', dailyUsd: 1, days: 3 }
+    const before = await prisma.marketingAd.count({ where: { createdBy: 'zpqp-owner' } })
+    const [a, b] = await Promise.all([quickAdvert(prisma, body, 'zpqp-owner', { now: NOW }), quickAdvert(prisma, body, 'zpqp-owner', { now: NOW })])
+    const c = await quickAdvert(prisma, body, 'zpqp-owner', { now: NOW })
+    assert.strictEqual(await prisma.marketingAd.count({ where: { createdBy: 'zpqp-owner' } }), before + 1)
+    assert.strictEqual(a.ad.id, b.ad.id)
+    assert.strictEqual(c.ad.id, a.ad.id)
+    assert.deepStrictEqual([a.already, b.already].sort(), [false, true])
+    assert.strictEqual(c.already, true)
+    assert.strictEqual(c.submitted, true)
+    // A different choice is a new advert.
+    const d = await quickAdvert(prisma, { ...body, days: 7 }, 'zpqp-owner', { now: NOW })
+    assert.strictEqual(d.already, false)
+    assert.notStrictEqual(d.ad.id, a.ad.id)
+  })
+
+  test('the cap check names every month the advert runs in', async () => {
+    await setCap(100_000_000)
+    const late = new Date('2026-11-28T10:00:00Z')
+    const r = await advertCapCheck(prisma, { dailyUsd: 1, days: 14 }, late)
+    assert.deepStrictEqual(r.months, ['2026-11', '2026-12'])
+    assert.deepStrictEqual((await advertCapCheck(prisma, { dailyUsd: 1, days: 3 }, new Date('2026-11-10T10:00:00Z'))).months, ['2026-11'])
+  })
+
+  test('the schedule runs whole days from now', () => {
+    const s = advertSchedule(NOW, 3)
+    assert.strictEqual(s.startsAt.getTime(), NOW.getTime())
+    assert.strictEqual(s.endsAt.getTime(), NOW.getTime() + 3 * 86_400_000)
   })
 })

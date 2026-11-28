@@ -3,6 +3,9 @@
 // pick one of three AI lines or type your own, tick where it goes, send for approval. The caption under the line,
 // the price and the tag ribbon all come from code and the product, never from the AI.
 // Step 5 makes the tagged photo or a slideshow clip for TikTok and Reels from the piece's own photos, to download.
+// "Advertise it" uses the same piece, tag, price and line to make an ordinary Meta ad draft (a goal, one of three
+// audiences, a daily amount for a few days, a cap check) and sends it for approval: it is made paused, nothing is
+// spent until the owner approves it and presses Start in the Ads tab.
 // Screen rules (Michael, 28 Nov): clean, plain words, nothing only in a hover, 44px touch targets on phones.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -11,6 +14,10 @@ import { mk, type ChannelItem } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/parts';
 import { LINE_MAX, MAX_CLIP_PHOTOS, QUICK_CHANNELS, clipSeconds, TAG_DEFS, checkLine, composeCaption, money, photoMarks, priceOn, type QuickChannel, type QuickTag, type TagOption } from '@/lib/marketing/quick';
 import { channelLabel } from '@/lib/marketing/ui';
+import {
+  ADVERT_DAYS, ADVERT_GOALS, ADVERT_PLACES, AUDIENCE_PRESETS, DAILY_USD, GOAL_DEFS, MAX_ADVERT_PHOTOS, PLACE_DEFS, PRESET_DEFS, advertTotalUsd,
+  type AdvertGoal, type AdvertPlace, type AudiencePreset,
+} from '@/lib/marketing/quick-advert';
 
 /** What each channel takes (checked against each platform's posting rules, Nov 2026). */
 const MEDIA_FORMATS: [string, string][] = [
@@ -35,6 +42,15 @@ interface Piece {
   quantity: number;
   preOrder: boolean;
 }
+interface AdvertCap { month: string; months: string[]; capCents: number; committedCents: number; remainingCents: number; wantedCents: number; ok: boolean; message: string | null }
+interface AdvertOutcome { contentId: number; ad: { id: number; status: string }; submitted: boolean; problem: string | null; already: boolean }
+/** '2026-11' → 'November'. */
+const monthName = (m: string): string => { const d = new Date(`${m}-01T12:00:00Z`); return Number.isNaN(d.getTime()) ? m : d.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }); };
+/** Month labels such as '2026-12' written as month names, in any text. */
+const monthWords = (t: string) => t.replace(/\b\d{4}-\d{2}\b/g, (m) => monthName(m));
+const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const CTA_LABEL: Record<AdvertGoal, string> = { SEEN: 'Learn more', WEBSITE: 'Shop now', WHATSAPP: 'Send message' };
+const pill = (on: boolean) => `${PILL} ${pillOn(on)}`;
 interface SendOutcome { contentId: number; posts: { id: number; channelKind: string; status: string }[]; failed: { channel: string; reason: string }[]; already: boolean }
 
 const shortLink = (u: string | null) => (u ? u.replace(/^https?:\/\//, '') : 'your website link');
@@ -67,6 +83,15 @@ export default function QuickPostPage() {
   const [clipPhotos, setClipPhotos] = useState<string[]>([]);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   const [clipName, setClipName] = useState('vyra-clip.mp4');
+  const [mode, setMode] = useState<'post' | 'advert'>('post');
+  const [goal, setGoal] = useState<AdvertGoal>('WEBSITE');
+  const [place, setPlace] = useState<AdvertPlace>('BOTH');
+  const [audience, setAudience] = useState<AudiencePreset>('WOMEN_HARARE');
+  const [dailyUsd, setDailyUsd] = useState<number>(3);
+  const [days, setDays] = useState<number>(7);
+  const [cap, setCap] = useState<AdvertCap | null>(null);
+  const [advert, setAdvert] = useState<AdvertOutcome | null>(null);
+  const [adPhotos, setAdPhotos] = useState<string[]>([]);
 
   useEffect(() => {
     mk<{ pieces: Piece[] }>('/api/marketing/quick/pieces').then((d) => setPieces(d.pieces)).catch((e) => setError(e.message));
@@ -109,6 +134,8 @@ export default function QuickPostPage() {
     setLine('');
     setSent(null);
     setClipPhotos(p.photos.slice(0, 3).map((x) => x.imageKey));
+    setAdPhotos(p.photos.slice(0, 1).map((x) => x.imageKey));
+    setAdvert(null);
     if (clipUrl) URL.revokeObjectURL(clipUrl);
     setClipUrl(null);
     void write(p, p.suggested, false, []);
@@ -118,6 +145,11 @@ export default function QuickPostPage() {
   const keepOrClear = () => setLine((cur) => (cur.trim() && !lines.includes(cur) ? cur : ''));
   const chooseTag = (t: QuickTag) => { setTag(t); keepOrClear(); if (piece) void write(piece, t, wantPrice, []); };
   const choosePrice = (on: boolean) => { setWantPrice(on); if (piece && priceOn(tag, on) !== priceOn(tag, wantPrice)) { keepOrClear(); void write(piece, tag, on, []); } };
+
+  // A sent advert keeps Send off until a choice changes, so a second tap cannot make it again.
+  const advertChoice = JSON.stringify([piece?.id, line.trim(), tag, wantPrice, goal, place, audience, dailyUsd, days, adPhotos]);
+  const [advertSentFor, setAdvertSentFor] = useState<string | null>(null);
+  const advertDone = advert !== null && advertSentFor === advertChoice;
 
   const makeMedia = async (kind: 'photo' | 'clip') => {
     if (!piece) return;
@@ -143,6 +175,34 @@ export default function QuickPostPage() {
       setError(e instanceof Error ? e.message : 'Could not make it.');
     } finally {
       setMedia(null);
+    }
+  };
+
+  const loadCap = async (d: number, n: number) => {
+    try {
+      setCap((await mk<{ cap: AdvertCap }>(`/api/marketing/quick/advert/cap?dailyUsd=${d}&days=${n}`)).cap);
+    } catch {
+      setCap(null);
+    }
+  };
+  const chooseMode = (m: 'post' | 'advert') => { setMode(m); if (m === 'advert') void loadCap(dailyUsd, days); };
+  const chooseDaily = (d: number) => { setDailyUsd(d); setAdvert(null); void loadCap(d, days); };
+  const chooseDays = (n: number) => { setDays(n); setAdvert(null); void loadCap(dailyUsd, n); };
+
+  const sendAdvert = async () => {
+    if (!piece || !photo) return;
+    setSending(true);
+    setError(null);
+    try {
+      const d = await mk<AdvertOutcome>('/api/marketing/quick/advert', { method: 'POST', body: { productId: piece.id, tag, showPrice, line: check.line, goal, where: place, audience, dailyUsd, days, imageKeys: adPhotos } });
+      setAdvert(d);
+      setAdvertSentFor(advertChoice);
+      toast.success(d.already ? 'Already sent: this advert is waiting in Ads.' : d.submitted ? 'Advert sent for approval. It is paused and spends nothing yet.' : 'Advert saved as a draft.');
+      void loadCap(dailyUsd, days);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not make the advert.');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -174,6 +234,16 @@ export default function QuickPostPage() {
           Test mode: nothing is posted from this site. Sending makes posts that wait for your approval in <Link className="underline" href="/marketing/approvals">Approvals</Link>, and posting stays switched off.
         </p>
       )}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="inline-flex rounded-full border border-slate-200 bg-white p-1" role="group" aria-label="Post or advert">
+        {(['post', 'advert'] as const).map((m) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => chooseMode(m)} data-testid={`quick-mode-${m}`}
+            className={`min-h-11 rounded-full px-4 text-sm font-medium ${mode === m ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>
+            {m === 'post' ? 'Post it' : 'Advertise it'}
+          </button>
+        ))}
+      </div>
+      </div>
       <ErrorNote message={error} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] items-start">
         <div className="grid gap-5 min-w-0">
@@ -265,7 +335,63 @@ export default function QuickPostPage() {
             </Card>
           )}
 
-          {piece && (
+          {piece && mode === 'advert' && (
+            <Card data-testid="quick-advert">
+              <h2 className="font-semibold mb-1">4. The advert</h2>
+              <p className="text-sm text-slate-500 mb-3">A Meta advert with this photo and line, the piece&apos;s name as the headline. It is made paused: nothing is spent until you approve it and press Start in <Link className="underline" href="/marketing/ads">Ads</Link>.</p>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mb-2">What is it for?</p>
+              <div className="flex flex-wrap gap-2">
+                {ADVERT_GOALS.map((g) => <button key={g} type="button" className={pill(goal === g)} aria-pressed={goal === g} onClick={() => { setGoal(g); setAdvert(null); }} data-testid={`quick-goal-${g}`}>{GOAL_DEFS[g].label}</button>)}
+              </div>
+              <p className="text-sm text-slate-500 mt-2">{GOAL_DEFS[goal].explain}</p>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-2">Where</p>
+              <div className="flex flex-wrap gap-2">
+                {ADVERT_PLACES.map((w) => <button key={w} type="button" className={pill(place === w)} aria-pressed={place === w} disabled={!PLACE_DEFS[w].available} title={PLACE_DEFS[w].reason} onClick={() => { setPlace(w); setAdvert(null); }} data-testid={`quick-place-${w}`}>{PLACE_DEFS[w].label}</button>)}
+              </div>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-2">Photos</p>
+              <p className="text-sm text-slate-500 mb-2">Pick 1 to {MAX_ADVERT_PHOTOS}. One makes a photo advert; two or more make an advert people swipe through, in the order you tap them.</p>
+              <div className="flex gap-2 overflow-x-auto">
+                {piece.photos.map((ph, i) => {
+                  const on = adPhotos.includes(ph.imageKey);
+                  return (
+                    <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => { setAdvert(null); setAdPhotos((c) => (on ? (c.length > 1 ? c.filter((k) => k !== ph.imageKey) : c) : c.length < MAX_ADVERT_PHOTOS ? [...c, ph.imageKey] : c)); }}
+                      className={`relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} data-testid="quick-ad-photo">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
+                      {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{adPhotos.indexOf(ph.imageKey) + 1}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-2">Who sees it</p>
+              <div className="grid gap-2">
+                {AUDIENCE_PRESETS.map((a) => (
+                  <button key={a} type="button" aria-pressed={audience === a} onClick={() => { setAudience(a); setAdvert(null); }} data-testid={`quick-audience-${a}`}
+                    className={`text-left rounded-lg border px-3 py-2.5 ${audience === a ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
+                    <span className="block font-medium">{PRESET_DEFS[a].label}</span>
+                    <span className="block text-sm text-slate-500">{PRESET_DEFS[a].explain}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-2">How much a day</p>
+              <div className="flex flex-wrap gap-2">
+                {DAILY_USD.map((d) => <button key={d} type="button" className={pill(dailyUsd === d)} aria-pressed={dailyUsd === d} onClick={() => chooseDaily(d)} data-testid={`quick-daily-${d}`}>{money(d)}</button>)}
+              </div>
+              <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-2">For how long</p>
+              <div className="flex flex-wrap gap-2">
+                {ADVERT_DAYS.map((n) => <button key={n} type="button" className={pill(days === n)} aria-pressed={days === n} onClick={() => chooseDays(n)} data-testid={`quick-days-${n}`}>{n} days</button>)}
+              </div>
+              <p className="mt-4 text-sm font-medium">At most {money(advertTotalUsd(dailyUsd, days))} in all ({money(dailyUsd)} a day for {days} days).</p>
+              {cap && (
+                <p className={`mt-2 rounded-lg px-3 py-2 text-sm ${cap.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`} data-testid="quick-cap">
+                  {cap.ok ? (cap.months.length > 1 ? `✓ Fits the spending limit for ${listWords(cap.months.map(monthName))}. At least ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} a month is left.` : `✓ Fits the ${monthName(cap.month)} spending limit: ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} is left.`) : monthWords(cap.message ?? '')}
+                  {!cap.ok && <> <Link className="underline" href="/marketing/settings">Settings</Link></>}
+                </p>
+              )}
+            </Card>
+          )}
+
+          {piece && mode === 'post' && (
             <Card>
               <h2 className="font-semibold mb-1">4. Where should it go?</h2>
               <p className="text-sm text-slate-500 mb-3">Each one waits in <Link className="underline" href="/marketing/approvals">Approvals</Link> until you approve it.</p>
@@ -287,10 +413,10 @@ export default function QuickPostPage() {
             </Card>
           )}
 
-          {piece && (
+          {piece && mode === 'post' && (
             <Card data-testid="quick-media">
               <h2 className="font-semibold mb-1">5. Photo and clip (optional)</h2>
-              <p className="text-sm text-slate-500 mb-3">Made from your own photos with the tag, price and line on them. Download them to post from your phone, or keep them.</p>
+              <p className="text-sm text-slate-500 mb-3">Both are made from your own photos, to download and post from your phone. The photo has the tag and the price on it. The clip has your line on it, with the price if it is on.</p>
               {(!line.trim() || check.problems.length > 0) && <p className="text-sm text-amber-800 mb-3" data-testid="quick-media-wait">Choose or type a line in step 3 first.</p>}
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" className="btn btn-secondary min-h-11" disabled={!!media || !line.trim() || check.problems.length > 0} onClick={() => makeMedia('photo')} data-testid="quick-photo">
@@ -322,7 +448,7 @@ export default function QuickPostPage() {
                 </div>
               )}
               <details className="mt-4 text-sm text-slate-600">
-                <summary className="cursor-pointer font-medium">Which channels take photos and which take the clip</summary>
+                <summary className="min-h-11 cursor-pointer py-2.5 font-medium">Which channels take photos and which take the clip</summary>
                 <ul className="mt-2 grid gap-1">
                   {MEDIA_FORMATS.map(([ch, fmt]) => <li key={ch}><span className="font-medium">{ch}:</span> {fmt}</li>)}
                 </ul>
@@ -331,7 +457,31 @@ export default function QuickPostPage() {
           )}
         </div>
 
-        {piece && (
+        {piece && mode === 'advert' && (
+          <Card className="lg:sticky lg:top-4">
+            <h2 className="font-semibold mb-3">How the advert looks</h2>
+            <div className="mx-auto max-w-sm rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm" data-testid="quick-advert-preview">
+              <div className="flex items-center gap-2 px-3 py-2.5"><span className="grid h-8 w-8 place-items-center rounded-full bg-slate-900 text-[10px] font-bold tracking-widest text-white">VYRA</span><span className="text-sm font-semibold leading-tight">VYRA<span className="block text-xs font-normal text-slate-500">Sponsored</span></span></div>
+              <p className="px-3 pb-2 text-sm">{check.line || 'Your line goes here.'}</p>
+              <div className={`flex gap-1 ${adPhotos.length > 1 ? 'overflow-x-auto snap-x' : ''}`}>
+                {(adPhotos.length ? adPhotos : photo ? [photo] : []).map((k) => {
+                  const u = piece.photos.find((p) => p.imageKey === k)?.url;
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  return u ? <img key={k} src={u} alt="" className={`block aspect-[4/5] object-cover snap-start ${adPhotos.length > 1 ? 'w-4/5 shrink-0' : 'w-full'}`} /> : null;
+                })}
+              </div>
+              <div className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5">
+                <span className="min-w-0 text-sm font-semibold truncate">{piece.name}</span>
+                <span className="shrink-0 rounded-md bg-slate-200 px-3 py-1.5 text-xs font-semibold">{CTA_LABEL[goal]}</span>
+              </div>
+            </div>
+            <p className="mt-3 rounded-r-lg border-l-4 border-teal-700 bg-teal-50 px-3 py-2 text-sm text-slate-700">
+              {goal === 'WEBSITE' ? `The button opens ${piece.link ? shortLink(piece.link) : 'the piece on your website'}, with a tracking tag so Results shows what the advert brought.` : goal === 'WHATSAPP' ? 'The button opens a WhatsApp chat with the shop.' : 'Meta shows it to as many people in the audience as the money allows.'} {adPhotos.length > 1 ? `${adPhotos.length} photos to swipe through, each with the same button. ` : ''}{PLACE_DEFS[place].label}. The photos go without the ribbon for now.
+            </p>
+          </Card>
+        )}
+
+        {piece && mode === 'post' && (
           <Card className="lg:sticky lg:top-4">
             <h2 className="font-semibold mb-3">How it looks</h2>
             <div className="flex flex-wrap gap-1.5 mb-3">
@@ -361,6 +511,16 @@ export default function QuickPostPage() {
 
       {piece && (
         <div className="no-print fixed left-0 right-0 lg:left-64 bottom-[calc(72px+var(--safe-bottom,0px))] lg:bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(30,30,30,0.06)] backdrop-blur" data-testid="quick-send-bar">
+          {mode === 'advert' ? (
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
+              <div className="flex items-center gap-3">
+                {advertDone && advert && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-advert-sent">{advert.submitted ? <>Waiting for approval in <Link className="underline" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="underline" href="/marketing/ads">Ads</Link>: {advert.problem}</>}</span>}
+                <button type="button" className="btn btn-primary" disabled={sending || advertDone || !line.trim() || check.problems.length > 0 || (cap !== null && !cap.ok)} onClick={sendAdvert} data-testid="quick-advert-send">
+                  {sending ? 'Sending…' : 'Send advert for approval'}
+                </button>
+              </div>
+            </div>
+          ) : (<>
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-3">
               {!sent && <span className="text-sm text-slate-600">{picked.length === 0 ? 'Tick at least one place in step 4' : `${picked.length} ${picked.length === 1 ? 'place' : 'places'}`}</span>}
@@ -371,6 +531,7 @@ export default function QuickPostPage() {
             </div>
           </div>
           {sent && sent.failed.length > 0 && <ul className="mx-auto mt-2 max-w-6xl text-sm text-amber-800">{sent.failed.map((f) => <li key={f.channel}>{channelLabel(f.channel)}: {f.reason} It is saved as a draft.</li>)}</ul>}
+          </>)}
         </div>
       )}
     </div>

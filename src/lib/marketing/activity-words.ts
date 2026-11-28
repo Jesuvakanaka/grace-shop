@@ -54,7 +54,7 @@ const DOES: Record<string, string> = {
 }
 
 const FIELD: Record<string, string> = {
-  priceOn: 'Price', lines: 'AI lines', leftAsDrafts: 'Left as drafts', photos: 'Photos used', dailyUsd: 'A day ($)', days: 'Days', submitted: 'Sent for approval', // ZP-1131
+  priceOn: 'Price', lines: 'AI lines', leftAsDrafts: 'Left as drafts', photos: 'Photos used', dailyUsd: 'Dollars a day', days: 'Days', submitted: 'Sent for approval', where: 'Where', goal: 'Goal', audience: 'Who sees it', // ZP-1131
   text: 'Words', imageKeys: 'Photos', format: 'Format', title: 'Title', brief: 'Brief', name: 'Name', campaignId: 'Campaign', contentId: 'Content', productId: 'Product',
   productIds: 'Products', startsAt: 'Start', endsAt: 'End', status: 'Status', subject: 'Subject', scheduledFor: 'Scheduled for', audienceFilter: 'Who gets it',
   purpose: 'Purpose', dailyBudgetCents: 'Daily budget', monthlySpendCapCents: 'Monthly spending limit', capCents: 'Spending limit', costCents: 'Cost',
