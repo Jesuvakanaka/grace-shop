@@ -67,7 +67,7 @@ async function main() {
       calls.push({ instructions: args.instructions as string, input: args.input, output: (r as { output_text?: string }).output_text })
       return r
     } } } as unknown as Pick<OpenAI, 'responses'>
-    const out = await writer.draftPosts({ ...(input as never), check }, { openai })
+    const out = await writer.draftPosts({ ...(input as unknown as writer.DraftInput), check }, { openai })
     total += out.costCents
     const verdicts = verdictsOf(out.drafts)
     const run = { label, provider: out.writer, promptVersion: (out as { promptVersion?: string }).promptVersion ?? 'before v2 (no version)', checkerOn: check, calls, drafts: out.drafts, failures: out.failures, verdicts, pass: out.drafts.length > 0 && verdicts.every((v) => v.pass), costCents: out.costCents }
