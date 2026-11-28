@@ -128,6 +128,7 @@ export function describeActivity(r: AuditRow, names: ActivityNames = {}): Activi
     for (const [k, v] of Object.entries(detail)) {
       if (HIDDEN.has(k) || v === null || v === undefined || v === '' || (typeof v === 'object' && !(Array.isArray(v) && v.every((x) => typeof x !== 'object')))) continue
       if (typeof v === 'string' && /^(campaignId|adSetId|creativeId)$/.test(k)) continue // platform IDs
+      if (typeof v === 'string' && thing.includes(`“${v}”`)) continue // already named in the sentence
       const value = valueWords(k, v, names)
       if (value !== null) facts.push({ label: fieldLabel(k), value })
       if (facts.length >= 6) break

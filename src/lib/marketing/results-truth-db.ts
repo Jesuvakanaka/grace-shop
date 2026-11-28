@@ -126,7 +126,7 @@ export async function loadTruth(db: Db, range: { from: string; to: string }, opt
 /** Advice from the current campaigns, stock, waiting customers and budget (AC7/AC8). */
 export async function loadAdvice(db: Db, range: { from: string; to: string }, now = new Date()): Promise<Advice[]> {
   const day = { gte: dayDate(range.from), lte: dayDate(range.to) }
-  const campaigns = await db.marketingCampaign.findMany({ where: { shopKey: 'vyra', status: { in: ['ACTIVE', 'SCHEDULED'] } }, include: { products: { select: { productId: true } } } })
+  const campaigns = await db.marketingCampaign.findMany({ where: { status: { in: ['ACTIVE', 'SCHEDULED'] } }, include: { products: { select: { productId: true } } } })
   const sales = await marketingSalesReport(db, range)
   const perCampaign = await Promise.all(campaigns.map(async (c) => {
     const posts = await db.marketingPost.findMany({ where: { content: { campaignId: c.id } }, select: { trackingTag: true } })
@@ -140,7 +140,7 @@ export async function loadAdvice(db: Db, range: { from: string; to: string }, no
     }
   }))
   const products = await db.product.findMany({ where: { published: true }, select: { id: true, productName: true, publicName: true, published: true, currentQuantity: true, listingType: true, sellingPriceUsd: true }, orderBy: { id: 'asc' }, take: 500 })
-  const openEnquiries = await db.marketingEnquiry.findMany({ where: { shopKey: 'vyra', status: { in: ['NEW', 'CONTACTED', 'WAITING'] } }, select: { id: true, status: true, createdAt: true, nextFollowUpAt: true }, orderBy: { id: 'asc' } })
+  const openEnquiries = await db.marketingEnquiry.findMany({ where: { status: { in: ['NEW', 'CONTACTED', 'WAITING'] } }, select: { id: true, status: true, createdAt: true, nextFollowUpAt: true }, orderBy: { id: 'asc' } })
   const settings = await getSettings(db)
   const monthStart = new Date(harareDayIndex(now) * DAY_MS)
   monthStart.setUTCDate(1)
