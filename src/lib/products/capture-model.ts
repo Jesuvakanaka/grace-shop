@@ -68,9 +68,9 @@ export const PRODUCT_COLUMNS: Record<string, 'publicName' | 'publicDescription' 
   fit: 'fitNote', fit_note: 'fitNote',
 }
 
-/** "Fabric composition" and "fabric_composition" are one field. */
+/** "Fabric composition", "fabricComposition" and "fabric_composition" are one field. */
 export function fieldKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_.]/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, LIMITS.field)
+  return raw.trim().replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_.]/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, LIMITS.field)
 }
 
 /** Image source as a field, e.g. image_source.img_12, so an answer about it can set ProductImage.source. */

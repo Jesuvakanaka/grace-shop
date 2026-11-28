@@ -1183,26 +1183,48 @@ model MarketingPost {
 
 /// Why someone buys one product: worked out once by the AI, corrected by the owner, read by every writer.
 model MarketingSellingProfile {
-  id          Int       @id @default(autoincrement())
-  productId   Int       @unique
+  id            Int       @id @default(autoincrement())
+  productId     Int       @unique
   /// [{ who, moment }]
-  buyers      Json      @default("[]")
+  buyers        Json      @default("[]")
   /// [{ reason, fact }]
-  reasons     Json      @default("[]")
+  reasons       Json      @default("[]")
   /// [{ doubt, answer }] where answer null means "ask the owner"
-  doubts      Json      @default("[]")
+  doubts        Json      @default("[]")
   /// [string]
-  occasions   Json      @default("[]")
-  aiGenerated Boolean   @default(false)
-  aiCostCents Int       @default(0)
-  updatedBy   String?
+  occasions     Json      @default("[]")
+  aiGenerated   Boolean   @default(false)
+  aiCostCents   Int       @default(0)
+  updatedBy     String?
   /// ZP-1106 (MM-01-AC3): who confirmed this profile as true, and when. Cleared when the AI rewrites it.
-  confirmedBy String?
-  confirmedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  confirmedBy   String?
+  confirmedAt   DateTime?
+  /// ZP-1129: the full prompt 1B reply that passed every check (hypotheses labelled, fact ids cited). Null for
+  /// profiles written before 1B or typed by the owner from scratch.
+  details       Json?
+  promptVersion String?
+  /// { field: value } of the facts the profile was written from or last confirmed against. A difference flags the
+  /// profile for review (AC14); the profile itself is never changed by it.
+  factSnapshot  Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+/// ZP-1129: every version of a product's selling profile (AI writes and owner edits), never deleted.
+model MarketingSellingProfileVersion {
+  id            Int      @id @default(autoincrement())
+  productId     Int
+  /// AI | OWNER_EDIT | OWNER_CONFIRM
+  kind          String
+  /// { plain: { buyers, reasons, doubts, occasions }, details: <1B reply or null> }
+  data          Json
+  promptVersion String?
+  createdBy     String?
+  createdAt     DateTime @default(now())
+
+  @@index([productId, createdAt])
 }
 
 model MarketingAuditLog {

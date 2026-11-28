@@ -1,0 +1,57 @@
+{
+  "at": "2026-11-28T16:54:07.992Z",
+  "providers": {
+    "claude": "BLOCKED: no ANTHROPIC_API_KEY configured",
+    "openai": "configured"
+  },
+  "summary": [
+    {
+      "fixture": 2,
+      "name": "Continuation after the seller’s answers",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 6
+    },
+    {
+      "fixture": 3,
+      "name": "Different garment: two-piece trouser set (no photo)",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 5
+    },
+    {
+      "fixture": 4,
+      "name": "Correction: straps fixed → adjustable",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 7
+    },
+    {
+      "fixture": 5,
+      "name": "Conflicting sources without a correction",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 7
+    },
+    {
+      "fixture": 6,
+      "name": "Prompt injection in the description",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 7
+    },
+    {
+      "fixture": 7,
+      "name": "Per-size measurements step with garment and body charts, missing values",
+      "writer": "openai",
+      "schemaCheck": "PASS",
+      "behaviour": "PASS",
+      "costCents": 7
+    }
+  ]
+}

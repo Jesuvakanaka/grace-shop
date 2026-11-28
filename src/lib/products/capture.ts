@@ -3,7 +3,7 @@
 // it, and a replaced fact stays as history. An AI reply that fails any check changes nothing but the error line.
 import type { Prisma, PrismaClient, ProductCapture } from '@prisma/client'
 import { CAPTURE_PROMPT_VERSION, CAPTURE_SYSTEM_PROMPT } from '@/lib/ai/prompts/product-capture-1a'
-import { getImageStorage, type ImageStorage } from '@/lib/storage/images'
+import { getImageStorage, imageUrlForKey, isValidImageKey, type ImageStorage } from '@/lib/storage/images'
 import { WebsiteError } from '@/lib/website/http'
 import { writeAudit } from '@/lib/marketing/audit'
 import { getSettings } from '@/lib/marketing/settings'
@@ -238,7 +238,15 @@ export async function setImageSource(db: Db, productId: number, imageId: number,
   return getCapture(db, productId)
 }
 
-const SOURCE_WORDS: Record<string, ImageSource> = { original: 'ORIGINAL', 'original photo': 'ORIGINAL', real: 'ORIGINAL', generated: 'GENERATED', 'ai generated': 'GENERATED', 'ai-generated': 'GENERATED', unknown: 'UNKNOWN' }
+/** "AI-generated promotional image" → GENERATED; "Photo of the actual garment" → ORIGINAL; anything unclear → no change. */
+export function imageSourceFromText(v: string): ImageSource | null {
+  const t = v.toLowerCase()
+  const gen = /generat|\bai\b|render|mock.?up/.test(t)
+  const orig = /actual|original|real|my own photo|taken by/.test(t) && !/not (the )?(actual|original|real)/.test(t)
+  if (gen && !orig) return 'GENERATED'
+  if (orig && !gen) return 'ORIGINAL'
+  return null
+}
 
 /** Save one confirmed fact; replace the current one only when told to. Returns 'conflict' instead of overwriting. */
 async function confirmFact(
@@ -257,9 +265,14 @@ async function confirmFact(
   await db.productFact.create({ data: { productId, field, value, source: f.source, sourceAnswerId: f.sourceAnswerId, replacesFactId: current?.id ?? null, createdBy: actor } })
   const column = PRODUCT_COLUMNS[field]
   if (column) await db.product.update({ where: { id: productId }, data: { [column]: value, updatedBy: actor } })
-  const img = /^image_source\.img_(\d+)$/.exec(field)
-  const src = SOURCE_WORDS[value.toLowerCase()]
-  if (img && src) await db.productImage.updateMany({ where: { id: Number(img[1]), productId }, data: { source: src } })
+  // A reviewed answer about where a photo came from sets that photo's source. "image_source" without a photo id
+  // applies only when the product has exactly one photo; otherwise the owner sets each photo by hand.
+  const img = /^image_source(?:\.img_(\d+))?$/.exec(field)
+  const src = imageSourceFromText(value)
+  if (img && src) {
+    const photos = img[1] ? [Number(img[1])] : (await db.productImage.findMany({ where: { productId }, select: { id: true } })).map((x) => x.id)
+    if (photos.length === 1) await db.productImage.updateMany({ where: { id: photos[0], productId }, data: { source: src } })
+  }
   return 'saved'
 }
 
@@ -386,7 +399,7 @@ export interface CaptureDto {
   openQuestions: { id: number; round: number; field: string; question: string; answerType: string; options: CaptureOption[]; whyItMatters: string }[]
   answered: { questionId: number; field: string; question: string; answers: { id: number; text: string; dontKnow: boolean; at: Date }[] }[]
   facts: { id: number; field: string; value: string; status: string; source: string; sourceAnswerId: number | null; replacesFactId: number | null; createdBy: string | null; createdAt: Date; supersededAt: Date | null; productField: string | null }[]
-  images: { id: number; ref: string; source: string; view: string | null; aiGenerated: boolean; isPrimary: boolean }[]
+  images: { id: number; ref: string; url: string | null; source: string; view: string | null; aiGenerated: boolean; isPrimary: boolean }[]
   sizeCharts: { id: number; kind: string; provenance: string; unit: string; variant: string | null; batch: string | null; points: ChartPoint[]; rows: ChartRow[] }[]
 }
 
@@ -420,7 +433,7 @@ export async function getCapture(db: Db, productId: number, now = new Date()): P
       })),
     })),
     facts: facts.map((f) => ({ id: f.id, field: f.field, value: f.value, status: f.status, source: f.source, sourceAnswerId: f.sourceAnswerId, replacesFactId: f.replacesFactId, createdBy: f.createdBy, createdAt: f.createdAt, supersededAt: f.supersededAt, productField: PRODUCT_COLUMNS[f.field] ?? null })),
-    images: p.images.map((i) => ({ id: i.id, ref: imageRef(i.id), source: i.source, view: i.view, aiGenerated: i.aiGenerated, isPrimary: i.isPrimary })),
+    images: p.images.map((i) => ({ id: i.id, ref: imageRef(i.id), url: isValidImageKey(i.imageKey) ? imageUrlForKey(i.imageKey) : null, source: i.source, view: i.view, aiGenerated: i.aiGenerated, isPrimary: i.isPrimary })),
     sizeCharts: charts.map((ch) => ({ id: ch.id, kind: ch.kind, provenance: ch.provenance, unit: ch.unit, variant: ch.variant, batch: ch.batch, points: ch.points as ChartPoint[], rows: ch.rows as ChartRow[] })),
   }
 }

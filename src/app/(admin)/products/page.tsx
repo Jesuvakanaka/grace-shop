@@ -7,6 +7,7 @@ import { getMissingProductDetails } from '@/lib/product-completeness';
 import { describeMissing, WEBSITE_STATUS_LABEL, type WebsiteStatus } from '@/lib/website/labels';
 import type { PublishMissing } from '@/lib/storefront-model';
 import { WebsiteSection } from './WebsiteSection';
+import { ProductCapture } from './ProductCapture';
 
 // ZP-483: website status per product (owner only), from GET /api/website/products.
 interface WebsiteInfo {
@@ -58,6 +59,11 @@ export default function ProductsPage() {
   const [showModal, setShowModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Product | null>(null);
+  // ZP-1129: "Help me complete this product". Opened from Add Product (after the draft is saved), from Edit Product,
+  // or by a link from marketing (?edit=<id>&field=<field>) that lands on the missing field.
+  const [capture, setCapture] = useState<{ open: boolean; field: string | null }>({ open: false, field: null });
+  const [factsVersion, setFactsVersion] = useState(0);
+  const helpAfterSave = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form states
@@ -91,13 +97,6 @@ export default function ProductsPage() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkOutcome, setBulkOutcome] = useState<BulkOutcome | null>(null);
 
-  const fetchProducts = () => {
-    fetch('/api/products')
-      .then(r => r.json())
-      .then(d => { setProducts(d); setLoading(false); })
-      .catch(() => setLoading(false));
-  };
-
   const fetchWebsite = useCallback(() => {
     fetch('/api/website/products')
       .then(r => (r.ok ? r.json() : []))
@@ -107,10 +106,6 @@ export default function ProductsPage() {
       .then(r => (r.ok ? r.json() : []))
       .then(setCategories)
       .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    fetchProducts();
   }, []);
 
   useEffect(() => {
@@ -143,6 +138,7 @@ export default function ProductsPage() {
   };
 
   const openEditModal = (product: Product) => {
+    setCapture({ open: false, field: null });
     setFormData({
       itemNumber: product.itemNumber,
       productName: product.productName,
@@ -162,6 +158,23 @@ export default function ProductsPage() {
     setError('');
     setShowModal(true);
   };
+
+  const fetchProducts = () => {
+    fetch('/api/products')
+      .then(r => r.json())
+      .then(d => {
+        setProducts(d); setLoading(false);
+        const q = new URLSearchParams(window.location.search);
+        const id = Number(q.get('edit'));
+        const target = Array.isArray(d) && id ? (d as Product[]).find(p => p.id === id) : undefined;
+        if (target) { openEditModal(target); setCapture({ open: true, field: q.get('field') }); }
+      })
+      .catch(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -285,6 +298,14 @@ export default function ProductsPage() {
         setProducts(products.map(p => p.id === editingProduct.id ? data : p));
       } else {
         setProducts([...products, data]);
+        // ZP-1129: saved as an unpublished draft; stay in the editor with the assistant open.
+        if (helpAfterSave.current) {
+          helpAfterSave.current = false;
+          openEditModal(data);
+          setCapture({ open: true, field: null });
+          if (isOwner) fetchWebsite();
+          return;
+        }
       }
       
       setShowModal(false);
@@ -939,10 +960,22 @@ export default function ProductsPage() {
                 >
                   Cancel
                 </button>
+                {!editingProduct && isOwner && (
+                  <button
+                    type="submit"
+                    className="btn btn-secondary"
+                    disabled={saving || uploading}
+                    onClick={() => { helpAfterSave.current = true; }}
+                    data-testid="product-form-save-and-help"
+                  >
+                    Save draft and help me complete it
+                  </button>
+                )}
                 <button 
                   type="submit" 
                   className="btn btn-primary" 
                   disabled={saving || uploading}
+                  onClick={() => { helpAfterSave.current = false; }}
                   data-testid="product-form-submit"
                 >
                   {saving ? 'Saving...' : 'Save'}
@@ -950,11 +983,24 @@ export default function ProductsPage() {
               </div>
             </form>
 
+            {/* ZP-1129: the capture conversation, owner only, for saved products (a new product is saved as an unpublished draft first). */}
+            {editingProduct && isOwner && (
+              <div className="mt-6">
+                <ProductCapture
+                  key={`${editingProduct.id}-${capture.open}-${capture.field ?? ''}`}
+                  productId={editingProduct.id}
+                  startOpen={capture.open}
+                  focusField={capture.field}
+                  onFactsChanged={() => setFactsVersion(v => v + 1)}
+                />
+              </div>
+            )}
+
             {/* ZP-483: website tools, owner only, for saved products. Saved on their own. */}
             {editingProduct && isOwner && (
               <div className="mt-6">
                 <WebsiteSection
-                  key={editingProduct.id}
+                  key={`${editingProduct.id}-${factsVersion}`}
                   productId={editingProduct.id}
                   retailPriceUsd={Number(formData.sellingPriceUsd || 0)}
                   onPictureChange={followWebsitePicture}
