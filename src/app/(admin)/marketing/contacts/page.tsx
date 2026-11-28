@@ -1,6 +1,7 @@
 'use client';
 // ZP-1200: contacts and consent. Nobody is ever marked as agreeing automatically: only you, or a clear "yes" in an imported file you confirm.
 import React, { useCallback, useEffect, useState } from 'react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
@@ -28,11 +29,19 @@ function ConsentBadges({ consent }: { consent: Consent }) {
   );
 }
 
-function ContactDetail({ id, onChanged }: { id: number; onChanged: () => void }) {
+function ContactDetail({ id, label, onChanged, onErased }: { id: number; label: string; onChanged: () => void; onErased: (note: string) => void }) {
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [f, setF] = useState({ channel: 'WHATSAPP', status: 'OPTED_IN', method: '', evidence: '' });
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const erase = async () => {
+    setAsking(false); setBusy(true); setError(null);
+    try {
+      const r = await mk<{ alreadyErased: boolean }>(`/api/marketing/contacts/${id}/erase`, { method: 'POST', body: { confirm: true } });
+      onErased(r.alreadyErased ? 'This person was already erased.' : `Erased ${label}. Their name, phone, email and notes are gone; the record that they agreed or stopped, and your sales, are kept.`);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not erase.'); setBusy(false); }
+  };
   const load = useCallback(() => {
     mk<{ history: HistoryRow[] }>(`/api/marketing/contacts/${id}`).then((d) => setHistory(d.history)).catch((e) => setError(e instanceof Error ? e.message : 'Could not load.'));
   }, [id]);
@@ -84,6 +93,20 @@ function ContactDetail({ id, onChanged }: { id: number; onChanged: () => void })
         </div>
         <div className="sm:col-span-2"><button type="submit" className="btn btn-primary" disabled={busy || f.method.trim() === ''}>Save</button></div>
       </form>
+      <div className="border-t border-slate-100 pt-3" data-testid={`erase-section-${id}`}>
+        <h4 className="font-semibold text-slate-900">Erase this person</h4>
+        <p className="text-sm text-slate-600 mb-2">If they ask you to delete their details. Their name, phone, email and notes go for good, and so do the personal words in their enquiries. You keep the proof of when they agreed or asked to stop, which messages went to them, and your sales.</p>
+        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setAsking(true)} data-testid={`erase-${id}`}>Erase this person</button>
+      </div>
+      <ConfirmDialog
+        open={asking}
+        title={`Erase ${label}?`}
+        message="Their name, phone number, email and notes, and the personal words in their enquiries and consent notes, are removed for good. You keep: that they agreed or asked to stop and when, which messages went to them, and your sales. This cannot be undone."
+        confirmText="Erase for good"
+        variant="danger"
+        onCancel={() => setAsking(false)}
+        onConfirm={erase}
+      />
     </div>
   );
 }
@@ -159,6 +182,7 @@ export default function ContactsPage() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [f, setF] = useState({ name: '', phone: '', email: '', notes: '', method: '', WHATSAPP: false, SMS: false, EMAIL: false });
 
   const load = useCallback(() => {
@@ -189,6 +213,7 @@ export default function ContactsPage() {
   return (
     <div className="space-y-6">
       <ErrorNote message={error} />
+      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="contact-note">{note}</p> : null}
       <Card>
         <p className="text-sm text-slate-600 mb-3">You can only message people who have told you they want to hear from you, on that exact channel. A new contact starts with <strong>no</strong> permission.</p>
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-2" data-testid="contact-form">
@@ -214,13 +239,14 @@ export default function ContactsPage() {
         </form>
       </Card>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <input className="input max-w-xs" type="search" placeholder="Search name, phone or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search contacts" data-testid="contact-search" />
         <select className="select max-w-xs" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by consent">
           <option value="">Everyone</option>
           {CHANNELS.map((c) => <option key={c} value={`${c}:OPTED_IN`}>Agreed to {CONSENT_CHANNEL_LABELS[c]}</option>)}
           {CHANNELS.map((c) => <option key={`o${c}`} value={`${c}:OPTED_OUT`}>Stopped {CONSENT_CHANNEL_LABELS[c]}</option>)}
         </select>
+        <a href="/api/marketing/contacts/export" download className="btn btn-secondary inline-flex min-h-[44px] items-center" data-testid="contacts-download">Download contacts (CSV)</a>
       </div>
 
       {!items && !error ? <Loading /> : null}
@@ -234,10 +260,10 @@ export default function ContactsPage() {
                 <p className="font-semibold text-slate-900">{c.name || c.phone || c.email}</p>
                 <p className="text-sm text-slate-500">{[c.phone, c.email].filter(Boolean).join(' · ')} · {SOURCE_LABELS[c.source] ?? c.source}</p>
               </div>
-              <button type="button" className="btn btn-secondary" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>{open === c.id ? 'Close' : 'Consent'}</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>{open === c.id ? 'Close' : 'Consent and privacy'}</button>
             </div>
             <div className="mt-2"><ConsentBadges consent={c.consent} /></div>
-            {open === c.id ? <ContactDetail id={c.id} onChanged={load} /> : null}
+            {open === c.id ? <ContactDetail id={c.id} label={c.name || 'this person'} onChanged={load} onErased={(n) => { setOpen(null); setNote(n); load(); }} /> : null}
           </li>
         ))}
       </ul>
