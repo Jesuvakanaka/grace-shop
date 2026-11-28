@@ -67,7 +67,7 @@ async function expectAll(cookie: string | undefined, status: number, error?: str
 describe('ZP-1120 MM-15-AC1: every marketing API refuses anyone but this shop\'s owner', () => {
   test('the sweep finds the routes (contacts, imports, sync and send jobs included)', () => {
     assert.ok(handlers.length >= 80, `${handlers.length} handlers`)
-    for (const n of ['GET contacts/route.ts', 'POST contacts/import/route.ts', 'POST results/sync/route.ts', 'POST broadcasts/[id]/transition/route.ts', 'POST posts/[id]/transition/route.ts', 'POST channels/[id]/sync-products/route.ts']) {
+    for (const n of ['GET contacts/route.ts', 'POST contacts/import/route.ts', 'POST results/sync/route.ts', 'POST broadcasts/[id]/transition/route.ts', 'POST posts/[id]/transition/route.ts', 'POST channels/[id]/sync-products/route.ts', 'GET quick/pieces/route.ts', 'POST quick/lines/route.ts', 'POST quick/send/route.ts']) {
       assert.ok(handlers.some((h) => h.name === n), n)
     }
   })

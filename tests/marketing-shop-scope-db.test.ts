@@ -15,7 +15,7 @@ import { runDuePosts } from '../src/lib/marketing/publish'
 import { WebsiteError } from '../src/lib/website/http'
 
 const OTHER = 'another-shop'
-const made = { content: [] as number[], contact: [] as number[] }
+const made = { content: [] as number[], contact: [] as number[], product: [] as number[] }
 
 after(async () => {
   if (made.content.length) {
@@ -26,6 +26,7 @@ after(async () => {
     await prisma.$executeRawUnsafe(`DELETE FROM "MarketingConsent" WHERE "contactId" = ANY($1::int[])`, made.contact)
     await prisma.$executeRawUnsafe(`DELETE FROM "MarketingContact" WHERE id = ANY($1::int[])`, made.contact)
   }
+  if (made.product.length) await prisma.$executeRawUnsafe(`DELETE FROM "Product" WHERE id = ANY($1::int[])`, made.product)
   await prisma.$disconnect()
 })
 
@@ -64,6 +65,27 @@ describe('ZP-1120 MM-15-AC1: the database client keeps each shop to its own reco
     assert.strictEqual((await prisma.marketingContent.deleteMany({ where: { id: theirs.id } })).count, 0)
     const raw = await prisma.$queryRawUnsafe<{ title: string }[]>(`SELECT title FROM "MarketingContent" WHERE id = $1`, theirs.id)
     assert.strictEqual(raw[0].title, 'ZP1120SCOPE theirs', 'their record is untouched')
+  })
+
+  test('Quick post reads: grouping by product and work inside a locked transaction see only this shop', async () => {
+    const tag = Date.now()
+    const p = await prisma.product.create({ data: { itemNumber: `ZP1120SCOPE-${tag}`, productName: 'ZP1120SCOPE piece', slug: `zp1120scope-${tag}`, sellingPriceUsd: 30, published: true, currentQuantity: 1 } })
+    made.product.push(p.id)
+    const theirs = await createContent(prisma, { title: 'ZP1120SCOPE quick theirs', productId: p.id }, 'zp1120scope')
+    made.content.push(theirs.id)
+    await prisma.$executeRawUnsafe(`UPDATE "MarketingContent" SET "shopKey" = $1 WHERE id = $2`, OTHER, theirs.id)
+    // lastMarketed in quick-db.ts: when the piece was last marketed, by groupBy.
+    assert.deepStrictEqual(await prisma.marketingContent.groupBy({ by: ['productId'], where: { productId: { in: [p.id] } }, _max: { createdAt: true } }), [])
+    // quickSend's withPieceLock: an interactive transaction that takes an advisory lock with raw SQL, then works.
+    const seen = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${1131}::int, ${p.id}::int)`
+      return { count: await tx.marketingContent.count({ where: { productId: p.id } }), found: await tx.marketingContent.findFirst({ where: { id: theirs.id } }) }
+    })
+    assert.deepStrictEqual(seen, { count: 0, found: null })
+    const mine = await prisma.$transaction(async (tx) => createContent(tx as never, { title: 'ZP1120SCOPE quick mine', productId: p.id }, 'zp1120scope'))
+    made.content.push(mine.id)
+    const raw = await prisma.$queryRawUnsafe<{ shopKey: string }[]>(`SELECT "shopKey" FROM "MarketingContent" WHERE id = $1`, mine.id)
+    assert.strictEqual(raw[0].shopKey, 'vyra', 'a create inside the transaction is stamped with this shop')
   })
 
   test('a contact of another shop is not listed (so not exported) and its phone can be reused here', async () => {
