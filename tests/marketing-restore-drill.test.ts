@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import fs from 'node:fs'
 import path from 'node:path'
-import { compare, databaseUrl, DRILL_NAME, runDrill } from '../scripts/marketing-restore-drill'
+import { compare, databaseUrl, DRILL_NAME, restoreErrors, runDrill } from '../scripts/marketing-restore-drill'
 
 const snap = (rows: Record<string, [number, string]>, triggers = 6, migrations = 'a,b') => ({
   tables: new Map(Object.entries(rows).map(([t, [n, sum]]) => [t, { rows: n, sum }])), migrations, triggers,
@@ -19,6 +19,14 @@ describe('ZP-1120 MM-15-AC6: restore drill', () => {
     assert.deepStrictEqual(compare(good, snap({ MarketingPost: [1, 'x'] })), ['Sale: missing after restore'])
     assert.deepStrictEqual(compare(good, snap({ MarketingPost: [1, 'x'], Sale: [1, 'y'] }, 0)), ['revision triggers: 6 before, 0 after'])
     assert.deepStrictEqual(compare(good, snap({ MarketingPost: [1, 'x'], Sale: [1, 'y'] }, 6, 'a')), ['migration history differs'])
+  })
+
+  test('a newer pg_dump\'s unknown setting is the only restore error let through; any other error fails the drill', () => {
+    const harmless = 'pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "transaction_timeout"\nCommand was: SET transaction_timeout = 0;\npg_restore: warning: errors ignored on restore: 1\n'
+    assert.deepStrictEqual(restoreErrors(harmless), [])
+    assert.deepStrictEqual(restoreErrors(''), [])
+    const real = 'pg_restore: error: could not execute query: ERROR:  relation "MarketingPost" already exists\nCommand was: CREATE TABLE ...\npg_restore: warning: errors ignored on restore: 1\n'
+    assert.deepStrictEqual(restoreErrors(real), ['pg_restore: error: could not execute query: ERROR:  relation "MarketingPost" already exists'])
   })
 
   test('only its own throwaway databases can be dropped, on the same server', () => {

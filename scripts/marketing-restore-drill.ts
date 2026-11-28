@@ -13,7 +13,7 @@
 //  7. drops both databases, whatever happened, and prints how long each step took
 //
 // It never touches the database DATABASE_URL names, only the two it creates. No customer data is used.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -45,6 +45,26 @@ export const DRILL_NAME = /^grace_drill_(src|restore)_\d{8,}$/
 
 function psql(adminUrl: string, sql: string) {
   execFileSync('psql', [adminUrl, '-v', 'ON_ERROR_STOP=1', '-q', '-c', sql], { stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+/**
+ * Errors pg_restore may report that change nothing in the data: a pg_dump newer than the server writes settings the
+ * server does not know (pg_dump 17 adds `SET transaction_timeout`, which a Postgres 16 server refuses).
+ */
+export const HARMLESS_RESTORE_ERROR = /unrecognized configuration parameter "transaction_timeout"/
+
+/** The error lines pg_restore printed that are not harmless. Exported for tests. */
+export function restoreErrors(stderr: string): string[] {
+  return stderr.split('\n').filter((l) => /\berror\b/i.test(l) && !/^pg_restore: warning: errors ignored on restore/.test(l))
+    .filter((l) => !HARMLESS_RESTORE_ERROR.test(l))
+}
+
+/** pg_restore into `url`. Fails on any error except the harmless ones; the table comparison then checks the data. */
+function restore(url: string, dump: string) {
+  const r = spawnSync('pg_restore', ['--no-owner', '--no-acl', '-d', url, dump], { encoding: 'utf8' })
+  if (r.error) throw r.error
+  const bad = restoreErrors(r.stderr ?? '')
+  if (bad.length > 0) throw new Error(`pg_restore failed: ${bad.slice(0, 5).join(' | ')}`)
 }
 
 async function seed(db: PrismaClient) {
@@ -117,7 +137,7 @@ export async function runDrill(env: Record<string, string | undefined> = process
     const before = await snapshot(s)
     await step('backup (pg_dump -Fc)', () => execFileSync('pg_dump', ['-Fc', '--no-owner', '--no-acl', '-f', dump, srcUrl], { stdio: ['ignore', 'pipe', 'pipe'] }))
     log(`  backup size: ${fs.statSync(dump).size} bytes`)
-    await step('restore (pg_restore)', () => execFileSync('pg_restore', ['--no-owner', '--no-acl', '--exit-on-error', '-d', dstUrl, dump], { stdio: ['ignore', 'pipe', 'pipe'] }))
+    await step('restore (pg_restore)', () => restore(dstUrl, dump))
     const after = await step('compare', () => snapshot(client(dstUrl)))
     const mismatches = compare(before, after)
     const rows = [...before.tables.values()].reduce((n, t) => n + t.rows, 0)
