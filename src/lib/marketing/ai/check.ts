@@ -3,7 +3,7 @@
 import type { Job } from '../brief'
 import { callJson, type AiFns } from './call'
 
-export const QUESTIONS = ['READER', 'MESSAGE', 'SPECIFIC', 'PROOF', 'ACTION', 'TRUE'] as const
+export const QUESTIONS = ['READER', 'MESSAGE', 'SPECIFIC', 'PROOF', 'ACTION', 'TRUE', 'SUPPORTED'] as const
 export type Question = (typeof QUESTIONS)[number]
 
 export interface CheckInput {
@@ -19,6 +19,13 @@ export interface CheckResult {
   costCents: number
 }
 
+/**
+ * The checker's standing instruction version. v2 (28 Nov 2026, master prompt document): TRUE now means the CONFIRMED
+ * facts only, and a seventh question, SUPPORTED, asks that every benefit is backed by a confirmed fact, on every
+ * channel. tests/marketing-check-v2.test.ts pins its SHA-256.
+ */
+export const CHECK_PROMPT_VERSION = 'mm-check-v2'
+
 export const CHECK_SYSTEM = `You are checking draft posts against their brief before the shop owner sees them. Be strict. For each draft, answer each question yes or no, and for every "no" give one short sentence saying what to fix.
 
 1. READER: Does the first line speak to the reader named in the brief, in their moment?
@@ -26,7 +33,8 @@ export const CHECK_SYSTEM = `You are checking draft posts against their brief be
 3. SPECIFIC: Is every claim tied to something concrete, with no phrase that could describe any product?
 4. PROOF: Is the proof from the brief stated plainly?
 5. ACTION: Does the post end with the one action from the brief, and only that one?
-6. TRUE: Does everything in the post come from the brief or the product facts?
+6. TRUE: Does every fact in the post come from the brief or the CONFIRMED product facts, with nothing taken from the UNCONFIRMED lines?
+7. SUPPORTED: Is every benefit directly supported by a confirmed fact, with no comfort, fit, movement, durability, popularity or occasion that the facts and the brief do not prove?
 
 The words {price}, {sizes} and {link} are placeholders the shop fills in with the real price, sizes and link. They are true by definition and are not a fault. A link or hashtags after the action do not count as a second action.
 
@@ -60,9 +68,12 @@ const SCHEMA = {
   additionalProperties: false,
 }
 
-/** Which questions apply: a "Get seen" piece needs no proof, and a very short channel keeps only the opening and the action. */
+/**
+ * Which questions apply: a "Get seen" piece needs no proof, and a very short channel keeps only the opening and the
+ * action. TRUE and SUPPORTED apply to every channel.
+ */
 export function questionsFor(job: Job, short: boolean): Question[] {
-  if (short) return ['READER', 'ACTION', 'TRUE']
+  if (short) return ['READER', 'ACTION', 'TRUE', 'SUPPORTED']
   return job === 'GET_SEEN' ? QUESTIONS.filter((q) => q !== 'PROOF') : [...QUESTIONS]
 }
 
@@ -98,7 +109,7 @@ export async function checkDrafts(input: CheckInput, fns: AiFns = {}): Promise<C
     '',
     'Drafts to check:',
     ...input.drafts.flatMap((d) => [
-      `--- ${d.channel}${d.short ? ' (a very short channel: only READER, ACTION and TRUE apply; answer pass for the others)' : ''}${input.job === 'GET_SEEN' ? ' (a GET SEEN piece needs no proof: answer pass for PROOF)' : ''} ---`,
+      `--- ${d.channel}${d.short ? ' (a very short channel: only READER, ACTION, TRUE and SUPPORTED apply; answer pass for the others)' : ''}${input.job === 'GET_SEEN' ? ' (a GET SEEN piece needs no proof: answer pass for PROOF)' : ''} ---`,
       d.text,
     ]),
     '',

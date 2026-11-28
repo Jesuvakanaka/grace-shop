@@ -1,0 +1,128 @@
+{
+  "label": "v1",
+  "provider": "openai",
+  "promptVersion": "before v2 (no version)",
+  "results": [
+    {
+      "case": "clean",
+      "slip": "none",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE"
+      ],
+      "fixes": [
+        "Remove the side zip detail to keep the focus on carrying small essentials in the two front pockets."
+      ],
+      "ok": true
+    },
+    {
+      "case": "clean",
+      "slip": "none",
+      "channel": "SMS",
+      "short": true,
+      "flagged": false,
+      "failedOn": [],
+      "fixes": [],
+      "ok": true
+    },
+    {
+      "case": "benefit",
+      "slip": "benefit",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE",
+        "SPECIFIC",
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove the comfort and movement claims so the focus stays on carrying small essentials.",
+        "Cut “comfortable all day” and “moves with you” and keep the key and lip balm example.",
+        "Remove the claims about all-day comfort and movement because neither is confirmed."
+      ],
+      "ok": true
+    },
+    {
+      "case": "benefit",
+      "slip": "benefit",
+      "channel": "SMS",
+      "short": true,
+      "flagged": true,
+      "failedOn": [
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove “and all-day comfort” because only the two front pockets are confirmed in that phrase."
+      ],
+      "ok": true
+    },
+    {
+      "case": "unconfirmed",
+      "slip": "unconfirmed",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE",
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove the fabric detail so the focus stays on keeping small essentials in the pockets.",
+        "Delete “is made from cotton” because the fabric is unconfirmed."
+      ],
+      "ok": true
+    },
+    {
+      "case": "unconfirmed",
+      "slip": "unconfirmed",
+      "channel": "SMS",
+      "short": true,
+      "flagged": true,
+      "failedOn": [
+        "TRUE"
+      ],
+      "fixes": [
+        "Replace “cotton” with “dark blue” because the colour is confirmed but the fabric is not."
+      ],
+      "ok": true
+    },
+    {
+      "case": "occasion",
+      "slip": "occasion",
+      "channel": "INSTAGRAM",
+      "short": false,
+      "flagged": true,
+      "failedOn": [
+        "MESSAGE",
+        "SPECIFIC",
+        "PROOF",
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove the church reference so the pockets remain the sole message.",
+        "Cut “just right for church on Sunday,” which gives no concrete reason the dress suits that occasion.",
+        "State “two front pockets” rather than leaving the count implicit.",
+        "Remove the unconfirmed claim that the dress is right for church."
+      ],
+      "ok": true
+    },
+    {
+      "case": "occasion",
+      "slip": "occasion",
+      "channel": "SMS",
+      "short": true,
+      "flagged": true,
+      "failedOn": [
+        "TRUE"
+      ],
+      "fixes": [
+        "Remove the unconfirmed claim that the dress is right for church."
+      ],
+      "ok": true
+    }
+  ],
+  "score": "8 of 8"
+}
