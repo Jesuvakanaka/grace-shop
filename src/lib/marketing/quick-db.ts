@@ -23,9 +23,9 @@ import { loadProfileInput } from './selling-profile'
 import { getSettings } from './settings'
 import { asObject, bool, int, oneOf, onlyKeys, text } from './validate'
 import { MAX_CLIP_PHOTOS, slideshowClip, taggedPhoto } from './quick-media'
-import { createAd, transitionAdAction, type AdDeps, type AdDto } from './ads'
+import { createAd, getAd, transitionAdAction, type AdDeps, type AdDto } from './ads'
 import { createAudience } from './audiences'
-import { budgetSummary, checkAdCap } from './budget'
+import { budgetSummary, checkAdCap, committedSpendCents, monthDateBounds, monthsToCheck } from './budget'
 import {
   ADVERT_DAYS, DAILY_USD, GOAL_DEFS, MAX_ADVERT_PHOTOS, PLACE_DEFS, PRESET_DEFS, advertSchedule, advertTotalUsd, isAdvertGoal, isAdvertPlace,
   isAudiencePreset, presetAudienceName, presetTargeting, type AdvertPlace, type AudiencePreset,
@@ -304,7 +304,7 @@ export async function quickMedia(
 
 // ───────────────────────── Advert ─────────────────────────
 
-export interface AdvertCap { month: string; capCents: number; committedCents: number; remainingCents: number; wantedCents: number; ok: boolean; message: string | null }
+export interface AdvertCap { month: string; months: string[]; capCents: number; committedCents: number; remainingCents: number; wantedCents: number; ok: boolean; message: string | null }
 
 /** Would this daily amount for these days fit under the monthly spend cap? Read only. */
 export async function advertCapCheck(db: Db, body: { dailyUsd: unknown; days: unknown }, now: Date = new Date()): Promise<AdvertCap> {
@@ -320,7 +320,14 @@ export async function advertCapCheck(db: Db, body: { dailyUsd: unknown; days: un
     if (!(error instanceof WebsiteError)) throw error
     message = error.message
   }
-  return { month: summary.month, capCents: summary.capCents, committedCents: summary.committedCents, remainingCents: summary.remainingCents, wantedCents: advertTotalUsd(dailyUsd, days) * 100, ok: message === null, message }
+  // Every month the advert runs in, and the least left in any of them (an advert late in the month runs into the next).
+  const months: string[] = []
+  let remainingCents = summary.remainingCents
+  for (const m of monthsToCheck(proposal, now)) {
+    months.push(monthDateBounds(m).label)
+    remainingCents = Math.min(remainingCents, Math.max(0, summary.capCents - await committedSpendCents(db, now, { month: m })))
+  }
+  return { month: summary.month, months, capCents: summary.capCents, committedCents: summary.committedCents, remainingCents, wantedCents: advertTotalUsd(dailyUsd, days) * 100, ok: message === null, message }
 }
 
 function oneOfNumber<T extends readonly number[]>(v: unknown, field: string, allowed: T): T[number] {
@@ -338,7 +345,11 @@ async function presetAudience(db: Db, preset: AudiencePreset, where: AdvertPlace
   return row.id
 }
 
-export interface QuickAdvertOutcome { contentId: number; ad: AdDto; submitted: boolean; problem: string | null }
+export interface QuickAdvertOutcome {
+  contentId: number; ad: AdDto; submitted: boolean; problem: string | null
+  /** True when the same advert was sent a moment ago: nothing new was made (a second tap of Send). */
+  already: boolean
+}
 
 /** The submit step needs no network; this stands in for fetch so nothing can go out from here by mistake. */
 const noFetch = (async () => { throw new Error('Quick post never calls the platform.') }) as unknown as AdDeps['fetch']
@@ -369,13 +380,34 @@ export async function quickAdvert(db: Db, body: unknown, actor: string, opts: { 
 
   const schedule = advertSchedule(now, days)
   const dailyBudgetCents = dailyUsd * 100
+  const label = TAG_DEFS[tag].label
+  const title = `${dto.name}${tag === 'NONE' ? '' : ` · ${label}`} (Quick advert)`.slice(0, 160)
+  const objective = GOAL_DEFS[o.goal].objective
+  const audienceName = presetAudienceName(o.audience, where)
+  const goal = o.goal
+  const preset = o.audience
+
+  return withPieceLock(db, productId, async (db) => {
+  // A second tap of Send (or a retry) with the same choice gives back the advert the first one made.
+  const recent = await db.marketingContent.findMany({
+    where: { productId, title, brief: line, createdBy: actor, createdAt: { gte: new Date(Date.now() - SEND_REPEAT_MINUTES * 60_000) } },
+    orderBy: { id: 'desc' }, take: 5, include: { ads: { include: { audience: { select: { name: true } } } } },
+  })
+  for (const c of recent) {
+    if (JSON.stringify(c.imageKeys) !== JSON.stringify(keys)) continue
+    const same = c.ads.find((a) => a.objective === objective && a.dailyBudgetCents === dailyBudgetCents && a.audience?.name === audienceName
+      && a.endsAt !== null && Math.round((a.endsAt.getTime() - a.startsAt.getTime()) / 86_400_000) === days)
+    if (same) {
+      return { contentId: c.id, ad: (await getAd(db, same.id))!, submitted: same.status !== 'DRAFT', problem: null, already: true }
+    }
+  }
+
   await checkAdCap(db, await getSettings(db), { dailyBudgetCents, ...schedule }, now) // refused here, before anything is made
 
-  const label = TAG_DEFS[tag].label
-  const content = await createContent(db, { title: `${dto.name}${tag === 'NONE' ? '' : ` · ${label}`} (Quick advert)`.slice(0, 160), brief: line, productId, imageKeys: keys }, actor, { host: opts.host })
-  const audienceId = await presetAudience(db, o.audience, where, actor)
+  const content = await createContent(db, { title, brief: line, productId, imageKeys: keys }, actor, { host: opts.host })
+  const audienceId = await presetAudience(db, preset, where, actor)
   const ad = await createAd(db, {
-    channelKind: 'META_ADS', contentId: content.id, audienceId, objective: GOAL_DEFS[o.goal].objective,
+    channelKind: 'META_ADS', contentId: content.id, audienceId, objective,
     headline: dto.name.slice(0, 80), primaryText: line, imageKeys: keys, dailyBudgetCents,
     startsAt: schedule.startsAt.toISOString(), endsAt: schedule.endsAt.toISOString(),
   }, actor, { host: opts.host, aiGenerated: false })
@@ -386,6 +418,7 @@ export async function quickAdvert(db: Db, body: unknown, actor: string, opts: { 
   } catch (error) {
     problem = error instanceof Error ? error.message : 'Could not send it for approval.'
   }
-  await writeAudit(db, { actor, action: 'quick.advert', entity: 'ad', entityId: ad.id, detail: { productId, contentId: content.id, goal: GOAL_DEFS[o.goal].label, audience: PRESET_DEFS[o.audience].label, where: PLACE_DEFS[where].label, dailyUsd, days, tag, priceOn: priceUsd !== null, submitted: problem === null } })
-  return { contentId: content.id, ad: out, submitted: problem === null, problem }
+  await writeAudit(db, { actor, action: 'quick.advert', entity: 'ad', entityId: ad.id, detail: { productId, contentId: content.id, goal: GOAL_DEFS[goal].label, audience: PRESET_DEFS[preset].label, where: PLACE_DEFS[where].label, dailyUsd, days, tag, priceOn: priceUsd !== null, submitted: problem === null } })
+  return { contentId: content.id, ad: out, submitted: problem === null, problem, already: false }
+  })
 }

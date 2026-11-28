@@ -10,7 +10,7 @@ export type AdvertGoal = (typeof ADVERT_GOALS)[number]
 
 export const GOAL_DEFS: Record<AdvertGoal, { label: string; explain: string; objective: AdObjective }> = {
   SEEN: { label: 'Get seen', explain: 'Shown to as many people as the money allows, who can like, comment and share.', objective: 'ENGAGEMENT' },
-  WEBSITE: { label: 'Visits to the website', explain: 'A "Shop now" button that opens the piece on vyra.co.zw.', objective: 'TRAFFIC' },
+  WEBSITE: { label: 'Visits to the website', explain: 'A "Shop now" button that opens the piece on your website.', objective: 'TRAFFIC' },
   WHATSAPP: { label: 'WhatsApp chats', explain: 'A "Send message" button that opens a WhatsApp chat with the shop.', objective: 'CLICK_TO_WHATSAPP' },
 }
 

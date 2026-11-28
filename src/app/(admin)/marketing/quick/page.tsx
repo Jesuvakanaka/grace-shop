@@ -42,10 +42,13 @@ interface Piece {
   quantity: number;
   preOrder: boolean;
 }
-interface AdvertCap { month: string; capCents: number; committedCents: number; remainingCents: number; wantedCents: number; ok: boolean; message: string | null }
-interface AdvertOutcome { contentId: number; ad: { id: number; status: string }; submitted: boolean; problem: string | null }
+interface AdvertCap { month: string; months: string[]; capCents: number; committedCents: number; remainingCents: number; wantedCents: number; ok: boolean; message: string | null }
+interface AdvertOutcome { contentId: number; ad: { id: number; status: string }; submitted: boolean; problem: string | null; already: boolean }
 /** '2026-11' → 'November'. */
-const monthName = (m: string) => { const d = new Date(`${m}-01T12:00:00Z`); return Number.isNaN(d.getTime()) ? m : d.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }); };
+const monthName = (m: string): string => { const d = new Date(`${m}-01T12:00:00Z`); return Number.isNaN(d.getTime()) ? m : d.toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }); };
+/** Month labels such as '2026-12' written as month names, in any text. */
+const monthWords = (t: string) => t.replace(/\b\d{4}-\d{2}\b/g, (m) => monthName(m));
+const listWords = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const CTA_LABEL: Record<AdvertGoal, string> = { SEEN: 'Learn more', WEBSITE: 'Shop now', WHATSAPP: 'Send message' };
 const pill = (on: boolean) => `${PILL} ${pillOn(on)}`;
 interface SendOutcome { contentId: number; posts: { id: number; channelKind: string; status: string }[]; failed: { channel: string; reason: string }[]; already: boolean }
@@ -143,6 +146,11 @@ export default function QuickPostPage() {
   const chooseTag = (t: QuickTag) => { setTag(t); keepOrClear(); if (piece) void write(piece, t, wantPrice, []); };
   const choosePrice = (on: boolean) => { setWantPrice(on); if (piece && priceOn(tag, on) !== priceOn(tag, wantPrice)) { keepOrClear(); void write(piece, tag, on, []); } };
 
+  // A sent advert keeps Send off until a choice changes, so a second tap cannot make it again.
+  const advertChoice = JSON.stringify([piece?.id, line.trim(), tag, wantPrice, goal, place, audience, dailyUsd, days, adPhotos]);
+  const [advertSentFor, setAdvertSentFor] = useState<string | null>(null);
+  const advertDone = advert !== null && advertSentFor === advertChoice;
+
   const makeMedia = async (kind: 'photo' | 'clip') => {
     if (!piece) return;
     setMedia(kind);
@@ -188,7 +196,8 @@ export default function QuickPostPage() {
     try {
       const d = await mk<AdvertOutcome>('/api/marketing/quick/advert', { method: 'POST', body: { productId: piece.id, tag, showPrice, line: check.line, goal, where: place, audience, dailyUsd, days, imageKeys: adPhotos } });
       setAdvert(d);
-      toast.success(d.submitted ? 'Advert sent for approval. It is paused and spends nothing yet.' : 'Advert saved as a draft.');
+      setAdvertSentFor(advertChoice);
+      toast.success(d.already ? 'Already sent: this advert is waiting in Ads.' : d.submitted ? 'Advert sent for approval. It is paused and spends nothing yet.' : 'Advert saved as a draft.');
       void loadCap(dailyUsd, days);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not make the advert.');
@@ -375,7 +384,7 @@ export default function QuickPostPage() {
               <p className="mt-4 text-sm font-medium">At most {money(advertTotalUsd(dailyUsd, days))} in all ({money(dailyUsd)} a day for {days} days).</p>
               {cap && (
                 <p className={`mt-2 rounded-lg px-3 py-2 text-sm ${cap.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`} data-testid="quick-cap">
-                  {cap.ok ? `✓ Fits the ${monthName(cap.month)} spending limit: ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} is left.` : cap.message}
+                  {cap.ok ? (cap.months.length > 1 ? `✓ Fits the spending limit for ${listWords(cap.months.map(monthName))}. At least ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} a month is left.` : `✓ Fits the ${monthName(cap.month)} spending limit: ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} is left.`) : monthWords(cap.message ?? '')}
                   {!cap.ok && <> <Link className="underline" href="/marketing/settings">Settings</Link></>}
                 </p>
               )}
@@ -467,7 +476,7 @@ export default function QuickPostPage() {
               </div>
             </div>
             <p className="mt-3 rounded-r-lg border-l-4 border-teal-700 bg-teal-50 px-3 py-2 text-sm text-slate-700">
-              {goal === 'WEBSITE' ? 'The button opens the piece on vyra.co.zw, with a tracking tag so Results shows what the advert brought.' : goal === 'WHATSAPP' ? 'The button opens a WhatsApp chat with the shop.' : 'Meta shows it to as many people in the audience as the money allows.'} {adPhotos.length > 1 ? `${adPhotos.length} photos to swipe through, each with the same button. ` : ''}{PLACE_DEFS[place].label}. The photos go without the ribbon for now.
+              {goal === 'WEBSITE' ? `The button opens ${piece.link ? shortLink(piece.link) : 'the piece on your website'}, with a tracking tag so Results shows what the advert brought.` : goal === 'WHATSAPP' ? 'The button opens a WhatsApp chat with the shop.' : 'Meta shows it to as many people in the audience as the money allows.'} {adPhotos.length > 1 ? `${adPhotos.length} photos to swipe through, each with the same button. ` : ''}{PLACE_DEFS[place].label}. The photos go without the ribbon for now.
             </p>
           </Card>
         )}
@@ -505,8 +514,8 @@ export default function QuickPostPage() {
           {mode === 'advert' ? (
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
               <div className="flex items-center gap-3">
-                {advert && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-advert-sent">{advert.submitted ? <>Waiting for approval in <Link className="underline" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="underline" href="/marketing/ads">Ads</Link>: {advert.problem}</>}</span>}
-                <button type="button" className="btn btn-primary" disabled={sending || !line.trim() || check.problems.length > 0 || (cap !== null && !cap.ok)} onClick={sendAdvert} data-testid="quick-advert-send">
+                {advertDone && advert && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-advert-sent">{advert.submitted ? <>Waiting for approval in <Link className="underline" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="underline" href="/marketing/ads">Ads</Link>: {advert.problem}</>}</span>}
+                <button type="button" className="btn btn-primary" disabled={sending || advertDone || !line.trim() || check.problems.length > 0 || (cap !== null && !cap.ok)} onClick={sendAdvert} data-testid="quick-advert-send">
                   {sending ? 'Sending…' : 'Send advert for approval'}
                 </button>
               </div>

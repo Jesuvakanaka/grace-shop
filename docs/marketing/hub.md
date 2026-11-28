@@ -433,3 +433,7 @@ A simple front door to the hub at `/marketing/quick`, for posting one piece fast
   Approval, creating it paused on Meta and Start stay in the Ads tab behind the go-live gate. Facebook only or
   Instagram only is an optional `platforms` field on the audience targeting, sent as `publisher_platforms` (left out =
   automatic placement); any ad may now have up to 5 photos, and 2 or more go to Meta as a carousel (`child_attachments`).
+  These two request shapes (placement and carousel) are built from Meta's documented fields and covered by unit tests,
+  but have not yet been sent to Meta: check them on a real ad account before the first live advert. A second tap of
+  Send (the same piece, line, goal, audience, amount, days and photos within 10 minutes) gives back the first advert,
+  under the same per-piece lock as Quick post sends; the cap check names every month the advert runs in.
