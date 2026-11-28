@@ -126,7 +126,7 @@ describe('the one-liner writer', () => {
   test('price on: {price} is filled by code; an amount the model wrote is dropped', async () => {
     const r = await writeQuickLines(input(45), { client: fake(['Walk in like you mean it. Now in, {price}.', 'Navy, always. $40.', 'Belted and bold.']) })
     assert.deepStrictEqual(r.lines, ['Walk in like you mean it. Now in, $45.', 'Belted and bold. $45.'])
-    assert.strictEqual(r.dropped.length, 1)
+    assert.ok(r.dropped.some((d) => d.why === 'wrote its own price'))
   })
   test('price off: a line with {price} or any number of dollars is dropped', async () => {
     const r = await writeQuickLines(input(null), { client: fake(['Now in, {price}.', 'Only 45 dollars.', 'Navy, always.']) })
@@ -146,6 +146,49 @@ describe('the one-liner writer', () => {
     const r = await writeQuickLines({ ...input(null), check: true }, { client: fakeTwo(['Comfort all day.', 'Navy, always.'], verdict) })
     assert.deepStrictEqual(r.lines, ['Navy, always.'])
     assert.ok(r.dropped.some((d) => /not in the facts/.test(d.why)))
+  })
+  // A model that answers the writer and the checker differently, and records every prompt it was sent.
+  const scripted = (writer: string[][], check: (prompt: string) => unknown) => {
+    const prompts: { kind: 'write' | 'check'; text: string }[] = []
+    let w = 0
+    const client = { messages: { create: async (params: unknown) => {
+      const text = JSON.stringify(params)
+      const isCheck = text.includes('You are checking draft posts')
+      prompts.push({ kind: isCheck ? 'check' : 'write', text })
+      const body = isCheck ? check(text) : { lines: writer[Math.min(w++, writer.length - 1)] }
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(body) }], usage: { input_tokens: 10, output_tokens: 10 } }
+    } } } as unknown as Pick<Anthropic, 'messages'>
+    return { client, prompts }
+  }
+  const passAll = (text: string) => ({ drafts: [...text.matchAll(/--- (line\d)/g)].map((m) => ({ channel: m[1], answers: [] })) })
+  test('price on: the checker sees {price}, not the filled amount, and is told code fills it; all three lines survive', async () => {
+    const { client, prompts } = scripted([['Now in, {price}.', 'Belted and bold. {price}.', 'Navy, always. {price}.']], (text) => {
+      // A checker that would object to any written amount.
+      const drafts = [...text.matchAll(/--- (line\d)[^\n]*?---\\n([^\\]*)/g)]
+      return { drafts: drafts.map((m) => ({ channel: m[1], answers: /\$\d/.test(m[2]) ? [{ question: 'TRUE', pass: false, fix: 'Replace $45 with {price}.' }] : [] })) }
+    })
+    const r = await writeQuickLines({ ...input(45), check: true }, { client })
+    assert.deepStrictEqual(r.lines, ['Now in, $45.', 'Belted and bold. $45.', 'Navy, always. $45.'])
+    const check = prompts.find((x) => x.kind === 'check')!.text
+    assert.ok(check.includes('{price}') && !check.includes('$45'))
+    assert.match(check, /filled in by code/)
+  })
+  test("the checker is given the tag's facts, so a true pre-order line is not dropped", async () => {
+    const { client, prompts } = scripted([['Ships 12 December. Be first.', 'Navy, always.', 'Belted and bold.']], passAll)
+    const r = await writeQuickLines({ ...input(null), tag: 'PRE_ORDER', tagFacts: ['Ships 12 December to 19 December.'], quantity: 0, check: true }, { client })
+    assert.strictEqual(r.lines.length, 3)
+    const check = prompts.find((x) => x.kind === 'check')!.text
+    assert.match(check, /Ships 12 December to 19 December/)
+    assert.match(check, /Pre-order/)
+  })
+  test('fewer than three good lines: it asks once more, avoiding everything already written', async () => {
+    const { client, prompts } = scripted([['Navy, always.', 'Only 45 dollars.', 'Hurry, selling fast!'], ['Belted and bold.', 'Walk in like you mean it.', 'Navy, always.']], passAll)
+    const r = await writeQuickLines({ ...input(null), check: true }, { client })
+    assert.deepStrictEqual(r.lines, ['Navy, always.', 'Belted and bold.', 'Walk in like you mean it.'])
+    const writes = prompts.filter((x) => x.kind === 'write')
+    assert.strictEqual(writes.length, 2, 'one more ask, not more')
+    assert.match(writes[1].text, /Already offered/)
+    assert.match(writes[1].text, /Hurry, selling fast/)
   })
   test("the writer's own truth checks apply: no unknown returns policy, no made-up hurry", async () => {
     const truth = { facts: { availability: { kind: 'IN_STOCK', quantity: 5 }, wholesale: { ok: false, reason: 'The shop does not sell wholesale.' }, deliveryKnown: false, returnsKnown: false }, lines: [] } as unknown as QuickLineInput['draft']['truth']

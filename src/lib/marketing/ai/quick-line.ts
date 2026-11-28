@@ -90,7 +90,8 @@ export function quickLinePrompt(input: QuickLineInput): string {
 }
 
 /** Ask for three lines, check each by code, and return the ones that pass (with the price filled in). */
-export async function writeQuickLines(input: QuickLineInput, fns: AiFns = {}): Promise<QuickLineResult> {
+/** One ask of the model plus every check. Lines come back filled; `seen` lists everything the model wrote. */
+async function oneRound(input: QuickLineInput, fns: AiFns): Promise<{ lines: string[]; dropped: { line: string; why: string }[]; seen: string[]; costCents: number; writer: 'claude' | 'openai' }> {
   const raw = await callJson({ system: quickLineSystem(input.shop), prompt: quickLinePrompt(input), schema: SCHEMA, name: 'quick_lines', task: 'write these lines', maxTokens: 800 }, fns)
   let json: unknown
   try {
@@ -105,9 +106,12 @@ export async function writeQuickLines(input: QuickLineInput, fns: AiFns = {}): P
   const truthAllowed = [input.brandVoice ?? '', allowed].join('\n')
   const lastFewAllowed = input.quantity > 0 && input.quantity <= 3
   const price = input.priceUsd === null ? null : money(input.priceUsd)
-  const lines: string[] = []
+  // Each survivor keeps its template ({price} still in place) for the checker, which must never judge the price:
+  // code fills it from the product, as in the post writer.
+  const kept: { line: string; template: string }[] = []
   const dropped: { line: string; why: string }[] = []
-  for (const l of got.filter((x): x is string => typeof x === 'string').slice(0, 6)) {
+  const seen = got.filter((x): x is string => typeof x === 'string').slice(0, 6)
+  for (const l of seen) {
     if (/\{(?!price\})[^{}]*\}/.test(l)) { dropped.push({ line: l, why: 'unknown placeholder' }); continue }
     if (price === null && l.includes('{price}')) { dropped.push({ line: l, why: 'used the price while it is off' }); continue }
     // An amount the model wrote itself is never accepted, even if it happens to match.
@@ -118,23 +122,52 @@ export async function writeQuickLines(input: QuickLineInput, fns: AiFns = {}): P
     // The post writer's own truth checks: urgency, made-up figures, unknown policies, pre-order stock, wholesale.
     const soft = softProblems({ text: l, headline: null, description: null, subject: null }, { urgency: lastFewAllowed ? 'last few' : null, allowed, names: [], truth: input.draft.truth?.facts ?? null, truthAllowed })
     if (soft.truth.length > 0) { dropped.push({ line: l, why: soft.truth[0] }); continue }
-    if (!lines.includes(c.line) && !(input.avoid ?? []).includes(c.line)) lines.push(c.line)
+    if (!kept.some((k) => k.line === c.line) && !(input.avoid ?? []).includes(c.line)) kept.push({ line: c.line, template: l })
   }
   let costCents = raw.costCents
-  let kept = lines.slice(0, 5)
-  if (input.check !== false && kept.length > 0) {
-    // The hub's checker, as for every AI post: TRUE and SUPPORTED against the confirmed facts only.
+  let out = kept.slice(0, 5)
+  if (input.check !== false && out.length > 0) {
+    // The hub's checker, as for every AI post: TRUE and SUPPORTED against the confirmed facts and the tag's facts.
     try {
-      const r = await checkDrafts({ briefText: `A one-line caption for ${input.draft.product.publicName || input.draft.product.productName}, shown with its photo.`, factsText: factsBlock(input.draft as DraftInput, { confirmedOnly: true }), job: 'GET_SEEN', only: ['TRUE', 'SUPPORTED'], drafts: kept.map((t, i) => ({ channel: `line${i + 1}`, text: t, short: true })) }, fns)
+      const r = await checkDrafts({ briefText: `A one-line caption for ${input.draft.product.publicName || input.draft.product.productName}, shown with its photo.`, factsText: checkerFacts(input), job: 'GET_SEEN', only: ['TRUE', 'SUPPORTED'], drafts: out.map((k, i) => ({ channel: `line${i + 1}`, text: k.template, short: true })) }, fns)
       costCents += r.costCents
-      kept = kept.filter((t, i) => {
+      out = out.filter((k, i) => {
         const fix = r.fixes[`line${i + 1}`]
-        if (fix) dropped.push({ line: t, why: fix[0] })
+        if (fix) dropped.push({ line: k.template, why: fix[0] })
         return !fix
       })
     } catch (error) {
       console.warn('[marketing] quick line check skipped:', error instanceof Error ? error.message : error)
     }
   }
-  return { lines: kept.slice(0, 3), dropped, costCents, writer: raw.writer, promptVersion: QUICK_LINE_PROMPT_VERSION }
+  return { lines: out.map((k) => k.line), dropped, seen, costCents, writer: raw.writer }
+}
+
+/** What the checker may treat as true: the confirmed facts, the tag's own facts, and that {price} is filled by code. */
+export function checkerFacts(input: QuickLineInput): string {
+  const extra = [
+    ...input.tagFacts.map((f) => `- ${f}`),
+    `- The tag "${TAG_DEFS[input.tag].label}" is true for this piece (checked by code).`,
+    ...(input.priceUsd !== null ? ['- {price} is the product\'s price, filled in by code from the website. Never ask for it to be changed.'] : []),
+  ]
+  return [factsBlock(input.draft as DraftInput, { confirmedOnly: true }), '', 'Also true (from the shop\'s own records):', ...extra].join('\n')
+}
+
+export async function writeQuickLines(input: QuickLineInput, fns: AiFns = {}): Promise<QuickLineResult> {
+  const first = await oneRound(input, fns)
+  let lines = first.lines
+  let dropped = first.dropped
+  let costCents = first.costCents
+  // Fewer than three good lines: ask once more, steering away from everything already written.
+  if (lines.length < 3) {
+    try {
+      const again = await oneRound({ ...input, avoid: [...(input.avoid ?? []), ...first.seen, ...lines] }, fns)
+      costCents += again.costCents
+      dropped = [...dropped, ...again.dropped]
+      for (const l of again.lines) if (!lines.includes(l)) lines = [...lines, l]
+    } catch (error) {
+      console.warn('[marketing] second quick line ask failed:', error instanceof Error ? error.message : error)
+    }
+  }
+  return { lines: lines.slice(0, 3), dropped, costCents, writer: first.writer, promptVersion: QUICK_LINE_PROMPT_VERSION }
 }

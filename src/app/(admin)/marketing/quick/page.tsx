@@ -209,7 +209,7 @@ export default function QuickPostPage() {
                   </button>
                 ))}
               </div>
-              <div className="mt-3"><button type="button" className="btn btn-secondary btn-sm" disabled={writing} onClick={() => piece && write(piece, tag, wantPrice, lines)}>Write three more</button></div>
+              <div className="mt-3"><button type="button" className="btn btn-secondary min-h-11" disabled={writing} onClick={() => piece && write(piece, tag, wantPrice, lines)} data-testid="quick-more">Write three more</button></div>
               <label className="block text-xs uppercase tracking-wide text-slate-500 font-semibold mt-4 mb-1" htmlFor="quick-line">Your line</label>
               <input id="quick-line" className="input" value={line} maxLength={LINE_MAX + 20} onChange={(e) => setLine(e.target.value)} data-testid="quick-line-input" />
               <ul className="mt-2 grid gap-1 text-sm" data-testid="quick-checks">
