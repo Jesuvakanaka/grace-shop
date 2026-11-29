@@ -3,6 +3,7 @@ import { receiptKey } from '@/lib/sales';
 import { ensureCashPosition } from '@/lib/cash-position';
 import { dayDateOf, dayOf } from '@/lib/shop-day-db';
 import { importedInstant } from '@/lib/shop-day';
+import { closedDayExpenseMessage, closedDayOf } from '@/lib/expenses';
 import { parseWorkbook, parseSheet, getSheetNames } from './parser';
 import { detectDocumentType, DOCUMENT_TYPES } from './detector';
 import { mapProductListRow } from './mappers/product-list';
@@ -257,9 +258,13 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             }
           } else if (row.detectedRecordType === 'EXPENSE') {
             // ZP-1127: the expenses mapper writes `date`; older stored rows may hold `expenseDate`.
+            const expenseDate = importedExpenseDate(mapped);
+            // A closed day's figures are final: the row is refused with a reason, like a sale row for a closed day.
+            const closedDay = await closedDayOf(tx, expenseDate);
+            if (closedDay) throw new Error(closedDayExpenseMessage(closedDay, closedDay));
             await tx.expense.create({
               data: {
-                expenseDate: importedExpenseDate(mapped),
+                expenseDate,
                 category: mapped.category || 'Other',
                 description: mapped.description,
                 amount: mapped.amount || 0,

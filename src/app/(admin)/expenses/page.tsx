@@ -2,12 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import { useShopDate } from '@/components/useShopDay';
+import { ShopToday } from '@/components/ShopToday';
 import { MoneyNav } from '@/components/MoneyNav';
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<any[]>([]);
   // ZP-1125: starts on the server's shop day, not the browser's date.
-  const [date, setDate] = useShopDate();
+  const [date, setDate, shop] = useShopDate();
 
   useEffect(() => {
     if (!date) return;
@@ -25,8 +26,11 @@ export default function ExpensesPage() {
       <MoneyNav />
 
       <div className="mb-4">
-        <label className="label mb-1">Filter by Date</label>
+        <ShopToday shop={shop} className="mb-2" />
+        <label className="label mb-1" htmlFor="expenses-date">Filter by Date</label>
         <input
+          id="expenses-date"
+          data-testid="expenses-date"
           type="date"
           className="input w-full max-w-xs"
           value={date}

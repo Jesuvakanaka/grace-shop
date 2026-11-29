@@ -6,11 +6,12 @@ import assert from 'node:assert'
 import prisma from '../src/lib/db'
 import { confirmImport, importedExpenseDate } from '../src/lib/import/importer'
 import { mapExpenseRow } from '../src/lib/import/mappers/business-control'
-import { getExpenses } from '../src/lib/expenses'
-import { shopDayOf } from '../src/lib/shop-day'
+import { ClosedDayError, createExpense, getExpenses } from '../src/lib/expenses'
+import { shopDayDate, shopDayOf } from '../src/lib/shop-day'
 import { getShopCalendar } from '../src/lib/shop-day-db'
 
 const docIds: number[] = []
+const APRIL = { gte: new Date('2032-04-01T00:00:00Z'), lt: new Date('2032-05-01T00:00:00Z') }
 
 async function importRows(rows: Record<string, unknown>[]) {
   const doc = await prisma.importDocument.create({ data: { filename: `zp1127-${docIds.length}.xlsx`, documentType: 'BUSINESS_CONTROL', status: 'DRAFT', importedBy: 'zp1127' } })
@@ -22,6 +23,8 @@ async function importRows(rows: Record<string, unknown>[]) {
 }
 
 after(async () => {
+  await prisma.dayClosing.deleteMany({ where: { closingDate: APRIL } })
+  await prisma.cashPosition.deleteMany({ where: { cashDate: APRIL } })
   await prisma.expense.deleteMany({ where: { description: { startsWith: 'ZP1127 ' } } })
   await prisma.importRow.deleteMany({ where: { importDocumentId: { in: docIds } } })
   await prisma.importDocument.deleteMany({ where: { id: { in: docIds } } })
@@ -66,5 +69,40 @@ describe('ZP-1127: importing expense rows', () => {
     }
     // 2032 is after the switch day, so 00:30 on 7 March in Harare is listed on 7 March.
     assert.strictEqual(shopDayOf(saved[1].expenseDate, cal), '2032-03-07')
+  })
+})
+
+describe('ZP-1125 follow-up: no expense on a closed day', () => {
+  // 10:00 UTC is the same shop day under both rules.
+  const at = (day: string) => new Date(`${day}T10:00:00.000Z`)
+  test('by hand: a cash or a bank expense on a closed day is refused plainly; the day keeps its figures; an open day still works', async () => {
+    await prisma.dayClosing.create({ data: { closingDate: shopDayDate('2032-04-10'), status: 'CLOSED', expectedClosingCash: 100 } })
+    for (const paymentMethod of ['CASH', 'BANK']) {
+      await assert.rejects(
+        createExpense({ expenseDate: at('2032-04-10'), category: 'Other', description: `ZP1127 closed ${paymentMethod}`, amount: 9, paymentMethod }),
+        (e: unknown) => e instanceof ClosedDayError && e.day === '2032-04-10' && /^Saturday 10 April 2032 is already closed, so its expenses cannot change\. Record the expense on a day that is still open\.$/.test(e.message),
+      )
+    }
+    assert.strictEqual(await prisma.expense.count({ where: { description: { startsWith: 'ZP1127 closed' } } }), 0)
+    assert.strictEqual(await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate('2032-04-10') } }), null)
+    const ok = await createExpense({ expenseDate: at('2032-04-11'), category: 'Other', description: 'ZP1127 open day', amount: 9 })
+    assert.ok(ok.id)
+    assert.strictEqual((await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: shopDayDate('2032-04-11') } })).expensesPaid, 9)
+  })
+
+  test('by import: cash and non-cash rows for a closed day are refused with a reason; the rest of the file is imported', async () => {
+    await prisma.dayClosing.create({ data: { closingDate: shopDayDate('2032-04-20'), status: 'CLOSED' } })
+    const res = await importRows([
+      { description: 'ZP1127 imp closed cash', amount: 5, date: '2032-04-20' },
+      { description: 'ZP1127 imp closed bank', amount: 6, date: '2032-04-20', paymentMethod: 'BANK' },
+      { description: 'ZP1127 imp open', amount: 7, date: '2032-04-21' },
+    ])
+    assert.strictEqual(res.importedRows, 1)
+    assert.strictEqual(res.skippedRows, 2)
+    assert.deepStrictEqual(res.errors, [
+      'Row 2: 2032-04-20 is already closed, so its expenses cannot change. Record the expense on a day that is still open.',
+      'Row 3: 2032-04-20 is already closed, so its expenses cannot change. Record the expense on a day that is still open.',
+    ])
+    assert.deepStrictEqual((await prisma.expense.findMany({ where: { description: { startsWith: 'ZP1127 imp' } } })).map((e) => e.description), ['ZP1127 imp open'])
   })
 })

@@ -2,12 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useShopDate } from '@/components/useShopDay';
+import { ShopToday } from '@/components/ShopToday';
 import SaleActions from '@/components/sales/SaleActions';
 
 export default function SalesPage() {
   const [sales, setSales] = useState<any[]>([]);
   // ZP-1125: starts on the server's shop day, not the browser's date.
-  const [date, setDate] = useShopDate();
+  const [date, setDate, shop] = useShopDate();
 
   const load = useCallback(() => {
     if (!date) return;
@@ -25,8 +26,11 @@ export default function SalesPage() {
       <h1 className="text-xl lg:text-2xl font-bold text-slate-900">Daily Sales Log</h1>
 
       <div className="mb-4">
-        <label className="label mb-1">Filter by Date</label>
+        <ShopToday shop={shop} className="mb-2" />
+        <label className="label mb-1" htmlFor="sales-date">Filter by Date</label>
         <input
+          id="sales-date"
+          data-testid="sales-date"
           type="date"
           className="input w-full max-w-xs"
           value={date}
