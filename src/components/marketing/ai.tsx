@@ -159,7 +159,7 @@ export function PlanMyWeek({ onApplied }: { onApplied?: () => void }) {
               <ul className="mt-1 space-y-1">
                 {g.items.map((i) => (
                   <li key={i.postId}>
-                    <label className="flex items-center gap-3 min-h-10 text-sm cursor-pointer">
+                    <label className="flex items-center gap-3 min-h-11 text-sm cursor-pointer">
                       <input type="checkbox" className="h-5 w-5" checked={!unticked.has(i.postId)} onChange={() => toggle(i.postId)} data-testid={`plan-item-${i.postId}`} />
                       <span className="font-medium">{channelLabel(i.channelKind)}</span>
                       {i.mode === 'api' && i.scheduledFor ? <span className="text-slate-500">at {timeOf(i.scheduledFor)}</span> : <span className="text-slate-500">suggested day (you post it by hand)</span>}

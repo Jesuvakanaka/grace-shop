@@ -586,7 +586,7 @@ function Heatmap({ cells }: { cells: InsightsReport['sources']['heatmap'] }) {
       {/* Review F5: the table is always in the page for screen readers; the button only shows it on screen. */}
       <button
         type="button"
-        className="mt-2 text-sm text-brand-olive font-medium"
+        className="mt-2 max-lg:min-h-11 text-sm text-brand-olive font-medium"
         aria-expanded={showTable}
         aria-controls="heatmap-table"
         onClick={() => setShowTable((v) => !v)}

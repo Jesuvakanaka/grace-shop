@@ -93,7 +93,7 @@ export default function EnquiriesPage() {
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Which enquiries">
         {FILTERS.map(([k, l]) => (
-          <button key={k || 'all'} type="button" role="tab" aria-selected={filter === k} className={`rounded-full px-4 py-2 text-sm min-h-10 border ${filter === k ? 'bg-brand-olive-50 text-brand-olive-700 border-brand-olive-200 font-medium' : 'border-slate-200 text-slate-600'}`} onClick={() => { setRows(null); setFilter(k); }} data-testid={`enquiry-filter-${k || 'all'}`}>{l}</button>
+          <button key={k || 'all'} type="button" role="tab" aria-selected={filter === k} className={`rounded-full px-4 py-2 text-sm min-h-11 border ${filter === k ? 'bg-brand-olive-50 text-brand-olive-700 border-brand-olive-200 font-medium' : 'border-slate-200 text-slate-600'}`} onClick={() => { setRows(null); setFilter(k); }} data-testid={`enquiry-filter-${k || 'all'}`}>{l}</button>
         ))}
       </div>
 

@@ -147,7 +147,7 @@ export default function MarketingOverviewPage() {
                 <ul className="mt-1 space-y-1">
                   {d.posts.map((p) => (
                     <li key={p.id}>
-                      <Link href={`/marketing/content/${p.contentId}#post-${p.id}`} className="flex flex-wrap items-center gap-2 text-sm min-h-10">
+                      <Link href={`/marketing/content/${p.contentId}#post-${p.id}`} className="flex flex-wrap items-center gap-2 text-sm min-h-11">
                         <span className="text-slate-500">{timeOf(p.status === 'PUBLISHED' || p.status === 'SHARED' ? p.publishedAt : p.scheduledFor)}</span>
                         <span>{channelLabel(p.channelKind)}</span>
                         <StatusPill status={p.status} />

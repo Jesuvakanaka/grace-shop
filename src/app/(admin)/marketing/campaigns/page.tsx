@@ -83,7 +83,7 @@ export default function CampaignsPage() {
           </li>
         ))}
       </ul>
-      {archived === false ? <p className="text-sm"><button type="button" className="link" onClick={() => showArchived(true)} data-testid="campaigns-show-archived">Show archived campaigns</button></p> : null}
+      {archived === false ? <p className="text-sm"><button type="button" className="link max-lg:min-h-11" onClick={() => showArchived(true)} data-testid="campaigns-show-archived">Show archived campaigns</button></p> : null}
     </div>
   );
 }

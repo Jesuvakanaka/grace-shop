@@ -42,7 +42,7 @@ export function MarketingTabs() {
           <Link
             key={href}
             href={href}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm min-h-10 inline-flex items-center ${active ? 'bg-brand-olive-50 text-brand-olive-700 font-medium border border-brand-olive-200' : 'text-slate-600 hover:bg-slate-50 border border-transparent'}`}
+            className={`shrink-0 rounded-full px-4 py-2 text-sm min-h-11 inline-flex items-center ${active ? 'bg-brand-olive-50 text-brand-olive-700 font-medium border border-brand-olive-200' : 'text-slate-600 hover:bg-slate-50 border border-transparent'}`}
             data-testid={`marketing-tab-${label.toLowerCase()}`}
           >
             {label}

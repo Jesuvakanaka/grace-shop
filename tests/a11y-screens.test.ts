@@ -13,18 +13,9 @@ function walk(dir: string): string[] {
     return e.isDirectory() ? walk(p) : /\.tsx$/.test(e.name) ? [p] : []
   })
 }
-/**
- * Screens not held by this file yet, each with its reason. The public shop has its own checks. The marketing, website
- * and Insights screens are fixed in the second part of this work (one pull request per area, to keep each reviewable)
- * and join this list's test when that part lands.
- */
+/** Screens not held by this file, each with its reason. */
 const NOT_YET: Record<string, string> = {
   'src/components/storefront': 'the public shop, checked by its own tests',
-  'src/app/(admin)/marketing': 'part 2 (marketing)',
-  'src/components/marketing': 'part 2 (marketing)',
-  'src/app/(admin)/website': 'part 2 (website)',
-  'src/app/(admin)/insights': 'part 2 (Insights)',
-  'src/components/insights': 'part 2 (Insights)',
 }
 const held = (f: string) => !Object.keys(NOT_YET).some((d) => rel(f).startsWith(d + '/'))
 /** Every admin screen and the components they use, less the areas named above. */
@@ -132,8 +123,9 @@ describe('text is readable (4.5:1)', () => {
 })
 
 describe('plain words: no work-ticket codes in what the owner reads', () => {
-  test('no ZP- or MM- code in a string or JSX text of the admin screens and their components', () => {
-    const files = FILES
+  test('no ZP- or MM- code in a string or JSX text of the admin screens, their components or the marketing wording', () => {
+    const wording = fs.readdirSync(path.join(ROOT, 'src/lib/marketing')).filter((n) => n.endsWith('.ts')).map((n) => path.join(ROOT, 'src/lib/marketing', n))
+    const files = [...FILES, ...wording]
     const found: string[] = []
     for (const f of files) {
       const s = noComments(read(f))
