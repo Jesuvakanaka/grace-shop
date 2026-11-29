@@ -24,7 +24,7 @@ interface Detail {
   limits: { perPerson: number; days: number; quietHours: { start: number; end: number } | null };
 }
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const PURPOSE_LABELS: Record<string, string> = { PROMOTION: 'An offer or news (needs agreement to offers)', REVIEW_REQUEST: 'A request for an honest review (needs agreement to feedback requests)' };
+const PURPOSE_LABELS: Record<string, string> = { PROMOTION: 'An offer or news (needs agreement to offers)', REFERRAL_REQUEST: 'Asking them to recommend you (needs agreement to offers)', REVIEW_REQUEST: 'A request for an honest review (needs agreement to feedback requests)' };
 const cost = (c: number | null) => (c === null ? 'not known: set the cost per message in Settings' : `about US$${(c / 100).toFixed(2)}`);
 type Criteria = { sources?: string[]; contactIds?: number[]; segment?: string; segmentMonths?: number };
 // ZP-1128: the group in the owner's words.
@@ -115,7 +115,8 @@ export default function MessagePage() {
         {d.audience.segment?.boughtSince ? (
           <p className="text-sm text-slate-600" data-testid="audience-bought-since">{d.audience.segment.boughtSince} who asked have bought it since, so they are left out.</p>
         ) : null}
-        {(b as { productId?: number | null }).productId ? (
+        {/* ZP-1128 tidy-up: only when the words hold a price; the product itself is always checked (see the reasons above). */}
+        {(b as { productId?: number | null }).productId && /(?:US\s?\$|USD\s?|\$)\s?\d/i.test([b.subject ?? '', b.text].join(' ')) ? (
           <p className="text-xs text-slate-600" data-testid="audience-product-check">The price in the words and the product are checked again at approval and before each message.</p>
         ) : null}
         {d.audience.matched - d.audience.eligible > 0 ? (

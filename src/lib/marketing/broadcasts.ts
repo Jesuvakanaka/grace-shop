@@ -27,8 +27,11 @@ import { PRODUCT_SEGMENTS, SEGMENTS, SEGMENT_MONTHS, segmentMembers, type Segmen
 import { suggestionBlockReason } from './suggestions'
 
 export const BROADCAST_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP_CLOUD'] as const
-/** MM-12: what a message is for. Each needs its own consent purpose (PURPOSE_FOR_BROADCAST). */
-export const BROADCAST_PURPOSES = ['PROMOTION', 'REVIEW_REQUEST'] as const
+/**
+ * MM-12: what a message is for. Each maps to a consent purpose (PURPOSE_FOR_BROADCAST). ZP-1117: a request to recommend
+ * the shop (REFERRAL_REQUEST) needs a yes to offers, like any promotion, and counts with offers for the per-person limit.
+ */
+export const BROADCAST_PURPOSES = ['PROMOTION', 'REVIEW_REQUEST', 'REFERRAL_REQUEST'] as const
 
 /** MM-12-AC3: the cost of `count` messages, or null when the channel's per-message cost is not known. Pure. */
 export function estimateCostCents(count: number, channelKind: string, costs: unknown): number | null {
@@ -49,6 +52,16 @@ const REVIEW_RULES: Array<[RegExp, string]> = [
 /** Problems with a request for reviews or feedback (pure). Checked on every message, whatever its purpose. */
 export function reviewRequestProblems(text: string): string[] {
   return REVIEW_RULES.filter(([re]) => re.test(text)).map(([, why]) => why)
+}
+
+// ZP-1117 (MM-12): a request to recommend the shop never offers anything in return. No reward option exists; whether one
+// may ever be offered is a business rule on Michael's list. "Feel free to share" is fine; "a free scarf" is not.
+const REFERRAL_REWARD = /\b(discounts?|vouchers?|coupons?|codes?|gifts?|rewards?|prizes?|draws?|entry|entries|competitions?|cash ?back|points|commissions?|credit)\b|\bfree\s+(?!to\b)[a-z]+|\d+\s*%\s*off|(?:US\$|\$)\s?\d+(?:\.\d{1,2})?\s+off\b/i
+
+/** Problems with a request to recommend the shop (pure). One plain line, naming the word found. */
+export function referralRequestProblems(text: string): string[] {
+  const m = text.match(REFERRAL_REWARD)
+  return m ? [`A request to recommend you cannot offer anything in return ("${m[0].trim()}"). Remove it.`] : []
 }
 export const MAX_PER_RUN = 500
 export const DEFAULT_PER_SECOND = 1
@@ -210,10 +223,11 @@ const toDto = (b: MarketingBroadcast): BroadcastDto => ({
 })
 
 /** Problems with the words themselves (checked on submit and shown on the screen). */
-export function contentProblems(b: { channelKind: string; text: string; subject: string | null; templateName: string | null; templateVars?: unknown }): string[] {
+export function contentProblems(b: { channelKind: string; text: string; subject: string | null; templateName: string | null; templateVars?: unknown; purpose?: string }): string[] {
   const p: string[] = []
   const vars = Array.isArray(b.templateVars) ? b.templateVars.filter((v): v is string => typeof v === 'string').join('\n') : ''
   p.push(...reviewRequestProblems([b.subject ?? '', b.text, vars].join('\n')))
+  if (b.purpose === 'REFERRAL_REQUEST') p.push(...referralRequestProblems([b.subject ?? '', b.text, vars].join('\n')))
   if (!b.text.trim()) p.push('Write the words of the message.')
   if (b.channelKind === 'EMAIL' && !b.subject?.trim()) p.push('An email needs a subject.')
   if (b.channelKind === 'WHATSAPP_CLOUD' && !b.templateName) p.push('WhatsApp needs the name of a template that Meta has approved.')

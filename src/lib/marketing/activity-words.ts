@@ -78,7 +78,7 @@ const FIELD: Record<string, string> = {
 /** Never shown: repeated elsewhere on the row, or technical (platform IDs, error codes, tracking tags). */
 const HIDDEN = new Set(['from', 'to', 'fields', 'changes', 'provider', 'reason', 'confirmed', 'code', 'adId', 'adSetId', 'creativeId', 'externalId',
   'externalUrl', 'paused', 'trackingTag', 'aiError', 'usedAi', 'weekOf', 'id', 'writer', 'dropped', 'promptVersion', 'ms', 'bytes'])
-const PURPOSE: Record<string, string> = { PROMOTION: 'Promotion', REVIEW_REQUEST: 'Asking for a review' }
+const PURPOSE: Record<string, string> = { PROMOTION: 'Promotion', REVIEW_REQUEST: 'Asking for a review', REFERRAL_REQUEST: 'Asking them to recommend you' }
 const BROADCAST_STATUS: Record<string, string> = { SENDING: 'Sending', SENT: 'Sent' }
 const REF: Record<string, keyof ActivityNames> = { contentId: 'content', campaignId: 'campaign', productId: 'product', audienceId: 'audience', partnerId: 'partner' }
 

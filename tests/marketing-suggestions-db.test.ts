@@ -91,7 +91,7 @@ const which = (list: number[], people: { id: number }[]) => people.map((p) => p.
 
 before(async () => {
   const s = await getSettings(prisma)
-  saved = { liveEnabled: s.liveEnabled, messageDailyCap: s.messageDailyCap, messagePerPersonLimit: s.messagePerPersonLimit, quietHoursEnabled: s.quietHoursEnabled }
+  saved = { liveEnabled: s.liveEnabled, messageDailyCap: s.messageDailyCap, messagePerPersonLimit: s.messagePerPersonLimit, quietHoursEnabled: s.quietHoursEnabled, quietHoursStart: s.quietHoursStart, quietHoursEnd: s.quietHoursEnd, policyDelivery: s.policyDelivery }
   savedChannels = await prisma.marketingChannel.findMany({ where: { kind: 'SMS' }, select: { id: true, status: true } })
   await prisma.marketingChannel.updateMany({ where: { id: { in: savedChannels.map((c) => c.id) } }, data: { status: 'NOT_CONNECTED' } })
   channelId = (await prisma.marketingChannel.create({ data: { kind: 'SMS', name: 'ZP1128 sug SMS', status: 'CONNECTED', credentialsEnc: encryptJson(SMS_CREDS), tokenHint: '1234', externalId: SMS_CREDS.accountSid } })).id
@@ -110,7 +110,12 @@ after(async () => {
   await prisma.marketingChannel.delete({ where: { id: channelId } })
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username, 'system'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
-  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+  if (saved) {
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+    // The shared settings row is exactly as it was before this file ran (it was left at quiet 00:00 to 23:59 once).
+    const s = await getSettings(prisma)
+    assert.deepStrictEqual(Object.fromEntries(Object.keys(saved).map((k) => [k, (s as unknown as Record<string, unknown>)[k]])), saved)
+  }
   for (const [k, v] of [['GRACE_MARKETING_LIVE', savedEnv.live], ['GRACE_ENV', savedEnv.env], ['GRACE_STOREFRONT_HOSTS', savedEnv.hosts]] as const) {
     if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
