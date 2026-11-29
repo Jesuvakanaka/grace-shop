@@ -40,7 +40,7 @@ describe('ZP-1128: quiet hours, Harare time (UTC+2, no daylight saving)', () => 
     assert.strictEqual(clock(480), '08:00'); assert.strictEqual(clock(1439), '23:59')
     assert.strictEqual(quietHoursNow(at('2026-11-29T17:00:00Z'), Q), null)
     assert.strictEqual(quietHoursNow(at('2026-11-29T18:00:00Z'), Q), 'Quiet hours: nothing is sent between 20:00 and 08:00, Harare time. The rest go after 08:00.')
-    assert.strictEqual(overLimitReason('PROMOTION', { messagePerPersonLimit: 2, messagePerPersonDays: 7 }), 'Already had 2 offer messages in the last 7 days.')
+    assert.strictEqual(overLimitReason('PROMOTION', { messagePerPersonLimit: 2, messagePerPersonDays: 7 }), 'Already had 2 offer or recommendation messages in the last 7 days.')
     assert.strictEqual(overLimitReason('REVIEW_REQUEST', { messagePerPersonLimit: 1, messagePerPersonDays: 1 }), 'Already had 1 feedback request in the last 1 day.')
   })
 })

@@ -424,6 +424,11 @@ Reminders to get in touch yourself. **A follow-up never sends anything**: no sen
 - Possible later step for Michael: a "has not bought for 90 days" reminder (not built).
 - Migration `20261129040000_marketing_follow_ups`: the table and the two settings columns; its rollback is in the file.
 
+### Asking people to recommend you, and service replies (ZP-1117, MM-12)
+
+- **"Asking them to recommend you"** is a third choice under "What it is for" on a message. It needs a yes to **offers** on that channel (there is no separate consent), goes through the normal approval and the one send point, and counts **with offers** for the per-person limit (feedback requests are counted apart). Saying stop to offers takes the person off a waiting one. It never offers anything in return: the checker refuses a discount, voucher, code, gift, reward, prize, draw, entry, win, bonus, half price, money off, save, cashback, "free" (except "feel free" and "free to …"), any money amount and any percentage, and asks to reword the word it found. Innocent words ("dress code") are refused too. **A word check cannot catch every wording: your approval of the exact words is the real gate.** No reward option exists; whether a referral may ever carry one is on Michael's list.
+- **Service replies are not promotion.** Replying to an enquiry (Enquiries, "copied" or "sent by me") answers what was asked. The service reply is always offered, never reads consent, never counts towards the per-person limit, and never goes through messages or a provider (`tests/marketing-referral-service-db.test.ts` watches the tables it touches and sweeps the reply code). Only a reply that adds an offer needs a yes to offers on that channel.
+
 ### Message drafts from a suggestion (ZP-1128 step 4, MM-12)
 
 On **Messages**, the closed **Start from a suggestion** section makes a normal message **draft**: a care tip, "back in stock", or "buy again". It never sends anything by itself. You check the words, then approve as usual (audience, count, cost), and it goes out only through the one send point, so offers consent, the per-person limit, quiet hours and the daily cap all apply. A care tip needs a yes to offers too (the stricter choice; on Michael's list).

@@ -35,7 +35,12 @@ export function quietHoursNow(now: Date, q: QuietHours): string | null {
 
 export interface PersonLimit { messagePerPersonLimit: number; messagePerPersonDays: number }
 
-const PURPOSE_WORDS: Record<string, [string, string]> = { PROMOTION: ['offer message', 'offer messages'], REVIEW_REQUEST: ['feedback request', 'feedback requests'] }
+const PURPOSE_WORDS: Record<string, [string, string]> = {
+  PROMOTION: ['offer or recommendation message', 'offer or recommendation messages'], REVIEW_REQUEST: ['feedback request', 'feedback requests'],
+  REFERRAL_REQUEST: ['offer or recommendation message', 'offer or recommendation messages'],
+}
+/** ZP-1117: which purposes are counted together for the per-person limit. A recommendation request counts with offers. */
+export const LIMIT_GROUP: Record<string, string[]> = { PROMOTION: ['PROMOTION', 'REFERRAL_REQUEST'], REFERRAL_REQUEST: ['PROMOTION', 'REFERRAL_REQUEST'], REVIEW_REQUEST: ['REVIEW_REQUEST'] }
 
 /** The skip reason for a person over the limit, in plain words. */
 export function overLimitReason(purpose: string, l: PersonLimit): string {
@@ -54,7 +59,7 @@ export async function personLimitReason(db: Db, a: { contactId: number; purpose:
     where: {
       contactId: a.contactId,
       id: { not: a.exceptRecipientId },
-      broadcast: { shopKey: currentShopKey(), purpose: a.purpose },
+      broadcast: { shopKey: currentShopKey(), purpose: { in: LIMIT_GROUP[a.purpose] ?? [a.purpose] } },
       OR: [
         { status: 'SENT', sentAt: { gte: since } },
         { status: 'SENDING', updatedAt: { gte: since } },

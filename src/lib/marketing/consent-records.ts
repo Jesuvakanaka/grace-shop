@@ -7,7 +7,7 @@ import { writeAudit, type Db } from './audit'
 import { CONSENT_FOR_CHANNEL, CONSENT_PURPOSES, latestConsent, restorationProblem, type ConsentChannel, type ConsentPurpose, type ConsentStatus } from './consent'
 
 /** The consent purpose a message of this purpose needs. */
-export const PURPOSE_FOR_BROADCAST: Readonly<Record<string, ConsentPurpose>> = { PROMOTION: 'PROMOTION', REVIEW_REQUEST: 'FEEDBACK' }
+export const PURPOSE_FOR_BROADCAST: Readonly<Record<string, ConsentPurpose>> = { PROMOTION: 'PROMOTION', REVIEW_REQUEST: 'FEEDBACK', REFERRAL_REQUEST: 'PROMOTION' }
 
 export interface ConsentWrite {
   contactId: number
