@@ -1,5 +1,6 @@
 // VYRA Marketing hub (ZP-1200): small helpers shared by the Pinterest, Telegram, X, YouTube and TikTok connectors.
 import { assertCanGoLive } from '../flags'
+import { NotLiveShopError } from '../live-fetch'
 import type { ConnectorContext, FetchLike, PublishResult } from './types'
 
 /** Fails closed: throws a 409 WebsiteError unless every go-live condition holds. Call before ANY request. */
@@ -75,6 +76,8 @@ export async function download(fetchFn: FetchLike, url: string): Promise<{ bytes
  * platform before the connection broke, so for a post it is `uncertain` (the post may be out).
  */
 export function networkFailure(platform: string, e: unknown): Failure {
+  // ZP-1120 (MM-15-AC2): refused by the server before anything was sent, so the outcome is certain.
+  if (e instanceof NotLiveShopError) return { ok: false, retryable: false, error: e.message }
   if (e instanceof NotSentError) return { ok: false, retryable: false, error: e.message }
   const msg = e instanceof Error ? e.message : 'unknown error'
   return { ok: false, retryable: true, uncertain: true, error: `Could not reach ${platform}: ${msg.slice(0, 160)}` }

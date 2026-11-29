@@ -333,6 +333,14 @@ Code: `connectors/google-ads.ts`, wired into `ads.ts` next to Meta (the ad's `ch
 
 **Switching it on (plain English):** open a Google Ads account in US dollars with a card; ask for a developer token and wait for Basic access; create a Google Cloud OAuth client and get a refresh token for a user with access to the account; Channels, Google Ads, fill in the boxes, Connect; set the monthly cap in Settings; on the Ads screen choose "Google search" (it shows when Meta and Google are both connected; Meta is the default); make the ad, ask for approval, approve, create on Google, add keywords in Google Ads, press Start.
 
+## Test copies never contact real accounts (ZP-1120 MM-15-AC2)
+
+- **`GRACE_ENV`** names the server: `production` (the live shop), `uat`, `demo`, `test` or `development`. Only the exact word `production` is the live shop. Missing, empty or misspelt (`prod`, `Production`) counts as a test copy: it fails closed, and the owner sees one plain line saying why (Settings → Live posting, Overview, and the Connections Test button). When it is missing the line reads "This server is not marked as the live shop…".
+- **Two locks.** The go-live gate (`checkCanGoLive`, also used by product sync, and the pixel gate) refuses first, so a step never starts. Then `liveFetch()` (`src/lib/marketing/live-fetch.ts`) is the one door every real request to a provider goes through: every route and job hands it to the hub, and outside production it refuses before anything leaves the server. That also covers paths without the gate, such as connecting an account or reading results.
+- **Sweep test** (`tests/marketing-live-environment.test.ts`): no server file of the hub (connectors, Quick post's advert and send paths, Stop all marketing, routes, jobs) may call the global `fetch`, another HTTP client or a socket, and every `fetch:` a route or job hands over must be `liveFetch()`. A new provider client that skips the door fails CI.
+- **Where it is set.** CI: `GRACE_ENV=test`. UAT (`deploy-uat.yml`): `GRACE_ENV=uat`. The live shop's own deploy must set `GRACE_ENV=production`; until it does, nothing goes out there either.
+- **Demo data report** (`npm run marketing:demo-check`): read only. It reports, by record number only, platform numbers (reach, clicks, spend) on a post or advert that no platform knew about, records made by a demo, seed or test account, and records named as a demo. It changes, deletes and blocks nothing. Platform numbers can only be written by the results sync, which needs the live shop, so a test copy cannot make them.
+
 ## Running the background jobs
 
 Two scripts do the work that cannot happen inside a page request. Both need `DATABASE_URL`, print only counts and plain reasons (never tokens), and do nothing when the hub is off (`GRACE_MARKETING_HUB=false`).

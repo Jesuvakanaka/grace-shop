@@ -17,7 +17,7 @@ describe('Pixel on the storefront', () => {
     const throwing = new Proxy({}, { get: () => { throw new Error('read') } })
     assert.strictEqual(await loadPixelConfigForStorefront(throwing as never, {}), null)
     assert.strictEqual(await loadPixelConfigForStorefront(throwing as never, { GRACE_MARKETING_LIVE: 'false' }), null)
-    assert.strictEqual(pixelConfigForStorefront({ settings: { liveEnabled: false, metaPixelId: '123456789' }, channel: { status: 'CONNECTED', credentialsEnc: 'v1:x' }, env: { GRACE_MARKETING_LIVE: 'true' } }), null)
+    assert.strictEqual(pixelConfigForStorefront({ settings: { liveEnabled: false, metaPixelId: '123456789' }, channel: { status: 'CONNECTED', credentialsEnc: 'v1:x' }, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), null)
   })
 
   test('the layout and the product page add the Pixel only inside `pixel ? ... : <the old tree>`', () => {

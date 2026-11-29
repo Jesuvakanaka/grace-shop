@@ -8,6 +8,7 @@ import { asObject } from '@/lib/marketing/validate'
 import { assertActionFresh } from '@/lib/marketing/revision'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
+import { liveFetch } from '@/lib/marketing/live-fetch'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -23,7 +24,7 @@ export async function POST(request: Request, { params }: Ctx) {
       return badRequest(`action must be one of: ${AD_API_ACTIONS.join(', ')}.`, 'action')
     }
     const actor = { username: auth.session.username, role: auth.session.role }
-    const ad = await transitionAdAction(prisma, id, body.action as AdApiAction, actor, { fetch: (u, i) => fetch(u, i) })
+    const ad = await transitionAdAction(prisma, id, body.action as AdApiAction, actor, { fetch: liveFetch() })
     return NextResponse.json({ ad })
   } catch (error) {
     return errorResponse(error, 'change ad status')

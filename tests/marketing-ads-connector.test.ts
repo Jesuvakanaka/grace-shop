@@ -10,7 +10,7 @@ import { pixelConfigForStorefront } from '../src/lib/marketing/pixel'
 import { assertWithinCap } from '../src/lib/marketing/budget'
 
 const savedEnv = process.env.GRACE_MARKETING_LIVE
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => { if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE; else process.env.GRACE_MARKETING_LIVE = savedEnv })
 
 interface Call { method: string; path: string; params: Record<string, string>; auth: string }
@@ -241,7 +241,7 @@ describe('Meta Pixel (Conversions API) and the storefront pixel config', () => {
       ['env off', { settings, channel }, () => { delete process.env.GRACE_MARKETING_LIVE }],
     ]
     for (const [name, gateIn, prep] of cases) {
-      process.env.GRACE_MARKETING_LIVE = 'true'
+      process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
       prep()
       const f = fakeFetch({})
       await assert.rejects(() => sendEvent({ fetch: f.fn, gate: gateIn, accessToken: 'T' }, event), (e: { status?: number }) => e.status === 409, name)

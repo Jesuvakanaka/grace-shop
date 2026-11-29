@@ -112,12 +112,13 @@ export const modeLabel = (ch: Pick<ChannelDef, 'mode'>) => (ch.mode === 'api' ? 
 
 // ─── Live status ───────────────────────────────────────────────────────────────
 
-export interface LiveStatus { env: boolean; settings: boolean; connectedChannels: number }
+export interface LiveStatus { env: boolean; envReason?: string | null; settings: boolean; connectedChannels: number }
 
 /** Plain reasons live posting is off. Empty when everything allows it. */
 export function liveBlockers(live: LiveStatus): string[] {
   const out: string[] = []
-  if (!live.env) out.push('The server switch is off (GRACE_MARKETING_LIVE is not "true" on this server).')
+  // ZP-1120 (MM-15-AC2): on a test copy the reason is that it is not the live shop, said once in plain words.
+  if (!live.env) out.push(live.envReason && !live.envReason.includes('GRACE_MARKETING_LIVE') ? live.envReason : 'The server switch is off (GRACE_MARKETING_LIVE is not "true" on this server).')
   if (!live.settings) out.push('The live switch in Marketing settings is off.')
   if (live.connectedChannels === 0) out.push('No channel is connected yet.')
   return out

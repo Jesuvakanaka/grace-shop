@@ -2,6 +2,7 @@
 // Injectable fetch, form-encoded POSTs, plain-English error mapping. It never logs tokens:
 // the token travels in the Authorization header and never appears in a URL, a message or an error.
 import type { FetchLike } from './types'
+import { NotLiveShopError } from '../live-fetch'
 
 /** One place for the API version (Meta supports v25.0 until 2028). Override with env META_GRAPH_VERSION. */
 export const META_GRAPH_VERSION = 'v25.0'
@@ -72,7 +73,8 @@ export function graphClient(fetchFn: FetchLike, env: Record<string, string | und
     let res: Response
     try {
       res = await fetchFn(url, init)
-    } catch {
+    } catch (e) {
+      if (e instanceof NotLiveShopError) throw e
       // The underlying error text can echo the URL; keep it out. The token is never in the URL anyway.
       throw new MetaGraphError('Could not reach Meta. Check the server has internet access and try again.', null, null, null, 0, null)
     }

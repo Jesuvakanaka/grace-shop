@@ -61,7 +61,7 @@ const mutateCalls = (c: Call[]) => c.filter((x) => x.url.endsWith(':mutate'))
 
 const setCap = (cents: number) => prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: cents } })
 const live = async (on: boolean) => {
-  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'
+  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
   await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
 }
 const FUTURE = new Date(Date.now() + 2 * 86_400_000)
@@ -154,7 +154,7 @@ describe('Google ad: same steps as Meta', () => {
     await step(blocked.id, 'approve', none.deps())
     // create: env off, then settings off, then channel not connected, then ok
     await rejects(() => step(blocked.id, 'create_on_platform', none.deps()), 409, /switched off on this server/)
-    process.env.GRACE_MARKETING_LIVE = 'true'
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
     await rejects(() => step(blocked.id, 'create_on_platform', none.deps()), 409, /marketing settings/)
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
     const ch = await prisma.marketingChannel.findFirstOrThrow({ where: { kind: 'GOOGLE_ADS' } })

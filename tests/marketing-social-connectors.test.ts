@@ -50,7 +50,7 @@ const ctx = (fetchFn: ConnectorContext['fetch'], o: Partial<ConnectorContext> = 
 })
 const ytCreds = { clientId: 'cid', clientSecret: 'csecret', refreshToken: 'rtok' }
 
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => {
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv

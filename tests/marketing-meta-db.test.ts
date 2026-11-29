@@ -47,7 +47,7 @@ const pageFetch = (ig: string | null = IG) => fake((u) => {
 })
 
 const live = async (on: boolean) => {
-  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'
+  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
   await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
 }
 
@@ -182,7 +182,7 @@ describe('publishPost', () => {
     const deps = { fetch: f.fn, baseUrl: 'https://shop.example' }
     await live(false) // env false and settings off
     await rejects(() => publishPost(prisma, post.id, owner, deps), 409, /switched off/)
-    process.env.GRACE_MARKETING_LIVE = 'true' // env on, settings off
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' // env on, settings off
     await rejects(() => publishPost(prisma, post.id, owner, deps), 409, /marketing settings/)
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
     const unapproved = await newPost('FACEBOOK_PAGE', { approved: false })
@@ -276,7 +276,7 @@ describe('runDuePosts', () => {
     const unapproved = await newPost('FACEBOOK_PAGE', { status: 'SCHEDULED', approved: false, scheduledFor: new Date('2026-12-01T08:31:00Z') })
     for (const [label, setup, re] of [
       ['env off', async () => { await live(false) }, /GRACE_MARKETING_LIVE/],
-      ['settings off', async () => { process.env.GRACE_MARKETING_LIVE = 'true'; await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } }) }, /marketing settings/],
+      ['settings off', async () => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'; await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } }) }, /marketing settings/],
     ] as const) {
       await setup()
       const f = okFetch()

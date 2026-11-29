@@ -53,6 +53,8 @@ jobs:
       # unset under node --test, which counts as production). Test-only literal (>= 32 chars). Never used outside CI.
       MARKETING_TOKEN_KEY: grace_shop_ci_only_dummy_marketing_key_0123456789
       NEXT_TELEMETRY_DISABLED: "1"
+      # ZP-1120 (MM-15-AC2): CI is never the live shop. Tests that check a live path say GRACE_ENV=production themselves.
+      GRACE_ENV: test
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

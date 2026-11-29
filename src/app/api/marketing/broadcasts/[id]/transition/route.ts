@@ -9,6 +9,7 @@ import { asObject } from '@/lib/marketing/validate'
 import { assertActionFresh } from '@/lib/marketing/revision'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
+import { liveFetch } from '@/lib/marketing/live-fetch'
 
 type Ctx = { params: Promise<{ id: string }> }
 const BATCH = 25
@@ -21,7 +22,7 @@ export async function POST(request: Request, { params }: Ctx) {
   try {
     const body = asObject(await readJson(request))
     const actor = { username: auth.session.username, role: auth.session.role }
-    const deps = { fetch: (u: string, i?: RequestInit) => fetch(u, i) }
+    const deps = { fetch: liveFetch() }
     if (body.action === 'continue') return NextResponse.json(await continueSending(prisma, id, actor, deps, { max: BATCH }))
     // Sending raises the revision with every batch, so "continue" is not tied to one.
     await assertActionFresh(prisma, 'broadcast', id, body) // ZP-1120 (MM-15-AC3): nobody approves what they have not seen

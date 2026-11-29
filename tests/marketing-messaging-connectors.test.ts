@@ -12,7 +12,7 @@ import type { ConnectorContext, ConnectorMessage } from '../src/lib/marketing/co
 import { WebsiteError } from '../src/lib/website/http'
 
 const savedEnv = process.env.GRACE_MARKETING_LIVE
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => { if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE; else process.env.GRACE_MARKETING_LIVE = savedEnv })
 
 interface Call { url: string; method: string; headers: Record<string, string>; body: string | undefined }

@@ -14,7 +14,7 @@ import { assertCanSync, checkCanSync, type SyncInput } from '../src/lib/marketin
 import { WebsiteError } from '../src/lib/website/http'
 
 const savedEnv = process.env.GRACE_MARKETING_LIVE
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => {
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv

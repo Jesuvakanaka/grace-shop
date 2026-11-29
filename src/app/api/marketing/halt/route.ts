@@ -7,6 +7,7 @@ import { haltAll, pendingStops } from '@/lib/marketing/halt'
 import { takeReason } from '@/lib/marketing/audit'
 import { asObject } from '@/lib/marketing/validate'
 import { errorResponse, readJson } from '@/lib/website/http'
+import { liveFetch } from '@/lib/marketing/live-fetch'
 
 export async function GET(request: Request) {
   const auth = await marketingAuth(request)
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
     const body = asObject(await readJson(request).catch(() => ({})))
     const reason = takeReason(body)
     const actor = { username: auth.session.username, role: auth.session.role }
-    return NextResponse.json(await haltAll(prisma, actor, reason, { fetch: (u, i) => fetch(u, i) }))
+    return NextResponse.json(await haltAll(prisma, actor, reason, { fetch: liveFetch() }))
   } catch (error) {
     return errorResponse(error, 'stop marketing')
   }

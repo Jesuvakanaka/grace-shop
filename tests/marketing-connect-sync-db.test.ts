@@ -146,7 +146,7 @@ describe('syncProducts: every condition blocks, and nothing is sent', () => {
     [`POST merchantapi.googleapis.com/products/v1/accounts/${MERCHANT}/productInputs:insert`]: { name: 'p' },
   }
   const set = async (live: boolean, feed = true) => {
-    process.env.GRACE_MARKETING_LIVE = live ? 'true' : 'false'
+    process.env.GRACE_MARKETING_LIVE = live ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: live, productFeedEnabled: feed } })
   }
   const loadProducts = async () => [product(1, 12), product(2, null), product(3, 20)]
@@ -158,7 +158,7 @@ describe('syncProducts: every condition blocks, and nothing is sent', () => {
     const deps = { fetch: f.fn, loadProducts }
     await set(false)
     await rejects(() => syncProducts(prisma, row.id, 'products', owner, deps), 409, /server/)
-    process.env.GRACE_MARKETING_LIVE = 'true' // env on but the setting is off
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' // env on but the setting is off
     await rejects(() => syncProducts(prisma, row.id, 'products', owner, deps), 409, /marketing settings/)
     await set(true)
     await rejects(() => syncProducts(prisma, row.id, 'products', staff, deps), 409, /Only the owner/)

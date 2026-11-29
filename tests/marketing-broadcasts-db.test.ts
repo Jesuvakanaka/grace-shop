@@ -57,7 +57,7 @@ const depsFor = (connector: Connector, extra: Partial<BroadcastDeps> = {}): Broa
 }
 
 async function setLive(on: boolean) {
-  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'
+  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
   await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
 }
 
@@ -223,7 +223,7 @@ describe('sending', () => {
   test('the rate is configurable (GRACE_MARKETING_SEND_PER_SECOND)', async () => {
     const a = await contact({ optIn: ['SMS'] }); const c = await contact({ optIn: ['SMS'] })
     const b = await approvedBroadcast([a.id, c.id])
-    const deps = depsFor(fakeProvider('SMS').connector, { env: { GRACE_MARKETING_LIVE: 'true', GRACE_MARKETING_SEND_PER_SECOND: '2' } })
+    const deps = depsFor(fakeProvider('SMS').connector, { env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true', GRACE_MARKETING_SEND_PER_SECOND: '2' } })
     await broadcastAction(prisma, b.id, 'send', owner, deps)
     assert.deepStrictEqual(deps.sleeps, [500, 500])
   })

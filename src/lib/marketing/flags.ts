@@ -1,5 +1,6 @@
 // VYRA Marketing hub (ZP-1200): the kill switch and the ONE go-live gate. Pure.
 import { WebsiteError } from '@/lib/website/http'
+import { serverEnvironment } from './environment'
 
 type Env = Record<string, string | undefined>
 
@@ -8,9 +9,20 @@ export function hubEnabled(env: Env = process.env): boolean {
   return env.GRACE_MARKETING_HUB !== 'false'
 }
 
-/** The environment allows real posting: GRACE_MARKETING_LIVE === 'true' (absent on UAT). */
+/**
+ * The server allows real posting: it is the live shop (GRACE_ENV=production, MM-15-AC2) AND its switch
+ * GRACE_MARKETING_LIVE === 'true'. Anywhere else nothing reaches a real account, whatever the switch says.
+ */
 export function liveAllowedByEnv(env: Env = process.env): boolean {
-  return env.GRACE_MARKETING_LIVE === 'true'
+  return serverEnvironment(env).production && env.GRACE_MARKETING_LIVE === 'true'
+}
+
+/** Why the server does not allow real posting, in plain words; null when it does. The environment comes first. */
+export function serverLiveReason(env: Env = process.env, what = 'Live posting'): string | null {
+  const server = serverEnvironment(env)
+  if (!server.production) return server.note
+  if (env.GRACE_MARKETING_LIVE !== 'true') return `${what} is switched off on this server (GRACE_MARKETING_LIVE is not "true").`
+  return null
 }
 
 export interface GoLiveInput {
@@ -24,9 +36,8 @@ export type GoLiveCheck = { ok: true } | { ok: false; reason: string }
 
 /** Why an item may not go out, or ok. Every condition must hold. */
 export function checkCanGoLive(input: GoLiveInput): GoLiveCheck {
-  if (!liveAllowedByEnv(input.env ?? process.env)) {
-    return { ok: false, reason: 'Live posting is switched off on this server (GRACE_MARKETING_LIVE is not "true").' }
-  }
+  const serverReason = serverLiveReason(input.env ?? process.env)
+  if (serverReason) return { ok: false, reason: serverReason }
   if (!input.settings || input.settings.liveEnabled !== true) {
     return { ok: false, reason: 'Live posting is switched off in the marketing settings.' }
   }
