@@ -63,6 +63,7 @@ access, after the owner agrees.
 
 | Migration | Rollback |
 | --- | --- |
+| `20261129030000_marketing_message_limits` | optional: drop the five message limit columns (the older app sends with no per-person limit or quiet hours) |
 | `20261129010000_marketing_audit_detail` | optional: drop the three activity columns |
 | `20261129000000_marketing_revisions` | optional: drop the six triggers, the function, then the columns |
 | `20261128220000_selling_profile_1b` | drops the selling profile versions |

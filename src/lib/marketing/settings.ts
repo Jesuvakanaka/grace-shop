@@ -15,6 +15,7 @@ export const SETTINGS_FIELDS = [
   'market', 'currency', 'timeZone', 'salesMode', 'contactRoute', 'audienceNotes',
   // ZP-1120 (MM-15-AC5): retention of personal fields.
   'retentionEnabled', 'enquiryRetentionMonths', 'sendErrorRetentionMonths',
+  'messagePerPersonLimit', 'messagePerPersonDays', 'quietHoursEnabled', 'quietHoursStart', 'quietHoursEnd',
   /** Fields whose CURRENT value the owner says is right, without changing it. */
   'confirm',
 ] as const
@@ -36,6 +37,12 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   if ('weeklyPostTarget' in o) data.weeklyPostTarget = int(o.weeklyPostTarget, 'weeklyPostTarget', 0, 100)
   if ('messageDailyCap' in o) data.messageDailyCap = int(o.messageDailyCap, 'messageDailyCap', 0, 10000)
   if ('messageCostCents' in o) data.messageCostCents = messageCosts(o.messageCostCents)
+  // ZP-1128 (MM-12): per-person limit and quiet hours. Times are minutes after midnight, Harare time.
+  if ('messagePerPersonLimit' in o) data.messagePerPersonLimit = int(o.messagePerPersonLimit, 'messagePerPersonLimit', 1, 20)
+  if ('messagePerPersonDays' in o) data.messagePerPersonDays = int(o.messagePerPersonDays, 'messagePerPersonDays', 1, 90)
+  if ('quietHoursEnabled' in o) data.quietHoursEnabled = bool(o.quietHoursEnabled, 'quietHoursEnabled')
+  if ('quietHoursStart' in o) data.quietHoursStart = int(o.quietHoursStart, 'quietHoursStart', 0, 1439)
+  if ('quietHoursEnd' in o) data.quietHoursEnd = int(o.quietHoursEnd, 'quietHoursEnd', 0, 1439)
   if ('retentionEnabled' in o) data.retentionEnabled = bool(o.retentionEnabled, 'retentionEnabled')
   if ('enquiryRetentionMonths' in o) data.enquiryRetentionMonths = int(o.enquiryRetentionMonths, 'enquiryRetentionMonths', 1, 120)
   if ('sendErrorRetentionMonths' in o) data.sendErrorRetentionMonths = int(o.sendErrorRetentionMonths, 'sendErrorRetentionMonths', 1, 120)

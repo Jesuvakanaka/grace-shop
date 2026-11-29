@@ -58,7 +58,8 @@ const DOES: Record<string, string> = {
 
 const FIELD: Record<string, string> = {
   count: 'People in the file', enquiriesCleared: 'Enquiries cleared', consentNotesCleared: 'Permission notes cleared', sendErrorsCleared: 'Send errors cleared', // ZP-1120
-  retentionEnabled: 'Clear old personal details', enquiryRetentionMonths: 'Keep enquiry details (months)', sendErrorRetentionMonths: 'Keep send errors (months)',
+  messagePerPersonLimit: 'Messages one person gets', messagePerPersonDays: 'In this many days', quietHoursEnabled: 'Quiet hours', quietHoursStart: 'Quiet hours from', quietHoursEnd: 'Quiet hours until', // ZP-1128
+    retentionEnabled: 'Clear old personal details', enquiryRetentionMonths: 'Keep enquiry details (months)', sendErrorRetentionMonths: 'Keep send errors (months)',
   priceOn: 'Price', lines: 'AI lines', leftAsDrafts: 'Left as drafts', photos: 'Photos used', dailyUsd: 'Dollars a day', days: 'Days', submitted: 'Sent for approval', where: 'Where', goal: 'Goal', audience: 'Who sees it', // ZP-1131
   text: 'Words', imageKeys: 'Photos', format: 'Format', title: 'Title', brief: 'Brief', name: 'Name', campaignId: 'Campaign', contentId: 'Content', productId: 'Product',
   productIds: 'Products', startsAt: 'Start', endsAt: 'End', status: 'Status', subject: 'Subject', scheduledFor: 'Scheduled for', audienceFilter: 'Who gets it',

@@ -366,6 +366,7 @@ A message (email, text or WhatsApp) goes to a person only when **all** of these 
 1. That person has a recorded **opt-in for that exact channel** (WhatsApp consent does not allow SMS or email) and the **latest** consent row is not an opt-out.
 2. `GRACE_MARKETING_LIVE=true` on the server, live sending switched on in Settings, the channel connected with saved credentials, and the **owner approved the exact words** (`assertCanGoLive`, with the broadcast as the item). Editing approved words sends it back to a draft.
 3. The daily limit (Messages screen, default 100 a day, all channels together) is not used up.
+4. The person has not already had too many messages of that kind lately, and it is not quiet hours (below).
 
 The list of people is worked out again at the moment of sending, and each person's consent is checked again right before their message, so an opt-out during a send is honoured. Messages go out about one a second (`GRACE_MARKETING_SEND_PER_SECOND`, default 1, at most 10), at most 500 per run. Each person has one row per message (unique), claimed before the request, so nobody gets it twice. "Try again" only re-sends people it did not reach; a message whose outcome is unknown (a run that died mid-send) is **never** re-sent automatically.
 
@@ -391,6 +392,15 @@ The list of people is worked out again at the moment of sending, and each person
 `MarketingBroadcast` and `MarketingBroadcastRecipient`. Status machine in `broadcast-state.ts` (pure, tested): DRAFT, PENDING_APPROVAL, APPROVED, SENDING, SENT or FAILED, CANCELLED, REJECTED. Links to your own shop in the words get `?src=<tag>` so visits show up in Results. `{name}` becomes the first name (or "there"). The screen shows how many people would get it, why others are left out, and every reason a send is blocked. Sending runs a small batch per button press ("Send the next batch"); `npm run marketing:run` also starts approved messages whose scheduled time has come and carries on with ones being sent.
 
 API (OWNER only): `/api/marketing/contacts`, `/contacts/[id]`, `/contacts/[id]/consent`, `/contacts/import`, `/broadcasts`, `/broadcasts/[id]` (audience count and blocked reasons), `/broadcasts/[id]/transition` (`submit, approve, reject, send, retry, continue, cancel`), `/broadcasts/[id]/recipients`, `/partners`, `/partners/[id]`, `/partners/[id]/kit`.
+
+### How often, and when (ZP-1128, MM-12)
+
+- **Per person** (Messages screen → How often one person hears from you): at most `messagePerPersonLimit` messages in `messagePerPersonDays` days (suggested **2 in 7 days**; 1 to 20, and 1 to 90 days), on top of the daily limit. Offers and feedback requests are counted apart. What counts: sent, being sent, and "not sure" sends (they may have arrived), for this shop. A person over the limit is **skipped** with the reason ("Already had 2 offer messages in the last 7 days.") and is never brought back by "Try again", even if the limit is raised later.
+- **Quiet hours** (same screen → Quiet hours): on by default, suggested **20:00 to 08:00, Harare time** (UTC+2, no daylight saving). 20:00 is quiet, 08:00 is not; a window can cross midnight; equal start and end means none. During quiet hours a run stops before picking anyone: nobody is claimed, everyone stays waiting, and the message page says how many wait and why. The daily job (or "Send the next batch") carries on after quiet hours.
+- **Checked at one place.** Both checks sit in `continueSending` (`broadcasts.ts`), the only code that hands a message to a provider, right before each person, after Stop all, the approval, the channel and the person's latest consent are checked again. A message that waited overnight is checked from scratch when it wakes, so nothing goes out on a stale approval. A test (`tests/marketing-message-limits.test.ts`) fails if any other server file calls a connector's `send`.
+- **Approved count.** The approval shows who may get it then; the limit is applied at send time, so fewer may actually get it. The message page lists **Waiting and skipped**: one line per reason, with a count.
+- Service replies, Quick post and reply help never send to a person, so they are not limited here.
+- Migration `20261129030000_marketing_message_limits` adds the five settings columns; its rollback is in the file.
 
 ### Partners (influencers, resellers, ambassadors)
 
