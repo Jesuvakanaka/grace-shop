@@ -403,6 +403,15 @@ API (OWNER only): `/api/marketing/contacts`, `/contacts/[id]`, `/contacts/[id]/c
 - Known limit: two messages sending to the same person at the same moment each count the other's in-progress row, so both can be skipped when one could have gone. It errs toward fewer messages.
 - Migration `20261129030000_marketing_message_limits` adds the five settings columns; its rollback is in the file.
 
+### Groups: people who bought, people who asked (ZP-1128, MM-12)
+
+On the message form, **Group** narrows who is considered: everyone who agreed (default), **people who bought from you**, or **people who asked about something**, in the last 1 to 24 months (suggested 12). A group is never consent: the opt-in for that exact channel and purpose is still required, at preview, at approval and again before each person. Approval fixes the list of people; anyone who joins the group later needs a new approval.
+
+- **People who bought from you** (`segments.ts`, read only). `Sale` has no contact link and no shop key, only a customer name and phone typed by hand. A sale counts for a contact of this shop (not erased) only through: a Won enquiry that names the sale, the sale's attribution contact, or the sale's phone, normalised (`071 234 5678` = `+263712345678`), equal to the contact's phone. Never by name, never fuzzy, never by creating a contact. Cancelled sales never count; a sale refunded in full (voided refunds aside) does not count; a part refund still does.
+- **People who asked about something**: contacts linked to an enquiry of this shop created in the period, any status. An enquiry with no contact adds nobody.
+- The message page shows one line, for example "People who bought from you in the last 12 months: 14 found, 9 may get offers this way.", and, for buyers only, "31 of 52 sales in that time have no phone number that matches a contact, so those buyers are not included."
+- Known limit: `Sale` has no shop key, so with more than one shop the sales would need one before buyers could be grouped per shop. Contacts are already per shop.
+
 ### Partners (influencers, resellers, ambassadors)
 
 `MarketingPartner` has a short readable `code` (`[a-z0-9-]`, 3 to 32, checked to survive the analytics tag cleaning). It is the `?src=` tag on their links; **it cannot be changed** once made because links are already out. Results (visits and enquiring visits over the last 30 days) come from `AnalyticsDailySource` where `campaign = code`. The share kit is the tracked link to the shop or one product, fixed words (no prices: nothing is invented), and the product photos for the phone's share sheet. The hub **pays nothing**: commission is a reminder, not a payment.

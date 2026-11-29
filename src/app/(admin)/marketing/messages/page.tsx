@@ -28,7 +28,7 @@ export default function MessagesPage() {
   const [saved, setSaved] = useState<string | null>(null);
   const [limErr, setLimErr] = useState<string | null>(null);
   const [settingsRevision, setSettingsRevision] = useState<number | undefined>(undefined);
-  const [f, setF] = useState({ channelKind: 'SMS', name: '', subject: '', text: '', templateName: '', templateLanguage: 'en', templateVars: '', sources: [] as string[], purpose: 'PROMOTION' });
+  const [f, setF] = useState({ channelKind: 'SMS', name: '', subject: '', text: '', templateName: '', templateLanguage: 'en', templateVars: '', sources: [] as string[], purpose: 'PROMOTION', segment: '', segmentMonths: '12' });
 
   const load = useCallback(() => {
     mk<{ broadcasts: Row[] }>('/api/marketing/broadcasts').then((d) => setRows(d.broadcasts)).catch((e) => setError(e instanceof Error ? e.message : 'Could not load.'));
@@ -54,7 +54,7 @@ export default function MessagesPage() {
           channelKind: f.channelKind, name: f.name, text: f.text, purpose: f.purpose,
           ...(f.channelKind === 'EMAIL' ? { subject: f.subject } : {}),
           ...(wa ? { templateName: f.templateName || null, templateLanguage: f.templateLanguage, templateVars: f.templateVars.split('\n').map((v) => v.trim()).filter(Boolean) } : {}),
-          audienceFilter: f.sources.length ? { sources: f.sources } : {},
+          audienceFilter: { ...(f.sources.length ? { sources: f.sources } : {}), ...(f.segment ? { segment: f.segment, segmentMonths: Number(f.segmentMonths) } : {}) },
         },
       });
       router.push(`/marketing/messages/${broadcast.id}`);
@@ -111,6 +111,21 @@ export default function MessagesPage() {
             </select>
             {f.purpose === 'REVIEW_REQUEST' ? <p className="mt-1 text-xs text-slate-500">Ask for an honest review. Never ask only for good ones, and never offer anything for a review.</p> : null}
           </div>
+          {/* ZP-1128: a group narrows who is considered; only people who agreed are ever included. */}
+          <div>
+            <label className="label" htmlFor="m-group">Group</label>
+            <select id="m-group" className="select" value={f.segment} onChange={(e) => setF({ ...f, segment: e.target.value })} data-testid="message-group">
+              <option value="">Everyone who agreed</option>
+              <option value="PAST_BUYERS">People who bought from you</option>
+              <option value="ENQUIRERS">People who asked about something</option>
+            </select>
+          </div>
+          {f.segment ? (
+            <div>
+              <label className="label" htmlFor="m-group-months">How many months back (suggested 12)</label>
+              <input id="m-group-months" className="input" type="number" min={1} max={24} value={f.segmentMonths} onChange={(e) => setF({ ...f, segmentMonths: e.target.value })} data-testid="message-group-months" />
+            </div>
+          ) : null}
           <fieldset className="sm:col-span-2">
             <legend className="label">Who (only people who agreed are ever included)</legend>
             <div className="flex flex-wrap gap-4">
