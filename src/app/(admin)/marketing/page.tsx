@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Card, ErrorNote, Loading, StatusPill, useHubStatus } from '@/components/marketing/parts';
 import { mk, type Post } from '@/components/marketing/api';
 import { PlanMyWeek, SuggestionsPanel } from '@/components/marketing/ai';
+import { FollowUpLine, type FollowUpItem } from '@/components/marketing/follow-ups';
 import { channelLabel, liveBlockers, publishedThisWeek, shareBundlesReady, weekBuckets } from '@/lib/marketing/ui';
 
 const dayName = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
@@ -22,6 +23,9 @@ export default function MarketingOverviewPage() {
   const [now] = useState(() => new Date());
 
   const [reloadKey, setReloadKey] = useState(0);
+  // ZP-1128: up to 5 follow-ups that are due; the rest are on the Follow-ups page.
+  const [followUps, setFollowUps] = useState<{ items: FollowUpItem[]; total: number } | null>(null);
+  useEffect(() => { mk<{ items: FollowUpItem[]; total: number }>('/api/marketing/follow-ups?view=due&limit=5').then(setFollowUps).catch(() => setFollowUps(null)); }, [reloadKey]);
   useEffect(() => {
     const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).toISOString();
     const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7).toISOString();
@@ -92,6 +96,22 @@ export default function MarketingOverviewPage() {
         <div className="card" data-testid="count-scheduled"><p className="text-sm text-slate-500">Scheduled</p><p className="text-3xl font-semibold text-slate-900">{scheduled.length}</p></div>
         <div className="card" data-testid="count-published"><p className="text-sm text-slate-500">Published this week</p><p className="text-3xl font-semibold text-slate-900">{sentThisWeek}</p></div>
       </div>
+
+      {followUps ? (
+        followUps.total === 0 ? (
+          <p className="text-sm text-slate-600" data-testid="followups-none">No follow-ups due. <Link href="/marketing/follow-ups" className="underline">See all follow-ups</Link></p>
+        ) : (
+          <Card data-testid="followups-card">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-serif text-xl font-semibold text-slate-900">Follow-ups due</h2>
+              <Link href="/marketing/follow-ups" className="text-sm underline min-h-11 inline-flex items-center" data-testid="followups-see-all">See all ({followUps.total})</Link>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {followUps.items.map((it) => <FollowUpLine key={it.key} it={it} />)}
+            </ul>
+          </Card>
+        )
+      ) : null}
 
       <PlanMyWeek onApplied={() => setReloadKey((k) => k + 1)} />
 
