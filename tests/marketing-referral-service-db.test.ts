@@ -72,7 +72,8 @@ after(async () => {
   await prisma.marketingContact.deleteMany({ where: { id: { in: ids.contacts } } })
   await prisma.marketingChannel.delete({ where: { id: channelId } })
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
-  await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username, 'system'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
+  // Only this file's rows: its own actors, and anything recorded about the messages, contacts and enquiries it made.
+  await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: { in: [owner.username, staff.username] } }, { entity: 'broadcast', entityId: { in: ids.broadcasts } }, { entity: 'contact', entityId: { in: ids.contacts } }, { entity: 'enquiry', entityId: { in: ids.enquiries } }] } })
   if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
   for (const [k, v] of [['GRACE_MARKETING_LIVE', savedEnv.live], ['GRACE_ENV', savedEnv.env], ['GRACE_STOREFRONT_HOSTS', savedEnv.hosts]] as const) {
     if (v === undefined) delete process.env[k]; else process.env[k] = v
@@ -86,10 +87,22 @@ beforeEach(async () => {
 
 describe('ZP-1117: asking people to recommend you', () => {
   test('the checker refuses anything in return, in plain words; a plain ask passes', () => {
-    for (const [t, word] of [['Recommend us and get a discount', 'discount'], ['Share for a voucher', 'voucher'], ['Bring a friend, get a free scarf', 'free scarf'], ['Tell a friend: 10% off your next dress', '10% off'], ['Get $5 off when they buy', '$5 off'], ['Every friend is an entry into our draw', 'entry'], ['A gift for every friend', 'gift'], ['Use code FRIEND', 'code']] as const) {
-      assert.deepStrictEqual(referralRequestProblems(t), [`A request to recommend you cannot offer anything in return ("${word}"). Remove it.`], t)
+    const refused: [string, string][] = [
+      ['Recommend us and get a discount', 'discount'], ['Share for a voucher', 'voucher'], ['Bring a friend, get a free scarf', 'free'],
+      ['Tell a friend: 10% off your next dress', '10%'], ['Get $5 off when they buy', '$5'], ['Every friend is an entry into our draw', 'entry'],
+      ['A gift for every friend', 'gift'], ['Use code FRIEND', 'code'],
+      // the review round: every one of these got through before
+      ['Bring a friend and get a scarf for free.', 'free'], ['Tell a friend, it is free!', 'free'], ['Recommend us and win a dress', 'win'],
+      ['Tell a friend and get a bonus', 'bonus'], ['Tell a friend and you both get half price', 'half price'], ['Tell a friend and get $5', '$5'],
+      ['Tell a friend and get US$5', 'US$5'], ['Tell a friend: USD 5 for you', 'USD 5'], ['we will give you 10 percent off', '10 percent'],
+      ['Tell a friend and save on your next dress', 'save'], ['money off your next order', 'money off'], ['Get cashback for each friend', 'cashback'],
+      // innocent words are refused too, with a line asking to reword them (the owner's approval is the real gate)
+      ['Our dress code is relaxed', 'code'], ['We draw our own patterns', 'draw'], ['All credit to our tailors', 'credit'], ['No entry fee', 'entry'],
+    ]
+    for (const [t, word] of refused) assert.deepStrictEqual(referralRequestProblems(t), [`A request to recommend you cannot offer anything in return. Please reword "${word}".`], t)
+    for (const ok of ['Hi {name}, if you liked your dress, please feel free to tell a friend about us. Thank you!', 'You are free to share this with anyone.', 'If someone you know would like our dresses, please tell them about us.']) {
+      assert.deepStrictEqual(referralRequestProblems(ok), [], ok)
     }
-    assert.deepStrictEqual(referralRequestProblems('Hi {name}, if you liked your dress, please feel free to tell a friend about us. Thank you!'), [])
     const base = { channelKind: 'SMS', subject: null, templateName: null, text: 'Recommend us and get a discount' }
     assert.strictEqual(contentProblems({ ...base, purpose: 'REFERRAL_REQUEST' }).length, 1)
     assert.strictEqual(contentProblems({ ...base, purpose: 'PROMOTION' }).length, 0, 'an offer may mention a discount; only a referral may not offer one')
@@ -111,7 +124,7 @@ describe('ZP-1117: asking people to recommend you', () => {
   test('a reward in the words is refused at submit and at approval', async () => {
     const c = await person({ offers: true })
     const b = await message('REFERRAL_REQUEST', [c.id], 'Recommend us to a friend and you both get a voucher')
-    await assert.rejects(broadcastAction(prisma, b.id, 'submit', staff, depsFor(fakeProvider().connector)), (e: unknown) => e instanceof WebsiteError && e.status === 409 && e.message === 'A request to recommend you cannot offer anything in return ("voucher"). Remove it.')
+    await assert.rejects(broadcastAction(prisma, b.id, 'submit', staff, depsFor(fakeProvider().connector)), (e: unknown) => e instanceof WebsiteError && e.status === 409 && e.message === 'A request to recommend you cannot offer anything in return. Please reword "voucher".')
   })
 
   test('the per-person limit counts it with offers, not with feedback requests', async () => {

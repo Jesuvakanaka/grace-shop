@@ -55,13 +55,23 @@ export function reviewRequestProblems(text: string): string[] {
 }
 
 // ZP-1117 (MM-12): a request to recommend the shop never offers anything in return. No reward option exists; whether one
-// may ever be offered is a business rule on Michael's list. "Feel free to share" is fine; "a free scarf" is not.
-const REFERRAL_REWARD = /\b(discounts?|vouchers?|coupons?|codes?|gifts?|rewards?|prizes?|draws?|entry|entries|competitions?|cash ?back|points|commissions?|credit)\b|\bfree\s+(?!to\b)[a-z]+|\d+\s*%\s*off|(?:US\$|\$)\s?\d+(?:\.\d{1,2})?\s+off\b/i
+// may ever be offered is a business rule on Michael's list. A word check cannot catch every wording: the owner's approval
+// of the exact words is the real gate. Innocent words are refused too ("dress code"); the line asks to reword them.
+const REFERRAL_REWARD: RegExp[] = [
+  /\b(?:discounts?|vouchers?|coupons?|codes?|gifts?|rewards?|prizes?|draws?|entry|entries|competitions?|cash ?backs?|points|commissions?|credit|win|wins|winner|winners|winning|bonus(?:es)?|half[- ]price|money off|save|saves|saving|savings)\b/i,
+  /(?:US\s?\$|USD\s?|\$)\s?\d+(?:[.,]\d+)?/i, // any money amount
+  /\d+(?:\.\d+)?\s*(?:%|percent\b|per cent\b)/i, // any percentage
+  /(?<!\bfeel\s)\bfree\b(?!\s+to\b)/i, // "free" anywhere, except "feel free" and "free to <verb>"
+]
 
-/** Problems with a request to recommend the shop (pure). One plain line, naming the word found. */
+/** Problems with a request to recommend the shop (pure). One plain line, naming the first word found. */
 export function referralRequestProblems(text: string): string[] {
-  const m = text.match(REFERRAL_REWARD)
-  return m ? [`A request to recommend you cannot offer anything in return ("${m[0].trim()}"). Remove it.`] : []
+  let first: { at: number; word: string } | null = null
+  for (const re of REFERRAL_REWARD) {
+    const m = re.exec(text)
+    if (m && (!first || m.index < first.at)) first = { at: m.index, word: m[0].trim() }
+  }
+  return first ? [`A request to recommend you cannot offer anything in return. Please reword "${first.word}".`] : []
 }
 export const MAX_PER_RUN = 500
 export const DEFAULT_PER_SECOND = 1

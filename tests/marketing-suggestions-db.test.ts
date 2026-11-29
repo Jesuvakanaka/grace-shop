@@ -109,7 +109,8 @@ after(async () => {
   await prisma.marketingContact.deleteMany({ where: { id: { in: ids.contacts } } })
   await prisma.marketingChannel.delete({ where: { id: channelId } })
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
-  await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username, 'system'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
+  // Only this file's rows: its own actors, and anything recorded about the messages, contacts and follow-ups it made.
+  await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: { in: [owner.username, staff.username] } }, { entity: 'broadcast', entityId: { in: ids.broadcasts } }, { entity: 'contact', entityId: { in: ids.contacts } }, { entity: 'followup', entityId: { in: ids.followUps } }] } })
   if (saved) {
     await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
     // The shared settings row is exactly as it was before this file ran (it was left at quiet 00:00 to 23:59 once).

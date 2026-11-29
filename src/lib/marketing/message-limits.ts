@@ -36,7 +36,7 @@ export function quietHoursNow(now: Date, q: QuietHours): string | null {
 export interface PersonLimit { messagePerPersonLimit: number; messagePerPersonDays: number }
 
 const PURPOSE_WORDS: Record<string, [string, string]> = {
-  PROMOTION: ['offer message', 'offer messages'], REVIEW_REQUEST: ['feedback request', 'feedback requests'],
+  PROMOTION: ['offer or recommendation message', 'offer or recommendation messages'], REVIEW_REQUEST: ['feedback request', 'feedback requests'],
   REFERRAL_REQUEST: ['offer or recommendation message', 'offer or recommendation messages'],
 }
 /** ZP-1117: which purposes are counted together for the per-person limit. A recommendation request counts with offers. */

@@ -111,9 +111,9 @@ export default function MessagesPage() {
             <select id="m-purpose" className="select" value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} data-testid="message-purpose">
               <option value="PROMOTION">An offer or news: goes to people who agreed to offers</option>
               <option value="REVIEW_REQUEST">Asking for an honest review: goes to people who agreed to feedback requests</option>
-              <option value="REFERRAL_REQUEST">Asking them to recommend you</option>
+              <option value="REFERRAL_REQUEST">Asking them to recommend you: goes to people who agreed to offers</option>
             </select>
-            {f.purpose === 'REFERRAL_REQUEST' ? <p className="mt-1 text-xs text-slate-600">Goes to people who agreed to offers. Just ask: never offer anything in return, such as a discount, a gift or an entry into a draw.</p> : null}
+            {f.purpose === 'REFERRAL_REQUEST' ? <p className="mt-1 text-xs text-slate-600">Just ask. Never offer anything in return, such as a discount, a gift or an entry into a draw.</p> : null}
             {f.purpose === 'REVIEW_REQUEST' ? <p className="mt-1 text-xs text-slate-500">Ask for an honest review. Never ask only for good ones, and never offer anything for a review.</p> : null}
           </div>
           {/* ZP-1128: a group narrows who is considered; only people who agreed are ever included. */}
