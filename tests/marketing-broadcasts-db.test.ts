@@ -18,7 +18,7 @@ import { WebsiteError } from '../src/lib/website/http'
 const owner = { username: 'zp1200-msg', role: 'OWNER' as const }
 const staff = { username: 'zp1200-msg-staff', role: 'STAFF' as const }
 const savedEnv = { live: process.env.GRACE_MARKETING_LIVE, hosts: process.env.GRACE_STOREFRONT_HOSTS }
-let savedSettings: { liveEnabled: boolean; messageDailyCap: number } | null = null
+let savedSettings: { liveEnabled: boolean; messageDailyCap: number; messagePerPersonLimit: number; quietHoursEnabled: boolean } | null = null
 let savedChannels: { id: number; status: string }[] = []
 const channelIds: number[] = []
 const broadcastIds: number[] = []
@@ -74,7 +74,7 @@ const db = (id: number) => prisma.marketingBroadcast.findUniqueOrThrow({ where: 
 
 before(async () => {
   const s = await getSettings(prisma)
-  savedSettings = { liveEnabled: s.liveEnabled, messageDailyCap: s.messageDailyCap }
+  savedSettings = { liveEnabled: s.liveEnabled, messageDailyCap: s.messageDailyCap, messagePerPersonLimit: s.messagePerPersonLimit, quietHoursEnabled: s.quietHoursEnabled }
   const existing = await prisma.marketingChannel.findMany({ where: { kind: { in: ['SMS', 'EMAIL', 'WHATSAPP_CLOUD'] } }, select: { id: true, status: true } })
   savedChannels = existing
   await prisma.marketingChannel.updateMany({ where: { id: { in: existing.map((c) => c.id) } }, data: { status: 'NOT_CONNECTED' } })
@@ -99,7 +99,9 @@ after(async () => {
 
 beforeEach(async () => {
   await setLive(true)
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageDailyCap: 10000 } })
+  // ZP-1128: these tests are about sending itself, at any hour; the per-person limit and quiet hours have their own
+  // tests (marketing-message-limits-db), so here they are set wide open.
+  await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
   await prisma.marketingChannel.updateMany({ where: { id: { in: channelIds } }, data: { status: 'CONNECTED', credentialsEnc: encryptJson(SMS_CREDS) } })
   // each channel row keeps its own credentials shape
   await prisma.marketingChannel.update({ where: { id: channelIds[1] }, data: { credentialsEnc: encryptJson({ apiKey: 'k', senderEmail: 'hello@vyra.example' }) } })

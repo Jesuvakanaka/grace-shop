@@ -19,7 +19,11 @@ interface Detail {
   dailyCap: number;
   approval: { count: number; costCents: number | null; criteria: { sources?: string[]; contactIds?: number[] } | null; purpose: string; willGet: number; waitingForApproval: number; noLongerEligible: number } | null;
   estimatedCostCents: number | null;
+  skipped: { reason: string; count: number }[];
+  waiting: { count: number; reason: string | null };
+  limits: { perPerson: number; days: number; quietHours: { start: number; end: number } | null };
 }
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const PURPOSE_LABELS: Record<string, string> = { PROMOTION: 'An offer or news (needs agreement to offers)', REVIEW_REQUEST: 'A request for an honest review (needs agreement to feedback requests)' };
 const cost = (c: number | null) => (c === null ? 'not known: set the cost per message in Settings' : `about US$${(c / 100).toFixed(2)}`);
 const criteriaLine = (c: { sources?: string[]; contactIds?: number[] } | null) => {
@@ -109,6 +113,20 @@ export default function MessagePage() {
           {d.approval.waitingForApproval > 0 ? (
             <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="approval-waiting">{d.approval.waitingForApproval} more {d.approval.waitingForApproval === 1 ? 'person agreed' : 'people agreed'} after approval. They are not included unless you send it for approval again.</p>
           ) : null}
+        </Card>
+      ) : null}
+
+      {/* ZP-1128 (MM-12): who is waiting and who was skipped, one calm line per reason. */}
+      {d.waiting.count > 0 || d.skipped.length > 0 ? (
+        <Card className="space-y-2" data-testid="message-people">
+          <h3 className="font-semibold text-slate-900">Waiting and skipped</h3>
+          {d.waiting.count > 0 ? <p className="text-sm text-slate-700" data-testid="message-waiting">{d.waiting.count} {d.waiting.count === 1 ? 'person is' : 'people are'} still waiting.{d.waiting.reason ? ` ${d.waiting.reason}` : ''}</p> : null}
+          {d.skipped.length > 0 ? (
+            <ul className="space-y-1 text-sm text-slate-700" data-testid="message-skipped">
+              {d.skipped.map((r) => <li key={r.reason}><strong>{r.count}</strong> skipped: {r.reason}</li>)}
+            </ul>
+          ) : null}
+          <p className="text-xs text-slate-600">Each person gets at most {d.limits.perPerson} {d.limits.perPerson === 1 ? 'message' : 'messages'} of this kind in {d.limits.days} {d.limits.days === 1 ? 'day' : 'days'}{d.limits.quietHours ? `, and nothing between ${hhmm(d.limits.quietHours.start)} and ${hhmm(d.limits.quietHours.end)} (Harare time)` : ''}. Change this on the Messages screen.</p>
         </Card>
       ) : null}
 

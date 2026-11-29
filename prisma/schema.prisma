@@ -1034,6 +1034,13 @@ model MarketingSettings {
   brandVoice           String?
   /// Most customer messages (all broadcasts together) that may be sent in one day.
   messageDailyCap      Int      @default(100)
+  /// ZP-1128 (MM-12): at most this many messages to one person within messagePerPersonDays, per purpose.
+  messagePerPersonLimit Int     @default(2)
+  messagePerPersonDays  Int     @default(7)
+  /// ZP-1128 (MM-12): no message goes out between quietHoursStart and quietHoursEnd (minutes after midnight, Harare).
+  quietHoursEnabled     Boolean @default(true)
+  quietHoursStart       Int     @default(1200)
+  quietHoursEnd         Int     @default(480)
   /// One line that says what the shop is; every AI prompt opens with it.
   shopDescription      String?
   /// Shop policies the AI may quote when it answers a buyer's doubt. Empty means "ask the owner".

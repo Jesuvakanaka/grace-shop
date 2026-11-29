@@ -22,6 +22,7 @@ import { generateTrackingTag } from './tracking'
 import { unsubscribeUrl } from './unsubscribe'
 import { asObject, date, idList, onlyKeys, oneOf, requiredText, text } from './validate'
 import { assertFresh, staleError, takeRevision } from './revision'
+import { personLimitReason, quietHoursNow } from './message-limits'
 
 export const BROADCAST_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP_CLOUD'] as const
 /** MM-12: what a message is for. Each needs its own consent purpose (PURPOSE_FOR_BROADCAST). */
@@ -214,6 +215,12 @@ export interface BroadcastDetail {
   approval: { count: number; costCents: number | null; criteria: unknown; purpose: string; willGet: number; waitingForApproval: number; noLongerEligible: number } | null
   /** The current estimate for everyone eligible now, or null when the per-message cost is not set. */
   estimatedCostCents: number | null
+  /** ZP-1128: people skipped, one row per plain reason, most first. */
+  skipped: { reason: string; count: number }[]
+  /** ZP-1128: people still waiting, and the plain reason when it is quiet hours. */
+  waiting: { count: number; reason: string | null }
+  /** ZP-1128: the limits in force (times in minutes after midnight, Harare). */
+  limits: { perPerson: number; days: number; quietHours: { start: number; end: number } | null }
 }
 
 export async function getBroadcastDetail(db: Db, id: number, deps: Partial<BroadcastDeps> = {}): Promise<BroadcastDetail> {
@@ -229,6 +236,11 @@ export async function getBroadcastDetail(db: Db, id: number, deps: Partial<Broad
   if (b.status !== 'APPROVED' && b.status !== 'SENDING' && b.status !== 'FAILED') reasons.push(`This message is ${b.status.toLowerCase().replace('_', ' ')}: it must be approved before it can be sent.`)
   const sentToday = await db.marketingBroadcastRecipient.count({ where: { status: 'SENT', sentAt: { gte: harareDayStart((deps.now ?? (() => new Date()))()) } } })
   if (settings.messageDailyCap <= sentToday) reasons.push(`The daily limit of ${settings.messageDailyCap} messages has been reached.`)
+  // ZP-1128 (MM-12): who was skipped and why, one line per reason; and who is waiting, and for what.
+  const skippedRows = await db.marketingBroadcastRecipient.groupBy({ by: ['error'], where: { broadcastId: b.id, status: 'SKIPPED' }, _count: { _all: true } })
+  const skipped = skippedRows.map((r) => ({ reason: r.error ?? 'Skipped.', count: r._count._all })).sort((x, y) => y.count - x.count)
+  const waitingCount = await db.marketingBroadcastRecipient.count({ where: { broadcastId: b.id, status: 'PENDING' } })
+  const quietReason = quietHoursNow((deps.now ?? (() => new Date()))(), settings)
   const { hosts } = { hosts: hostRoutingConfigFromEnv().storefrontHosts }
   let approval: BroadcastDetail['approval'] = null
   if (b.approvedCount !== null && Array.isArray((b.approvedAudience as { contactIds?: unknown } | null)?.contactIds)) {
@@ -249,6 +261,9 @@ export async function getBroadcastDetail(db: Db, id: number, deps: Partial<Broad
     preview: { text: personalise(tagLinks(b.text, b.trackingTag, hosts), aud.eligible[0]?.name ?? null), subject: b.subject },
     sentToday,
     dailyCap: settings.messageDailyCap,
+    skipped,
+    waiting: { count: waitingCount, reason: waitingCount > 0 ? quietReason : null },
+    limits: { perPerson: settings.messagePerPersonLimit, days: settings.messagePerPersonDays, quietHours: settings.quietHoursEnabled ? { start: settings.quietHoursStart, end: settings.quietHoursEnd } : null },
   }
 }
 
@@ -455,6 +470,10 @@ export async function continueSending(db: Db, id: number, actor: BroadcastActor,
     if (!check.ok) { run.stoppedBecause = check.reason; break }
     if (sentToday >= settings.messageDailyCap) { run.stoppedBecause = `The daily limit of ${settings.messageDailyCap} messages has been reached. Sending carries on tomorrow.`; break }
     if (b.channelKind === 'EMAIL' && !origin) { run.stoppedBecause = 'The public site address is not set, so the unsubscribe link cannot be made.'; break }
+    // ZP-1128 (MM-12): quiet hours, Harare time. Nobody is claimed: everyone waiting stays waiting, and when the run
+    // wakes after quiet hours every check above and below runs again (Stop all, approval, consent, the limits).
+    const quiet = quietHoursNow(now(), settings)
+    if (quiet) { run.stoppedBecause = quiet; break }
 
     const next = await db.marketingBroadcastRecipient.findFirst({ where: { broadcastId: id, status: 'PENDING' }, orderBy: { id: 'asc' }, include: { contact: true } })
     if (!next) break
@@ -470,6 +489,10 @@ export async function continueSending(db: Db, id: number, actor: BroadcastActor,
     // opt-out recorded while this run was picking the person is still seen.
     const consents = await db.marketingConsent.findMany({ where: { contactId: next.contact.id, channel: consentChannel } })
     if (!isOptedIn(consents, consentChannel, PURPOSE_FOR_BROADCAST[b.purpose] ?? 'PROMOTION')) { await skip('No longer opted in.'); continue }
+    // ZP-1128 (MM-12): how often one person may be messaged, for this purpose, on top of the daily cap. A person over
+    // the limit is skipped with the reason, and a retry never brings them back.
+    const overLimit = await personLimitReason(db, { contactId: next.contact.id, purpose: b.purpose, now: now(), exceptRecipientId: next.id, limits: settings })
+    if (overLimit) { await skip(overLimit); continue }
     const address = addressFor(b.channelKind, next.contact)
     if (!address) { await skip('No address.'); continue }
 
