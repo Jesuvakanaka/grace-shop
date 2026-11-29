@@ -18,6 +18,7 @@ import {
   ADVERT_DAYS, ADVERT_GOALS, ADVERT_PLACES, AUDIENCE_PRESETS, DAILY_USD, GOAL_DEFS, MAX_ADVERT_PHOTOS, PLACE_DEFS, PRESET_DEFS, advertTotalUsd,
   type AdvertGoal, type AdvertPlace, type AudiencePreset,
 } from '@/lib/marketing/quick-advert';
+import { readyCount } from '@/lib/marketing/quick-connections';
 
 /** What each channel takes (checked against each platform's posting rules, Nov 2026). */
 const MEDIA_FORMATS: [string, string][] = [
@@ -243,6 +244,9 @@ export default function QuickPostPage() {
           </button>
         ))}
       </div>
+      <Link href="/marketing/quick/connections" className="ml-auto inline-flex min-h-11 items-center text-sm text-brand-olive-700 underline" data-testid="quick-connections-link">
+        Connections{channels.length > 0 && `: ready ${readyCount(channels).ready} of ${channels.length}`}
+      </Link>
       </div>
       <ErrorNote message={error} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] items-start">
