@@ -256,9 +256,10 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
               await tx.cashPosition.update({ where: { id: pos.id }, data: { cashSales: { increment: sale.cashAmount }, expectedClosingCash: { increment: sale.cashAmount } } });
             }
           } else if (row.detectedRecordType === 'EXPENSE') {
+            // ZP-1127: the expenses mapper writes `date`; older stored rows may hold `expenseDate`.
             await tx.expense.create({
               data: {
-                expenseDate: mapped.expenseDate ? new Date(mapped.expenseDate) : new Date(),
+                expenseDate: importedExpenseDate(mapped),
                 category: mapped.category || 'Other',
                 description: mapped.description,
                 amount: mapped.amount || 0,
@@ -333,6 +334,14 @@ export async function getImportDetail(importDocumentId: number) {
       }
     }
   });
+}
+
+/**
+ * ZP-1127: the date of an imported expense row. The expenses mapper writes `date`; rows stored before may hold
+ * `expenseDate`. A date alone stays on that day; a date with a time is Harare time (ZP-1125). No date means today.
+ */
+export function importedExpenseDate(mapped: Record<string, unknown>, now = new Date()): Date {
+  return importedInstant(mapped.date ?? mapped.expenseDate) ?? now
 }
 
 /**
