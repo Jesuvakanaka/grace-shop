@@ -20,6 +20,12 @@ export const SETTINGS_FIELDS = [
   'confirm',
 ] as const
 
+/** A time of day as minutes after midnight (0 to 1439), with the owner's words when it is missing or wrong. */
+function clockMinutes(v: unknown, field: string, label: string): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1439) throw new WebsiteError(400, `${label} needs a time of day, like 20:00.`, { field })
+  return v
+}
+
 /** The one settings row (id 1), created with the safe defaults when missing. */
 export async function getSettings(db: Db): Promise<MarketingSettings> {
   return db.marketingSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } })
@@ -38,14 +44,15 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   if ('messageDailyCap' in o) data.messageDailyCap = int(o.messageDailyCap, 'messageDailyCap', 0, 10000)
   if ('messageCostCents' in o) data.messageCostCents = messageCosts(o.messageCostCents)
   // ZP-1128 (MM-12): per-person limit and quiet hours. Times are minutes after midnight, Harare time.
-  if ('messagePerPersonLimit' in o) data.messagePerPersonLimit = int(o.messagePerPersonLimit, 'messagePerPersonLimit', 1, 20)
-  if ('messagePerPersonDays' in o) data.messagePerPersonDays = int(o.messagePerPersonDays, 'messagePerPersonDays', 1, 90)
-  if ('quietHoursEnabled' in o) data.quietHoursEnabled = bool(o.quietHoursEnabled, 'quietHoursEnabled')
-  if ('quietHoursStart' in o) data.quietHoursStart = int(o.quietHoursStart, 'quietHoursStart', 0, 1439)
-  if ('quietHoursEnd' in o) data.quietHoursEnd = int(o.quietHoursEnd, 'quietHoursEnd', 0, 1439)
-  if ('retentionEnabled' in o) data.retentionEnabled = bool(o.retentionEnabled, 'retentionEnabled')
-  if ('enquiryRetentionMonths' in o) data.enquiryRetentionMonths = int(o.enquiryRetentionMonths, 'enquiryRetentionMonths', 1, 120)
-  if ('sendErrorRetentionMonths' in o) data.sendErrorRetentionMonths = int(o.sendErrorRetentionMonths, 'sendErrorRetentionMonths', 1, 120)
+  // Messages use the words on the screen (Messages → Limits and costs; Settings → How long to keep personal details).
+  if ('messagePerPersonLimit' in o) data.messagePerPersonLimit = int(o.messagePerPersonLimit, 'messagePerPersonLimit', 1, 20, 'Messages one person gets')
+  if ('messagePerPersonDays' in o) data.messagePerPersonDays = int(o.messagePerPersonDays, 'messagePerPersonDays', 1, 90, '"In this many days"')
+  if ('quietHoursEnabled' in o) data.quietHoursEnabled = bool(o.quietHoursEnabled, 'quietHoursEnabled', 'Quiet hours')
+  if ('quietHoursStart' in o) data.quietHoursStart = clockMinutes(o.quietHoursStart, 'quietHoursStart', 'Quiet hours "From"')
+  if ('quietHoursEnd' in o) data.quietHoursEnd = clockMinutes(o.quietHoursEnd, 'quietHoursEnd', 'Quiet hours "Until"')
+  if ('retentionEnabled' in o) data.retentionEnabled = bool(o.retentionEnabled, 'retentionEnabled', 'Clear old personal details automatically')
+  if ('enquiryRetentionMonths' in o) data.enquiryRetentionMonths = int(o.enquiryRetentionMonths, 'enquiryRetentionMonths', 1, 120, 'The months for finished enquiries')
+  if ('sendErrorRetentionMonths' in o) data.sendErrorRetentionMonths = int(o.sendErrorRetentionMonths, 'sendErrorRetentionMonths', 1, 120, 'The months for message delivery errors')
   if ('brandVoice' in o) data.brandVoice = text(o.brandVoice, 'brandVoice', 1000)
   if ('shopDescription' in o) data.shopDescription = text(o.shopDescription, 'shopDescription', 200)
   for (const k of ['policyDelivery', 'policyReturns', 'policyOrdering'] as const) if (k in o) data[k] = text(o[k], k, 500)
@@ -80,6 +87,11 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   }
   if (Object.keys(data).length === 0 && confirm.length === 0) throw new WebsiteError(400, 'Nothing to change.')
   const before = await getSettings(db)
+  // ZP-1128: "From" equal to "Until" would mean no quiet hours at all while the switch says on. Refuse it plainly.
+  const quietOn = (data.quietHoursEnabled ?? before.quietHoursEnabled) as boolean
+  if (quietOn && ('quietHoursStart' in data || 'quietHoursEnd' in data || 'quietHoursEnabled' in data) && (data.quietHoursStart ?? before.quietHoursStart) === (data.quietHoursEnd ?? before.quietHoursEnd)) {
+    throw new WebsiteError(400, 'Quiet hours "From" and "Until" are the same time, so there would be no quiet hours. Choose two different times, or switch quiet hours off.', { field: 'quietHoursEnd' })
+  }
   assertFresh(before.revision, revision) // ZP-1120 (MM-15-AC3): a form opened before another save is refused
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
   const changed = Object.fromEntries(

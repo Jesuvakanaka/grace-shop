@@ -98,6 +98,8 @@ export function valueWords(field: string, v: unknown, names: ActivityNames = {})
     return ids.length === 1 ? (named[0] ?? null) : `${ids.length} ${field === 'productIds' ? 'products' : 'items'}`
   }
   if (typeof v === 'boolean') return v ? 'On' : 'Off'
+  // ZP-1128: quiet hours are stored as minutes after midnight (Harare); the owner reads a clock time.
+  if ((field === 'quietHoursStart' || field === 'quietHoursEnd') && typeof v === 'number') return `${String(Math.floor(v / 60) % 24).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
   if (/Cents$/.test(field) && typeof v === 'number') return `$${(v / 100).toFixed(2)}`
   if (field === 'imageKeys' && Array.isArray(v)) return v.length === 1 ? '1 photo' : `${v.length} photos`
   if (Array.isArray(v)) return v.length === 0 ? 'None' : v.every((x) => typeof x === 'string' || typeof x === 'number') ? v.map((x) => valueWords('', x, names)).join(', ') : `${v.length} items`

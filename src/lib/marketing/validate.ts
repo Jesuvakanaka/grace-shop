@@ -29,15 +29,16 @@ export function requiredText(v: unknown, field: string, max: number): string {
   return text(v, field, max, { required: true }) as string
 }
 
-export function int(v: unknown, field: string, min: number, max: number): number {
+/** `label` is the name the owner sees on the screen; without it the message uses the field name. */
+export function int(v: unknown, field: string, min: number, max: number, label?: string): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
-    throw bad(`${field} must be a whole number from ${min} to ${max}.`, field)
+    throw bad(`${label ?? field} must be a whole number from ${min} to ${max}.`, field)
   }
   return v
 }
 
-export function bool(v: unknown, field: string): boolean {
-  if (typeof v !== 'boolean') throw bad(`${field} must be true or false.`, field)
+export function bool(v: unknown, field: string, label?: string): boolean {
+  if (typeof v !== 'boolean') throw bad(label ? `${label} must be on or off.` : `${field} must be true or false.`, field)
   return v
 }
 

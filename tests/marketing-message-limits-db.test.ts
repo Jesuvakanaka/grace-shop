@@ -10,7 +10,9 @@ import { broadcastAction, continueSending, createBroadcast, getBroadcastDetail, 
 import { createContact, recordConsent } from '../src/lib/marketing/contacts'
 import type { Connector, ConnectorMessage, SendResult } from '../src/lib/marketing/connectors/types'
 import { encryptJson } from '../src/lib/marketing/secrets'
-import { getSettings } from '../src/lib/marketing/settings'
+import { getSettings, updateSettings } from '../src/lib/marketing/settings'
+import { describeActivity } from '../src/lib/marketing/activity-words'
+import { WebsiteError } from '../src/lib/website/http'
 
 const owner = { username: 'zp1128-lim', role: 'OWNER' as const }
 const staff = { username: 'zp1128-lim-staff', role: 'STAFF' as const }
@@ -211,5 +213,42 @@ describe('ZP-1128: quiet hours (Harare time), and a waiting message is checked a
     assert.strictEqual(by(fills.id)?.status, 'SKIPPED')
     assert.strictEqual(by(fills.id)?.error, 'Already had 2 offer messages in the last 7 days.')
     assert.strictEqual(r.broadcast.status, 'SENT')
+  })
+})
+
+describe('ZP-1128: the settings speak the screen\'s words', () => {
+  const refused = async (body: Record<string, unknown>, message: string) => {
+    const rev = (await getSettings(prisma)).revision
+    await assert.rejects(() => updateSettings(prisma, { ...body, revision: rev }, owner.username), (e: unknown) => e instanceof WebsiteError && e.status === 400 && e.message === message)
+  }
+  test('a wrong or empty value is refused with the label from the screen, never a field name', async () => {
+    await refused({ messagePerPersonLimit: 0 }, 'Messages one person gets must be a whole number from 1 to 20.')
+    await refused({ messagePerPersonDays: 91 }, '"In this many days" must be a whole number from 1 to 90.')
+    await refused({ quietHoursEnabled: 'yes' }, 'Quiet hours must be on or off.')
+    await refused({ quietHoursStart: null }, 'Quiet hours "From" needs a time of day, like 20:00.')
+    await refused({ quietHoursEnd: 1440 }, 'Quiet hours "Until" needs a time of day, like 20:00.')
+    await refused({ enquiryRetentionMonths: 0 }, 'The months for finished enquiries must be a whole number from 1 to 120.')
+  })
+
+  test('"From" equal to "Until" is refused while quiet hours are on, and allowed when they are off', async () => {
+    const same = 'Quiet hours "From" and "Until" are the same time, so there would be no quiet hours. Choose two different times, or switch quiet hours off.'
+    await refused({ quietHoursStart: 480, quietHoursEnd: 480 }, same)
+    await refused({ quietHoursStart: 480 }, same) // the saved "Until" is 08:00
+    const rev = (await getSettings(prisma)).revision
+    const off = await updateSettings(prisma, { quietHoursEnabled: false, quietHoursStart: 480, quietHoursEnd: 480, revision: rev }, owner.username)
+    assert.strictEqual(off.quietHoursEnabled, false)
+    await refused({ quietHoursEnabled: true }, same) // switching back on with equal times
+  })
+
+  test('Activity shows quiet hours as clock times and the switch as On or Off', async () => {
+    const rev = (await getSettings(prisma)).revision
+    await updateSettings(prisma, { quietHoursEnd: 450, quietHoursEnabled: false, revision: rev }, owner.username)
+    const row = await prisma.marketingAuditLog.findFirstOrThrow({ where: { actor: owner.username, action: 'settings.update' }, orderBy: { id: 'desc' } })
+    const view = describeActivity({ ...row, createdAt: row.createdAt.toISOString() } as never)
+    const text = JSON.stringify(view)
+    assert.match(text, /08:00/)
+    assert.match(text, /07:30/)
+    assert.match(text, /"Off"|Off/)
+    assert.doesNotMatch(text, /\b480\b|\b450\b/)
   })
 })

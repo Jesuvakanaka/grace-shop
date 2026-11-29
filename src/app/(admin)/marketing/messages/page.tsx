@@ -24,6 +24,9 @@ export default function MessagesPage() {
   const [costs, setCosts] = useState<Record<string, string>>({});
   // ZP-1128 (MM-12): how often one person may be messaged, and quiet hours (Harare time).
   const [lim, setLim] = useState({ perPerson: '2', days: '7', quietOn: true, quietFrom: '20:00', quietTo: '08:00' });
+  // What is saved now, for the one-line summary beside the closed "Limits and costs" section.
+  const [saved, setSaved] = useState<string | null>(null);
+  const [limErr, setLimErr] = useState<string | null>(null);
   const [settingsRevision, setSettingsRevision] = useState<number | undefined>(undefined);
   const [f, setF] = useState({ channelKind: 'SMS', name: '', subject: '', text: '', templateName: '', templateLanguage: 'en', templateVars: '', sources: [] as string[], purpose: 'PROMOTION' });
 
@@ -33,6 +36,8 @@ export default function MessagesPage() {
       setSettingsRevision(d.settings.revision);
       setCap(String(d.settings.messageDailyCap));
       setLim({ perPerson: String(d.settings.messagePerPersonLimit), days: String(d.settings.messagePerPersonDays), quietOn: d.settings.quietHoursEnabled, quietFrom: toClock(d.settings.quietHoursStart), quietTo: toClock(d.settings.quietHoursEnd) });
+      const st = d.settings;
+      setSaved([`Up to ${st.messageDailyCap} a day`, `${st.messagePerPersonLimit} per person in ${st.messagePerPersonDays} ${st.messagePerPersonDays === 1 ? 'day' : 'days'}`, st.quietHoursEnabled ? `quiet ${toClock(st.quietHoursStart)} to ${toClock(st.quietHoursEnd)}` : 'no quiet hours'].join(' · '));
       setCosts(Object.fromEntries(Object.entries(d.settings.messageCostCents ?? {}).map(([k, v]) => [k, String(v)])));
     }).catch(() => {});
   }, []);
@@ -56,11 +61,11 @@ export default function MessagesPage() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not save.'); setBusy(false); }
   };
   const saveCap = async () => {
-    setError(null);
+    setLimErr(null);
     // MM-12-AC3: an empty cost means "not known", and approval then says so instead of guessing.
     const messageCostCents = Object.fromEntries(Object.entries(costs).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, Number(v)]));
     const from = fromClock(lim.quietFrom); const to = fromClock(lim.quietTo);
-    if (from === null || to === null) { setError('Quiet hours need a start and an end time.'); return; }
+    if (from === null || to === null) { setLimErr('Quiet hours need a "From" and an "Until" time.'); return; }
     try {
       await mk('/api/marketing/settings', { method: 'PUT', body: {
         messageDailyCap: Number(cap), messageCostCents, revision: settingsRevision,
@@ -68,7 +73,7 @@ export default function MessagesPage() {
       } });
       load();
     }
-    catch (err) { setError(err instanceof Error ? err.message : 'Could not save.'); }
+    catch (err) { setLimErr(err instanceof Error ? err.message : 'Could not save.'); }
   };
   const limit = LIMITS[f.channelKind];
 
@@ -119,30 +124,41 @@ export default function MessagesPage() {
         </form>
       </Card>
 
+      {/* ZP-1128: closed by default so the list of messages stays near the top on a phone. */}
       <Card>
-        <label className="label" htmlFor="m-cap">Most messages to send in one day (all channels together)</label>
-        <div className="flex flex-wrap items-center gap-3">
-          <input id="m-cap" className="input max-w-32" type="number" min={0} max={10000} value={cap} onChange={(e) => setCap(e.target.value)} data-testid="message-cap" />
-        </div>
-        <p className="label mt-4">What one message costs you, in US cents (leave empty if you do not know)</p>
-        <div className="grid gap-3 sm:grid-cols-3" data-testid="message-costs">
-          {Object.entries(MESSAGE_CHANNEL_LABELS).map(([k, l]) => (
-            <div key={k}><label className="text-sm text-slate-600" htmlFor={`m-cost-${k}`}>{l}</label><input id={`m-cost-${k}`} className="input" type="number" min={0} max={1000} step="0.1" value={costs[k] ?? ''} onChange={(e) => setCosts({ ...costs, [k]: e.target.value })} data-testid={`message-cost-${k}`} /></div>
-          ))}
-        </div>
-        <fieldset className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="message-person-limit">
-          <legend className="label">Most messages one person gets (offers and feedback requests are counted apart; suggested: 2 in 7 days)</legend>
-          <div><label className="text-sm text-slate-600" htmlFor="m-per-person">Messages</label><input id="m-per-person" className="input" type="number" min={1} max={20} value={lim.perPerson} onChange={(e) => setLim({ ...lim, perPerson: e.target.value })} data-testid="message-per-person" /></div>
-          <div><label className="text-sm text-slate-600" htmlFor="m-per-days">In this many days</label><input id="m-per-days" className="input" type="number" min={1} max={90} value={lim.days} onChange={(e) => setLim({ ...lim, days: e.target.value })} data-testid="message-per-days" /></div>
-        </fieldset>
-        <fieldset className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="message-quiet-hours">
-          <legend className="label">Quiet hours, Harare time (suggested: 20:00 to 08:00)</legend>
-          <label className="sm:col-span-2 flex items-center gap-3 min-h-12"><input type="checkbox" className="h-6 w-6" checked={lim.quietOn} onChange={(e) => setLim({ ...lim, quietOn: e.target.checked })} data-testid="message-quiet-on" /><span>Send nothing during quiet hours. Messages wait and go out after.</span></label>
-          <div><label className="text-sm text-slate-600" htmlFor="m-quiet-from">From</label><input id="m-quiet-from" className="input" type="time" value={lim.quietFrom} onChange={(e) => setLim({ ...lim, quietFrom: e.target.value })} disabled={!lim.quietOn} data-testid="message-quiet-from" /></div>
-          <div><label className="text-sm text-slate-600" htmlFor="m-quiet-to">Until</label><input id="m-quiet-to" className="input" type="time" value={lim.quietTo} onChange={(e) => setLim({ ...lim, quietTo: e.target.value })} disabled={!lim.quietOn} data-testid="message-quiet-to" /></div>
-        </fieldset>
-        <button type="button" className="btn btn-secondary mt-3" onClick={saveCap} disabled={cap === ''} data-testid="message-limits-save">Save limits and costs</button>
-        <p className="mt-1 text-xs text-slate-500">Messages go out gently, about one a second. Each text or WhatsApp message costs money: start small.</p>
+        <details className="group" data-testid="message-limits">
+          <summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1" data-testid="message-limits-summary">
+            <span aria-hidden="true" className="text-slate-600 transition-transform group-open:rotate-90">▸</span>
+            <span className="font-medium">Limits and costs</span>
+            <span className="text-sm text-slate-600">{saved ?? ''}</span>
+          </summary>
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <label className="label" htmlFor="m-cap">Most messages to send in one day (all channels together)</label>
+            <input id="m-cap" className="input max-w-32" type="number" min={0} max={10000} value={cap} onChange={(e) => setCap(e.target.value)} data-testid="message-cap" />
+            <fieldset className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="message-person-limit">
+              <legend className="label">Most messages one person gets</legend>
+              <p className="sm:col-span-2 -mt-1 text-xs text-slate-600">Offers and feedback requests are counted apart. Suggested: 2 in 7 days.</p>
+              <div><label className="text-sm text-slate-600" htmlFor="m-per-person">Messages</label><input id="m-per-person" className="input" type="number" min={1} max={20} value={lim.perPerson} onChange={(e) => setLim({ ...lim, perPerson: e.target.value })} data-testid="message-per-person" /></div>
+              <div><label className="text-sm text-slate-600" htmlFor="m-per-days">In this many days</label><input id="m-per-days" className="input" type="number" min={1} max={90} value={lim.days} onChange={(e) => setLim({ ...lim, days: e.target.value })} data-testid="message-per-days" /></div>
+            </fieldset>
+            <fieldset className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="message-quiet-hours">
+              <legend className="label">Quiet hours (Harare time)</legend>
+              <p className="sm:col-span-2 -mt-1 text-xs text-slate-600">Suggested: 20:00 to 08:00.</p>
+              <label className="sm:col-span-2 flex items-center gap-3 min-h-12"><input type="checkbox" className="h-6 w-6" checked={lim.quietOn} onChange={(e) => setLim({ ...lim, quietOn: e.target.checked })} data-testid="message-quiet-on" /><span>Send nothing during quiet hours. Messages wait and go out after.</span></label>
+              <div><label className="text-sm text-slate-600" htmlFor="m-quiet-from">From</label><input id="m-quiet-from" className="input" type="time" value={lim.quietFrom} onChange={(e) => setLim({ ...lim, quietFrom: e.target.value })} disabled={!lim.quietOn} data-testid="message-quiet-from" /></div>
+              <div><label className="text-sm text-slate-600" htmlFor="m-quiet-to">Until</label><input id="m-quiet-to" className="input" type="time" value={lim.quietTo} onChange={(e) => setLim({ ...lim, quietTo: e.target.value })} disabled={!lim.quietOn} data-testid="message-quiet-to" /></div>
+            </fieldset>
+            <p className="label mt-4">What one message costs you, in US cents (leave empty if you do not know)</p>
+            <div className="grid gap-3 sm:grid-cols-3" data-testid="message-costs">
+              {Object.entries(MESSAGE_CHANNEL_LABELS).map(([k, l]) => (
+                <div key={k}><label className="text-sm text-slate-600" htmlFor={`m-cost-${k}`}>{l}</label><input id={`m-cost-${k}`} className="input" type="number" min={0} max={1000} step="0.1" value={costs[k] ?? ''} onChange={(e) => setCosts({ ...costs, [k]: e.target.value })} data-testid={`message-cost-${k}`} /></div>
+              ))}
+            </div>
+            {limErr ? <p className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-testid="message-limits-error">{limErr}</p> : null}
+            <button type="button" className="btn btn-secondary mt-3" onClick={saveCap} disabled={cap === ''} data-testid="message-limits-save">Save limits and costs</button>
+            <p className="mt-1 text-xs text-slate-600">Messages go out gently, about one a second. Each text or WhatsApp message costs money: start small.</p>
+          </div>
+        </details>
       </Card>
 
       {!rows && !error ? <Loading /> : null}
