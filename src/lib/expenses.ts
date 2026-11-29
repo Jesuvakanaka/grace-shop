@@ -1,6 +1,6 @@
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
-import { startOfDay, endOfDay } from 'date-fns'
+import { dayRange, shopToday } from '@/lib/shop-day-db'
 
 export async function createExpense(data: {
   expenseDate: Date
@@ -44,12 +44,11 @@ export async function createExpense(data: {
   })
 }
 
-export async function getExpenses(date?: Date) {
+/** The expenses of one shop day (YYYY-MM-DD; ZP-1125), or all expenses. */
+export async function getExpenses(day?: string) {
   let where = {}
-  if (date) {
-    where = {
-      expenseDate: { gte: startOfDay(date), lte: endOfDay(date) }
-    }
+  if (day) {
+    where = { expenseDate: await dayRange(prisma, day) }
   }
   return prisma.expense.findMany({ where, orderBy: { expenseDate: 'desc' } })
 }
@@ -59,5 +58,5 @@ export function getExpenseCategories() {
 }
 
 export async function getTodayExpenses() {
-  return getExpenses(new Date())
+  return getExpenses(await shopToday(prisma))
 }

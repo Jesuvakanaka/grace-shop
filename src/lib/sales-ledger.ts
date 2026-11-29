@@ -6,15 +6,14 @@
 //   A refund taken off what the customer owes (CREDIT) reduces that sale's debt and is never collected money.
 // - A cancelled sale counts nowhere (it was never paid: see cancelSale). An unpaid credit sale collects nothing.
 
-const pad = (n: number) => String(n).padStart(2, '0')
+import { shopDayOf, type ShopCalendar } from './shop-day'
 
 /**
- * The ledger day of an instant, as YYYY-MM-DD: the same boundary the cash positions and day closing already use
- * (date-fns startOfDay, the server's own time zone; UTC where the shop is deployed). One function for every report,
- * so money and the till always fall on the same day. Moving the whole ledger to shop days is its own change.
+ * The ledger day of an instant, as YYYY-MM-DD: the shop day (ZP-1125, shop-day.ts), the same day the cash positions
+ * and day closing use. One function for every report, so money and the till always fall on the same day.
  */
-export function ledgerDay(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export function ledgerDay(d: Date, cal: ShopCalendar): string {
+  return shopDayOf(d, cal)
 }
 
 /** Money as cents, so sums of Float columns do not drift. */
@@ -69,7 +68,7 @@ export interface MoneyEvent {
  * Allocate one customer's payments to their debts, oldest debt first. Each payment keeps its own date.
  * Anything paid beyond all debts is returned with saleId null. Pure and stable: the same rows give the same split.
  */
-export function allocatePayments(debts: LedgerDebt[], payments: LedgerPayment[]): MoneyEvent[] {
+export function allocatePayments(debts: LedgerDebt[], payments: LedgerPayment[], cal: ShopCalendar): MoneyEvent[] {
   const queue = [...debts]
     .filter((d) => d.cents > 0)
     .sort((a, b) => a.date.getTime() - b.date.getTime() || (a.saleId === null ? -1 : b.saleId === null ? 1 : a.saleId - b.saleId))
@@ -82,28 +81,28 @@ export function allocatePayments(debts: LedgerDebt[], payments: LedgerPayment[])
     while (left > 0 && i < queue.length) {
       const d = queue[i]
       const take = Math.min(left, d.left)
-      if (take > 0) out.push({ saleId: d.saleId, day: ledgerDay(p.date), kind: 'DEBTOR_PAYMENT', cents: take, ref: `payment:${p.id}` })
+      if (take > 0) out.push({ saleId: d.saleId, day: ledgerDay(p.date, cal), kind: 'DEBTOR_PAYMENT', cents: take, ref: `payment:${p.id}` })
       d.left -= take
       left -= take
       if (d.left === 0) i++
     }
-    if (left > 0) out.push({ saleId: null, day: ledgerDay(p.date), kind: 'DEBTOR_PAYMENT', cents: left, ref: `payment:${p.id}` })
+    if (left > 0) out.push({ saleId: null, day: ledgerDay(p.date, cal), kind: 'DEBTOR_PAYMENT', cents: left, ref: `payment:${p.id}` })
   }
   return out
 }
 
 /** The cash part of each counted sale, and every cash refund and its void, as events. */
-export function saleAndRefundEvents(sales: LedgerSale[], refunds: LedgerRefund[]): MoneyEvent[] {
+export function saleAndRefundEvents(sales: LedgerSale[], refunds: LedgerRefund[], cal: ShopCalendar): MoneyEvent[] {
   const counted = new Set(sales.filter((s) => s.status !== 'CANCELLED').map((s) => s.id))
   const out: MoneyEvent[] = []
   for (const s of sales) {
     if (!counted.has(s.id) || toCents(s.cashAmount) <= 0) continue
-    out.push({ saleId: s.id, day: ledgerDay(s.saleDate), kind: 'CASH_SALE', cents: toCents(s.cashAmount), ref: `sale:${s.id}` })
+    out.push({ saleId: s.id, day: ledgerDay(s.saleDate, cal), kind: 'CASH_SALE', cents: toCents(s.cashAmount), ref: `sale:${s.id}` })
   }
   for (const r of refunds) {
     if (r.method !== 'CASH' || !counted.has(r.saleId)) continue
-    out.push({ saleId: r.saleId, day: ledgerDay(r.refundDate), kind: 'REFUND', cents: -toCents(r.amount), ref: `refund:${r.id}` })
-    if (r.voidedAt) out.push({ saleId: r.saleId, day: ledgerDay(r.voidedAt), kind: 'REFUND_VOIDED', cents: toCents(r.amount), ref: `refund:${r.id}:void` })
+    out.push({ saleId: r.saleId, day: ledgerDay(r.refundDate, cal), kind: 'REFUND', cents: -toCents(r.amount), ref: `refund:${r.id}` })
+    if (r.voidedAt) out.push({ saleId: r.saleId, day: ledgerDay(r.voidedAt, cal), kind: 'REFUND_VOIDED', cents: toCents(r.amount), ref: `refund:${r.id}:void` })
   }
   return out
 }
@@ -194,7 +193,7 @@ export interface SalesReport {
  * Sum the events of a period (ledger days, inclusive) by campaign, channel and uncredited.
  * The same events and the same date filter feed every breakdown, so they always add up (MM-13-AC6).
  */
-export function salesReport(input: { from: string; to: string; sales: LedgerSale[]; events: MoneyEvent[]; attributions: ReportAttribution[] }): SalesReport {
+export function salesReport(input: { from: string; to: string; sales: LedgerSale[]; events: MoneyEvent[]; attributions: ReportAttribution[]; cal: ShopCalendar }): SalesReport {
   const { from, to } = input
   const inRange = (day: string) => day >= from && day <= to
   const attr = new Map(input.attributions.map((a) => [a.saleId, a]))
@@ -208,7 +207,7 @@ export function salesReport(input: { from: string; to: string; sales: LedgerSale
 
   // Sale counts and billed amounts: by sale date, the same filter as the money.
   for (const s of input.sales) {
-    if (!inRange(ledgerDay(s.saleDate))) continue
+    if (!inRange(ledgerDay(s.saleDate, input.cal))) continue
     if (s.status === 'CANCELLED') { allShop.cancelledCount++; continue }
     allShop.salesCount++
     allShop.billedCents += toCents(s.totalAmount)

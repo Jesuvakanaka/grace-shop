@@ -1,5 +1,5 @@
 import prisma from '@/lib/db'
-import { startOfDay, endOfDay } from 'date-fns'
+import { daysRange } from '@/lib/shop-day-db'
 
 export async function createStockMovement(data: {
   productId: number
@@ -44,12 +44,14 @@ export async function createStockMovement(data: {
   })
 }
 
-export async function getStockMovements(productId: number, startDate?: Date, endDate?: Date) {
+/** A product's stock movements, optionally from shop day `fromDay` to shop day `toDay` (YYYY-MM-DD, inclusive; ZP-1125). */
+export async function getStockMovements(productId: number, fromDay?: string, toDay?: string) {
   const where: any = { productId }
-  if (startDate || endDate) {
+  if (fromDay || toDay) {
+    const r = await daysRange(prisma, fromDay ?? toDay!, toDay ?? fromDay!)
     where.movementDate = {}
-    if (startDate) where.movementDate.gte = startOfDay(startDate)
-    if (endDate) where.movementDate.lte = endOfDay(endDate)
+    if (fromDay) where.movementDate.gte = r.gte
+    if (toDay) where.movementDate.lt = r.lt
   }
   return prisma.stockMovement.findMany({
     where,
@@ -57,8 +59,8 @@ export async function getStockMovements(productId: number, startDate?: Date, end
   })
 }
 
-export async function getStockLedger(productId: number, startDate?: Date, endDate?: Date) {
-  return getStockMovements(productId, startDate, endDate)
+export async function getStockLedger(productId: number, fromDay?: string, toDay?: string) {
+  return getStockMovements(productId, fromDay, toDay)
 }
 
 export async function adjustStock(productId: number, newQuantity: number, notes: string, createdBy?: string) {

@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useShopDate } from '@/components/useShopDay';
 import SaleActions from '@/components/sales/SaleActions';
 
 export default function SalesPage() {
   const [sales, setSales] = useState<any[]>([]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  // ZP-1125: starts on the server's shop day, not the browser's date.
+  const [date, setDate] = useShopDate();
 
   const load = useCallback(() => {
+    if (!date) return;
     fetch('/api/sales?date=' + date)
       .then(r => r.json())
       .then(d => setSales(Array.isArray(d) ? d : []))

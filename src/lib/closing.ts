@@ -1,19 +1,22 @@
 import prisma from '@/lib/db'
 import { Prisma } from '@prisma/client'
-import { startOfDay, endOfDay } from 'date-fns'
+import { shopDayDate, shopDayHours, shopDayNote } from '@/lib/shop-day'
+import { dayRange, getShopCalendar } from '@/lib/shop-day-db'
 
-export async function getDayClosingSummary(date: Date) {
-  const targetDate = startOfDay(date)
+/** The figures of shop day `day` (YYYY-MM-DD; ZP-1125): its sales and expenses are the ones inside its window. */
+export async function getDayClosingSummary(day: string) {
+  const targetDate = shopDayDate(day)
+  const window = await dayRange(prisma, day)
   const cashPosition = await prisma.cashPosition.findUnique({ where: { cashDate: targetDate } })
   
   const sales = await prisma.sale.findMany({
     // ZP-1118: a cancelled sale counts nowhere.
-    where: { saleDate: { gte: startOfDay(date), lte: endOfDay(date) }, status: { not: 'CANCELLED' } },
+    where: { saleDate: window, status: { not: 'CANCELLED' } },
     include: { items: true }
   })
   
   const expenses = await prisma.expense.findMany({
-    where: { expenseDate: { gte: startOfDay(date), lte: endOfDay(date) } }
+    where: { expenseDate: window }
   })
 
   let totalCashSales = 0
@@ -45,15 +48,21 @@ export async function getDayClosingSummary(date: Date) {
   }
 }
 
-export async function createOrUpdateDayClosing(date: Date, data: {
+/** What the closing screen says about the day itself: its length, and a line when it is not 24 hours (the switch day). */
+export async function dayFacts(day: string) {
+  const cal = await getShopCalendar(prisma)
+  return { day, hours: shopDayHours(day, cal), dayNote: shopDayNote(day, cal) }
+}
+
+export async function createOrUpdateDayClosing(day: string, data: {
   actualCountedCash?: number
   stockNotes?: string
   signOffName?: string
   closingNotes?: string
   createdBy?: string
 }) {
-  const summary = await getDayClosingSummary(date)
-  const targetDate = startOfDay(date)
+  const summary = await getDayClosingSummary(day)
+  const targetDate = shopDayDate(day)
   
   let closing = await prisma.dayClosing.findUnique({ where: { closingDate: targetDate } })
   
@@ -86,7 +95,7 @@ export async function createOrUpdateDayClosing(date: Date, data: {
       // (closingDate is unique). Re-run once: the row now exists, so it takes the
       // update path (including the "already closed" check).
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        return createOrUpdateDayClosing(date, data)
+        return createOrUpdateDayClosing(day, data)
       }
       throw err
     }
@@ -121,9 +130,9 @@ export async function closeDayClosing(id: number, signOffName: string, actualCou
   })
 }
 
-export async function getDayClosing(date: Date) {
+export async function getDayClosing(day: string) {
   return prisma.dayClosing.findUnique({
-    where: { closingDate: startOfDay(date) }
+    where: { closingDate: shopDayDate(day) }
   })
 }
 

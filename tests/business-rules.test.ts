@@ -9,6 +9,7 @@ import { recordDebtorPayment, getAllDebtors } from '../src/lib/debtors';
 import { recordCreditorPayment, createCreditor, getAllCreditors } from '../src/lib/creditors';
 import { getOrCreateCashPosition, setActualCash } from '../src/lib/cash';
 import { getDayClosingSummary, createOrUpdateDayClosing, closeDayClosing } from '../src/lib/closing';
+import { dayOf } from '../src/lib/shop-day-db';
 import { mapProductListRow } from '../src/lib/import/mappers/product-list';
 import { validateProductRow } from '../src/lib/import/validators/product';
 
@@ -123,7 +124,7 @@ describe('Business Control MVP Tests', () => {
       assert.strictEqual(updatedProduct!.currentQuantity, originalStock - 2);
 
       // Verify cash position updated
-      const cashPos = await getOrCreateCashPosition(saleDate);
+      const cashPos = await getOrCreateCashPosition(await dayOf(prisma, saleDate));
       assert.strictEqual(cashPos.cashSales, product!.sellingPriceUsd * 2);
     });
 
@@ -172,7 +173,7 @@ describe('Business Control MVP Tests', () => {
   describe('4. Expenses & Creditors & Debtor Payments', () => {
     test('Expense reduces cash position', async () => {
       const date = new Date();
-      const initialCash = await getOrCreateCashPosition(date);
+      const initialCash = await getOrCreateCashPosition(await dayOf(prisma, date));
       const initialExpenses = initialCash.expensesPaid;
 
       await createExpense({
@@ -183,7 +184,7 @@ describe('Business Control MVP Tests', () => {
         paymentMethod: 'CASH',
       });
 
-      const updatedCash = await getOrCreateCashPosition(date);
+      const updatedCash = await getOrCreateCashPosition(await dayOf(prisma, date));
       assert.strictEqual(updatedCash.expensesPaid, initialExpenses + 25.5);
     });
 
@@ -194,7 +195,7 @@ describe('Business Control MVP Tests', () => {
 
       const originalOutstanding = alice.outstandingBalance;
       const date = new Date();
-      const initialCash = await getOrCreateCashPosition(date);
+      const initialCash = await getOrCreateCashPosition(await dayOf(prisma, date));
 
       // Alice pays 10 USD
       await recordDebtorPayment(alice.id, 10, 'Part payment', 'system');
@@ -204,7 +205,7 @@ describe('Business Control MVP Tests', () => {
       assert.strictEqual(updatedAlice!.outstandingBalance, originalOutstanding - 10);
       assert.strictEqual(updatedAlice!.status, 'PART_PAID');
 
-      const updatedCash = await getOrCreateCashPosition(date);
+      const updatedCash = await getOrCreateCashPosition(await dayOf(prisma, date));
       assert.strictEqual(updatedCash.debtorPaymentsReceived, initialCash.debtorPaymentsReceived + 10);
     });
 
@@ -216,7 +217,7 @@ describe('Business Control MVP Tests', () => {
         description: 'Initial supply',
       });
 
-      const initialCash = await getOrCreateCashPosition(date);
+      const initialCash = await getOrCreateCashPosition(await dayOf(prisma, date));
 
       // Pay 50 USD
       await recordCreditorPayment(creditor.id, 50, 'Partial pay Supplier Bob', 'system');
@@ -226,7 +227,7 @@ describe('Business Control MVP Tests', () => {
       assert.strictEqual(updatedCreditor!.outstandingBalance, 150);
       assert.strictEqual(updatedCreditor!.status, 'PART_PAID');
 
-      const updatedCash = await getOrCreateCashPosition(date);
+      const updatedCash = await getOrCreateCashPosition(await dayOf(prisma, date));
       assert.strictEqual(updatedCash.creditorPaymentsMade, initialCash.creditorPaymentsMade + 50);
     });
   });
@@ -250,9 +251,9 @@ describe('Business Control MVP Tests', () => {
     test('Cash Position calculations expected closing and variance', async () => {
       const date = new Date();
       // Set actual counted cash
-      await setActualCash(date, 500);
+      await setActualCash(await dayOf(prisma, date), 500);
 
-      const cashPos = await getOrCreateCashPosition(date);
+      const cashPos = await getOrCreateCashPosition(await dayOf(prisma, date));
       // Expected = openingCash + cashSales + debtorPaymentsReceived + otherCashIn - expensesPaid - creditorPaymentsMade
       const expected = cashPos.openingCash + cashPos.cashSales + cashPos.debtorPaymentsReceived + cashPos.otherCashIn - cashPos.expensesPaid - cashPos.creditorPaymentsMade;
       assert.strictEqual(cashPos.expectedClosingCash, expected);
@@ -261,10 +262,10 @@ describe('Business Control MVP Tests', () => {
 
     test('End of day closing DRAFT to CLOSED flow', async () => {
       const date = new Date();
-      const summary = await getDayClosingSummary(date);
+      const summary = await getDayClosingSummary(await dayOf(prisma, date));
 
       // Create draft closing
-      const closing = await createOrUpdateDayClosing(date, {
+      const closing = await createOrUpdateDayClosing(await dayOf(prisma, date), {
         actualCountedCash: 500,
         signOffName: 'Owner User',
         closingNotes: 'Closing the day tests',

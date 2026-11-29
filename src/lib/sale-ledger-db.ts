@@ -5,6 +5,8 @@ import {
   allocatePayments, creditRefundCents, saleAndRefundEvents, toCents,
   type LedgerDebt, type LedgerRefund, type LedgerSale, type MoneyEvent,
 } from './sales-ledger'
+import type { ShopCalendar } from './shop-day'
+import { getShopCalendar } from './shop-day-db'
 
 export type Db = PrismaClient | Prisma.TransactionClient
 
@@ -20,6 +22,8 @@ export interface Ledger {
   events: MoneyEvent[]
   /** debtorId of each credit sale. */
   debtorOfSale: Map<number, number>
+  /** The shop's days (ZP-1125): the events are dated with it, and reports must filter sales with it too. */
+  cal: ShopCalendar
 }
 
 /**
@@ -27,6 +31,7 @@ export interface Ledger {
  * owe and paid, because payments are allocated across a customer's debts. Without, the whole ledger.
  */
 export async function loadLedger(db: Db, opts: { saleIds?: number[] } = {}): Promise<Ledger> {
+  const cal = await getShopCalendar(db)
   let debtorIds: number[] | null = null
   if (opts.saleIds) {
     const links = await db.debtorTransaction.findMany({ where: { transactionType: DEBT_TX.SALE, referenceType: 'SALE', referenceId: { in: opts.saleIds } }, select: { debtorId: true } })
@@ -45,7 +50,7 @@ export async function loadLedger(db: Db, opts: { saleIds?: number[] } = {}): Pro
   const byId = new Map(sales.map((s) => [s.id, s]))
   const creditRefunds = creditRefundCents(refunds)
 
-  const events = saleAndRefundEvents(sales, refunds)
+  const events = saleAndRefundEvents(sales, refunds, cal)
   for (const d of debtors) {
     const debts: LedgerDebt[] = []
     let linkedCents = 0
@@ -63,7 +68,7 @@ export async function loadLedger(db: Db, opts: { saleIds?: number[] } = {}): Pro
     const opening = toCents(d.totalCreditAmount) - linkedCents
     if (opening > 0) debts.push({ saleId: null, date: new Date(0), cents: opening })
     const payments = d.transactions.filter((t) => t.transactionType === 'PAYMENT').map((t) => ({ id: t.id, date: t.transactionDate, cents: toCents(t.amount) }))
-    events.push(...allocatePayments(debts, payments))
+    events.push(...allocatePayments(debts, payments, cal))
   }
-  return { sales, refunds, events, debtorOfSale }
+  return { sales, refunds, events, debtorOfSale, cal }
 }

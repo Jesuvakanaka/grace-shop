@@ -13,6 +13,8 @@
 import type { MarketingSaleAttribution, Prisma } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { loadLedger } from '@/lib/sale-ledger-db'
+import { getShopCalendar } from '@/lib/shop-day-db'
+import type { ShopCalendar } from '@/lib/shop-day'
 import { ATTRIBUTION_SOURCES, fromCents, ledgerDay, salesReport, type AttributionSource, type MoneyTotals, type SalesReport } from '@/lib/sales-ledger'
 import { writeAudit, type Db } from './audit'
 import { CHANNEL_KINDS } from './channels'
@@ -60,7 +62,7 @@ function readTouchpoints(raw: unknown): Stored {
   }
 }
 
-function toDto(a: MarketingSaleAttribution, sale: { saleDate: Date }, campaign: { name: string; endsAt: Date | null } | null): AttributionDto {
+function toDto(a: MarketingSaleAttribution, sale: { saleDate: Date }, campaign: { name: string; endsAt: Date | null } | null, cal: ShopCalendar): AttributionDto {
   const t = readTouchpoints(a.touchpoints)
   const credited = Boolean(a.campaignId && a.source !== 'UNKNOWN' && !a.needsReview)
   return {
@@ -78,7 +80,7 @@ function toDto(a: MarketingSaleAttribution, sale: { saleDate: Date }, campaign: 
     credited,
     paymentEvidence: a.paymentEvidence as PaymentEvidence,
     paymentNote: a.paymentNote,
-    saleDate: ledgerDay(sale.saleDate),
+    saleDate: ledgerDay(sale.saleDate, cal),
     afterCampaignEnd: Boolean(credited && campaign?.endsAt && sale.saleDate > campaign.endsAt),
     reviewedBy: a.reviewedBy,
     reviewedAt: a.reviewedAt?.toISOString() ?? null,
@@ -91,7 +93,7 @@ export async function getAttribution(db: Db, saleId: number): Promise<Attributio
   const a = await db.marketingSaleAttribution.findUnique({ where: { saleId }, include: { sale: { select: { saleDate: true } } } })
   if (!a) return null
   const c = a.campaignId ? await db.marketingCampaign.findUnique({ where: { id: a.campaignId }, select: { name: true, endsAt: true } }) : null
-  return toDto(a, a.sale, c)
+  return toDto(a, a.sale, c, await getShopCalendar(db))
 }
 
 const LINK_KEYS = ['source', 'campaignId', 'trackingTag', 'channelKind', 'contactId', 'evidence', 'touchpoints', 'candidateCampaignIds', 'paymentEvidence', 'paymentNote'] as const
@@ -254,11 +256,11 @@ export async function marketingSalesReport(db: Db, range: { from: string; to: st
   if (!DAY.test(range.from) || !DAY.test(range.to) || range.from > range.to) throw new WebsiteError(400, 'Give a period as from and to dates (YYYY-MM-DD), from first.')
   const ledger = await loadLedger(db)
   const attrs = await db.marketingSaleAttribution.findMany({ select: { saleId: true, source: true, campaignId: true, channelKind: true, needsReview: true, paymentEvidence: true } })
-  const report: SalesReport = salesReport({ from: range.from, to: range.to, sales: ledger.sales, events: ledger.events, attributions: attrs })
+  const report: SalesReport = salesReport({ from: range.from, to: range.to, sales: ledger.sales, events: ledger.events, attributions: attrs, cal: ledger.cal })
   const names = new Map((await db.marketingCampaign.findMany({ where: { id: { in: report.campaigns.map((c) => c.campaignId) } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]))
   const uncreditedRows = await db.sale.findMany({ where: { id: { in: report.uncredited.saleIds } }, select: { id: true, saleDate: true, totalAmount: true, customerName: true }, orderBy: { saleDate: 'desc' } })
   const attrBySale = new Map(attrs.map((a) => [a.saleId, a]))
-  const inRange = new Set(ledger.sales.filter((s) => s.status !== 'CANCELLED' && ledgerDay(s.saleDate) >= range.from && ledgerDay(s.saleDate) <= range.to).map((s) => s.id))
+  const inRange = new Set(ledger.sales.filter((s) => s.status !== 'CANCELLED' && ledgerDay(s.saleDate, ledger.cal) >= range.from && ledgerDay(s.saleDate, ledger.cal) <= range.to).map((s) => s.id))
   return {
     from: report.from,
     to: report.to,
@@ -269,7 +271,7 @@ export async function marketingSalesReport(db: Db, range: { from: string; to: st
     uncredited: {
       ...money(report.uncredited),
       salesCount: report.uncredited.salesCount,
-      sales: uncreditedRows.map((s) => ({ saleId: s.id, saleDate: ledgerDay(s.saleDate), total: s.totalAmount, customerName: s.customerName, needsReview: attrBySale.get(s.id)?.needsReview ?? false, source: attrBySale.get(s.id)?.source ?? 'UNKNOWN' })),
+      sales: uncreditedRows.map((s) => ({ saleId: s.id, saleDate: ledgerDay(s.saleDate, ledger.cal), total: s.totalAmount, customerName: s.customerName, needsReview: attrBySale.get(s.id)?.needsReview ?? false, source: attrBySale.get(s.id)?.source ?? 'UNKNOWN' })),
     },
     notASale: money(report.notASale),
     needsReview: attrs.filter((a) => a.needsReview && inRange.has(a.saleId)).length,

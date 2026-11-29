@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getStockMovements } from '@/lib/stock';
 import { authorize } from '@/lib/api-auth';
+import { isShopDay } from '@/lib/shop-day';
 
 export async function GET(request: Request) {
   const auth = await authorize(request);
@@ -16,8 +17,10 @@ export async function GET(request: Request) {
     }
     
     const productId = Number(productIdStr);
-    const startDate = startDateStr ? new Date(startDateStr) : undefined;
-    const endDate = endDateStr ? new Date(endDateStr) : undefined;
+    // ZP-1125: shop days (YYYY-MM-DD), so the server decides which moments belong to them.
+    for (const d of [startDateStr, endDateStr]) if (d && !isShopDay(d)) return NextResponse.json({ error: 'Choose the days as YYYY-MM-DD.' }, { status: 400 });
+    const startDate = startDateStr || undefined;
+    const endDate = endDateStr || undefined;
     
     const movements = await getStockMovements(productId, startDate, endDate);
     return NextResponse.json(movements);

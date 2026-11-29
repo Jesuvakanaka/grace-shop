@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useShopDate } from '@/components/useShopDay';
+import { ShopToday } from '@/components/ShopToday';
 import { useAuth } from '@/components/AuthProvider';
 
 export default function DayClosingPage() {
   const { isOwner } = useAuth();
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  // ZP-1125: starts on the server's shop day, not the browser's date.
+  const [date, setDate, shop] = useShopDate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -19,7 +22,7 @@ export default function DayClosingPage() {
   const [closingNotes, setClosingNotes] = useState('');
 
   useEffect(() => {
-    fetchClosingData();
+    if (date) fetchClosingData();
   }, [date]);
 
   const fetchClosingData = async () => {
@@ -145,14 +148,20 @@ export default function DayClosingPage() {
       </div>
 
       <div className="mb-4">
-        <label className="label mb-1">Select Operations Date</label>
+        <ShopToday shop={shop} className="mb-2" />
+        <label className="label mb-1" htmlFor="closing-date">Select Operations Date</label>
         <input 
+          id="closing-date"
+          data-testid="closing-date"
           type="date" 
           className="input w-full max-w-xs" 
           value={date} 
           onChange={e => setDate(e.target.value)} 
           disabled={saving}
         />
+        {data?.dayNote && (
+          <p className="mt-2 p-3 max-w-xl rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-sm" data-testid="closing-day-note">{data.dayNote}</p>
+        )}
       </div>
 
       {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-xl">{error}</div>}

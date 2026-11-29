@@ -9,6 +9,7 @@
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
+import { dayDateOf } from '@/lib/shop-day-db'
 import { WebsiteError } from '@/lib/website/http'
 import { DEBT_TX, loadLedger, type Db } from './sale-ledger-db'
 import { fromCents, saleMoney, toCents, type SaleMoney } from './sales-ledger'
@@ -69,9 +70,8 @@ async function cashOut(tx: Tx, date: Date, amount: number, createdBy: string) {
 }
 
 async function assertDayOpen(tx: Tx, date: Date) {
-  const start = new Date(date)
-  start.setHours(0, 0, 0, 0)
-  const closing = await tx.dayClosing.findUnique({ where: { closingDate: start } })
+  // ZP-1125: the closing of the shop day this moment belongs to.
+  const closing = await tx.dayClosing.findUnique({ where: { closingDate: await dayDateOf(tx, date) } })
   if (closing?.status === 'CLOSED') throw new WebsiteError(409, 'Today is already closed, so no money can be paid out or taken back today.')
 }
 

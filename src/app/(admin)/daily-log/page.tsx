@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useShopDay } from '@/components/useShopDay';
+import { ShopToday } from '@/components/ShopToday';
 
 export default function DailyLogPage() {
   const [activeTab, setActiveTab] = useState<'sales' | 'expenses' | 'debtors' | 'creditors'>('sales');
+  const shop = useShopDay();
   
   // Dynamic datasets for select options
   const [products, setProducts] = useState<any[]>([]);
@@ -228,7 +231,11 @@ export default function DailyLogPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-bold mb-4">Daily Operations Log</h1>
+      <div className="mb-4">
+        <h1 className="text-2xl font-bold">Daily Operations Log</h1>
+        {/* ZP-1125: what is recorded now goes on this day (the server's shop day). */}
+        <ShopToday shop={shop} className="mt-1" />
+      </div>
 
       <div className="flex gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto mb-4">
         {([

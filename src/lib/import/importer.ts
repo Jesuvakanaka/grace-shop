@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/db';
 import { receiptKey } from '@/lib/sales';
 import { ensureCashPosition } from '@/lib/cash-position';
-import { format, startOfDay } from 'date-fns';
+import { dayDateOf, dayOf } from '@/lib/shop-day-db';
+import { importedInstant } from '@/lib/shop-day';
 import { parseWorkbook, parseSheet, getSheetNames } from './parser';
 import { detectDocumentType, DOCUMENT_TYPES } from './detector';
 import { mapProductListRow } from './mappers/product-list';
@@ -209,7 +210,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             await tx.stockMovement.create({
               data: {
                 productId: product.id,
-                movementDate: mapped.date ? new Date(mapped.date) : new Date(),
+                movementDate: importedInstant(mapped.date) ?? new Date(),
                 movementType: 'OPENING_BALANCE',
                 quantity: addedQty,
                 openingBalance: product.currentQuantity,
@@ -236,8 +237,9 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             // ZP-1126: the sales mapper stores `amount` and `date`; rows saved before then may hold the sale's own names.
             const sale = importedSaleFields(mapped);
             if (sale.cashAmount > 0) {
-              const closing = await tx.dayClosing.findUnique({ where: { closingDate: startOfDay(sale.saleDate) } });
-              if (closing?.status === 'CLOSED') throw new Error(`${format(sale.saleDate, 'yyyy-MM-dd')} is already closed, so its cash cannot change. Reopen the day or record the sale by hand.`);
+              // ZP-1125: the closing of the shop day the sale belongs to.
+              const closing = await tx.dayClosing.findUnique({ where: { closingDate: await dayDateOf(tx, sale.saleDate) } });
+              if (closing?.status === 'CLOSED') throw new Error(`${await dayOf(tx, sale.saleDate)} is already closed, so its cash cannot change. Reopen the day or record the sale by hand.`);
             }
             await tx.sale.create({
               data: {
@@ -341,8 +343,8 @@ export function importedSaleFields(mapped: Record<string, unknown>, now = new Da
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
   const totalAmount = num(mapped.amount ?? mapped.totalAmount);
   const dateRaw = mapped.date ?? mapped.saleDate;
-  const parsed = dateRaw ? new Date(dateRaw as string | number | Date) : null;
-  const saleDate = parsed && !isNaN(parsed.getTime()) ? parsed : now;
+  // ZP-1125: a date alone stays at 00:00 UTC (the same shop day under both rules); a time is Harare time.
+  const saleDate = importedInstant(dateRaw) ?? now;
   const split = mapped.cashAmount !== undefined || mapped.creditAmount !== undefined;
   const cashAmount = split ? num(mapped.cashAmount) : totalAmount;
   const creditAmount = split ? num(mapped.creditAmount) : 0;

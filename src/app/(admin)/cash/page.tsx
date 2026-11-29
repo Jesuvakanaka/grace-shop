@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useShopDate } from '@/components/useShopDay';
+import { ShopToday } from '@/components/ShopToday';
 import { useAuth } from '@/components/AuthProvider';
 import { MoneyNav } from '@/components/MoneyNav';
 
 export default function CashPositionPage() {
   const { isOwner } = useAuth();
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  // ZP-1125: starts on the server's shop day, not the browser's date.
+  const [date, setDate, shop] = useShopDate();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -20,7 +23,7 @@ export default function CashPositionPage() {
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
-    fetchCashData();
+    if (date) fetchCashData();
   }, [date]);
 
   const fetchCashData = async () => {
@@ -91,8 +94,11 @@ export default function CashPositionPage() {
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="max-w-xs">
-          <label className="label mb-1">Select Date</label>
+          <ShopToday shop={shop} className="mb-2" />
+          <label className="label mb-1" htmlFor="cash-date">Select Date</label>
           <input 
+            id="cash-date"
+            data-testid="cash-date"
             type="date" 
             className="input w-full" 
             value={date} 

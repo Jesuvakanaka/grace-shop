@@ -1,9 +1,11 @@
 import prisma from '@/lib/db'
-import { ensureCashPosition } from '@/lib/cash-position'
-import { startOfDay } from 'date-fns'
+import { ensureCashPositionForDay } from '@/lib/cash-position'
+import { shopDayDate } from '@/lib/shop-day'
+import { shopToday } from '@/lib/shop-day-db'
 
-export async function getOrCreateCashPosition(date: Date) {
-  return ensureCashPosition(prisma, date)
+/** The cash position of shop day `day` (YYYY-MM-DD), created if needed. */
+export async function getOrCreateCashPosition(day: string) {
+  return ensureCashPositionForDay(prisma, day)
 }
 
 /**
@@ -12,9 +14,9 @@ export async function getOrCreateCashPosition(date: Date) {
  */
 export const EDITABLE_CASH_FIELDS = ['openingCash', 'otherCashIn', 'actualCountedCash'] as const
 
-export async function updateCashPosition(date: Date, field: string, amount: number) {
+export async function updateCashPosition(day: string, field: string, amount: number) {
   if (!(EDITABLE_CASH_FIELDS as readonly string[]).includes(field)) throw new Error(`${field} cannot be edited here: it comes from its own records.`)
-  const pos = await getOrCreateCashPosition(date)
+  const pos = await getOrCreateCashPosition(day)
   const data: any = { [field]: amount }
   
   await prisma.cashPosition.update({
@@ -22,12 +24,11 @@ export async function updateCashPosition(date: Date, field: string, amount: numb
     data
   })
   
-  return recalculateCashPosition(date)
+  return recalculateCashPosition(day)
 }
 
-export async function recalculateCashPosition(date: Date) {
-  const cashDate = startOfDay(date)
-  const pos = await prisma.cashPosition.findUnique({ where: { cashDate } })
+export async function recalculateCashPosition(day: string) {
+  const pos = await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate(day) } })
   if (!pos) throw new Error('Cash position not found')
 
   // ZP-1118: cash refunds paid out that day leave the till too.
@@ -40,15 +41,16 @@ export async function recalculateCashPosition(date: Date) {
   })
 }
 
-export async function setActualCash(date: Date, amount: number) {
-  const pos = await getOrCreateCashPosition(date)
+export async function setActualCash(day: string, amount: number) {
+  const pos = await getOrCreateCashPosition(day)
   await prisma.cashPosition.update({
     where: { id: pos.id },
     data: { actualCountedCash: amount }
   })
-  return recalculateCashPosition(date)
+  return recalculateCashPosition(day)
 }
 
-export async function getTodayCashPosition() {
-  return getOrCreateCashPosition(new Date())
+/** Today's cash position: today is the server's shop day (ZP-1125), never the browser's. */
+export async function getTodayCashPosition(now: Date = new Date()) {
+  return getOrCreateCashPosition(await shopToday(prisma, now))
 }
