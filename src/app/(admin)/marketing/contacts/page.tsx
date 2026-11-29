@@ -261,7 +261,7 @@ function ContactsPage() {
       {only && items ? (
         <p className="text-sm text-slate-700" data-testid="contact-only">
           {items.length ? 'Showing one person, from a follow-up.' : 'This person is not in your contacts any more.'}{' '}
-          <button type="button" className="inline-flex min-h-11 items-center font-medium text-blue-800 underline underline-offset-2" onClick={showEveryone} data-testid="contact-show-everyone">Show everyone</button>
+          <button type="button" className="link-btn inline-flex min-h-11 items-center font-medium text-blue-800" onClick={showEveryone} data-testid="contact-show-everyone">Show everyone</button>
         </p>
       ) : null}
       {items && !only ? <p className="text-sm text-slate-500" data-testid="contact-total">{total} {total === 1 ? 'contact' : 'contacts'}</p> : null}

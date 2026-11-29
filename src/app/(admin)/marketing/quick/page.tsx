@@ -259,7 +259,7 @@ export default function QuickPostPage() {
                 const sug = p.tags.find((t) => t.tag === p.suggested);
                 return (
                   <button key={p.id} type="button" onClick={() => choose(p)} aria-pressed={piece?.id === p.id} data-testid={`quick-piece-${p.id}`}
-                    className={`text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                    className={`max-lg:min-h-11 text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.photos[0].url} alt="" className="block w-full aspect-[4/5] object-cover" />
                     <span className="block px-2 py-1.5 text-xs leading-tight">{p.name}{p.suggested !== 'NONE' && sug && <span className="block font-semibold text-brand-olive-700">{sug.label}</span>}</span>
@@ -272,7 +272,7 @@ export default function QuickPostPage() {
                 <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mb-2">Photo for the post</p>
                 <div className="flex gap-2 overflow-x-auto">
                   {piece.photos.map((ph, i) => (
-                    <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                    <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`max-lg:min-h-11 shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                     </button>
@@ -324,7 +324,7 @@ export default function QuickPostPage() {
               <div className="grid gap-2" data-testid="quick-lines">
                 {lines.map((l) => (
                   <button key={l} type="button" onClick={() => setLine(l)} aria-pressed={line === l}
-                    className={`text-left rounded-lg border px-3 py-2.5 ${line === l ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
+                    className={`max-lg:min-h-11 text-left rounded-lg border px-3 py-2.5 ${line === l ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
                     <span className="font-medium">{l}</span>
                   </button>
                 ))}
@@ -359,7 +359,7 @@ export default function QuickPostPage() {
                   const on = adPhotos.includes(ph.imageKey);
                   return (
                     <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => { setAdvert(null); setAdPhotos((c) => (on ? (c.length > 1 ? c.filter((k) => k !== ph.imageKey) : c) : c.length < MAX_ADVERT_PHOTOS ? [...c, ph.imageKey] : c)); }}
-                      className={`relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} data-testid="quick-ad-photo">
+                      className={`max-lg:min-h-11 relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} data-testid="quick-ad-photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                       {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{adPhotos.indexOf(ph.imageKey) + 1}</span>}
@@ -371,7 +371,7 @@ export default function QuickPostPage() {
               <div className="grid gap-2">
                 {AUDIENCE_PRESETS.map((a) => (
                   <button key={a} type="button" aria-pressed={audience === a} onClick={() => { setAudience(a); setAdvert(null); }} data-testid={`quick-audience-${a}`}
-                    className={`text-left rounded-lg border px-3 py-2.5 ${audience === a ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
+                    className={`max-lg:min-h-11 text-left rounded-lg border px-3 py-2.5 ${audience === a ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
                     <span className="block font-medium">{PRESET_DEFS[a].label}</span>
                     <span className="block text-sm text-slate-500">{PRESET_DEFS[a].explain}</span>
                   </button>
@@ -434,7 +434,7 @@ export default function QuickPostPage() {
                   const on = clipPhotos.includes(ph.imageKey);
                   return (
                     <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => setClipPhotos((c) => (on ? c.filter((k) => k !== ph.imageKey) : c.length < MAX_CLIP_PHOTOS ? [...c, ph.imageKey] : c))}
-                      aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`}>
+                      aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`max-lg:min-h-11 relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                       {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{clipPhotos.indexOf(ph.imageKey) + 1}</span>}

@@ -177,7 +177,7 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
                     {d.values.includes(OTHER) ? <input className="input w-full" placeholder="Describe" value={d.otherText} onChange={(e) => set({ otherText: e.target.value })} aria-label="Other answer" data-testid={`capture-other-${q.id}`} /> : null}
                   </div>
                 )}
-                <button type="button" className="mt-2 text-xs text-slate-500 underline" onClick={() => run('defer', () => call(productId, { action: 'defer', questionId: q.id }))} data-testid={`capture-defer-${q.id}`}>I’ll add this later</button>
+                <button type="button" className="mt-2 text-xs text-slate-500 link-btn" onClick={() => run('defer', () => call(productId, { action: 'defer', questionId: q.id }))} data-testid={`capture-defer-${q.id}`}>I’ll add this later</button>
               </fieldset>
             );
           })}
@@ -191,7 +191,7 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
             {out.evidenceRequests.filter((r) => !c.deferredFields.includes(`evidence.${r.kind}`)).map((r, i) => (
               <li key={i} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{r.request}. <span className="text-slate-500">{r.reason}</span></span>
-                <button type="button" className="text-xs text-slate-500 underline" onClick={() => run('defer', () => call(productId, { action: 'defer', field: `evidence.${r.kind}` }))}>Later</button>
+                <button type="button" className="text-xs text-slate-500 link-btn" onClick={() => run('defer', () => call(productId, { action: 'defer', field: `evidence.${r.kind}` }))}>Later</button>
               </li>
             ))}
           </ul>
@@ -253,7 +253,7 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
               <li key={f.id} className="py-2" id={`capture-field-${f.field}`}>
                 <span className="text-slate-500">{pretty(f.field)}:</span> <span className="text-slate-900">{f.value}</span>
                 <span className="ml-1 text-xs text-slate-400">({f.source === 'SELLER_ANSWER' ? `your answer ${f.sourceAnswerId}` : 'typed by you'}{f.replacesFactId ? `, replaced fact ${f.replacesFactId}` : ''}{f.productField ? ', also on the product form' : ''})</span>
-                <button type="button" className="ml-2 text-xs underline text-slate-500" onClick={() => setManual({ field: f.field, value: f.value, replace: true })}>Correct</button>
+                <button type="button" className="ml-2 text-xs link-btn text-slate-500" onClick={() => setManual({ field: f.field, value: f.value, replace: true })}>Correct</button>
               </li>
             ))}
           </ul>
@@ -323,7 +323,7 @@ function SizeCharts({ c, productId, onSaved }: { c: CaptureDto; productId: numbe
           <p className="text-xs text-slate-500">{ch.kind === 'GARMENT' ? 'Garment measurements' : 'Body measurements'} · {ch.provenance === 'SELLER_MEASURED' ? 'measured by you' : 'from the supplier'} · {ch.unit}{ch.variant ? ` · ${ch.variant}` : ''}{ch.batch ? ` · batch ${ch.batch}` : ''}</p>
           <table className="mt-1 text-sm"><thead><tr><th className="pr-3 text-left">Size</th>{ch.points.map((p) => <th key={p.key} className="pr-3 text-left">{p.name}</th>)}</tr></thead>
             <tbody>{ch.rows.map((r) => <tr key={r.size}><td className="pr-3">{r.size}</td>{ch.points.map((p) => <td key={p.key} className="pr-3">{r.values[p.key] ?? '–'}</td>)}</tr>)}</tbody></table>
-          <button type="button" className="text-xs underline text-slate-500" onClick={() => setEdit({ chartId: ch.id, kind: ch.kind, provenance: ch.provenance, unit: ch.unit, variant: ch.variant ?? '', batch: ch.batch ?? '', points: ch.points, rows: ch.rows })}>Edit</button>
+          <button type="button" className="text-xs link-btn text-slate-500" onClick={() => setEdit({ chartId: ch.id, kind: ch.kind, provenance: ch.provenance, unit: ch.unit, variant: ch.variant ?? '', batch: ch.batch ?? '', points: ch.points, rows: ch.rows })}>Edit</button>
         </div>
       ))}
       {!edit ? <button type="button" className="btn btn-secondary min-h-12" onClick={() => setEdit(blank())} data-testid="capture-chart-add">Add a size chart</button> : (
@@ -344,7 +344,7 @@ function SizeCharts({ c, productId, onSaved }: { c: CaptureDto; productId: numbe
                 <input className="input" placeholder="To" value={p.to ?? ''} onChange={(e) => setEdit({ ...edit, points: edit.points.map((x, j) => j === i ? { ...x, to: e.target.value } : x) })} aria-label="End point" />
               </div>
             ))}
-            <button type="button" className="text-xs underline text-slate-500" onClick={() => setEdit({ ...edit, points: [...edit.points, { key: '', name: '', method: 'length', from: null, to: null, state: null }] })}>Add a measurement</button>
+            <button type="button" className="text-xs link-btn text-slate-500" onClick={() => setEdit({ ...edit, points: [...edit.points, { key: '', name: '', method: 'length', from: null, to: null, state: null }] })}>Add a measurement</button>
           </div>
           <div className="overflow-x-auto">
             <table className="text-sm"><thead><tr><th className="pr-2 text-left">Size</th>{edit.points.map((p, i) => <th key={i} className="pr-2 text-left">{p.name}</th>)}</tr></thead>
@@ -354,7 +354,7 @@ function SizeCharts({ c, productId, onSaved }: { c: CaptureDto; productId: numbe
                   {edit.points.map((p) => <td key={p.key} className="pr-2"><input className="input w-20" inputMode="decimal" value={r.values[p.key] ?? ''} onChange={(e) => setEdit({ ...edit, rows: edit.rows.map((x, j) => j === ri ? { ...x, values: { ...x.values, [p.key]: e.target.value === '' ? null : Number(e.target.value) } } : x) })} aria-label={`${r.size} ${p.name}`} /></td>)}
                 </tr>
               ))}</tbody></table>
-            <button type="button" className="text-xs underline text-slate-500" onClick={() => setEdit({ ...edit, rows: [...edit.rows, { size: '', values: {} }] })}>Add a size</button>
+            <button type="button" className="text-xs link-btn text-slate-500" onClick={() => setEdit({ ...edit, rows: [...edit.rows, { size: '', values: {} }] })}>Add a size</button>
           </div>
           <p className="text-xs text-slate-500">Leave a box blank when you have not measured it. Blank is shown as not known, never as 0.</p>
           {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : null}

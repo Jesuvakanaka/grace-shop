@@ -111,7 +111,7 @@ export default function CampaignPage() {
             {products.map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white pl-3 pr-1 py-1 text-sm">
                 {p.name}
-                <button type="button" className="h-8 w-8 rounded-full hover:bg-slate-100" aria-label={`Remove ${p.name}`} onClick={() => setProductIds(productIds.filter((x) => x !== p.id))}>×</button>
+                <button type="button" className="relative h-8 w-8 rounded-full hover:bg-slate-100 before:absolute before:-inset-1.5 before:content-['']" aria-label={`Remove ${p.name}`} onClick={() => setProductIds(productIds.filter((x) => x !== p.id))}>×</button>
               </li>
             ))}
           </ul>

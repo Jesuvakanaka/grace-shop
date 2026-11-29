@@ -343,7 +343,7 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
               data-testid="category-edit-slug"
             />
           </div>
-          <button type="button" className="text-xs text-brand-olive-700 underline mt-1" onClick={() => setSlug(slugify(name))}>
+          <button type="button" className="text-xs text-brand-olive-700 link-btn mt-1" onClick={() => setSlug(slugify(name))}>
             Use the name
           </button>
           {error?.field === 'slug' && <p className="text-sm text-rose-700 mt-1" data-testid="category-edit-slug-error">{error.error}</p>}
@@ -361,7 +361,7 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
         <div className="flex items-center gap-3">
           {hero ? <ProductPicture src={hero} alt="" size={72} className="rounded-lg" testId="category-edit-hero" /> : <div className="w-[72px] h-[72px] rounded-lg bg-brand-cream-100" aria-hidden />}
           <div className="flex flex-col gap-2">
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+            <input ref={fileRef} type="file" aria-label="Upload image" accept="image/*" className="hidden" onChange={onFile} />
             <button type="button" className="btn btn-sm btn-secondary" onClick={() => fileRef.current?.click()} disabled={uploading}>
               {uploading ? 'Uploading...' : hero ? 'Replace image' : 'Upload image'}
             </button>

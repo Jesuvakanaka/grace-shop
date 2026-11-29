@@ -125,20 +125,20 @@ export function LooksReport({ r, csv }: { r: InsightsReport; csv: Csv }) {
             <thead>
               <tr>
                 <th className={`${th} sticky left-0 bg-white`} aria-sort={aria('name')}>
-                  <button type="button" onClick={() => sortBy('name')} className="uppercase">
+                  <button type="button" onClick={() => sortBy('name')} className="max-lg:min-h-11 uppercase">
                     Piece
                   </button>
                 </th>
                 {columns.map((c) => (
                   <th key={c.key} className={thNum} aria-sort={aria(c.key)} title={c.title}>
-                    <button type="button" onClick={() => sortBy(c.key)} className="uppercase" data-testid={`sort-${c.key}`}>
+                    <button type="button" onClick={() => sortBy(c.key)} className="max-lg:min-h-11 uppercase" data-testid={`sort-${c.key}`}>
                       {c.label}
                       {sort.key === c.key ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
                     </button>
                   </th>
                 ))}
                 <th className={thNum} aria-sort={aria('popularity')} title="Popularity score: 100 = an average look (last 28 days). Tap a score to see why.">
-                  <button type="button" onClick={() => sortBy('popularity')} className="uppercase" data-testid="sort-popularity">
+                  <button type="button" onClick={() => sortBy('popularity')} className="max-lg:min-h-11 uppercase" data-testid="sort-popularity">
                     Score
                     {sort.key === 'popularity' ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}
                   </button>
@@ -169,7 +169,7 @@ export function LooksReport({ r, csv }: { r: InsightsReport; csv: Csv }) {
                     ) : (
                       <button
                         type="button"
-                        className="underline decoration-dotted underline-offset-2"
+                        className="link-btn decoration-dotted underline-offset-2"
                         aria-expanded={openScore === x.productId}
                         aria-label={`Score ${Math.round(x.popularity)}${x.rank ? `, number ${x.rank} in today's feed` : ''}. Show why`}
                         onClick={() => setOpenScore((id) => (id === x.productId ? null : x.productId))}
@@ -193,7 +193,7 @@ export function LooksReport({ r, csv }: { r: InsightsReport; csv: Csv }) {
             </tbody>
           </ScrollTable>
           {rows.length > 15 && (
-            <button type="button" className="mt-3 text-sm font-medium text-brand-olive" onClick={() => setAll((v) => !v)}>
+            <button type="button" className="max-lg:min-h-11 mt-3 text-sm font-medium text-brand-olive" onClick={() => setAll((v) => !v)}>
               {all ? 'Show top 15' : `Show all ${rows.length}`}
             </button>
           )}
@@ -262,7 +262,7 @@ export function PhotosReport({ r, csv }: { r: InsightsReport; csv: Csv }) {
         </div>
       )}
       {r.photos.length > 6 && (
-        <button type="button" className="mt-3 text-sm font-medium text-brand-olive" onClick={() => setAll((v) => !v)}>
+        <button type="button" className="max-lg:min-h-11 mt-3 text-sm font-medium text-brand-olive" onClick={() => setAll((v) => !v)}>
           {all ? 'Show fewer pieces' : `Show all ${r.photos.length} pieces`}
         </button>
       )}

@@ -156,7 +156,7 @@ export function LoginPage() {
                   setIsSetup(!isSetup);
                   setError('');
                 }}
-                className="text-sm text-slate-500 hover:text-brand-olive-700 transition-colors"
+                className="max-lg:min-h-11 text-sm text-slate-500 hover:text-brand-olive-700 transition-colors"
               >
                 {isSetup ? '← Back to Sign In' : 'First time? Set up admin account →'}
               </button>

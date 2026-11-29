@@ -713,6 +713,7 @@ function ImagePicker({
         <input
           ref={fileRef}
           id={`f-${field}`}
+          aria-label={label}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="hidden"

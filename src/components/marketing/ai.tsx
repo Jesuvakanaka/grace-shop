@@ -36,7 +36,7 @@ export function DraftReport({ outcome, onClose }: { outcome: DraftOutcome; onClo
         </ul>
       ) : null}
       {s.cost ? <p className="text-slate-600" data-testid="draft-cost">{s.cost}</p> : null}
-      {onClose ? <button type="button" className="text-xs text-slate-500 underline" onClick={onClose}>Dismiss</button> : null}
+      {onClose ? <button type="button" className="text-xs text-slate-500 link-btn" onClick={onClose}>Dismiss</button> : null}
     </div>
   );
 }

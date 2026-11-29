@@ -110,7 +110,7 @@ export default function Dashboard() {
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-semibold text-slate-900">Needs attention</h2>
-              <a href="/products" className="text-sm font-medium text-brand-olive-700 inline-flex items-center min-h-11">
+              <a href="/products" className="text-sm font-medium text-brand-olive-700 inline-flex items-center min-h-11 px-1.5 -mx-1.5">
                 See all
               </a>
             </div>

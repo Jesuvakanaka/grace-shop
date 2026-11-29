@@ -105,7 +105,7 @@ export function UseAsCoverButton({ productId, imageId, index }: { productId: num
     <>
       <button
         type="button"
-        className="ml-1 underline font-medium disabled:opacity-60"
+        className="ml-1 link-btn font-medium disabled:opacity-60"
         onClick={run}
         disabled={state === 'busy'}
         data-testid="use-cover"

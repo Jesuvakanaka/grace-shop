@@ -150,6 +150,7 @@ export function WebsiteVideo({ productId }: { productId: number }) {
         <input
           ref={fileRef}
           type="file"
+          aria-label="Add video"
           accept={VIDEO_INPUT_ACCEPT}
           className="hidden"
           onChange={(e) => {

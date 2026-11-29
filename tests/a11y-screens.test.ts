@@ -50,8 +50,6 @@ describe('every field has a label', () => {
       for (const m of s.matchAll(/<(input|select|textarea)\b/g)) {
         const tag = tagAt(s, m.index!)
         if (/type="(hidden|submit|button|reset)"/.test(tag)) continue
-        // A file picker hidden behind its own button: the button carries the words.
-        if (/type="file"/.test(tag) && /className="[^"]*\bhidden\b/.test(tag)) continue
         if (/aria-label(ledby)?=/.test(tag)) continue
         const id = tag.match(/\bid=("[^"]+"|\{[^}]+\})/)
         if (id && htmlFor.has(id[1])) continue
@@ -80,6 +78,35 @@ describe('tap targets are at least 44px on a phone', () => {
     }
     assert.deepStrictEqual(found, [])
   })
+  test('every button carries a size: a .btn, a word button (.link-btn or .tap), or 44px of its own', () => {
+    const SIZE = /(?<![\w-])(btn|btn-[a-z]+|link-btn|tap|(?:max-lg:)?min-h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?min-h-\[(?:4[4-9]|[5-9]\d)px\]|before:-inset-[\d.]+)(?![\w-])/
+    const bare: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(/<button\b/g)) {
+        const tag = tagAt(s, m.index!)
+        const at = tag.indexOf('className=')
+        const cls = at < 0 ? '' : tag[at + 10] === '"' ? tag.slice(at + 10, tag.indexOf('"', at + 11) + 1) : tagAt(tag.slice(at + 10).replace(/^\{/, '{ '), 0)
+        // className={pill(on)} and the like: read the helpers' own definitions in the same file (two levels deep).
+        const define = (text: string) => [...text.matchAll(/\b([A-Za-z_]\w*)\b/g)].map((h) => { const i = s.indexOf(`const ${h[1]} = `); return i < 0 ? '' : s.slice(i, i + 400) }).join(' ')
+        const helpers = define(cls)
+        if (SIZE.test(cls) || SIZE.test(helpers) || SIZE.test(define(helpers))) continue
+        bare.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`)
+      }
+    }
+    assert.deepStrictEqual(bare, [])
+  })
+  test('a word button is a .link-btn, never a bare underline', () => {
+    const found: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(/<button\b/g)) {
+        const tag = tagAt(s, m.index!)
+        if (/className=["`{][^>]*?(?<![\w-])underline(?![\w-])/.test(tag) && !/link-btn/.test(tag)) found.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    assert.deepStrictEqual(found, [])
+  })
   test('the shared tab bars and small buttons are 44px tall on a phone', () => {
     assert.match(read(path.join(ROOT, 'src/components/MoneyNav.tsx')), /min-h-11/)
     assert.match(read(path.join(ROOT, 'src/components/AppShell.tsx')), /className="admin-shell /)
@@ -87,7 +114,10 @@ describe('tap targets are at least 44px on a phone', () => {
     const phone = css.slice(css.indexOf('@media (max-width: 1023px)', css.indexOf('MM-16')))
     assert.match(phone, /\.admin-shell \.btn-sm \{\s*min-height: 44px;/)
     assert.match(phone, /\.admin-shell label:has\(> input\[type="checkbox"\]\)/)
+    assert.match(css, /\.admin-shell \.link-btn,\s*\.admin-shell \.tap \{[^}]*min-height: 44px;[^}]*min-width: 44px;/)
     assert.match(css, /\.btn \{[^}]*min-height: 44px;/)
+    assert.match(css, /\.input \{[^}]*min-height: 44px;/)
+    assert.match(css, /\.select \{[^}]*min-height: 44px;/)
   })
 })
 

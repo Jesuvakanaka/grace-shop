@@ -559,7 +559,7 @@ export default function ProductsPage() {
         >
           <div className="flex justify-between gap-2">
             <p className="font-medium">{bulkOutcome.message}</p>
-            <button className="text-xs underline" onClick={() => setBulkOutcome(null)}>Dismiss</button>
+            <button className="text-xs link-btn" onClick={() => setBulkOutcome(null)}>Dismiss</button>
           </div>
           {bulkOutcome.failures.length > 0 && (
             <ul className="mt-1 list-disc pl-5" data-testid="bulk-failures">
@@ -779,6 +779,7 @@ export default function ProductsPage() {
                   <div className="flex-1 space-y-2">
                     <input
                       type="file"
+                      aria-label="Upload image"
                       accept="image/*"
                       ref={fileInputRef}
                       onChange={handleImageUpload}

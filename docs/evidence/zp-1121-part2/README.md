@@ -19,3 +19,13 @@ Two changes don't show in the shots:
 After the fix, the sweep checked these 23 screens at 390px, 360px and 1280px. It found no unlabelled field, no tap target under 44px, no text under 4.5:1 and no ticket codes.
 
 The sweep did not cover the detail screens that need a record: one campaign, one piece of content, one enquiry, one message or one capture. The demo database has none to open. They use the same shared tabs, buttons and styles, and `tests/a11y-screens.test.ts` checks their source.
+
+## After review
+
+- **Word buttons:** buttons that are only words now share `.link-btn` (underlined) or a 44px phone size. That covers Refund, Cancel unpaid sale, Correct, Show archived campaigns, the product capture links and the Insights sort and "Show all" buttons. The test fails on any `<button>` without a size, and on a bare `underline` button.
+- **Fields:** the shared `.input` and `.select` are at least 44px tall. The refund amount was 43px at 360px wide.
+- **File pickers:** every hidden file picker is named after its button, for example "Add photo", "Upload image" or "Add video".
+- **Import:** the drop area is now a keyboard button with a visible focus ring. Before, a keyboard could not pick a file on Import.
+- **Dashboard:** "See all" is at least 44px wide.
+
+The sweep then ran again over all 39 admin screens at 390px, 360px and 1280px, with every details section opened, every collapsed toggle opened and the Sales refund form open. It found no unlabelled field, no tap target under 44px, no text under 4.5:1, no ticket code and no page-level horizontal scroll. The 📦 placeholder picture is not text, so the contrast rule doesn't apply to it.
