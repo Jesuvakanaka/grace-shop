@@ -261,7 +261,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             const expenseDate = importedExpenseDate(mapped);
             // A closed day's figures are final: the row is refused with a reason, like a sale row for a closed day.
             const closedDay = await closedDayOf(tx, expenseDate);
-            if (closedDay) throw new Error(closedDayExpenseMessage(closedDay, closedDay));
+            if (closedDay) throw new Error(closedDayExpenseMessage(closedDay, 'import'));
             await tx.expense.create({
               data: {
                 expenseDate,

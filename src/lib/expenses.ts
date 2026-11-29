@@ -20,9 +20,16 @@ export async function closedDayOf(db: Db, at: Date): Promise<string | null> {
   return closing?.status === 'CLOSED' ? day : null
 }
 
-/** The plain line for an expense on a closed day. */
-export function closedDayExpenseMessage(day: string, label = formatShopDay(day)): string {
-  return `${label} is already closed, so its expenses cannot change. Record the expense on a day that is still open.`
+/**
+ * The plain line for an expense on a closed day, saying only what the owner can do from where they are:
+ *   - today (the Daily Log always records now, so this is its only case): record it tomorrow with the real date;
+ *   - another day, by hand through the API: the fact only;
+ *   - an imported row: the fact, and that the row was left out.
+ */
+export function closedDayExpenseMessage(day: string, how: 'today' | 'other' | 'import'): string {
+  if (how === 'today') return `Today (${formatShopDay(day)}) is already closed, so no expense can be added to it. Record it tomorrow and note the real date.`
+  if (how === 'import') return `${day} is already closed, so its expenses cannot change. This row was left out.`
+  return `${formatShopDay(day)} is already closed, so its expenses cannot change.`
 }
 
 export async function createExpense(data: {
@@ -41,7 +48,7 @@ export async function createExpense(data: {
   return prisma.$transaction(async (tx) => {
     // A closed day's figures are final: no expense may be added to it, cash or not.
     const closed = await closedDayOf(tx, data.expenseDate)
-    if (closed) throw new ClosedDayError(closed, closedDayExpenseMessage(closed))
+    if (closed) throw new ClosedDayError(closed, closedDayExpenseMessage(closed, closed === (await shopToday(tx)) ? 'today' : 'other'))
     // Explicit columns only: never spread caller data into Prisma (mass assignment).
     const expense = await tx.expense.create({
       data: {

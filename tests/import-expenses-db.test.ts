@@ -7,8 +7,8 @@ import prisma from '../src/lib/db'
 import { confirmImport, importedExpenseDate } from '../src/lib/import/importer'
 import { mapExpenseRow } from '../src/lib/import/mappers/business-control'
 import { ClosedDayError, createExpense, getExpenses } from '../src/lib/expenses'
-import { shopDayDate, shopDayOf } from '../src/lib/shop-day'
-import { getShopCalendar } from '../src/lib/shop-day-db'
+import { formatShopDay, shopDayDate, shopDayOf } from '../src/lib/shop-day'
+import { getShopCalendar, shopToday } from '../src/lib/shop-day-db'
 
 const docIds: number[] = []
 const APRIL = { gte: new Date('2032-04-01T00:00:00Z'), lt: new Date('2032-05-01T00:00:00Z') }
@@ -80,7 +80,7 @@ describe('ZP-1125 follow-up: no expense on a closed day', () => {
     for (const paymentMethod of ['CASH', 'BANK']) {
       await assert.rejects(
         createExpense({ expenseDate: at('2032-04-10'), category: 'Other', description: `ZP1127 closed ${paymentMethod}`, amount: 9, paymentMethod }),
-        (e: unknown) => e instanceof ClosedDayError && e.day === '2032-04-10' && /^Saturday 10 April 2032 is already closed, so its expenses cannot change\. Record the expense on a day that is still open\.$/.test(e.message),
+        (e: unknown) => e instanceof ClosedDayError && e.day === '2032-04-10' && /^Saturday 10 April 2032 is already closed, so its expenses cannot change\.$/.test(e.message),
       )
     }
     assert.strictEqual(await prisma.expense.count({ where: { description: { startsWith: 'ZP1127 closed' } } }), 0)
@@ -88,6 +88,20 @@ describe('ZP-1125 follow-up: no expense on a closed day', () => {
     const ok = await createExpense({ expenseDate: at('2032-04-11'), category: 'Other', description: 'ZP1127 open day', amount: 9 })
     assert.ok(ok.id)
     assert.strictEqual((await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: shopDayDate('2032-04-11') } })).expensesPaid, 9)
+  })
+
+  test('by hand today (the Daily Log): the line says to record it tomorrow with the real date', async () => {
+    const today = await shopToday(prisma)
+    const closing = await prisma.dayClosing.create({ data: { closingDate: shopDayDate(today), status: 'CLOSED' } })
+    try {
+      await assert.rejects(
+        createExpense({ expenseDate: new Date(), category: 'Other', description: 'ZP1127 closed today', amount: 4, paymentMethod: 'BANK' }),
+        (e: unknown) => e instanceof ClosedDayError && e.day === today && e.message === `Today (${formatShopDay(today)}) is already closed, so no expense can be added to it. Record it tomorrow and note the real date.`,
+      )
+    } finally {
+      await prisma.dayClosing.delete({ where: { id: closing.id } })
+    }
+    assert.strictEqual(await prisma.expense.count({ where: { description: 'ZP1127 closed today' } }), 0)
   })
 
   test('by import: cash and non-cash rows for a closed day are refused with a reason; the rest of the file is imported', async () => {
@@ -100,8 +114,8 @@ describe('ZP-1125 follow-up: no expense on a closed day', () => {
     assert.strictEqual(res.importedRows, 1)
     assert.strictEqual(res.skippedRows, 2)
     assert.deepStrictEqual(res.errors, [
-      'Row 2: 2032-04-20 is already closed, so its expenses cannot change. Record the expense on a day that is still open.',
-      'Row 3: 2032-04-20 is already closed, so its expenses cannot change. Record the expense on a day that is still open.',
+      'Row 2: 2032-04-20 is already closed, so its expenses cannot change. This row was left out.',
+      'Row 3: 2032-04-20 is already closed, so its expenses cannot change. This row was left out.',
     ])
     assert.deepStrictEqual((await prisma.expense.findMany({ where: { description: { startsWith: 'ZP1127 imp' } } })).map((e) => e.description), ['ZP1127 imp open'])
   })
