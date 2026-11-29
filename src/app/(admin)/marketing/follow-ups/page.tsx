@@ -133,7 +133,7 @@ export default function FollowUpsPage() {
         </details>
       </Card>
 
-      <p className="text-sm"><Link href="/marketing" className="underline">Back to Overview</Link></p>
+      <p className="text-sm"><Link href="/marketing" className="link-btn">Back to Overview</Link></p>
     </div>
   );
 }

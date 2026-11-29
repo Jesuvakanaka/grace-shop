@@ -107,10 +107,10 @@ export function TruthPanel({ from, to, campaignId: fixedCampaign }: { from: stri
         </div>
         <p className="mt-2 text-xs text-slate-500">{r.conversations.note}</p>
         <p className="mt-1 text-xs text-slate-600" data-testid="truth-records">
-          Behind these numbers: <Link className="underline" href="/marketing/enquiries">enquiries</Link>
-          {rec.posts.length ? <> · posts {rec.posts.map((p, i) => <React.Fragment key={p.id}>{i ? ', ' : ''}<Link className="underline" href={`/marketing/content/${p.contentId}`}>{p.title}</Link></React.Fragment>)}</> : null}
-          {rec.adIds.length ? <> · ads {rec.adIds.map((id, i) => <React.Fragment key={id}>{i ? ', ' : ''}<Link className="underline" href="/marketing/ads">ad {id}</Link></React.Fragment>)}</> : null}
-          {rec.broadcastIds.length ? <> · messages {rec.broadcastIds.map((id, i) => <React.Fragment key={id}>{i ? ', ' : ''}<Link className="underline" href={`/marketing/messages/${id}`}>{id}</Link></React.Fragment>)}</> : null}
+          Behind these numbers: <Link className="inline-link" href="/marketing/enquiries">enquiries</Link>
+          {rec.posts.length ? <> · posts {rec.posts.map((p, i) => <React.Fragment key={p.id}>{i ? ', ' : ''}<Link className="inline-link" href={`/marketing/content/${p.contentId}`}>{p.title}</Link></React.Fragment>)}</> : null}
+          {rec.adIds.length ? <> · ads {rec.adIds.map((id, i) => <React.Fragment key={id}>{i ? ', ' : ''}<Link className="inline-link" href="/marketing/ads">ad {id}</Link></React.Fragment>)}</> : null}
+          {rec.broadcastIds.length ? <> · messages {rec.broadcastIds.map((id, i) => <React.Fragment key={id}>{i ? ', ' : ''}<Link className="inline-link" href={`/marketing/messages/${id}`}>{id}</Link></React.Fragment>)}</> : null}
         </p>
         <details className="mt-2" data-testid="truth-credited-sales">
           <summary className="cursor-pointer text-sm text-slate-700 max-lg:min-h-11 flex items-center">Credited sales ({rec.creditedSales.length})</summary>

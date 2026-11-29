@@ -44,7 +44,7 @@ export function MoreSheet({ open, onClose }: MoreSheetProps) {
           target="_blank"
           rel="noopener"
           onClick={onClose}
-          className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+          className="flex items-center gap-3 px-4 py-3 min-h-11 rounded-xl text-slate-700 hover:bg-slate-50 active:bg-slate-100"
           data-testid="more-nav-view-website"
         >
           <span className="text-xl">🛍️</span>
@@ -57,7 +57,7 @@ export function MoreSheet({ open, onClose }: MoreSheetProps) {
             key={item.href}
             href={item.href}
             onClick={onClose}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-700 hover:bg-slate-50 active:bg-slate-100"
+            className="flex items-center gap-3 px-4 py-3 min-h-11 rounded-xl text-slate-700 hover:bg-slate-50 active:bg-slate-100"
             data-testid={item.testId}
           >
             <span className="text-xl">{item.icon}</span>

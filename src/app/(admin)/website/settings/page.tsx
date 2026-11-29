@@ -329,7 +329,7 @@ export default function WebsiteSettingsPage() {
           {preview ? (
             <>
               Preview:{' '}
-              <a href={preview} target="_blank" rel="noopener noreferrer" className="text-brand-olive-700 underline">
+              <a href={preview} target="_blank" rel="noopener noreferrer" className="tap text-brand-olive-700 underline">
                 {preview}
               </a>
             </>

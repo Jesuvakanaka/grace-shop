@@ -3,6 +3,7 @@
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { parseListingDraft, type ListingDraft } from '@/lib/ai/listing'
 import { WebsiteError } from '@/lib/website/http'
+import { ownerMessage } from './owner-message'
 import { getImageStorage, ImageRejectedError, imageUrlForKey, saveProductImage, type ImageStorage } from '@/lib/storage/images'
 
 export const REFERENCE_MAX = 3
@@ -64,7 +65,8 @@ export function toDraftDto(d: CaptureDraft): CaptureDraftDto {
     audience: d.audience,
     notes: d.notes,
     listing: (d.listing as ListingDraft | null) ?? null,
-    error: d.error,
+    // Drafts that failed before the plain words existed may hold the AI service's raw text: word it again.
+    error: d.error ? ownerMessage(new Error(d.error)) : null,
     busy: isBusy(d),
     aiCostCents: d.aiCostCents,
     productId: d.productId,

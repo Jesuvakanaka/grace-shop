@@ -310,6 +310,12 @@ body {
   text-underline-offset: 2px;
   cursor: pointer;
 }
+/* MM-16: the one allowed small link. It sits in the middle of a sentence, and the place it opens can also be
+   reached from a tab or the menu, so it stays the size of the words. A link on its own line uses .link-btn or .tap. */
+.inline-link {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
 @media (max-width: 1023px) {
   .admin-shell .link-btn,
   .admin-shell .tap {

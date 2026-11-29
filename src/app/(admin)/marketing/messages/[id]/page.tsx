@@ -83,7 +83,7 @@ export default function MessagePage() {
 
   return (
     <div className="space-y-6">
-      <p><Link href="/marketing/messages" className="text-sm text-brand-olive-700 underline">All messages</Link></p>
+      <p><Link href="/marketing/messages" className="tap text-sm text-brand-olive-700 underline">All messages</Link></p>
       <ErrorNote message={error} />
       {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="message-note">{note}</p> : null}
 

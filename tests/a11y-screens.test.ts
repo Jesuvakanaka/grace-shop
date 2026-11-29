@@ -78,23 +78,52 @@ describe('tap targets are at least 44px on a phone', () => {
     }
     assert.deepStrictEqual(found, [])
   })
-  test('every button carries a size: a .btn, a word button (.link-btn or .tap), or 44px of its own', () => {
-    const SIZE = /(?<![\w-])(btn|btn-[a-z]+|link-btn|tap|(?:max-lg:)?min-h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?min-h-\[(?:4[4-9]|[5-9]\d)px\]|before:-inset-[\d.]+)(?![\w-])/
+  // className={pill(on)} and the like: read the helpers' own definitions in the same file (two levels deep).
+  // .card and .card-hover pad 20px on every side, so a card that is a link is always taller than 44px.
+  const SIZE = /(?<![\w-])(btn|btn-[a-z]+|card|card-hover|link-btn|tap|(?:max-lg:)?min-h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?min-h-\[(?:4[4-9]|[5-9]\d)px\]|before:-inset-[\d.]+)(?![\w-])/
+  const INLINE = /(?<![\w-])inline-link(?![\w-])/
+  function unsized(tagName: RegExp, ok: RegExp[]): string[] {
     const bare: string[] = []
     for (const f of FILES) {
       const s = noComments(read(f))
-      for (const m of s.matchAll(/<button\b/g)) {
+      for (const m of s.matchAll(tagName)) {
         const tag = tagAt(s, m.index!)
         const at = tag.indexOf('className=')
         const cls = at < 0 ? '' : tag[at + 10] === '"' ? tag.slice(at + 10, tag.indexOf('"', at + 11) + 1) : tagAt(tag.slice(at + 10).replace(/^\{/, '{ '), 0)
-        // className={pill(on)} and the like: read the helpers' own definitions in the same file (two levels deep).
         const define = (text: string) => [...text.matchAll(/\b([A-Za-z_]\w*)\b/g)].map((h) => { const i = s.indexOf(`const ${h[1]} = `); return i < 0 ? '' : s.slice(i, i + 400) }).join(' ')
         const helpers = define(cls)
-        if (SIZE.test(cls) || SIZE.test(helpers) || SIZE.test(define(helpers))) continue
+        if (ok.some((r) => r.test(cls) || r.test(helpers) || r.test(define(helpers)))) continue
         bare.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`)
       }
     }
-    assert.deepStrictEqual(bare, [])
+    return bare
+  }
+  test('every button carries a size: a .btn, a word button (.link-btn or .tap), or 44px of its own', () => {
+    assert.deepStrictEqual(unsized(/<button\b/g, [SIZE]), [])
+  })
+  test('every link carries a size, or is marked .inline-link inside a sentence', () => {
+    // .inline-link is the one allowed exception: a link in the middle of a sentence whose place can
+    // also be reached another way (a tab, the menu). A link on its own line needs 44px, like a button.
+    assert.deepStrictEqual(unsized(/<(?:Link|a)\b(?=[\s>])/g, [SIZE, INLINE]), [])
+  })
+  test('each small inline link opens a place the marketing tabs also reach', () => {
+    // The exception is counted here so a new one is a deliberate choice. Each place is also a tab in
+    // MarketingTabs (a piece of content, a message and a contact open from their own tab's list).
+    const tabs = [...read(path.join(ROOT, 'src/components/marketing/parts.tsx')).matchAll(/\['(\/marketing\/[a-z-]+)', /g)].map((m) => m[1])
+    const reach: Record<string, string> = { 'it.contactHref as string': '/marketing/contacts' }
+    const found: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(/<(?:Link|a)\b(?=[\s>])/g)) {
+        const tag = tagAt(s, m.index!)
+        if (!INLINE.test(tag)) continue
+        const href = tag.match(/href=(?:"([^"]+)"|\{`?([^`}]+)`?\})/)!
+        const to = href[1] ?? reach[href[2]] ?? href[2]
+        assert.ok(tabs.some((t) => to.startsWith(t)), `${rel(f)}: ${to} is not a marketing tab, so the link needs 44px`)
+        found.push(`${rel(f)} ${to}`)
+      }
+    }
+    assert.strictEqual(found.length, 13, found.join('\n'))
   })
   test('a word button is a .link-btn, never a bare underline', () => {
     const found: string[] = []

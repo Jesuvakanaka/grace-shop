@@ -133,7 +133,7 @@ export default function CampaignPage() {
           <ul className="divide-y divide-slate-100">
             {content.map((k) => (
               <li key={k.id}>
-                <Link href={`/marketing/content/${k.id}`} className="block py-3">
+                <Link href={`/marketing/content/${k.id}`} className="block py-3 min-h-11">
                   <p className="font-medium text-slate-900">{k.title}</p>
                   <ul className="mt-1 flex flex-wrap gap-2">{(k.posts ?? []).map((p) => <li key={p.id} className="flex items-center gap-1 text-xs text-slate-600">{channelLabel(p.channelKind)} <StatusPill status={p.status} /></li>)}</ul>
                 </Link>

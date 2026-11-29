@@ -26,7 +26,7 @@ export function DraftReport({ outcome, onClose }: { outcome: DraftOutcome; onClo
         <div className="text-amber-800" data-testid="draft-unconfirmed">
           <p>You have not confirmed these details yet, so the posts do not state them as fact: {outcome.unconfirmed.map((u) => u.label.toLowerCase()).join(', ')}. Confirm them and write again to use them.</p>
           <p className="flex flex-wrap gap-x-4 gap-y-1">
-            {outcome.unconfirmed.map((u) => <a key={u.field} href={u.href} className="underline font-medium" data-testid={`confirm-${u.field}`}>Confirm {u.label.toLowerCase()}</a>)}
+            {outcome.unconfirmed.map((u) => <a key={u.field} href={u.href} className="tap underline font-medium" data-testid={`confirm-${u.field}`}>Confirm {u.label.toLowerCase()}</a>)}
           </p>
         </div>
       ) : null}

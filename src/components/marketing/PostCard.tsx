@@ -176,7 +176,7 @@ export function PostCard({
 
       <div className="text-sm">
         <span className="text-slate-500">Tracking link: </span>
-        {post.link ? <a className="break-all text-brand-olive-700 underline" href={post.link} target="_blank" rel="noopener noreferrer" data-testid={`post-link-${post.id}`}>{post.link}</a> : <span className="text-slate-400">no link</span>}
+        {post.link ? <a className="tap break-all text-brand-olive-700 underline" href={post.link} target="_blank" rel="noopener noreferrer" data-testid={`post-link-${post.id}`}>{post.link}</a> : <span className="text-slate-400">no link</span>}
         <span className="ml-2 text-xs text-slate-400">({post.trackingTag})</span>
       </div>
 
@@ -184,9 +184,9 @@ export function PostCard({
       {post.status === 'PUBLISHED' ? (
         <p className="text-sm text-slate-600" data-testid={`published-${post.id}`}>
           Published{post.publishedAt ? ` ${new Date(post.publishedAt).toLocaleString()}` : ''}.{' '}
-          {post.externalUrl ? <a className="text-brand-olive-700 underline" href={post.externalUrl} target="_blank" rel="noopener noreferrer">{viewOnlineLabel(post.channelKind)}</a> : null}
+          {post.externalUrl ? <a className="tap text-brand-olive-700 underline" href={post.externalUrl} target="_blank" rel="noopener noreferrer">{viewOnlineLabel(post.channelKind)}</a> : null}
         </p>
-      ) : post.externalUrl ? <a className="text-sm text-brand-olive-700 underline" href={post.externalUrl} target="_blank" rel="noopener noreferrer">{viewOnlineLabel(post.channelKind)}</a> : null}
+      ) : post.externalUrl ? <a className="tap text-sm text-brand-olive-700 underline" href={post.externalUrl} target="_blank" rel="noopener noreferrer">{viewOnlineLabel(post.channelKind)}</a> : null}
       {post.status === 'FAILED' ? (
         <p className="text-sm text-rose-700" data-testid={`failed-${post.id}`}>
           Problem: {post.error ?? 'It did not post.'} {attemptsLeft(post.attempts) > 0 ? `You can try again (${attemptsLeft(post.attempts)} ${attemptsLeft(post.attempts) === 1 ? 'try' : 'tries'} left).` : 'No tries left.'}

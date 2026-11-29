@@ -215,9 +215,9 @@ export default function WebsiteReviewsPage() {
       <div className="mb-1 text-sm text-slate-500">Website</div>
       <h1 className="text-2xl font-bold mb-2">Reviews</h1>
       <nav className="flex gap-4 text-sm mb-6 border-b border-slate-200" aria-label="Website tools">
-        <Link href="/website/categories" className="max-lg:pt-4 pb-2 text-slate-600 hover:text-slate-900">Categories</Link>
-        <span className="max-lg:pt-4 pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">Reviews</span>
-        <Link href="/website/settings" className="max-lg:pt-4 pb-2 text-slate-600 hover:text-slate-900">Site settings</Link>
+        <Link href="/website/categories" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900">Categories</Link>
+        <span className="inline-flex items-end max-lg:min-h-11 pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">Reviews</span>
+        <Link href="/website/settings" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900">Site settings</Link>
       </nav>
 
       <p className="text-sm text-slate-600 mb-4">
@@ -236,7 +236,7 @@ export default function WebsiteReviewsPage() {
             type="button"
             aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`max-lg:min-h-11 rounded-full border px-3 py-1.5 text-sm ${filter === f.id ? 'border-brand-olive bg-brand-olive-50 text-brand-olive-700 font-medium' : 'border-slate-200 text-slate-600'}`}
+            className={`max-lg:min-h-11 max-lg:min-w-11 rounded-full border px-3 py-1.5 text-sm ${filter === f.id ? 'border-brand-olive bg-brand-olive-50 text-brand-olive-700 font-medium' : 'border-slate-200 text-slate-600'}`}
           >
             {f.label}
           </button>

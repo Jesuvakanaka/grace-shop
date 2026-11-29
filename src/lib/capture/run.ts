@@ -12,6 +12,9 @@ import { getImageStorage, saveProductImage, type ImageStorage } from '@/lib/stor
 import { WebsiteError } from '@/lib/website/http'
 import { SLOT_COUNT, getDraft, isBusy, toDraftDto, type CaptureDraftDto } from './drafts'
 import { getHouseModelKey } from './house-model'
+import { ownerMessage } from './owner-message'
+
+export { ownerMessage }
 
 export type RunDeps = {
   writeListing: typeof writeListing
@@ -43,10 +46,6 @@ async function readBytes(storage: ImageStorage, key: string): Promise<Buffer> {
   return Buffer.from(await new Response(stored.stream).arrayBuffer())
 }
 
-function ownerMessage(error: unknown): string {
-  const m = error instanceof Error ? error.message.trim() : ''
-  return (m || 'Something went wrong. Please try again.').slice(0, 300)
-}
 
 /**
  * Do the next step of a draft and return it. A conditional update claims the

@@ -168,7 +168,7 @@ export function LoginPage() {
         <p className="mt-6 text-center">
           <a
             href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.home)}
-            className="text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-brand-olive-700 transition-colors"
+            className="tap text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-brand-olive-700 transition-colors"
             data-testid="login-site-link"
           >
             Visit the VYRA website →

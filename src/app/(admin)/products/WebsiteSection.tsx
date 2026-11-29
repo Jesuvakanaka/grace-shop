@@ -378,7 +378,7 @@ export function WebsiteSection({
             href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.product(product.slug))}
             target="_blank"
             rel="noopener"
-            className="inline-block text-sm font-medium text-brand-olive-700 underline underline-offset-4 mt-2"
+            className="tap inline-block text-sm font-medium text-brand-olive-700 underline underline-offset-4 mt-2"
             data-testid="website-view-product"
           >
             View on website ↗<span className="sr-only"> (opens in a new tab)</span>

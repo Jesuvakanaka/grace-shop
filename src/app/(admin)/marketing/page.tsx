@@ -99,7 +99,7 @@ export default function MarketingOverviewPage() {
 
       {followUps ? (
         followUps.total === 0 ? (
-          <p className="text-sm text-slate-600" data-testid="followups-none">No follow-ups due. <Link href="/marketing/follow-ups" className="underline">See all follow-ups</Link></p>
+          <p className="text-sm text-slate-600" data-testid="followups-none">No follow-ups due. <Link href="/marketing/follow-ups" className="link-btn">See all follow-ups</Link></p>
         ) : (
           <Card data-testid="followups-card">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

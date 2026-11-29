@@ -323,7 +323,7 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
           {profile.gaps && profile.gaps.length > 0 ? (
             <div data-testid="profile-gaps">
               <h3 className="font-semibold text-slate-900">Add on the product to make this stronger</h3>
-              <ul className="space-y-1 text-slate-700">{profile.gaps.map((g, i) => <li key={i}>{g.question}{g.whyItMatters ? <span className="text-slate-500"> {g.whyItMatters}</span> : null} <a className="text-brand-olive-700 underline" href={g.href} data-testid="profile-gap-link">Add it on the product</a></li>)}</ul>
+              <ul className="space-y-1 text-slate-700">{profile.gaps.map((g, i) => <li key={i}>{g.question}{g.whyItMatters ? <span className="text-slate-500"> {g.whyItMatters}</span> : null} <a className="tap text-brand-olive-700 underline" href={g.href} data-testid="profile-gap-link">Add it on the product</a></li>)}</ul>
             </div>
           ) : null}
           {details && details.limitations.length > 0 ? <ul className="list-disc pl-5 text-xs text-slate-500" data-testid="profile-limitations">{details.limitations.map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
