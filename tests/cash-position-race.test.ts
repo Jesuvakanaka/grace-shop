@@ -5,27 +5,30 @@ import { getOrCreateCashPosition } from '../src/lib/cash';
 import { createExpense } from '../src/lib/expenses';
 
 // Dates far from "today" so this file never collides with rows other tests use.
-const RACE_DAY = new Date(2099, 0, 2, 12, 0, 0);
-const RACE_DAY_START = new Date(2099, 0, 2);
+// ZP-1125: a moment at midday on 2 January 2099, its shop day, and how that day is stored. Noon UTC is the same day under
+// UTC days and Harare days, so this file does not depend on the switch day.
+const RACE_DAY = new Date(Date.UTC(2099, 0, 2, 12, 0, 0));
+const RACE_DAY_KEY = '2099-01-02';
+const RACE_DAY_START = new Date(Date.UTC(2099, 0, 2));
 
 describe('Cash position: concurrent get-or-create for a new day', () => {
   beforeEach(async () => {
-    await prisma.cashPosition.deleteMany({ where: { cashDate: { gte: new Date(2099, 0, 1) } } });
-    await prisma.expense.deleteMany({ where: { expenseDate: { gte: new Date(2099, 0, 1) } } });
+    await prisma.cashPosition.deleteMany({ where: { cashDate: { gte: new Date(Date.UTC(2099, 0, 1)) } } });
+    await prisma.expense.deleteMany({ where: { expenseDate: { gte: new Date(Date.UTC(2099, 0, 1)) } } });
     // Previous day closed with 500 counted, so the new day must open with 500.
     await prisma.cashPosition.create({
-      data: { cashDate: new Date(2099, 0, 1), openingCash: 0, expectedClosingCash: 480, actualCountedCash: 500 },
+      data: { cashDate: new Date(Date.UTC(2099, 0, 1)), openingCash: 0, expectedClosingCash: 480, actualCountedCash: 500 },
     });
   });
 
   after(async () => {
-    await prisma.cashPosition.deleteMany({ where: { cashDate: { gte: new Date(2099, 0, 1) } } });
-    await prisma.expense.deleteMany({ where: { expenseDate: { gte: new Date(2099, 0, 1) } } });
+    await prisma.cashPosition.deleteMany({ where: { cashDate: { gte: new Date(Date.UTC(2099, 0, 1)) } } });
+    await prisma.expense.deleteMany({ where: { expenseDate: { gte: new Date(Date.UTC(2099, 0, 1)) } } });
   });
 
   test('5 concurrent getOrCreateCashPosition calls all succeed and share one row', async () => {
     const results = await Promise.allSettled(
-      Array.from({ length: 5 }, () => getOrCreateCashPosition(RACE_DAY)),
+      Array.from({ length: 5 }, () => getOrCreateCashPosition(RACE_DAY_KEY)),
     );
     const rejected = results.filter((r) => r.status === 'rejected');
     assert.deepStrictEqual(rejected.map((r) => String((r as PromiseRejectedResult).reason?.code ?? r)), []);

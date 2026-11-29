@@ -87,5 +87,20 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # ZP-1125: the Harare shop days check, read only, on its own fresh database with closed days on both sides of S.
+      # It prints dates and totals only and fails when a closed day before S would change.
+      - name: Harare shop days check (fixture database)
+        env:
+          DATABASE_URL: postgresql://grace:grace_ci_only@localhost:5432/grace_shop_harare_fixture
+          DIRECT_URL: postgresql://grace:grace_ci_only@localhost:5432/grace_shop_harare_fixture
+        run: |
+          set -o pipefail
+          npm run migrate
+          npm run harare:fixture
+          npm run harare:check | tee harare-check.txt
+          grep -q '^S = ' harare-check.txt
+          grep -q 'closed days before S: all unchanged' harare-check.txt
+          grep -q 'closed days (either side of S) match what was closed' harare-check.txt
+
       - name: Build
         run: npm run build

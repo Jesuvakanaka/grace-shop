@@ -1,13 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useShopDate } from '@/components/useShopDay';
 import { MoneyNav } from '@/components/MoneyNav';
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<any[]>([]);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  // ZP-1125: starts on the server's shop day, not the browser's date.
+  const [date, setDate] = useShopDate();
 
   useEffect(() => {
+    if (!date) return;
     fetch('/api/expenses?date=' + date)
       .then(res => res.json())
       .then(data => setExpenses(data || []))

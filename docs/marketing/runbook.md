@@ -63,6 +63,7 @@ access, after the owner agrees.
 
 | Migration | Rollback |
 | --- | --- |
+| `20261130010000_harare_shop_days` | drop the `BusinessCalendar` table and the `business_calendar_is_fixed` function: every day goes back to UTC days. Only before any day on or after S was counted; otherwise run `npm run harare:check` first and keep the table |
 | `20261129040000_marketing_follow_ups` | optional: drop the follow-up table (loses the owner's follow-ups) and the two settings columns |
 | `20261129050000_marketing_message_suggestions` | optional: drop the two nullable columns `suggestion` and `productId` on `MarketingBroadcast` (drafts from suggestions become ordinary drafts and lose the product check) |
 | `20261129030000_marketing_message_limits` | optional: drop the five message limit columns (the older app sends with no per-person limit or quiet hours) |
@@ -114,7 +115,18 @@ working is a follow-up.
 - After a release on the live shop, run `npm run marketing:demo-check`. It only reads. If it lists anything, look at
   those records by number before trusting Results; it never deletes them for you.
 
-## 7. Where to look
+## 7. Shop days (Harare time)
+
+- The shop's day runs midnight to midnight in Harare. It moved from UTC days on one switch day, S, chosen once by the
+  migration `20261130010000_harare_shop_days` (S = the day after the database was migrated) and never changed: the
+  database refuses any change to it. Days before S keep their UTC windows, so closed days do not change. Day S is
+  22 hours long, and Day Closing says so on that day.
+- Check: `npm run harare:check`. It only reads, prints S (`S = YYYY-MM-DD`) and each closed day's totals, and fails if a
+  closed day before S would change. If it says "No switch day is stored", the migration found days already counted on
+  or after S and left the shop on UTC days; nothing else changed.
+- Every screen's "today" is the server's shop day. Between 00:00 and 02:00 in Harare a sale goes on the new day.
+
+## 8. Where to look
 
 - **Marketing → Activity**: every change, who made it, before and after, and what the platform answered.
 - **Cloud Run logs**: the scheduled jobs print counts and plain reasons, never tokens or contact details.

@@ -1,4 +1,5 @@
 import { getValueByHeaders, MapResult } from './product-list';
+import { importedInstant } from '@/lib/shop-day';
 
 export interface MappedSale {
   /** ZP-1118: the receipt or invoice number, when the sheet has one. */
@@ -36,8 +37,9 @@ export interface MappedCashPosition {
 
 function parseDate(dateRaw: any, rowNumber: number, warnings: string[]): Date | undefined {
   if (!dateRaw) return undefined;
-  const parsedDate = new Date(dateRaw);
-  if (!isNaN(parsedDate.getTime())) {
+  // ZP-1125: a date alone stays at 00:00 UTC; a date with a time (or a spreadsheet date number) is read as Harare time.
+  const parsedDate = importedInstant(dateRaw);
+  if (parsedDate) {
     return parsedDate;
   }
   warnings.push(`Invalid date format for row ${rowNumber}.`);

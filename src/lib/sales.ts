@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
-import { startOfDay, endOfDay } from 'date-fns'
+import { dayRange, shopToday } from '@/lib/shop-day-db'
 
 export async function createSale(data: {
   saleDate: Date
@@ -171,15 +171,11 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
   })
 }
 
-export async function getSales(date?: Date) {
+/** The sales of one shop day (YYYY-MM-DD; ZP-1125), or all sales. */
+export async function getSales(day?: string) {
   let where = {}
-  if (date) {
-    where = {
-      saleDate: {
-        gte: startOfDay(date),
-        lte: endOfDay(date)
-      }
-    }
+  if (day) {
+    where = { saleDate: await dayRange(prisma, day) }
   }
   return prisma.sale.findMany({
     where,
@@ -197,5 +193,5 @@ export async function getSaleById(id: number) {
 }
 
 export async function getTodaySales() {
-  return getSales(new Date())
+  return getSales(await shopToday(prisma))
 }

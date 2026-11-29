@@ -1,8 +1,9 @@
 import prisma from '@/lib/db'
 import { getTodayCashPosition } from './cash'
-import { startOfDay, endOfDay } from 'date-fns'
+import { dayRange, shopToday } from './shop-day-db'
 
-export async function getDashboardData() {
+/** ZP-1125: "today" is the server's shop day (`now` only for tests). */
+export async function getDashboardData(now: Date = new Date()) {
   const products = await prisma.product.findMany()
   
   let totalStockQuantity = 0
@@ -19,23 +20,22 @@ export async function getDashboardData() {
     }
   }
 
-  const today = new Date()
-  const start = startOfDay(today)
-  const end = endOfDay(today)
+  const today = await shopToday(prisma, now)
+  const window = await dayRange(prisma, today)
 
   const todaySalesRecords = await prisma.sale.findMany({
     // ZP-1118: a cancelled sale counts nowhere.
-    where: { saleDate: { gte: start, lte: end }, status: { not: 'CANCELLED' } }
+    where: { saleDate: window, status: { not: 'CANCELLED' } }
   })
   const todaySales = todaySalesRecords.reduce((sum, s) => sum + s.totalAmount, 0)
   const todayCreditSales = todaySalesRecords.reduce((sum, s) => sum + s.creditAmount, 0)
 
   const todayExpenseRecords = await prisma.expense.findMany({
-    where: { expenseDate: { gte: start, lte: end } }
+    where: { expenseDate: window }
   })
   const todayExpenses = todayExpenseRecords.reduce((sum, e) => sum + e.amount, 0)
 
-  const todayCashPosition = await getTodayCashPosition()
+  const todayCashPosition = await getTodayCashPosition(now)
 
   const debtors = await prisma.debtor.findMany()
   const totalDebtorsOutstanding = debtors.reduce((sum, d) => sum + d.outstandingBalance, 0)
@@ -46,6 +46,8 @@ export async function getDashboardData() {
   const estimatedGrossProfit = totalPotentialSalesUsd - totalStockCostUsd
 
   return {
+    /** The shop day these "today" figures are for (YYYY-MM-DD). */
+    today,
     totalStockQty: totalStockQuantity,
     totalStockValue: totalStockCostUsd,
     totalPotentialSales: totalPotentialSalesUsd,

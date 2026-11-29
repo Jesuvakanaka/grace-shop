@@ -1,12 +1,14 @@
 // ZP-1118 (MM-13): the money rules of the sales ledger and the sales report. Pure: no database.
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
-import { format, startOfDay } from 'date-fns'
+import { shopDayOf, type ShopCalendar } from '../src/lib/shop-day'
 import {
   allocatePayments, isCredited, ledgerDay, saleAndRefundEvents, saleMoney, salesReport,
   type LedgerRefund, type LedgerSale, type MoneyEvent, type ReportAttribution,
 } from '../src/lib/sales-ledger'
 
+// ZP-1125: these days are all after the switch to Harare days (10:00 UTC is the same day under both rules).
+const CAL: ShopCalendar = { harareFrom: '2031-01-01' }
 const at = (day: string, hour = 10) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00.000Z`)
 const sale = (id: number, day: string, o: Partial<LedgerSale> = {}): LedgerSale => ({ id, saleDate: at(day), status: 'COMPLETED', totalAmount: 0, cashAmount: 0, creditAmount: 0, ...o })
 const refund = (id: number, saleId: number, day: string, amount: number, o: Partial<LedgerRefund> = {}): LedgerRefund => ({ id, saleId, refundDate: at(day), amount, method: 'CASH', voidedAt: null, ...o })
@@ -20,16 +22,19 @@ const X = 7
 
 function at09(refunds: LedgerRefund[] = [], extraEvents: MoneyEvent[] = []) {
   const sales = [A, B, C]
-  return salesReport({ from: '2031-03-10', to: '2031-03-12', sales, events: [...saleAndRefundEvents(sales, refunds), ...extraEvents], attributions: [credited(A.id, X)] })
+  return salesReport({ from: '2031-03-10', to: '2031-03-12', sales, events: [...saleAndRefundEvents(sales, refunds, CAL), ...extraEvents], attributions: [credited(A.id, X)], cal: CAL })
 }
 
+const allocatePaymentsCal = (...a: [Parameters<typeof allocatePayments>[0], Parameters<typeof allocatePayments>[1]]) => allocatePayments(a[0], a[1], CAL)
+
 describe('ledgerDay', () => {
-  test('the same day boundary as the cash positions (startOfDay), late evening included', () => {
-    for (const iso of ['2031-03-10T00:00:00Z', '2031-03-10T21:59:00Z', '2031-03-10T22:30:00Z', '2031-03-10T23:59:59Z']) {
+  test('is the shop day (ZP-1125): the same day the cash positions and day closing use, late evening included', () => {
+    for (const [iso, day] of [['2031-03-10T00:00:00Z', '2031-03-10'], ['2031-03-10T21:59:00Z', '2031-03-10'], ['2031-03-10T22:00:00Z', '2031-03-11'], ['2031-03-10T23:59:59Z', '2031-03-11']]) {
       const d = new Date(iso)
-      assert.strictEqual(ledgerDay(d), ledgerDay(startOfDay(d)), iso)
-      assert.strictEqual(ledgerDay(d), format(startOfDay(d), 'yyyy-MM-dd'), iso)
+      assert.strictEqual(ledgerDay(d, CAL), day, iso)
+      assert.strictEqual(ledgerDay(d, CAL), shopDayOf(d, CAL), iso)
     }
+    assert.strictEqual(ledgerDay(new Date('2031-03-10T23:59:59Z'), { harareFrom: null }), '2031-03-10', 'UTC days when there is no switch')
   })
 })
 
@@ -55,9 +60,9 @@ describe('AT-09 money and attribution fixture', () => {
   })
   test('the refund lands on its own date, not the sale date', () => {
     const sales = [A, B, C]
-    const events = saleAndRefundEvents(sales, [refund(1, A.id, '2031-03-12', 10)])
-    const onSaleDay = salesReport({ from: '2031-03-10', to: '2031-03-10', sales, events, attributions: [credited(A.id, X)] })
-    const onRefundDay = salesReport({ from: '2031-03-12', to: '2031-03-12', sales, events, attributions: [credited(A.id, X)] })
+    const events = saleAndRefundEvents(sales, [refund(1, A.id, '2031-03-12', 10)], CAL)
+    const onSaleDay = salesReport({ from: '2031-03-10', to: '2031-03-10', sales, events, attributions: [credited(A.id, X)], cal: CAL })
+    const onRefundDay = salesReport({ from: '2031-03-12', to: '2031-03-12', sales, events, attributions: [credited(A.id, X)], cal: CAL })
     assert.strictEqual(onSaleDay.allShop.netCents, 10500)
     assert.strictEqual(onRefundDay.allShop.netCents, -1000)
     assert.strictEqual(onRefundDay.allShop.salesCount, 0)
@@ -66,8 +71,8 @@ describe('AT-09 money and attribution fixture', () => {
   test('processing the same rows twice changes no total (one attribution per sale, one event per row)', () => {
     const r = salesReport({
       from: '2031-03-10', to: '2031-03-12', sales: [A, B, C],
-      events: saleAndRefundEvents([A, B, C], [refund(1, A.id, '2031-03-12', 10)]),
-      attributions: [credited(A.id, X), credited(A.id, X)],
+      events: saleAndRefundEvents([A, B, C], [refund(1, A.id, '2031-03-12', 10)], CAL),
+      attributions: [credited(A.id, X), credited(A.id, X)], cal: CAL,
     })
     assert.strictEqual(r.allShop.netCents, 9500)
     assert.strictEqual(r.campaigns[0].netCents, 5500)
@@ -78,23 +83,23 @@ describe('AT-09 money and attribution fixture', () => {
 describe('refunds, voids and cancellations', () => {
   test('a voided refund comes back on the void date and the row still shows', () => {
     const r = refund(1, A.id, '2031-03-11', 10, { voidedAt: at('2031-03-12') })
-    const ev = saleAndRefundEvents([A], [r])
+    const ev = saleAndRefundEvents([A], [r], CAL)
     assert.deepStrictEqual(ev.map((e) => [e.kind, e.day, e.cents]), [['CASH_SALE', '2031-03-10', 6500], ['REFUND', '2031-03-11', -1000], ['REFUND_VOIDED', '2031-03-12', 1000]])
     assert.deepStrictEqual(saleMoney(A, ev, [r]), { collectedCents: 6500, cashRefundedCents: 0, creditRefundedCents: 0, outstandingCents: 0 })
-    const later = salesReport({ from: '2031-03-12', to: '2031-03-12', sales: [A], events: ev, attributions: [] })
+    const later = salesReport({ from: '2031-03-12', to: '2031-03-12', sales: [A], events: ev, attributions: [], cal: CAL })
     assert.strictEqual(later.allShop.refundedCents, 0, 'a correction is never a negative refund')
     assert.strictEqual(later.allShop.correctedCents, 1000)
     assert.strictEqual(later.allShop.netCents, 1000)
   })
   test('a credit refund is never collected money; it lowers what is owed', () => {
     const r = refund(1, C.id, '2031-03-11', 20, { method: 'CREDIT' })
-    const ev = saleAndRefundEvents([C], [r])
+    const ev = saleAndRefundEvents([C], [r], CAL)
     assert.deepStrictEqual(ev, [])
     assert.strictEqual(saleMoney(C, ev, [r]).outstandingCents, 3000)
   })
   test('a cancelled sale counts nowhere, but is counted as cancelled', () => {
     const D = sale(4, '2031-03-10', { totalAmount: 30, creditAmount: 30, status: 'CANCELLED' })
-    const r = salesReport({ from: '2031-03-10', to: '2031-03-10', sales: [A, D], events: saleAndRefundEvents([A, D], []), attributions: [credited(D.id, X)] })
+    const r = salesReport({ from: '2031-03-10', to: '2031-03-10', sales: [A, D], events: saleAndRefundEvents([A, D], [], CAL), attributions: [credited(D.id, X)], cal: CAL })
     assert.strictEqual(r.allShop.salesCount, 1)
     assert.strictEqual(r.allShop.cancelledCount, 1)
     assert.strictEqual(r.allShop.billedCents, 6500)
@@ -110,7 +115,7 @@ describe('debtor payments are allocated oldest debt first', () => {
       { saleId: null, date: new Date(0), cents: 1000 },
       { saleId: 12, date: at('2031-03-08'), cents: 2000 },
     ]
-    const ev = allocatePayments(debts, [{ id: 2, date: at('2031-03-20'), cents: 2500 }, { id: 1, date: at('2031-03-15'), cents: 2000 }, { id: 3, date: at('2031-03-25'), cents: 3000 }])
+    const ev = allocatePaymentsCal(debts, [{ id: 2, date: at('2031-03-20'), cents: 2500 }, { id: 1, date: at('2031-03-15'), cents: 2000 }, { id: 3, date: at('2031-03-25'), cents: 3000 }])
     assert.deepStrictEqual(ev.map((e) => [e.saleId, e.day, e.cents]), [
       [null, '2031-03-15', 1000], [11, '2031-03-15', 1000],
       [11, '2031-03-20', 2000], [12, '2031-03-20', 500],
@@ -118,7 +123,7 @@ describe('debtor payments are allocated oldest debt first', () => {
     ])
   })
   test('a payment for an unpaid order makes it collected on the payment date, in its own bucket', () => {
-    const pay = allocatePayments([{ saleId: C.id, date: C.saleDate, cents: 5000 }], [{ id: 1, date: at('2031-03-11'), cents: 2000 }])
+    const pay = allocatePaymentsCal([{ saleId: C.id, date: C.saleDate, cents: 5000 }], [{ id: 1, date: at('2031-03-11'), cents: 2000 }])
     const r = at09([], pay)
     assert.strictEqual(r.allShop.collectedCents, 12500)
     assert.strictEqual(r.uncredited.netCents, 6000)
@@ -126,7 +131,7 @@ describe('debtor payments are allocated oldest debt first', () => {
     assert.ok(r.reconciles)
   })
   test('money for an opening balance is all-shop money, never a campaign or an uncredited sale', () => {
-    const pay = allocatePayments([{ saleId: null, date: new Date(0), cents: 1500 }], [{ id: 1, date: at('2031-03-11'), cents: 1500 }])
+    const pay = allocatePaymentsCal([{ saleId: null, date: new Date(0), cents: 1500 }], [{ id: 1, date: at('2031-03-11'), cents: 1500 }])
     const r = at09([], pay)
     assert.strictEqual(r.notASale.netCents, 1500)
     assert.strictEqual(r.allShop.netCents, 12000)
@@ -145,8 +150,8 @@ describe('attribution in the report', () => {
   test('channels add up to the credited campaigns; customer-reported with no channel is its own row', () => {
     const sales = [A, B, sale(5, '2031-03-11', { totalAmount: 20, cashAmount: 20 })]
     const r = salesReport({
-      from: '2031-03-10', to: '2031-03-12', sales, events: saleAndRefundEvents(sales, []),
-      attributions: [credited(A.id, X, 'INSTAGRAM'), { saleId: 5, source: 'CUSTOMER_REPORTED', campaignId: 8, channelKind: null, needsReview: false }],
+      from: '2031-03-10', to: '2031-03-12', sales, events: saleAndRefundEvents(sales, [], CAL),
+      attributions: [credited(A.id, X, 'INSTAGRAM'), { saleId: 5, source: 'CUSTOMER_REPORTED', campaignId: 8, channelKind: null, needsReview: false }], cal: CAL,
     })
     assert.deepStrictEqual(r.channels.map((c) => [c.channelKind, c.netCents]), [['INSTAGRAM', 6500], ['UNKNOWN', 2000]])
     assert.deepStrictEqual(r.campaigns.map((c) => [c.campaignId, c.netCents]), [[X, 6500], [8, 2000]])
@@ -155,9 +160,9 @@ describe('attribution in the report', () => {
   })
   test('a late sale keeps its own date in the report', () => {
     const late = sale(6, '2031-04-02', { totalAmount: 15, cashAmount: 15 })
-    const r = salesReport({ from: '2031-04-01', to: '2031-04-30', sales: [late], events: saleAndRefundEvents([late], []), attributions: [credited(late.id, X)] })
+    const r = salesReport({ from: '2031-04-01', to: '2031-04-30', sales: [late], events: saleAndRefundEvents([late], [], CAL), attributions: [credited(late.id, X)], cal: CAL })
     assert.strictEqual(r.campaigns[0].netCents, 1500)
-    const march = salesReport({ from: '2031-03-01', to: '2031-03-31', sales: [late], events: saleAndRefundEvents([late], []), attributions: [credited(late.id, X)] })
+    const march = salesReport({ from: '2031-03-01', to: '2031-03-31', sales: [late], events: saleAndRefundEvents([late], [], CAL), attributions: [credited(late.id, X)], cal: CAL })
     assert.deepStrictEqual(march.campaigns, [])
   })
 })

@@ -8,7 +8,7 @@ import { createSale, DuplicateSaleError } from '../src/lib/sales'
 import { recordDebtorPayment } from '../src/lib/debtors'
 import { updateCashPosition } from '../src/lib/cash'
 import { ledgerDay } from '../src/lib/sales-ledger'
-import { startOfDay } from 'date-fns'
+import { dayDateOf, dayOf, getShopCalendar } from '../src/lib/shop-day-db'
 import { cancelSale, moneyOfSale, recordRefund, saleWithMoney, voidRefund } from '../src/lib/sale-refunds'
 import { getAttribution, linkSale, marketingSalesReport } from '../src/lib/marketing/sale-attribution'
 import { confirmImport } from '../src/lib/import/importer'
@@ -280,7 +280,7 @@ describe('MM-13-AC2/AC3/AC4: evidence, review and late sales', () => {
 
 describe('validator round 1: the till, the day boundary and campaign timing', () => {
   test('editing the cash screen keeps refunds out of the till; refunds paid cannot be typed over', async () => {
-    const day = at('2031-03-12')
+    const day = '2031-03-12'
     const pos = await updateCashPosition(day, 'otherCashIn', 7)
     const expected = pos.openingCash + pos.cashSales + pos.debtorPaymentsReceived + pos.otherCashIn - pos.expensesPaid - pos.creditorPaymentsMade - pos.refundsPaid
     assert.strictEqual(pos.refundsPaid, 10)
@@ -290,20 +290,23 @@ describe('validator round 1: the till, the day boundary and campaign timing', ()
     await updateCashPosition(day, 'otherCashIn', 0)
   })
 
-  test('a sale and a refund at 22:30 UTC land on the same ledger day as the till, and reconcile', async () => {
+  test('a sale and a refund at 22:30 UTC (00:30 in Harare) land on the same shop day as the till, and reconcile', async () => {
+    // ZP-1125: 2031 is after the switch day, so 22:30 UTC is already the next day in Harare.
     const saleAt = new Date('2031-03-15T22:30:00Z')
     const refundAt = new Date('2031-03-16T22:30:00Z')
+    assert.strictEqual(await dayOf(prisma, saleAt), '2031-03-16')
+    assert.strictEqual(await dayOf(prisma, refundAt), '2031-03-17')
     const e = await sale({ saleDate: saleAt, paymentType: 'CASH', items: [{ productId: productIds[1], quantity: 1, unitPrice: 30 }], cashAmount: 30 })
     await recordRefund(prisma, e, { amount: 5, method: 'CASH', reason: 'Late evening refund' }, OWNER, refundAt)
-    const from = ledgerDay(saleAt)
-    const to = ledgerDay(refundAt)
+    const from = await dayOf(prisma, saleAt)
+    const to = await dayOf(prisma, refundAt)
     const r = await report(from, to)
-    const pos = await prisma.cashPosition.findMany({ where: { cashDate: { gte: startOfDay(saleAt), lte: startOfDay(refundAt) } } })
+    const pos = await prisma.cashPosition.findMany({ where: { cashDate: { gte: await dayDateOf(prisma, saleAt), lte: await dayDateOf(prisma, refundAt) } } })
     const till = pos.reduce((a, p) => a + p.cashSales + p.debtorPaymentsReceived - p.refundsPaid, 0)
     assert.strictEqual(Math.round(till * 100), Math.round(r.allShop.net * 100))
     assert.strictEqual(r.allShop.net, 25)
     const saleDay = await report(from, from)
-    const saleDayPos = await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: startOfDay(saleAt) } })
+    const saleDayPos = await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: await dayDateOf(prisma, saleAt) } })
     assert.strictEqual(saleDay.allShop.collected, saleDayPos.cashSales)
     assert.ok(r.reconciles)
   })
@@ -328,7 +331,8 @@ describe('MM-13-AC6: totals reconcile to the existing ledger', () => {
     const pos = await prisma.cashPosition.findMany({ where: { cashDate: { gte: new Date('2031-03-09T12:00:00Z'), lte: new Date('2031-03-14T12:00:00Z') } } })
     const till = pos.reduce((a, p) => a + p.cashSales + p.debtorPaymentsReceived - p.refundsPaid, 0)
     assert.strictEqual(Math.round(till * 100), Math.round(r.allShop.net * 100))
-    const rows = (await prisma.sale.findMany({ where: { id: { in: saleIds }, status: 'COMPLETED' } })).filter((s) => ledgerDay(s.saleDate) >= '2031-03-10' && ledgerDay(s.saleDate) <= '2031-03-14')
+    const cal = await getShopCalendar(prisma)
+    const rows = (await prisma.sale.findMany({ where: { id: { in: saleIds }, status: 'COMPLETED' } })).filter((s) => ledgerDay(s.saleDate, cal) >= '2031-03-10' && ledgerDay(s.saleDate, cal) <= '2031-03-14')
     assert.strictEqual(Math.round(rows.reduce((a, s) => a + s.totalAmount, 0) * 100), Math.round(r.allShop.billed * 100))
     const sum = (xs: { net: number }[]) => Math.round(xs.reduce((a, x) => a + x.net, 0) * 100)
     assert.strictEqual(sum(r.campaigns) + Math.round(r.uncredited.net * 100) + Math.round(r.notASale.net * 100), Math.round(r.allShop.net * 100))

@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useShopDate } from '@/components/useShopDay';
+import { formatShopDay } from '@/lib/shop-day';
 
 type ReportType = 'products' | 'sales' | 'expenses' | 'cash' | 'debtors' | 'creditors' | 'closing' | 'ledger';
 
 export default function ReportsHubPage() {
   const [activeReport, setActiveReport] = useState<ReportType>('products');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  // ZP-1125: starts on the server's shop day, not the browser's date.
+  const [date, setDate] = useShopDate();
   const [products, setProducts] = useState<any[]>([]);
   const [selectedProductId, setSelectedProductId] = useState('');
   
@@ -31,7 +34,7 @@ export default function ReportsHubPage() {
 
   // Fetch active report data when parameters change
   useEffect(() => {
-    fetchReportData();
+    if (date) fetchReportData();
   }, [activeReport, date, selectedProductId]);
 
   const fetchReportData = async () => {
@@ -154,12 +157,12 @@ export default function ReportsHubPage() {
             <div className="border-b-2 border-slate-200 print:border-black pb-4 text-center">
               <h2 className="text-2xl font-bold tracking-tight text-slate-900 print:text-black uppercase">
                 {activeReport === 'products' && 'Product stock book / Stock Master'}
-                {activeReport === 'sales' && `Daily Sales Log — ${new Date(date).toLocaleDateString()}`}
-                {activeReport === 'expenses' && `Daily Expenses Log — ${new Date(date).toLocaleDateString()}`}
-                {activeReport === 'cash' && `Daily Cash Position Audit — ${new Date(date).toLocaleDateString()}`}
+                {activeReport === 'sales' && `Daily Sales Log — ${date ? formatShopDay(date) : ""}`}
+                {activeReport === 'expenses' && `Daily Expenses Log — ${date ? formatShopDay(date) : ""}`}
+                {activeReport === 'cash' && `Daily Cash Position Audit — ${date ? formatShopDay(date) : ""}`}
                 {activeReport === 'debtors' && 'Outstanding Debtors Ledger'}
                 {activeReport === 'creditors' && 'Outstanding Creditors Ledger'}
-                {activeReport === 'closing' && `End-of-Day Sign-off Report — ${new Date(date).toLocaleDateString()}`}
+                {activeReport === 'closing' && `End-of-Day Sign-off Report — ${date ? formatShopDay(date) : ""}`}
                 {activeReport === 'ledger' && `Stock Ledger movements — ${products.find(p => p.id === Number(selectedProductId))?.productName}`}
               </h2>
               <p className="text-xs text-slate-500 print:text-slate-600 mt-1">

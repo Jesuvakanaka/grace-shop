@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { HeroCard } from '@/components/ui/HeroCard';
 import { StatTile } from '@/components/ui/StatTile';
 import { QuantityPill } from '@/components/ui/QuantityPill';
+import { formatShopDay } from '@/lib/shop-day';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -39,8 +40,9 @@ export default function Dashboard() {
             <span className="lg:hidden">{greeting()}, {user?.fullName?.split(' ')[0] || 'there'}</span>
             <span className="hidden lg:inline">Dashboard</span>
           </h1>
-          <p className="text-sm text-slate-500 lg:hidden">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {/* ZP-1125: the day the server counts "today" on, not the browser's date. */}
+          <p className="text-sm text-slate-500" data-testid="shop-today" data-day={safeData.today || ''}>
+            {safeData.today ? `Today: ${formatShopDay(safeData.today)}` : '\u00a0'}
           </p>
         </div>
         <div className="lg:hidden w-10 h-10 rounded-full bg-brand-olive-100 flex items-center justify-center text-brand-olive-700 font-semibold text-sm uppercase">

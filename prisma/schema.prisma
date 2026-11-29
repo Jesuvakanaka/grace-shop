@@ -438,6 +438,16 @@ model Expense {
   createdAt     DateTime @default(now())
 }
 
+// ─── Shop days (ZP-1125) ─────────────────────────────────────────────────────
+
+/// The day the shop moved from UTC days to Harare days (see src/lib/shop-day.ts). One row (id 1), written once by
+/// its migration and never changed: the database refuses any update or delete. No row: the shop stays on UTC days.
+model BusinessCalendar {
+  id             Int      @id @default(1)
+  harareDaysFrom DateTime @db.Date
+  createdAt      DateTime @default(now())
+}
+
 // ─── Cash Position ─────────────────────────────────────────────────────────────
 
 model CashPosition {

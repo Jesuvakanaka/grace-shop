@@ -1,4 +1,5 @@
 import { getValueByHeaders, MapResult } from './product-list';
+import { importedInstant } from '@/lib/shop-day';
 
 export interface MappedOpeningStock {
   itemNumber?: string;
@@ -22,8 +23,9 @@ export function mapOpeningStockRow(
   
   let date: Date | undefined = undefined;
   if (dateRaw) {
-    const parsedDate = new Date(dateRaw);
-    if (!isNaN(parsedDate.getTime())) {
+    // ZP-1125: a date alone stays at 00:00 UTC; a date with a time (or a spreadsheet date number) is read as Harare time.
+    const parsedDate = importedInstant(dateRaw);
+    if (parsedDate) {
       date = parsedDate;
     } else {
       warnings.push(`Invalid date format for row ${rowNumber}.`);

@@ -28,6 +28,8 @@
     "marketing:results": "tsx scripts/marketing-results.ts",
     "marketing:restore-drill": "tsx scripts/marketing-restore-drill.ts",
     "marketing:demo-check": "tsx scripts/marketing-demo-check.ts",
+    "harare:check": "tsx scripts/harare-check.ts",
+    "harare:fixture": "tsx scripts/harare-check-fixture.ts",
     "reviews:cleanup": "tsx scripts/reviews-cleanup.ts",
     "user:set": "node scripts/set-user.js"
   },

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createExpense, getExpenses } from '@/lib/expenses';
 import { authorize } from '@/lib/api-auth';
+import { isShopDay } from '@/lib/shop-day';
 
 export async function GET(request: Request) {
   const auth = await authorize(request);
@@ -8,7 +9,9 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const dateStr = url.searchParams.get('date');
-    const date = dateStr ? new Date(dateStr) : undefined;
+    // ZP-1125: a shop day (YYYY-MM-DD); the server decides which moments belong to it.
+    if (dateStr && !isShopDay(dateStr)) return NextResponse.json({ error: 'Choose the day as YYYY-MM-DD.' }, { status: 400 });
+    const date = dateStr || undefined;
     const expenses = await getExpenses(date);
     return NextResponse.json(expenses);
   } catch (error: any) {
