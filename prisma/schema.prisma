@@ -1433,6 +1433,11 @@ model MarketingBroadcast {
   audienceFilter    Json      @default("{}")
   /// MM-12: PROMOTION | REVIEW_REQUEST. Decides which consent purpose each recipient needs.
   purpose           String    @default("PROMOTION")
+  /// ZP-1128 (MM-12) step 4: CARE_TIP | BACK_IN_STOCK | BUY_AGAIN when the draft was started from a suggestion, else null.
+  suggestion        String?
+  /// ZP-1128: the product the suggestion is about (no foreign key: a deleted product blocks the message with a plain reason).
+  /// The price in the words and the product's availability are checked against this product at approval and at send.
+  productId         Int?
   /// MM-12-AC3: frozen at approval: the contact ids approved, the criteria, the count and the cost estimate.
   /// Sending goes only to approved people who are still eligible; anyone new needs a new approval.
   approvedAudience  Json?

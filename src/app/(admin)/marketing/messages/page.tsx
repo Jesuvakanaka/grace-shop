@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { EmptyState } from '@/components/EmptyState';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
+import { MessageSuggestion } from '@/components/marketing/message-suggestion';
 import { BROADCAST_STATUS_CLASSES, BROADCAST_STATUS_LABELS, MESSAGE_CHANNEL_LABELS, SOURCE_LABELS, progressLine } from '@/lib/marketing/messages-ui';
 
 interface Row { id: number; name: string; channelKind: string; status: string; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; createdAt: string }
@@ -80,6 +81,8 @@ export default function MessagesPage() {
   return (
     <div className="space-y-6">
       <ErrorNote message={error} />
+      {/* ZP-1128 step 4: closed by default, so the form below stays near the top on a phone. */}
+      <Card><MessageSuggestion /></Card>
       <Card>
         <p className="text-sm text-slate-600 mb-3">A message goes only to people who agreed to hear from you <strong>on that channel</strong> and have not stopped. Nothing is sent until you approve the exact words and live sending is switched on in Settings.</p>
         <form onSubmit={create} className="grid gap-3 sm:grid-cols-2" data-testid="message-form">

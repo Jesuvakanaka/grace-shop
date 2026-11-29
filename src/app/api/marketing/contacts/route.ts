@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response
   try {
     const p = new URL(request.url).searchParams
-    return NextResponse.json(await listContacts(prisma, { q: p.get('q'), source: p.get('source'), channel: p.get('channel'), status: p.get('status'), limit: Number(p.get('limit')) || undefined, offset: Number(p.get('offset')) || undefined }))
+    return NextResponse.json(await listContacts(prisma, { id: Number(p.get('id')) || null, q: p.get('q'), source: p.get('source'), channel: p.get('channel'), status: p.get('status'), limit: Number(p.get('limit')) || undefined, offset: Number(p.get('offset')) || undefined }))
   } catch (error) {
     return errorResponse(error, 'list contacts')
   }

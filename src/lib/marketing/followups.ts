@@ -46,6 +46,8 @@ export interface FollowUpItem {
   note: string | null
   /** Where to go for more: the enquiry, for enquiry follow-ups. */
   href: string | null
+  /** The person's contact, so their name links to it. Null when erased or unknown. */
+  contactHref: string | null
 }
 
 const whoOf = (c: { name: string | null; erasedAt: Date | null } | null) => (!c || c.erasedAt ? null : c.name?.trim() || 'Someone with no name saved')
@@ -69,6 +71,7 @@ export async function listFollowUps(db: Db, opts: { view?: FollowUpView; now?: D
       title: `${t.kind === 'AFTER_SALE' ? 'Check in with' : 'Get in touch with'} ${who ?? (t.contact?.erasedAt ? 'someone whose details were erased' : 'a buyer')}${t.kind === 'AFTER_SALE' ? ' about their purchase' : ''}`,
       who, permission: t.contact && !t.contact.erasedAt ? permissionWords(t.contact.consents) : null,
       dueAt: t.dueAt.toISOString(), status: t.status, note: t.note, href: null,
+      contactHref: who && t.contact ? `/marketing/contacts?contact=${t.contact.id}` : null,
     }
   })
   if (view !== 'done') {
@@ -76,11 +79,11 @@ export async function listFollowUps(db: Db, opts: { view?: FollowUpView; now?: D
     const enq = await db.marketingEnquiry.findMany({
       where: { shopKey, status: { in: [...OPEN_STATUSES] }, nextFollowUpAt: view === 'due' ? { lte: now } : { gt: now } },
       orderBy: { nextFollowUpAt: 'asc' }, take: 200,
-      select: { id: true, nextFollowUpAt: true, customerName: true, contact: { select: { name: true, erasedAt: true, consents: { select: { id: true, channel: true, purpose: true, status: true, recordedAt: true } } } } },
+      select: { id: true, nextFollowUpAt: true, customerName: true, contact: { select: { id: true, name: true, erasedAt: true, consents: { select: { id: true, channel: true, purpose: true, status: true, recordedAt: true } } } } },
     })
     for (const e of enq) {
       const who = e.contact ? whoOf(e.contact) : e.customerName?.trim() || null
-      items.push({ key: `enquiry-${e.id}`, kind: 'ENQUIRY', id: e.id, title: who ? `Answer ${who}'s enquiry` : 'Answer an enquiry', who, permission: e.contact && !e.contact.erasedAt ? permissionWords(e.contact.consents) : null, dueAt: (e.nextFollowUpAt as Date).toISOString(), status: 'OPEN', note: null, href: `/marketing/enquiries/${e.id}` })
+      items.push({ key: `enquiry-${e.id}`, kind: 'ENQUIRY', id: e.id, title: who ? `Answer ${who}'s enquiry` : 'Answer an enquiry', who, permission: e.contact && !e.contact.erasedAt ? permissionWords(e.contact.consents) : null, dueAt: (e.nextFollowUpAt as Date).toISOString(), status: 'OPEN', note: null, href: `/marketing/enquiries/${e.id}`, contactHref: e.contact && !e.contact.erasedAt ? `/marketing/contacts?contact=${e.contact.id}` : null })
     }
     items.sort((x, y) => x.dueAt.localeCompare(y.dueAt))
   }

@@ -23,7 +23,8 @@ import { unsubscribeUrl } from './unsubscribe'
 import { asObject, date, idList, int, onlyKeys, oneOf, requiredText, text } from './validate'
 import { assertFresh, staleError, takeRevision } from './revision'
 import { personLimitReason, quietHoursNow } from './message-limits'
-import { SEGMENTS, SEGMENT_MONTHS, segmentMembers, type Segment } from './segments'
+import { PRODUCT_SEGMENTS, SEGMENTS, SEGMENT_MONTHS, segmentMembers, type Segment } from './segments'
+import { suggestionBlockReason } from './suggestions'
 
 export const BROADCAST_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP_CLOUD'] as const
 /** MM-12: what a message is for. Each needs its own consent purpose (PURPOSE_FOR_BROADCAST). */
@@ -58,7 +59,7 @@ const STUCK_AFTER_MS = 10 * 60 * 1000
 const UNSURE = 'Not sure whether this was sent. Check your provider before sending it again.'
 
 /** ZP-1128: `segment` narrows to past buyers or enquirers of the last `segmentMonths` months (see segments.ts). */
-export interface AudienceFilter { sources?: string[]; contactIds?: number[]; segment?: Segment; segmentMonths?: number }
+export interface AudienceFilter { sources?: string[]; contactIds?: number[]; segment?: Segment; segmentMonths?: number; productId?: number }
 
 export interface BroadcastDeps {
   fetch: FetchLike
@@ -113,7 +114,7 @@ const personalise = (s: string, name: string | null) => s.replace(/\{name\}/gi, 
 export function parseFilter(v: unknown): AudienceFilter {
   if (v === undefined || v === null) return {}
   const o = asObject(v)
-  onlyKeys(o, ['sources', 'contactIds', 'segment', 'segmentMonths'])
+  onlyKeys(o, ['sources', 'contactIds', 'segment', 'segmentMonths', 'productId'])
   const f: AudienceFilter = {}
   if ('sources' in o) {
     if (!Array.isArray(o.sources) || o.sources.length > 4) throw new WebsiteError(400, 'sources must be a list of sources.', { field: 'audienceFilter' })
@@ -124,6 +125,11 @@ export function parseFilter(v: unknown): AudienceFilter {
     f.segment = oneOf(o.segment, 'segment', SEGMENTS)
     f.segmentMonths = 'segmentMonths' in o ? int(o.segmentMonths, 'segmentMonths', SEGMENT_MONTHS.min, SEGMENT_MONTHS.max, 'The number of months') : SEGMENT_MONTHS.suggested
   } else if ('segmentMonths' in o) throw new WebsiteError(400, 'Choose a group before the number of months.', { field: 'audienceFilter' })
+  // ZP-1128 step 4: a group about one product needs that product, and only such a group takes one.
+  if (f.segment && PRODUCT_SEGMENTS.includes(f.segment)) {
+    if (typeof o.productId !== 'number' || !Number.isInteger(o.productId) || o.productId < 1 || o.productId > 2_147_483_647) throw new WebsiteError(400, 'Choose the product for this group.', { field: 'audienceFilter' })
+    f.productId = o.productId
+  } else if ('productId' in o && o.productId !== null && o.productId !== undefined) throw new WebsiteError(400, 'Only a group about one product takes a product.', { field: 'audienceFilter' })
   return f
 }
 
@@ -136,7 +142,7 @@ export interface AudienceSummary {
   /** Left out and why. */
   withheld: { noAddress: number; noConsent: number; optedOut: number }
   /** ZP-1128: the group chosen, and for past buyers the sales that match no contact. */
-  segment: { kind: Segment; months: number; gap: { sales: number; unmatched: number } | null } | null
+  segment: { kind: Segment; months: number; gap: { sales: number; unmatched: number } | null; productId?: number; boughtSince?: number } | null
 }
 
 /** The recipients as of now: latest consent for exactly this channel is OPTED_IN, and the contact has an address. */
@@ -153,8 +159,8 @@ export async function computeAudience(db: Db, b: { channelKind: string; audience
   let segment: AudienceSummary['segment'] = null
   if (f.segment) {
     const months = f.segmentMonths ?? SEGMENT_MONTHS.suggested
-    const m = await segmentMembers(db, { segment: f.segment, months })
-    segment = { kind: f.segment, months, gap: m.gap }
+    const m = await segmentMembers(db, { segment: f.segment, months, productId: f.productId })
+    segment = { kind: f.segment, months, gap: m.gap, ...(f.productId ? { productId: f.productId } : {}), ...(m.boughtSince !== undefined ? { boughtSince: m.boughtSince } : {}) }
     where.AND = [{ id: { in: m.contactIds } }]
   }
   const contacts = await db.marketingContact.findMany({ where, include: { consents: { where: { channel: consentChannel } } }, orderBy: { id: 'asc' } })
@@ -247,6 +253,8 @@ export async function getBroadcastDetail(db: Db, id: number, deps: Partial<Broad
   const aud = await computeAudience(db, b)
   const reasons = allBlockers({ settings, channel, post: b, env: deps.env })
   for (const r of contentProblems(b)) reasons.push(r)
+  const productReason = await suggestionBlockReason(db, b)
+  if (productReason) reasons.push(productReason)
   if (aud.eligible.length === 0) reasons.push('Nobody can be messaged yet: no contact has a recorded opt-in for this channel.')
   if (b.channelKind === 'EMAIL' && !publicOrigin({ fetch: async () => new Response(), baseUrl: deps.baseUrl })) reasons.push('The public site address is not set (GRACE_STOREFRONT_HOSTS), so the unsubscribe link cannot be made.')
   if (b.status !== 'APPROVED' && b.status !== 'SENDING' && b.status !== 'FAILED') reasons.push(`This message is ${b.status.toLowerCase().replace('_', ' ')}: it must be approved before it can be sent.`)
@@ -402,6 +410,9 @@ export async function broadcastAction(db: Db, id: number, action: string, actorI
   if (action === 'submit' || action === 'approve') {
     const problems = contentProblems(b)
     if (problems.length > 0) throw new WebsiteError(409, problems[0])
+    // ZP-1128 step 4: the price and availability in the words still match the product.
+    const productReason = await suggestionBlockReason(db, b)
+    if (productReason) throw new WebsiteError(409, productReason, { blocked: 'product' })
   }
   const t = transitionBroadcast(b, action as BroadcastAction, actor)
   // MM-12-AC3: approval is for these people, these criteria and this cost. Anything else clears it.
@@ -434,6 +445,8 @@ async function startSending(db: Db, b: MarketingBroadcast, action: 'send' | 'ret
   }
   const problems = contentProblems(b)
   if (problems.length > 0) throw new WebsiteError(409, problems[0])
+  const productReason = await suggestionBlockReason(db, b)
+  if (productReason) throw new WebsiteError(409, productReason, { blocked: 'product' })
   const res = await db.marketingBroadcast.updateMany({ where: { id: b.id, status: b.status }, data: { ...t } })
   if (res.count === 0) throw new WebsiteError(409, 'Someone else just changed this. Reload and try again.')
   await writeAudit(db, { actor: actor.username, action: `broadcast.${action}`, entity: 'broadcast', entityId: b.id, detail: { from: b.status, to: 'SENDING', channel: b.channelKind } })
@@ -490,6 +503,9 @@ export async function continueSending(db: Db, id: number, actor: BroadcastActor,
     // wakes after quiet hours every check above and below runs again (Stop all, approval, consent, the limits).
     const quiet = quietHoursNow(now(), settings)
     if (quiet) { run.stoppedBecause = quiet; break }
+    // ZP-1128 step 4: a price or availability that changed since the words were written stops the send for everyone.
+    const productReason = await suggestionBlockReason(db, b)
+    if (productReason) { run.stoppedBecause = productReason; break }
 
     const next = await db.marketingBroadcastRecipient.findFirst({ where: { broadcastId: id, status: 'PENDING' }, orderBy: { id: 'asc' }, include: { contact: true } })
     if (!next) break
