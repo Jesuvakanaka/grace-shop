@@ -17,3 +17,9 @@ Each size entered one sale of $40 on the Daily Log (desktop first, then phone, s
 
 Read from the pages: the date fields on Sales, Cash Position and Day Closing held 2026-12-02 at both sizes. The
 Sales list for 2026-12-01 held the 23:50 sale, and the list for 2026-12-02 did not.
+
+After review the switch-day line was reworded to name its date, so it reads right on any later day. The two
+`*-6-closing-switch-day.png` shots show the earlier wording ("This day is 22 hours long. From today…"). The screen now
+shows, for example: "Monday 30 November 2026 is 22 hours long. It is the day the shop moved to Harare days: it ends at
+midnight in Harare instead of 2 am, and every day after it runs midnight to midnight Harare time."
+(`tests/shop-day.test.ts`, "only day S carries a note").
