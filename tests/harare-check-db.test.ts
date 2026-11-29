@@ -34,9 +34,9 @@ function watched() {
   const calls: string[] = []
   const db = new Proxy(prisma, {
     get(target, model: string) {
-      const v = (target as any)[model]
+      const v = (target as unknown as Record<string, unknown>)[model] as Record<string, unknown> | ((...a: unknown[]) => unknown) | undefined
       if (v && typeof v === 'object' && typeof v.findMany === 'function') {
-        return new Proxy(v, { get(m, op: string) { const f = (m as any)[op]; return typeof f === 'function' ? (...a: unknown[]) => { calls.push(`${model}.${op}`); return f.apply(m, a) } : f } })
+        return new Proxy(v, { get(m, op: string) { const f = m[op]; return typeof f === 'function' ? (...a: unknown[]) => { calls.push(`${model}.${op}`); return (f as (...x: unknown[]) => unknown).apply(m, a) } : f } })
       }
       if (typeof v === 'function' && model.startsWith('$')) return (...a: unknown[]) => { calls.push(model); return v.apply(target, a) }
       return v

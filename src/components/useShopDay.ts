@@ -33,9 +33,6 @@ export function useShopDay(): ShopDay | null {
  */
 export function useShopDate(): [string, (d: string) => void, ShopDay | null] {
   const shop = useShopDay();
-  const [date, setDate] = useState('');
-  useEffect(() => {
-    if (shop && !date) setDate(shop.today);
-  }, [shop, date]);
-  return [date, setDate, shop];
+  const [chosen, setChosen] = useState('');
+  return [chosen || shop?.today || '', setChosen, shop];
 }
