@@ -99,7 +99,7 @@ export default function ReportsHubPage() {
           <button
             key={type}
             onClick={() => setActiveReport(type)}
-            className={`px-3 py-2 rounded-lg text-xs font-semibold uppercase transition-colors text-center border ${
+            className={`max-lg:min-h-11 px-3 py-2 rounded-lg text-xs font-semibold uppercase transition-colors text-center border ${
               activeReport === type 
                 ? 'bg-brand-olive border-brand-olive text-white' 
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -115,8 +115,8 @@ export default function ReportsHubPage() {
       <div className="card p-4 flex flex-wrap gap-4 items-center no-print">
         {['sales', 'expenses', 'cash', 'closing'].includes(activeReport) && (
           <div className="w-full max-w-xs">
-            <label className="label text-xs mb-1">Select Date</label>
-            <input 
+            <label htmlFor="report-date" className="label text-xs mb-1">Select Date</label>
+            <input id="report-date" 
               type="date" 
               className="input text-sm" 
               value={date} 
@@ -127,8 +127,8 @@ export default function ReportsHubPage() {
 
         {activeReport === 'ledger' && (
           <div className="w-full max-w-xs">
-            <label className="label text-xs mb-1">Select Product</label>
-            <select 
+            <label htmlFor="report-product" className="label text-xs mb-1">Select Product</label>
+            <select id="report-product" 
               className="input text-sm" 
               value={selectedProductId} 
               onChange={e => setSelectedProductId(e.target.value)}

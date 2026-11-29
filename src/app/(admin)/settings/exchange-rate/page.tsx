@@ -80,8 +80,8 @@ export default function ExchangeRatePage() {
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="label mb-1">RMB per 1 USD (e.g., 7.30)</label>
-            <input
+            <label htmlFor="exchange-rate-input" className="label mb-1">RMB per 1 USD (e.g., 7.30)</label>
+            <input id="exchange-rate-input"
               type="number"
               step="0.0001"
               disabled={saving || !isOwner}

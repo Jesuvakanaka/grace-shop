@@ -24,7 +24,7 @@ export function MoneyNav() {
           <Link
             key={seg.href}
             href={seg.href}
-            className={`flex-1 min-w-[72px] text-center py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`flex-1 min-w-[72px] max-lg:min-h-11 inline-flex items-center justify-center py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
               active
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-500 hover:text-slate-700'

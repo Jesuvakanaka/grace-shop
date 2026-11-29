@@ -248,7 +248,7 @@ export default function DailyLogPage() {
             key={tab}
             type="button"
             onClick={() => { setActiveTab(tab); setError(''); setMessage(''); }}
-            className={`flex-1 min-w-fit py-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap ${
+            className={`flex-1 min-w-fit max-lg:min-h-11 py-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap ${
               activeTab === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
             }`}
           >
@@ -265,8 +265,8 @@ export default function DailyLogPage() {
           <form onSubmit={handleSaleSubmit} className="space-y-4" data-testid="daily-log-sale-form">
             <h2 className="text-xl font-semibold text-slate-900">Record a New Sale</h2>
             <div>
-              <label className="label">Select Product</label>
-              <select 
+              <label htmlFor="sale-product-select" className="label">Select Product</label>
+              <select id="sale-product-select" 
                 className="input w-full" 
                 value={saleProductId} 
                 onChange={e => setSaleProductId(e.target.value)} 
@@ -283,8 +283,8 @@ export default function DailyLogPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="label">Quantity</label>
-                <input 
+                <label htmlFor="sale-quantity-input" className="label">Quantity</label>
+                <input id="sale-quantity-input" 
                   type="number" 
                   min="1" 
                   className="input w-full" 
@@ -295,8 +295,8 @@ export default function DailyLogPage() {
                 />
               </div>
               <div>
-                <label className="label">Payment Type</label>
-                <select 
+                <label htmlFor="sale-payment-type" className="label">Payment Type</label>
+                <select id="sale-payment-type" 
                   className="input w-full" 
                   value={salePaymentType} 
                   onChange={e => setSalePaymentType(e.target.value)}
@@ -311,8 +311,8 @@ export default function DailyLogPage() {
             {salePaymentType === 'CREDIT' && (
               <div className="space-y-4 border-l-2 border-amber-500 pl-4">
                 <div>
-                  <label className="label">Customer Name</label>
-                  <input 
+                  <label htmlFor="sale-customer-name" className="label">Customer Name</label>
+                  <input id="sale-customer-name" 
                     type="text" 
                     className="input w-full" 
                     value={saleCustomerName} 
@@ -323,8 +323,8 @@ export default function DailyLogPage() {
                   />
                 </div>
                 <div>
-                  <label className="label">Customer Phone</label>
-                  <input 
+                  <label htmlFor="sale-customer-phone" className="label">Customer Phone</label>
+                  <input id="sale-customer-phone" 
                     type="text" 
                     className="input w-full" 
                     value={saleCustomerPhone} 
@@ -348,8 +348,8 @@ export default function DailyLogPage() {
             </div>
 
             <div>
-              <label className="label">Notes</label>
-              <textarea 
+              <label htmlFor="sale-notes" className="label">Notes</label>
+              <textarea id="sale-notes" 
                 className="input w-full" 
                 value={saleNotes} 
                 onChange={e => setSaleNotes(e.target.value)} 
@@ -368,8 +368,8 @@ export default function DailyLogPage() {
             <h2 className="text-xl font-semibold text-slate-900">Record a Business Expense</h2>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="label">Category</label>
-                <select 
+                <label htmlFor="expense-category" className="label">Category</label>
+                <select id="expense-category" 
                   className="input w-full" 
                   value={expenseCategory} 
                   onChange={e => setExpenseCategory(e.target.value)}
@@ -385,8 +385,8 @@ export default function DailyLogPage() {
                 </select>
               </div>
               <div>
-                <label className="label">Amount (USD)</label>
-                <input 
+                <label htmlFor="expense-amount" className="label">Amount (USD)</label>
+                <input id="expense-amount" 
                   type="number" 
                   step="0.01" 
                   className="input w-full" 
@@ -398,8 +398,8 @@ export default function DailyLogPage() {
               </div>
             </div>
             <div>
-              <label className="label">Paid To</label>
-              <input 
+              <label htmlFor="expense-paid-to" className="label">Paid To</label>
+              <input id="expense-paid-to" 
                 type="text" 
                 className="input w-full" 
                 value={expensePaidTo} 
@@ -408,8 +408,8 @@ export default function DailyLogPage() {
               />
             </div>
             <div>
-              <label className="label">Description</label>
-              <input 
+              <label htmlFor="expense-description" className="label">Description</label>
+              <input id="expense-description" 
                 type="text" 
                 className="input w-full" 
                 value={expenseDescription} 
@@ -419,8 +419,8 @@ export default function DailyLogPage() {
               />
             </div>
             <div>
-              <label className="label">Payment Method</label>
-              <select 
+              <label htmlFor="expense-payment-method" className="label">Payment Method</label>
+              <select id="expense-payment-method" 
                 className="input w-full" 
                 value={expensePaymentMethod} 
                 onChange={e => setExpensePaymentMethod(e.target.value)}
@@ -439,8 +439,8 @@ export default function DailyLogPage() {
           <form onSubmit={handleDebtorSubmit} className="space-y-4" data-testid="debtor-payment-form">
             <h2 className="text-xl font-semibold text-slate-900">Record Debtor Payment Received</h2>
             <div>
-              <label className="label">Select Debtor</label>
-              <select 
+              <label htmlFor="select-debtor" className="label">Select Debtor</label>
+              <select id="select-debtor" 
                 className="input w-full" 
                 value={debtorId} 
                 onChange={e => setDebtorId(e.target.value)} 
@@ -455,8 +455,8 @@ export default function DailyLogPage() {
               </select>
             </div>
             <div>
-              <label className="label">Payment Amount (USD)</label>
-              <input 
+              <label htmlFor="debtor-payment-amount" className="label">Payment Amount (USD)</label>
+              <input id="debtor-payment-amount" 
                 type="number" 
                 step="0.01" 
                 className="input w-full" 
@@ -467,8 +467,8 @@ export default function DailyLogPage() {
               />
             </div>
             <div>
-              <label className="label">Notes</label>
-              <textarea 
+              <label htmlFor="debtor-payment-notes" className="label">Notes</label>
+              <textarea id="debtor-payment-notes" 
                 className="input w-full" 
                 value={debtorNotes} 
                 onChange={e => setDebtorNotes(e.target.value)} 
@@ -484,8 +484,8 @@ export default function DailyLogPage() {
           <form onSubmit={handleCreditorSubmit} className="space-y-4" data-testid="creditor-payment-form">
             <h2 className="text-xl font-semibold text-slate-900">Record Creditor Payment Made</h2>
             <div>
-              <label className="label">Select Creditor</label>
-              <select 
+              <label htmlFor="select-creditor" className="label">Select Creditor</label>
+              <select id="select-creditor" 
                 className="input w-full" 
                 value={creditorId} 
                 onChange={e => setCreditorId(e.target.value)} 
@@ -500,8 +500,8 @@ export default function DailyLogPage() {
               </select>
             </div>
             <div>
-              <label className="label">Payment Amount (USD)</label>
-              <input 
+              <label htmlFor="creditor-payment-amount" className="label">Payment Amount (USD)</label>
+              <input id="creditor-payment-amount" 
                 type="number" 
                 step="0.01" 
                 className="input w-full" 
@@ -512,8 +512,8 @@ export default function DailyLogPage() {
               />
             </div>
             <div>
-              <label className="label">Notes</label>
-              <textarea 
+              <label htmlFor="creditor-payment-notes" className="label">Notes</label>
+              <textarea id="creditor-payment-notes" 
                 className="input w-full" 
                 value={creditorNotes} 
                 onChange={e => setCreditorNotes(e.target.value)} 

@@ -89,7 +89,7 @@ export default function SaleActions({ sale, onChange }: { sale: SaleRow; onChang
       ))}
       {!cancelled && mode === 'none' && (
         <div className="flex gap-3">
-          <button type="button" className="underline" onClick={() => setMode('refund')} data-testid="sale-refund-open">Refund</button>
+          <button type="button" className="underline min-h-11 px-1" onClick={() => setMode('refund')} data-testid="sale-refund-open">Refund</button>
           {/* Only an unpaid credit sale can be cancelled; the server checks payments too. */}
           {(sale.cashAmount ?? 0) === 0 && (sale.creditAmount ?? 0) > 0 && (
             <button type="button" className="underline" onClick={() => setMode('cancel')} data-testid="sale-cancel-open">Cancel unpaid sale</button>

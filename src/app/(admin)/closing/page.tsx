@@ -179,27 +179,27 @@ export default function DayClosingPage() {
             
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Cash Sales</span>
-              <div className="text-lg font-bold font-mono text-brand-olive mt-1">+{formatCurrency(data?.totalCashSales)}</div>
+              <div className="text-lg font-bold font-mono text-brand-olive-700 mt-1">+{formatCurrency(data?.totalCashSales)}</div>
             </div>
             
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Credit Sales</span>
-              <div className="text-lg font-bold font-mono text-amber-700 mt-1">{formatCurrency(data?.totalCreditSales)}</div>
+              <div className="text-lg font-bold font-mono text-amber-800 mt-1">{formatCurrency(data?.totalCreditSales)}</div>
             </div>
             
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Expenses Paid</span>
-              <div className="text-lg font-bold font-mono text-rose-600 mt-1">-{formatCurrency(data?.totalExpenses)}</div>
+              <div className="text-lg font-bold font-mono text-rose-700 mt-1">-{formatCurrency(data?.totalExpenses)}</div>
             </div>
 
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Debtors Received</span>
-              <div className="text-lg font-bold font-mono text-brand-olive mt-1">+{formatCurrency(data?.debtorPaymentsReceived)}</div>
+              <div className="text-lg font-bold font-mono text-brand-olive-700 mt-1">+{formatCurrency(data?.debtorPaymentsReceived)}</div>
             </div>
 
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Creditors Paid</span>
-              <div className="text-lg font-bold font-mono text-rose-600 mt-1">-{formatCurrency(data?.creditorPaymentsMade)}</div>
+              <div className="text-lg font-bold font-mono text-rose-700 mt-1">-{formatCurrency(data?.creditorPaymentsMade)}</div>
             </div>
 
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
@@ -239,8 +239,8 @@ export default function DayClosingPage() {
           
           <div className="space-y-4">
             <div>
-              <label className="label mb-1">Actual Counted Cash (USD)</label>
-              <input
+              <label htmlFor="closing-actual-cash" className="label mb-1">Actual Counted Cash (USD)</label>
+              <input id="closing-actual-cash"
                 type="number"
                 step="0.01"
                 className="input w-full"
@@ -253,8 +253,8 @@ export default function DayClosingPage() {
             </div>
 
             <div>
-              <label className="label mb-1">Manager Sign-off Name</label>
-              <input
+              <label htmlFor="closing-signoff-name" className="label mb-1">Manager Sign-off Name</label>
+              <input id="closing-signoff-name"
                 type="text"
                 className="input w-full"
                 value={signOffName}
@@ -267,8 +267,8 @@ export default function DayClosingPage() {
             </div>
 
             <div>
-              <label className="label mb-1">Stock Verification Notes</label>
-              <textarea
+              <label htmlFor="stock-verification-notes" className="label mb-1">Stock Verification Notes</label>
+              <textarea id="stock-verification-notes"
                 className="input w-full"
                 value={stockNotes}
                 onChange={e => setStockNotes(e.target.value)}
@@ -278,8 +278,8 @@ export default function DayClosingPage() {
             </div>
 
             <div>
-              <label className="label mb-1">Closing Remarks</label>
-              <textarea
+              <label htmlFor="closing-remarks" className="label mb-1">Closing Remarks</label>
+              <textarea id="closing-remarks"
                 className="input w-full"
                 value={closingNotes}
                 onChange={e => setClosingNotes(e.target.value)}

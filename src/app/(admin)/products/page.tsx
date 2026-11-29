@@ -482,7 +482,8 @@ export default function ProductsPage() {
       
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
-          type="text"
+          type="search"
+          aria-label="Search products"
           placeholder="Search products..."
           className="input w-full max-w-md"
           value={search}
@@ -592,16 +593,18 @@ export default function ProductsPage() {
                 tabIndex={isOwner ? 0 : undefined}
               >
                 {isOwner && (
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 shrink-0"
-                    checked={selected.has(p.id)}
-                    onClick={e => e.stopPropagation()}
-                    onKeyDown={e => e.stopPropagation()}
-                    onChange={() => toggleSelected(p.id)}
-                    aria-label={`Select ${p.itemNumber}`}
-                    data-testid="product-select"
-                  />
+                  // The label gives the checkbox a 44px tap area without moving it.
+                  <label className="-m-3 p-3 shrink-0 inline-flex cursor-pointer" onClick={e => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 shrink-0"
+                      checked={selected.has(p.id)}
+                      onKeyDown={e => e.stopPropagation()}
+                      onChange={() => toggleSelected(p.id)}
+                      aria-label={`Select ${p.itemNumber}`}
+                      data-testid="product-select"
+                    />
+                  </label>
                 )}
                 {p.imageUrl ? (
                   <ProductPicture src={p.imageUrl} alt={p.productName} size={56} className="rounded-lg shrink-0" />
@@ -803,8 +806,8 @@ export default function ProductsPage() {
               </div>
 
               <div>
-                <label className="label">Item Number</label>
-                <input 
+                <label htmlFor="product-form-item-number" className="label">Item Number</label>
+                <input id="product-form-item-number" 
                   type="text"
                   className="input w-full" 
                   value={formData.itemNumber} 
@@ -816,8 +819,8 @@ export default function ProductsPage() {
               </div>
               
               <div>
-                <label className="label">Product Name</label>
-                <input 
+                <label htmlFor="product-form-name" className="label">Product Name</label>
+                <input id="product-form-name" 
                   type="text"
                   className="input w-full" 
                   value={formData.productName} 
@@ -829,8 +832,8 @@ export default function ProductsPage() {
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="label">Unit Cost (RMB)</label>
-                  <input 
+                  <label htmlFor="product-form-cost-rmb" className="label">Unit Cost (RMB)</label>
+                  <input id="product-form-cost-rmb" 
                     type="number" 
                     step="0.01"
                     className="input w-full" 
@@ -841,8 +844,8 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="label">Unit Cost (USD)</label>
-                  <input 
+                  <label htmlFor="product-form-cost-usd" className="label">Unit Cost (USD)</label>
+                  <input id="product-form-cost-usd" 
                     type="number" 
                     step="0.01"
                     className="input w-full" 
@@ -929,8 +932,8 @@ export default function ProductsPage() {
 
               {!editingProduct && (
                 <div>
-                  <label className="label">Opening Quantity</label>
-                  <input 
+                  <label htmlFor="product-form-opening-qty" className="label">Opening Quantity</label>
+                  <input id="product-form-opening-qty" 
                     type="number" 
                     className="input w-full" 
                     value={formData.openingQuantity} 
@@ -942,8 +945,8 @@ export default function ProductsPage() {
               )}
               
               <div>
-                <label className="label">Notes</label>
-                <textarea 
+                <label htmlFor="product-form-notes" className="label">Notes</label>
+                <textarea id="product-form-notes" 
                   className="input w-full" 
                   value={formData.notes} 
                   onChange={e => setFormData(prev => ({ ...prev, notes: e.target.value }))} 

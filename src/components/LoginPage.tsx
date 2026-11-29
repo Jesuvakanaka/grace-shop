@@ -92,8 +92,8 @@ export function LoginPage() {
           <form onSubmit={isSetup ? handleSetup : handleLogin} className="space-y-4">
             {isSetup && (
               <div>
-                <label className="label">Full Name</label>
-                <input
+                <label htmlFor="signup-full-name" className="label">Full Name</label>
+                <input id="signup-full-name"
                   type="text"
                   className="input"
                   value={fullName}
@@ -105,8 +105,8 @@ export function LoginPage() {
             )}
 
             <div>
-              <label className="label">Username</label>
-              <input
+              <label htmlFor="login-username" className="label">Username</label>
+              <input id="login-username"
                 type="text"
                 className="input"
                 value={username}
@@ -119,8 +119,8 @@ export function LoginPage() {
             </div>
 
             <div>
-              <label className="label">Password</label>
-              <input
+              <label htmlFor="login-password" className="label">Password</label>
+              <input id="login-password"
                 type="password"
                 className="input"
                 value={password}

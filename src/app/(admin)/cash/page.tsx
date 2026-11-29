@@ -177,8 +177,8 @@ export default function CashPositionPage() {
           
           <form onSubmit={handleUpdate} className="space-y-4" data-testid="cash-position-form">
             <div>
-              <label className="label mb-1">Opening Cash (USD)</label>
-              <input
+              <label htmlFor="cash-opening-cash" className="label mb-1">Opening Cash (USD)</label>
+              <input id="cash-opening-cash"
                 type="number"
                 step="0.01"
                 className="input w-full"
@@ -191,8 +191,8 @@ export default function CashPositionPage() {
             </div>
 
             <div>
-              <label className="label mb-1">Other Cash In (USD)</label>
-              <input
+              <label htmlFor="other-cash-in-usd" className="label mb-1">Other Cash In (USD)</label>
+              <input id="other-cash-in-usd"
                 type="number"
                 step="0.01"
                 className="input w-full"
@@ -203,8 +203,8 @@ export default function CashPositionPage() {
             </div>
 
             <div>
-              <label className="label mb-1">Actual Counted Cash (USD)</label>
-              <input
+              <label htmlFor="cash-actual-input" className="label mb-1">Actual Counted Cash (USD)</label>
+              <input id="cash-actual-input"
                 type="number"
                 step="0.01"
                 className="input w-full"
@@ -217,8 +217,8 @@ export default function CashPositionPage() {
             </div>
 
             <div>
-              <label className="label mb-1">Notes / Discrepancies</label>
-              <textarea
+              <label htmlFor="notes-discrepancies" className="label mb-1">Notes / Discrepancies</label>
+              <textarea id="notes-discrepancies"
                 className="input w-full h-24"
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
