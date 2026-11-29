@@ -86,7 +86,7 @@ export function shopDayHours(key: string, cal: ShopCalendar): number {
 /** One plain line for the owner about a day that is not 24 hours, or null. */
 export function shopDayNote(key: string, cal: ShopCalendar): string | null {
   if (cal.harareFrom && key === cal.harareFrom) {
-    return 'This day is 22 hours long. From today the shop day runs midnight to midnight Harare time, so today ends at midnight in Harare instead of 2 am.'
+    return `${formatShopDay(key)} is 22 hours long. It is the day the shop moved to Harare days: it ends at midnight in Harare instead of 2 am, and every day after it runs midnight to midnight Harare time.`
   }
   return null
 }

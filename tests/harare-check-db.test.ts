@@ -74,8 +74,8 @@ describe('harare:check', () => {
     assert.strictEqual(r.harareFrom, S)
     assert.match(r.lines[0], /^S = 2034-02-10: the shop moved to Harare days on Friday 10 February 2034\. .*22 hours long\.$/)
     const mine = (day: string) => r.lines.find((l) => l.startsWith(day))!
-    assert.match(mine('2034-02-08'), /before S, 24h {2}unchanged: 4 sales, cash \$40\.00/)
-    assert.match(mine('2034-02-09'), /before S, 24h {2}unchanged: 4 sales, cash \$40\.00/)
+    assert.match(mine('2034-02-08'), /before S, 24h {2}same window as before; matches what was closed: 4 sales, cash \$40\.00/)
+    assert.match(mine('2034-02-09'), /before S, 24h {2}same window as before; matches what was closed: 4 sales, cash \$40\.00/)
     // Day S: 00:30 and 10:00 UTC only (22:30 and 23:30 UTC are already the 11th in Harare).
     assert.match(mine('2034-02-10'), /S, 22h {2}matches what was closed: 2 sales, cash \$20\.00, credit \$0\.00, expenses \$4\.00/)
     // The 11th: 22:30 and 23:30 UTC on the 10th, then 00:30 and 10:00 UTC on the 11th.
@@ -94,12 +94,26 @@ describe('harare:check', () => {
     for (const secret of ['Rudo', '263770000600', 'Demo Owner', 'Demo rent']) assert.ok(!text.includes(secret), secret)
   })
 
+  test('a closed day before S that no longer matches what was closed is counted too, and the summary says what the window line proves', async () => {
+    const late = await prisma.sale.create({ data: { saleDate: new Date('2034-02-09T08:00:00Z'), paymentType: 'CASH', totalAmount: 5, cashAmount: 5, createdBy: ACTOR } })
+    try {
+      const r = await harareCheck(prisma)
+      assert.ok(r.differ.includes('2034-02-09'))
+      assert.match(r.lines.find((l) => l.startsWith('2034-02-09'))!, /same window as before; differs from what was closed/)
+      assert.ok(r.lines.some((l) => /closed days? before S: all unchanged \(a day before S keeps its UTC window by the rule, so this line confirms the code, not the records\)\./.test(l)))
+      assert.ok(r.ok)
+    } finally {
+      await prisma.sale.delete({ where: { id: late.id } })
+    }
+  })
+
   test('a closed day after S that no longer matches its money is reported plainly', async () => {
     const late = await prisma.sale.create({ data: { saleDate: new Date('2034-02-11T08:00:00Z'), paymentType: 'CASH', totalAmount: 5, cashAmount: 5, createdBy: ACTOR } })
     try {
       const r = await harareCheck(prisma)
       assert.ok(r.differ.includes('2034-02-11'))
-      assert.match(r.lines.find((l) => l.startsWith('2034-02-11'))!, /differs from what was closed \(cash \$40\.00, credit \$0\.00, expenses \$8\.00\): 5 sales, cash \$45\.00/)
+      assert.match(r.lines.find((l) => l.startsWith('2034-02-11'))!, /differs from what was closed \(closed with cash \$40\.00, credit \$0\.00, expenses \$8\.00\): 5 sales, cash \$45\.00/)
+      assert.match(r.lines[r.lines.length - 1], /closed days? \(either side of S\) differ from what was closed.*2034-02-11/)
       assert.ok(r.ok, 'a difference after S is reported, not a failure of the switch')
     } finally {
       await prisma.sale.delete({ where: { id: late.id } })

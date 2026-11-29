@@ -40,7 +40,8 @@ describe('the three kinds of day', () => {
     assert.strictEqual(shopDayNote(S, UTC_DAYS), null)
   })
   test('only day S carries a note, in plain words', () => {
-    assert.match(shopDayNote(S, CAL)!, /^This day is 22 hours long\./)
+    assert.match(shopDayNote(S, CAL)!, /^Wednesday 15 June 2033 is 22 hours long\./)
+    assert.doesNotMatch(shopDayNote(S, CAL)!, /\btoday\b/i, 'named by its date, so it reads right on any later day')
     assert.doesNotMatch(shopDayNote(S, CAL)!, /UTC|GMT|\+02/)
     for (const d of ['2033-06-14', '2033-06-16', '2026-01-01']) assert.strictEqual(shopDayNote(d, CAL), null)
   })

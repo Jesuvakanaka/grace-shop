@@ -100,7 +100,7 @@ jobs:
           npm run harare:check | tee harare-check.txt
           grep -q '^S = ' harare-check.txt
           grep -q 'closed days before S: all unchanged' harare-check.txt
-          grep -q 'closed days from S on: all match what was closed' harare-check.txt
+          grep -q 'closed days (either side of S) match what was closed' harare-check.txt
 
       - name: Build
         run: npm run build

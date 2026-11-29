@@ -1,10 +1,11 @@
 // ZP-1125: `npm run harare:check`. Read only. Says which day the shop moved to Harare days (S), then recomputes every
 // closed day under the old rule (UTC days) and the new one (shop-day.ts) and compares both with what was closed.
 // Prints dates and totals only: no names, phone numbers or notes.
-//   - A closed day before S must come out the same under both rules: closed days do not change. If one does not,
-//     the check fails.
-//   - A closed day on or after S is recomputed under the new rule and compared with what was closed. A difference is
-//     reported (for example a sale recorded after the day was drafted), but it is not a failure of the switch.
+//   - A closed day before S has the same window under both rules by construction, so that comparison confirms the code
+//     (it fails the check only if the code ever changes the rule for old days). It says nothing about the records.
+//   - Every closed day, either side of S, is recomputed from today's records under the current rule and compared with
+//     what was closed. A difference is reported and counted (for example a sale recorded after the day was drafted),
+//     but it does not fail the check: it is about the records, not the switch.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { formatShopDay, shopDayHours, shopDayWindow, storedShopDay, UTC_DAYS } from './shop-day'
 import { getShopCalendar } from './shop-day-db'
@@ -19,7 +20,7 @@ export interface HarareCheck {
   closedFrom: number
   /** Closed days before S whose totals change under the new rule (must be none). */
   changed: string[]
-  /** Closed days on or after S whose recomputed totals differ from what was closed. */
+  /** Closed days (either side of S) whose recomputed totals differ from what was closed. */
   differ: string[]
   ok: boolean
   lines: string[]
@@ -60,17 +61,23 @@ export async function harareCheck(db: Db): Promise<HarareCheck> {
     const closed = { cashSales: c.totalCashSales, creditSales: c.totalCreditSales, expenses: c.totalExpenses }
     const closedMatches = Math.round(closed.cashSales * 100) === Math.round(newRule.cashSales * 100)
       && Math.round(closed.creditSales * 100) === Math.round(newRule.creditSales * 100) && Math.round(closed.expenses * 100) === Math.round(newRule.expenses * 100)
+    const vsClosed = closedMatches ? 'matches what was closed' : `differs from what was closed (closed with cash ${usd(closed.cashSales)}, credit ${usd(closed.creditSales)}, expenses ${usd(closed.expenses)})`
+    if (!closedMatches) differ.push(day)
     if (before) {
       closedBefore++
       if (!same(oldRule, newRule)) changed.push(day)
-      lines.push(`${day}  before S, ${shopDayHours(day, cal)}h  ${same(oldRule, newRule) ? 'unchanged' : 'CHANGED'}${closedMatches ? '' : ' (and differs from what was closed)'}: ${show(newRule)}${same(oldRule, newRule) ? '' : ` (UTC rule: ${show(oldRule)})`}`)
+      const window = same(oldRule, newRule) ? 'same window as before' : `WINDOW CHANGED (UTC rule: ${show(oldRule)})`
+      lines.push(`${day}  before S, ${shopDayHours(day, cal)}h  ${window}; ${vsClosed}: ${show(newRule)}`)
     } else {
       closedFrom++
-      if (!closedMatches) differ.push(day)
-      lines.push(`${day}  ${day === S ? 'S' : 'after S'}, ${shopDayHours(day, cal)}h  ${closedMatches ? 'matches what was closed' : `differs from what was closed (cash ${usd(closed.cashSales)}, credit ${usd(closed.creditSales)}, expenses ${usd(closed.expenses)})`}: ${show(newRule)}`)
+      lines.push(`${day}  ${day === S ? 'S' : 'after S'}, ${shopDayHours(day, cal)}h  ${vsClosed}: ${show(newRule)}`)
     }
   }
-  lines.push(`${closedBefore} closed day${closedBefore === 1 ? '' : 's'} before S: ${changed.length ? `${changed.length} would change: ${changed.join(', ')}` : 'all unchanged'}.`)
-  if (S) lines.push(`${closedFrom} closed day${closedFrom === 1 ? '' : 's'} from S on: ${differ.length ? `${closedFrom - differ.length} match, ${differ.length} differ: ${differ.join(', ')}` : 'all match what was closed'}.`)
+  lines.push(`${closedBefore} closed day${closedBefore === 1 ? '' : 's'} before S: ${changed.length ? `${changed.length} would change window: ${changed.join(', ')}` : 'all unchanged'} (a day before S keeps its UTC window by the rule, so this line confirms the code, not the records).`)
+  if (S) lines.push(`${closedFrom} closed day${closedFrom === 1 ? '' : 's'} from S on.`)
+  const total = closedBefore + closedFrom
+  lines.push(differ.length
+    ? `${differ.length} of ${total} closed day${total === 1 ? '' : 's'} (either side of S) differ from what was closed, recomputed from today's records: ${differ.join(', ')}. Usually a record added or changed after the day was drafted; look at those days.`
+    : `All ${total} closed day${total === 1 ? '' : 's'} (either side of S) match what was closed.`)
   return { harareFrom: S, closedBefore, closedFrom, changed, differ, ok: changed.length === 0, lines }
 }

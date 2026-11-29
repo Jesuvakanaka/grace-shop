@@ -2,7 +2,7 @@
 // shop-day.ts. Every money path (sales, refunds, debtor and creditor payments, expenses, stock, cash positions, day
 // closing, dashboard, importer, the sales ledger and the marketing sales report) asks here, and nowhere else.
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { shopDayDate, shopDayOf, shopDayWindow, shopDaysWindow, UTC_DAYS, type ShopCalendar } from './shop-day'
+import { shopDayDate, shopDayOf, shopDayWindow, shopDaysWindow, storedShopDay, UTC_DAYS, type ShopCalendar } from './shop-day'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -18,7 +18,7 @@ export async function getShopCalendar(db: Db): Promise<ShopCalendar> {
   if (cached) return cached
   try {
     const row = await db.businessCalendar.findUnique({ where: { id: 1 }, select: { harareDaysFrom: true } })
-    cached = Object.freeze({ harareFrom: row ? row.harareDaysFrom.toISOString().slice(0, 10) : null })
+    cached = Object.freeze({ harareFrom: row ? storedShopDay(row.harareDaysFrom) : null })
     return cached
   } catch (err) {
     // The table is not there yet (a database before this migration): the old UTC days, read again next time.

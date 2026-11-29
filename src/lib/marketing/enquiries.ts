@@ -389,8 +389,9 @@ export interface EnquiryCounts {
 }
 
 /** MM-11-AC1: taps, recorded conversations and inbox conversations, never added together. */
-export async function enquiryCounts(db: Db, range: { from: Date; to: Date }): Promise<EnquiryCounts> {
-  const taps = await db.analyticsDailySource.aggregate({ where: { day: { gte: range.from, lte: range.to } }, _sum: { enquiringVisits: true } })
+/** `range` is the moments (inclusive); `days` the analytics dates, when they differ from range (ZP-1125 shop days). */
+export async function enquiryCounts(db: Db, range: { from: Date; to: Date }, days: { from: Date; to: Date } = range): Promise<EnquiryCounts> {
+  const taps = await db.analyticsDailySource.aggregate({ where: { day: { gte: days.from, lte: days.to } }, _sum: { enquiringVisits: true } })
   const rows = await db.marketingEnquiry.groupBy({ by: ['conversation'], where: { shopKey: currentShopKey(), createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } })
   const won = await db.marketingEnquiry.count({ where: { shopKey: currentShopKey(), status: 'WON', createdAt: { gte: range.from, lte: range.to } } })
   const of = (k: string) => rows.find((r) => r.conversation === k)?._count._all ?? 0

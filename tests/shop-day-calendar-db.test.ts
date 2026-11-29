@@ -128,22 +128,53 @@ const MONEY_PATHS = [
   'src/app/(admin)/daily-log', 'src/app/(admin)/reports', 'src/app/(admin)/stock-ledger', 'src/app/(admin)/debtors', 'src/app/(admin)/creditors',
   'src/components/sales', 'src/components/MoneyNav.tsx', 'src/components/QuickActionSheet.tsx',
 ]
+/** Columns that hold a money moment or a stored day. Any file under src that uses one is found by the sweep. */
+const DAY_COLUMNS = /\b(saleDate|expenseDate|movementDate|transactionDate|refundDate|cashDate|closingDate)\b/
+/** Files that use those columns without making days, each with the reason. Everything else is swept. */
+const NOT_DAY_MAKERS: Record<string, string> = {
+  'src/lib/shop-day.ts': 'the one day function itself',
+  'src/lib/marketing/selling-profile.ts': 'sales in a rolling 90 days back from now: moments, not shop days',
+  'src/lib/marketing/segments.ts': 'rolling month windows back from now, and comparing one moment with another',
+  'src/lib/marketing/followups.ts': 'a due time a set number of days after the sale moment',
+  'src/lib/marketing/enquiries.ts': "reads one sale's status and moment to link a reply",
+  'src/lib/capture/approve.ts': 'stamps a stock movement with the moment now',
+  'src/lib/import/august-trip/prisma-store.ts': 'stamps a stock movement with the moment now',
+  'src/lib/products.ts': 'stamps a stock movement with the moment now',
+  'src/components/marketing/TruthPanel.tsx': "shows a sale's moment in Harare time",
+}
 /** Ways of making a day out of a moment by hand, or reading the server's or browser's zone. */
 const HAND_MADE_DAY = [
+  /new Date\(\s*`[^`]*T(00:00:00|23:59:59)(\.\d+)?`\s*\)/, /Date\.parse\(\s*`[^`]*T(00:00:00|23:59:59)(\.\d+)?`\s*\)/,
   /\bstartOfDay\b/, /\bendOfDay\b/, /\.setHours\(/, /\.setUTCHours\(/, /\.getFullYear\(/, /\.getMonth\(/, /\.getDate\(/,
   /\.getUTCFullYear\(/, /\.getUTCDate\(/, /toISOString\(\)\s*\.\s*(split|slice|substring)\(/, /\bformat\([^)]*yyyy-MM-dd/,
   /new Date\(\s*(dateStr|date|day|startDateStr|endDateStr)\s*\)/,
 ]
 
+/** The listed money paths, plus every file under src that uses a money date column and is not named above. */
+function swept(): string[] {
+  const listed = MONEY_PATHS.flatMap((p) => files(p))
+  const found = files('src').filter((f) => !(f in NOT_DAY_MAKERS) && DAY_COLUMNS.test(fs.readFileSync(path.join(ROOT, f), 'utf8')))
+  return [...new Set([...listed, ...found])].sort()
+}
+
 describe('one day function', () => {
   test('the money paths exist, so the sweep below is not empty', () => {
-    const all = MONEY_PATHS.flatMap((p) => files(p))
-    assert.ok(all.length >= 30, `${all.length} files`)
+    const all = swept()
+    assert.ok(all.length >= 40, `${all.length} files`)
     for (const p of ['src/lib/closing.ts', 'src/lib/sales-ledger.ts', 'src/app/(admin)/closing/page.tsx', 'src/app/api/cash/route.ts']) assert.ok(all.includes(p), p)
+  })
+  test('the sweep finds itself: every file under src that uses a money date column is swept or named with a reason', () => {
+    const using = files('src').filter((f) => DAY_COLUMNS.test(fs.readFileSync(path.join(ROOT, f), 'utf8')))
+    assert.ok(using.includes('src/lib/marketing/results-truth-db.ts'), 'found without being listed')
+    for (const [f, why] of Object.entries(NOT_DAY_MAKERS)) {
+      assert.ok(using.includes(f), `${f} no longer uses a money date column: take it off the list`)
+      assert.ok(why.length > 10, f)
+    }
+    for (const f of swept()) assert.ok(!(f in NOT_DAY_MAKERS), f)
   })
   test('no money-path file builds a day from a moment by hand: they all ask shop-day', () => {
     const found: string[] = []
-    for (const f of MONEY_PATHS.flatMap((p) => files(p))) {
+    for (const f of swept()) {
       const text = fs.readFileSync(path.join(ROOT, f), 'utf8')
       text.split('\n').forEach((line, i) => {
         if (/^\s*(\/\/|\*)/.test(line)) return

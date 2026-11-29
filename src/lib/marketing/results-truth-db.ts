@@ -9,9 +9,12 @@ import { enquiryCounts } from './enquiries'
 import { marketingSalesReport } from './sale-attribution'
 import { getSettings } from './settings'
 import { advice, truthReport, type Advice, type TruthReport } from './results-truth'
+import { shopDayDate } from '@/lib/shop-day'
+import { daysRange } from '@/lib/shop-day-db'
 
 const DAY_MS = 86_400_000
-const dayDate = (s: string) => new Date(`${s}T00:00:00.000Z`)
+/** A DATE column's value for a day (metrics and analytics rows are keyed by date). */
+const dayDate = shopDayDate
 const cents = (usd: number) => Math.round(usd * 100)
 
 export interface TruthRecords {
@@ -59,12 +62,14 @@ export async function loadTruth(db: Db, range: { from: string; to: string }, opt
   const tracked = (await db.analyticsDailySource.count()) > 0
 
   const sales = await marketingSalesReport(db, range)
+  // ZP-1125: the period's moments are its shop days, the same days the sales report counts on.
+  const period = await daysRange(db, range.from, range.to)
   const credited = campaignId ? sales.campaigns.filter((c) => c.campaignId === campaignId) : sales.campaigns
   const creditedNetCents = credited.reduce((s, c) => s + cents(c.net), 0)
   const creditedCount = credited.reduce((s, c) => s + c.salesCount, 0)
   const attrs = await db.marketingSaleAttribution.findMany({ where: { campaignId: campaignId ?? { not: null }, needsReview: false }, select: { saleId: true } })
   const creditedSales = await db.sale.findMany({
-    where: { id: { in: attrs.map((a) => a.saleId) }, status: { not: 'CANCELLED' }, saleDate: { gte: new Date(`${range.from}T00:00:00`), lte: new Date(`${range.to}T23:59:59.999`) } },
+    where: { id: { in: attrs.map((a) => a.saleId) }, status: { not: 'CANCELLED' }, saleDate: period },
     select: { id: true, saleDate: true, totalAmount: true, customerName: true, items: { select: { quantity: true, product: { select: { unitCostUsd: true } } } } },
   })
   // Cost of goods only when every sold piece has a cost on file (an imported sale has no pieces, so it is unknown).
@@ -78,7 +83,7 @@ export async function loadTruth(db: Db, range: { from: string; to: string }, opt
   const settings = await getSettings(db)
   // Messages belong to no campaign, so a campaign's costs are its ads only.
   const sent = campaignId ? [] : await db.marketingBroadcastRecipient.findMany({
-    where: { status: 'SENT', sentAt: { gte: new Date(`${range.from}T00:00:00`), lte: new Date(`${range.to}T23:59:59.999`) } },
+    where: { status: 'SENT', sentAt: period },
     select: { broadcast: { select: { id: true, channelKind: true } } },
   })
   const unit = (settings.messageCostCents ?? {}) as Record<string, unknown>
@@ -91,9 +96,9 @@ export async function loadTruth(db: Db, range: { from: string; to: string }, opt
   if (messageCostCents !== null) messageCostCents = Math.round(messageCostCents)
 
   const conv = campaignId
-    ? await db.marketingEnquiry.groupBy({ by: ['conversation'], where: { campaignId, createdAt: { gte: new Date(`${range.from}T00:00:00`), lte: new Date(`${range.to}T23:59:59.999`) } }, _count: { _all: true } })
+    ? await db.marketingEnquiry.groupBy({ by: ['conversation'], where: { campaignId, createdAt: period }, _count: { _all: true } })
       .then((rows) => ({ ownerRecorded: rows.find((r) => r.conversation === 'OWNER_RECORDED')?._count._all ?? 0, providerObserved: rows.find((r) => r.conversation === 'PROVIDER_OBSERVED')?._count._all ?? 0, won: 0 }))
-    : await enquiryCounts(db, { from: new Date(`${range.from}T00:00:00`), to: new Date(`${range.to}T23:59:59.999`) })
+    : await enquiryCounts(db, { from: period.gte, to: new Date(period.lt.getTime() - 1) }, { from: dayDate(range.from), to: dayDate(range.to) })
 
   const report = truthReport({
     platform: { reach: sum(metrics, 'reach'), impressions: sum(metrics, 'impressions'), clicks: sum(metrics, 'clicks'), reported: reported.length > 0, platforms },
