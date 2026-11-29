@@ -19,6 +19,8 @@ import {
   type AdvertGoal, type AdvertPlace, type AudiencePreset,
 } from '@/lib/marketing/quick-advert';
 import { readyCount } from '@/lib/marketing/quick-connections';
+import { LiveMessage } from '@/components/LiveMessage';
+import { ChosenMark } from '@/components/ui/ChosenMark';
 
 /** What each channel takes (checked against each platform's posting rules, Nov 2026). */
 const MEDIA_FORMATS: [string, string][] = [
@@ -259,7 +261,8 @@ export default function QuickPostPage() {
                 const sug = p.tags.find((t) => t.tag === p.suggested);
                 return (
                   <button key={p.id} type="button" onClick={() => choose(p)} aria-pressed={piece?.id === p.id} data-testid={`quick-piece-${p.id}`}
-                    className={`max-lg:min-h-11 text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                    className={`relative max-lg:min-h-11 text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                    {piece?.id === p.id && <ChosenMark className="absolute right-1.5 top-1.5" />}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.photos[0].url} alt="" className="block w-full aspect-[4/5] object-cover" />
                     <span className="block px-2 py-1.5 text-xs leading-tight">{p.name}{p.suggested !== 'NONE' && sug && <span className="block font-semibold text-brand-olive-700">{sug.label}</span>}</span>
@@ -320,12 +323,12 @@ export default function QuickPostPage() {
             <Card>
               <h2 className="font-semibold mb-1">3. Pick the line</h2>
               <p className="text-sm text-slate-500 mb-3">The AI writes three. Tap one, or change the words yourself.</p>
-              {writing && <p className="text-sm text-slate-500" role="status">Writing…</p>}
+              <LiveMessage tone="done" className="text-sm text-slate-500">{writing ? 'Writing…' : null}</LiveMessage>
               <div className="grid gap-2" data-testid="quick-lines">
                 {lines.map((l) => (
                   <button key={l} type="button" onClick={() => setLine(l)} aria-pressed={line === l}
                     className={`max-lg:min-h-11 text-left rounded-lg border px-3 py-2.5 ${line === l ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
-                    <span className="font-medium">{l}</span>
+                    <span className="flex items-start gap-2"><span className="font-medium">{l}</span>{line === l && <ChosenMark className="ml-auto mt-0.5" />}</span>
                   </button>
                 ))}
               </div>
@@ -372,7 +375,7 @@ export default function QuickPostPage() {
                 {AUDIENCE_PRESETS.map((a) => (
                   <button key={a} type="button" aria-pressed={audience === a} onClick={() => { setAudience(a); setAdvert(null); }} data-testid={`quick-audience-${a}`}
                     className={`max-lg:min-h-11 text-left rounded-lg border px-3 py-2.5 ${audience === a ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
-                    <span className="block font-medium">{PRESET_DEFS[a].label}</span>
+                    <span className="flex items-center gap-2 font-medium">{PRESET_DEFS[a].label}{audience === a && <ChosenMark className="ml-auto" />}</span>
                     <span className="block text-sm text-slate-500">{PRESET_DEFS[a].explain}</span>
                   </button>
                 ))}
@@ -518,7 +521,7 @@ export default function QuickPostPage() {
           {mode === 'advert' ? (
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
               <div className="flex items-center gap-3">
-                {advertDone && advert && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-advert-sent">{advert.submitted ? <>Waiting for approval in <Link className="inline-link" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="inline-link" href="/marketing/ads">Ads</Link>: {advert.problem}</>}</span>}
+                <LiveMessage tone="done" className="text-sm font-medium text-emerald-700" data-testid="quick-advert-sent">{advertDone && advert ? (advert.submitted ? <>Waiting for approval in <Link className="inline-link" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="inline-link" href="/marketing/ads">Ads</Link>: {advert.problem}</>) : null}</LiveMessage>
                 <button type="button" className="btn btn-primary" disabled={sending || advertDone || !line.trim() || check.problems.length > 0 || (cap !== null && !cap.ok)} onClick={sendAdvert} data-testid="quick-advert-send">
                   {sending ? 'Sending…' : 'Send advert for approval'}
                 </button>
@@ -528,7 +531,7 @@ export default function QuickPostPage() {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-3">
               {!sent && <span className="text-sm text-slate-600">{picked.length === 0 ? 'Tick at least one place in step 4' : `${picked.length} ${picked.length === 1 ? 'place' : 'places'}`}</span>}
-              {sent && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-sent">Waiting in <Link className="inline-link" href="/marketing/approvals">Approvals</Link> ({sent.posts.length - sent.failed.length} of {sent.posts.length})</span>}
+              <LiveMessage tone="done" className="text-sm font-medium text-emerald-700" data-testid="quick-sent">{sent ? <>Waiting in <Link className="inline-link" href="/marketing/approvals">Approvals</Link> ({sent.posts.length - sent.failed.length} of {sent.posts.length})</> : null}</LiveMessage>
               <button type="button" className="btn btn-primary" disabled={sending || picked.length === 0 || !line.trim() || check.problems.length > 0} onClick={send} data-testid="quick-send">
                 {sending ? 'Sending…' : 'Send for approval'}
               </button>

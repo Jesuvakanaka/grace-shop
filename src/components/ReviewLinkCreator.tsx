@@ -5,6 +5,7 @@
 // number (the owner picks the customer's chat), so the site stores no phone
 // number. Used in the product's Website panel and on Website -> Reviews.
 import { useState } from 'react';
+import { LiveMessage } from '@/components/LiveMessage';
 
 type Created = { url: string; whatsappHref: string; expiresAt: string };
 
@@ -84,7 +85,7 @@ export function ReviewLinkCreator({ productId, title }: { productId: number | nu
           </button>
         </div>
       )}
-      {error ? <p className="text-sm text-rose-700">{error}</p> : null}
+      <LiveMessage tone="error" className="text-sm text-rose-700">{error}</LiveMessage>
     </div>
   );
 }

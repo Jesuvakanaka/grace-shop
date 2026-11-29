@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { ShopToday } from '@/components/ShopToday';
 import { useAuth } from '@/components/AuthProvider';
+import { LiveMessage } from '@/components/LiveMessage';
+import { varianceWords } from '@/lib/variance-words';
 
 export default function DayClosingPage() {
   const { isOwner } = useAuth();
@@ -164,8 +166,8 @@ export default function DayClosingPage() {
         )}
       </div>
 
-      {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-xl">{error}</div>}
-      {message && <div className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</div>}
+      <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-xl">{error}</LiveMessage>
+      <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</LiveMessage>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 card p-6 space-y-6">
@@ -230,6 +232,7 @@ export default function DayClosingPage() {
               }`} data-testid="closing-variance">
                 {formatCurrency(data?.cashVariance)}
               </div>
+              {varianceWords(data?.cashVariance) && <span className="block text-sm text-slate-600" data-testid="closing-variance-words">{varianceWords(data?.cashVariance)}</span>}
             </div>
           </div>
         </div>

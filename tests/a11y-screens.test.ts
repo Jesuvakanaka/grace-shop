@@ -193,3 +193,62 @@ describe('plain words: no work-ticket codes in what the owner reads', () => {
     assert.deepStrictEqual(found, [])
   })
 })
+
+describe('changes are announced: save, send, refuse and failure messages reach a screen reader', () => {
+  const BOX = /\{(\w+) (?:&&|\?) \(?\s*<(div|p|span) ([^>]*)>\s*\{\1\}\s*<\/\2>\s*\)?\s*(?::\s*null\s*)?\}/g
+  const MESSAGE = /[Ee]rr|[Nn]ote$|[Mm]essage$|^done$|[Ss]aved$|[Ss]ent$|[Ss]uccess$/
+  test('a message box shown after an action is a LiveMessage or an alert, not a silent box', () => {
+    const found: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(BOX)) {
+        if (!MESSAGE.test(m[1])) continue
+        if (/[Ee]rr/.test(m[1]) && /role="alert"/.test(m[3])) continue
+        found.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length} ${m[1]}`)
+      }
+    }
+    // Inside StopEverything the messages sit in a live region that is always there. The insights note is a description.
+    assert.deepStrictEqual(found.filter((x) => !/StopEverything\.tsx|insights\/parts\.tsx/.test(x)), [])
+  })
+  test('no polite live region is added together with its words (it would often not be read out)', () => {
+    const found: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(/(?:&&|\?)\s*\(?\s*<\w+\b[^>]*(?:role="status"|aria-live="polite")/g)) found.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length}`)
+    }
+    assert.deepStrictEqual(found, [])
+  })
+  test('LiveMessage stays in the page while empty, and takes no room', async () => {
+    const React = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { LiveMessage } = await import('../src/components/LiveMessage')
+    const html = (tone: 'error' | 'done', text: string | null) => renderToStaticMarkup(React.createElement(LiveMessage, { tone, className: 'box', 'data-testid': 't' } as never, text))
+    assert.equal(html('done', null), '<div role="status" class="sr-only"></div>')
+    assert.equal(html('error', ''), '<div role="alert" class="sr-only"></div>')
+    assert.equal(html('done', 'Saved.'), '<div role="status" class="box" data-testid="t">Saved.</div>')
+    assert.equal(html('error', 'Could not save.'), '<div role="alert" class="box" data-testid="t">Could not save.</div>')
+  })
+})
+
+describe('states are not told by colour alone', () => {
+  test('a cash variance says short, over or matches in words', async () => {
+    const { varianceWords } = await import('../src/lib/variance-words')
+    assert.equal(varianceWords(-5), 'Short: less cash than expected')
+    assert.equal(varianceWords(2.5), 'Over: more cash than expected')
+    assert.equal(varianceWords(0.001), 'Matches the expected cash')
+    assert.equal(varianceWords(null), null)
+    for (const p of ['cash/page.tsx', 'closing/page.tsx', 'reports/page.tsx']) assert.match(read(path.join(ROOT, 'src/app/(admin)', p)), /varianceWords\(/, p)
+  })
+  test('the chosen Quick post piece, line and audience carry a tick, not only a coloured border', () => {
+    const quick = read(path.join(ROOT, 'src/app/(admin)/marketing/quick/page.tsx'))
+    for (const when of ['piece?.id === p.id && <ChosenMark', 'line === l && <ChosenMark', 'audience === a && <ChosenMark']) assert.ok(quick.includes(when), when)
+  })
+  test('the ad limit and the character count say "close" in words, not only in red or amber', () => {
+    assert.match(read(path.join(ROOT, 'src/app/(admin)/marketing/ads/page.tsx')), /pct >= 90 \? <p[^>]*>Close to the monthly limit/)
+    assert.match(read(path.join(ROOT, 'src/components/marketing/PostCard.tsx')), /count\.near \? ` \(\$\{count\.left\} left\)`/)
+  })
+  test('the page you are on is named in every menu, not only highlighted', () => {
+    for (const f of ['src/components/MoneyNav.tsx', 'src/components/Sidebar.tsx', 'src/components/marketing/parts.tsx']) assert.match(read(path.join(ROOT, f)), /aria-current=\{\w+ \? 'page' : undefined\}/, f)
+    assert.equal(read(path.join(ROOT, 'src/components/BottomNav.tsx')).match(/aria-current=\{is\w+ \? 'page' : undefined\}/g)?.length, 3)
+  })
+})

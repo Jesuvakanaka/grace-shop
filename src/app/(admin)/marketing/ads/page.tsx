@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { mk, type ChannelItem, type Content } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/parts';
 import { AD_OBJECTIVE_LABELS, AD_PLATFORM_NAMES, AD_STATUS_CLASSES, adBlockNote, adStatusLabel, adButtons, capPercent, usd } from '@/lib/marketing/ui';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Ad {
   id: number; channelKind: string; contentId: number | null; audienceId: number | null; objective: string; headline: string; primaryText: string;
@@ -122,6 +123,7 @@ export default function AdsPage() {
             <div className="h-2 rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Spent of the monthly limit">
               <div className={`h-2 rounded-full ${pct >= 90 ? 'bg-rose-500' : 'bg-brand-olive'}`} style={{ width: `${pct}%` }} />
             </div>
+            {pct >= 90 ? <p className="text-sm font-medium text-rose-700" data-testid="ads-budget-near">Close to the monthly limit: {pct}% of it is spent.</p> : null}
             <p className="text-xs text-slate-500">Ads are always made paused on the platform and only start when you press Start. No ad can pass the monthly limit. Change the limit in Settings.</p>
           </div>
         )}
@@ -187,7 +189,7 @@ export default function AdsPage() {
             <button type="button" className="btn btn-secondary ml-2" onClick={writeWithAi} disabled={busy !== null || !f.contentId} title="Choose a content idea first" data-testid="ad-write-ai">
               {busy === 'ai' ? 'Writing…' : 'Write with AI'}
             </button>
-            {note ? <p className="mt-2 text-sm text-emerald-700" role="status" data-testid="ad-ai-note">{note}</p> : null}
+            <LiveMessage tone="done" className="mt-2 text-sm text-emerald-700" data-testid="ad-ai-note">{note}</LiveMessage>
             <p className="mt-2 text-xs text-slate-500">{google ? 'Google search ads are text only: your headline and words are cut to fit Google\'s limits (30 and 90 characters). ' : ''}&ldquo;Write with AI&rdquo; saves a draft with the words written for you. It never writes prices or sizes.</p>
           </div>
         </form>

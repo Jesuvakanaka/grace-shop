@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { STATUS_CLASSES, STATUS_LABELS } from '@/lib/marketing/ui';
 import { imageUrlForKey, isValidImageKey } from '@/lib/storage/keys';
 import { mk, type PickerProduct } from './api';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export interface HubStatusDto {
   enabled: true;
@@ -43,6 +44,7 @@ export function MarketingTabs() {
             key={href}
             href={href}
             className={`shrink-0 rounded-full px-4 py-2 text-sm min-h-11 inline-flex items-center ${active ? 'bg-brand-olive-50 text-brand-olive-700 font-medium border border-brand-olive-200' : 'text-slate-600 hover:bg-slate-50 border border-transparent'}`}
+            aria-current={active ? 'page' : undefined}
             data-testid={`marketing-tab-${label.toLowerCase()}`}
           >
             {label}
@@ -70,7 +72,7 @@ export function Loading({ what = 'Loading…' }: { what?: string }) {
 }
 
 export function ErrorNote({ message }: { message: string | null }) {
-  return message ? <p className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{message}</p> : null;
+  return <LiveMessage tone="error" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{message}</LiveMessage>;
 }
 
 /** Photos you can tick. `urls` are the choices; `selected` are image keys. */
