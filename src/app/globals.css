@@ -184,6 +184,7 @@ body {
   color: var(--color-text);
   font-size: 1rem;
   transition: border-color 0.15s, box-shadow 0.15s;
+  min-height: 44px;
 }
 .input::placeholder {
   color: var(--color-text-muted);
@@ -217,6 +218,7 @@ body {
   font-size: 1rem;
   appearance: none;
   cursor: pointer;
+  min-height: 44px;
 }
 .select:focus {
   outline: none;
@@ -299,6 +301,28 @@ body {
   .admin-shell label:has(> input[type="checkbox"]),
   .admin-shell label:has(> input[type="radio"]) {
     min-height: 44px;
+  }
+}
+/* MM-16: a button that is only words. .link-btn is underlined; .tap keeps the words as they are. On a phone both
+   are at least 44px each way. */
+.link-btn {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* MM-16: the one allowed small link. It sits in the middle of a sentence, and the place it opens can also be
+   reached from a tab or the menu, so it stays the size of the words. A link on its own line uses .link-btn or .tap. */
+.inline-link {
+  text-decoration-line: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 1023px) {
+  .admin-shell .link-btn,
+  .admin-shell .tap {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 .admin-shell input[type="checkbox"],

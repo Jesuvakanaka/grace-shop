@@ -79,7 +79,7 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
         <button
           type="button"
           onClick={onActionClick}
-          className="flex flex-col items-center -mt-5"
+          className="max-lg:min-h-11 flex flex-col items-center -mt-5"
           data-testid="bottom-nav-action"
           aria-label="Quick actions"
         >

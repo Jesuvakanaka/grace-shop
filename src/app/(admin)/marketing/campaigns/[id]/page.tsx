@@ -111,7 +111,7 @@ export default function CampaignPage() {
             {products.map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white pl-3 pr-1 py-1 text-sm">
                 {p.name}
-                <button type="button" className="h-8 w-8 rounded-full hover:bg-slate-100" aria-label={`Remove ${p.name}`} onClick={() => setProductIds(productIds.filter((x) => x !== p.id))}>×</button>
+                <button type="button" className="relative h-8 w-8 rounded-full hover:bg-slate-100 before:absolute before:-inset-1.5 before:content-['']" aria-label={`Remove ${p.name}`} onClick={() => setProductIds(productIds.filter((x) => x !== p.id))}>×</button>
               </li>
             ))}
           </ul>
@@ -133,7 +133,7 @@ export default function CampaignPage() {
           <ul className="divide-y divide-slate-100">
             {content.map((k) => (
               <li key={k.id}>
-                <Link href={`/marketing/content/${k.id}`} className="block py-3">
+                <Link href={`/marketing/content/${k.id}`} className="block py-3 min-h-11">
                   <p className="font-medium text-slate-900">{k.title}</p>
                   <ul className="mt-1 flex flex-wrap gap-2">{(k.posts ?? []).map((p) => <li key={p.id} className="flex items-center gap-1 text-xs text-slate-600">{channelLabel(p.channelKind)} <StatusPill status={p.status} /></li>)}</ul>
                 </Link>

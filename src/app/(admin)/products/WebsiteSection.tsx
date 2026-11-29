@@ -378,7 +378,7 @@ export function WebsiteSection({
             href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.product(product.slug))}
             target="_blank"
             rel="noopener"
-            className="inline-block text-sm font-medium text-brand-olive-700 underline underline-offset-4 mt-2"
+            className="tap inline-block text-sm font-medium text-brand-olive-700 underline underline-offset-4 mt-2"
             data-testid="website-view-product"
           >
             View on website ↗<span className="sr-only"> (opens in a new tab)</span>
@@ -396,7 +396,7 @@ export function WebsiteSection({
             Hearts: <span className="font-medium text-slate-700">{product.loveCount}</span>
           </span>
           {product.loveCount > 0 && (
-            <button type="button" className="underline text-slate-600 hover:text-slate-900" onClick={resetLoves} data-testid="website-loves-reset">
+            <button type="button" className="link-btn text-slate-600 hover:text-slate-900" onClick={resetLoves} data-testid="website-loves-reset">
               Reset
             </button>
           )}
@@ -414,7 +414,7 @@ export function WebsiteSection({
       <div>
         <div className="flex items-center justify-between gap-2">
           <span className="label mb-0">Photos</span>
-          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={uploadFiles} data-testid="website-gallery-input" />
+          <input ref={fileRef} type="file" aria-label="Add photos" accept="image/*" multiple className="hidden" onChange={uploadFiles} data-testid="website-gallery-input" />
           <button
             type="button"
             className="btn btn-sm btn-secondary"

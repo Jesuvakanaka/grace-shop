@@ -232,7 +232,7 @@ export default function QuickPostPage() {
     <div className="pb-44 lg:pb-24" data-testid="quick-post">
       {liveOff && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="quick-test-mode">
-          Test mode: nothing is posted from this site. Sending makes posts that wait for your approval in <Link className="underline" href="/marketing/approvals">Approvals</Link>, and posting stays switched off.
+          Test mode: nothing is posted from this site. Sending makes posts that wait for your approval in <Link className="inline-link" href="/marketing/approvals">Approvals</Link>, and posting stays switched off.
         </p>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -259,7 +259,7 @@ export default function QuickPostPage() {
                 const sug = p.tags.find((t) => t.tag === p.suggested);
                 return (
                   <button key={p.id} type="button" onClick={() => choose(p)} aria-pressed={piece?.id === p.id} data-testid={`quick-piece-${p.id}`}
-                    className={`text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                    className={`max-lg:min-h-11 text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={p.photos[0].url} alt="" className="block w-full aspect-[4/5] object-cover" />
                     <span className="block px-2 py-1.5 text-xs leading-tight">{p.name}{p.suggested !== 'NONE' && sug && <span className="block font-semibold text-brand-olive-700">{sug.label}</span>}</span>
@@ -272,7 +272,7 @@ export default function QuickPostPage() {
                 <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mb-2">Photo for the post</p>
                 <div className="flex gap-2 overflow-x-auto">
                   {piece.photos.map((ph, i) => (
-                    <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
+                    <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`max-lg:min-h-11 shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                     </button>
@@ -324,7 +324,7 @@ export default function QuickPostPage() {
               <div className="grid gap-2" data-testid="quick-lines">
                 {lines.map((l) => (
                   <button key={l} type="button" onClick={() => setLine(l)} aria-pressed={line === l}
-                    className={`text-left rounded-lg border px-3 py-2.5 ${line === l ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
+                    className={`max-lg:min-h-11 text-left rounded-lg border px-3 py-2.5 ${line === l ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
                     <span className="font-medium">{l}</span>
                   </button>
                 ))}
@@ -342,7 +342,7 @@ export default function QuickPostPage() {
           {piece && mode === 'advert' && (
             <Card data-testid="quick-advert">
               <h2 className="font-semibold mb-1">4. The advert</h2>
-              <p className="text-sm text-slate-500 mb-3">A Meta advert with this photo and line, the piece&apos;s name as the headline. It is made paused: nothing is spent until you approve it and press Start in <Link className="underline" href="/marketing/ads">Ads</Link>.</p>
+              <p className="text-sm text-slate-500 mb-3">A Meta advert with this photo and line, the piece&apos;s name as the headline. It is made paused: nothing is spent until you approve it and press Start in <Link className="inline-link" href="/marketing/ads">Ads</Link>.</p>
               <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold mb-2">What is it for?</p>
               <div className="flex flex-wrap gap-2">
                 {ADVERT_GOALS.map((g) => <button key={g} type="button" className={pill(goal === g)} aria-pressed={goal === g} onClick={() => { setGoal(g); setAdvert(null); }} data-testid={`quick-goal-${g}`}>{GOAL_DEFS[g].label}</button>)}
@@ -359,7 +359,7 @@ export default function QuickPostPage() {
                   const on = adPhotos.includes(ph.imageKey);
                   return (
                     <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => { setAdvert(null); setAdPhotos((c) => (on ? (c.length > 1 ? c.filter((k) => k !== ph.imageKey) : c) : c.length < MAX_ADVERT_PHOTOS ? [...c, ph.imageKey] : c)); }}
-                      className={`relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} data-testid="quick-ad-photo">
+                      className={`max-lg:min-h-11 relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} data-testid="quick-ad-photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                       {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{adPhotos.indexOf(ph.imageKey) + 1}</span>}
@@ -371,7 +371,7 @@ export default function QuickPostPage() {
               <div className="grid gap-2">
                 {AUDIENCE_PRESETS.map((a) => (
                   <button key={a} type="button" aria-pressed={audience === a} onClick={() => { setAudience(a); setAdvert(null); }} data-testid={`quick-audience-${a}`}
-                    className={`text-left rounded-lg border px-3 py-2.5 ${audience === a ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
+                    className={`max-lg:min-h-11 text-left rounded-lg border px-3 py-2.5 ${audience === a ? 'border-brand-olive-600 bg-brand-olive-50' : 'border-slate-200 bg-white'}`}>
                     <span className="block font-medium">{PRESET_DEFS[a].label}</span>
                     <span className="block text-sm text-slate-500">{PRESET_DEFS[a].explain}</span>
                   </button>
@@ -389,7 +389,7 @@ export default function QuickPostPage() {
               {cap && (
                 <p className={`mt-2 rounded-lg px-3 py-2 text-sm ${cap.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`} data-testid="quick-cap">
                   {cap.ok ? (cap.months.length > 1 ? `✓ Fits the spending limit for ${listWords(cap.months.map(monthName))}. At least ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} a month is left.` : `✓ Fits the ${monthName(cap.month)} spending limit: ${money(cap.remainingCents / 100)} of ${money(cap.capCents / 100)} is left.`) : monthWords(cap.message ?? '')}
-                  {!cap.ok && <> <Link className="underline" href="/marketing/settings">Settings</Link></>}
+                  {!cap.ok && <> <Link className="inline-link" href="/marketing/settings">Settings</Link></>}
                 </p>
               )}
             </Card>
@@ -398,7 +398,7 @@ export default function QuickPostPage() {
           {piece && mode === 'post' && (
             <Card>
               <h2 className="font-semibold mb-1">4. Where should it go?</h2>
-              <p className="text-sm text-slate-500 mb-3">Each one waits in <Link className="underline" href="/marketing/approvals">Approvals</Link> until you approve it.</p>
+              <p className="text-sm text-slate-500 mb-3">Each one waits in <Link className="inline-link" href="/marketing/approvals">Approvals</Link> until you approve it.</p>
               <div className="grid gap-2" data-testid="quick-channels">
                 {QUICK_CHANNELS.map((k) => {
                   const on = picked.includes(k);
@@ -434,7 +434,7 @@ export default function QuickPostPage() {
                   const on = clipPhotos.includes(ph.imageKey);
                   return (
                     <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => setClipPhotos((c) => (on ? c.filter((k) => k !== ph.imageKey) : c.length < MAX_CLIP_PHOTOS ? [...c, ph.imageKey] : c))}
-                      aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`}>
+                      aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`max-lg:min-h-11 relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
                       {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{clipPhotos.indexOf(ph.imageKey) + 1}</span>}
@@ -518,7 +518,7 @@ export default function QuickPostPage() {
           {mode === 'advert' ? (
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
               <div className="flex items-center gap-3">
-                {advertDone && advert && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-advert-sent">{advert.submitted ? <>Waiting for approval in <Link className="underline" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="underline" href="/marketing/ads">Ads</Link>: {advert.problem}</>}</span>}
+                {advertDone && advert && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-advert-sent">{advert.submitted ? <>Waiting for approval in <Link className="inline-link" href="/marketing/ads">Ads</Link>, paused</> : <>Saved as a draft in <Link className="inline-link" href="/marketing/ads">Ads</Link>: {advert.problem}</>}</span>}
                 <button type="button" className="btn btn-primary" disabled={sending || advertDone || !line.trim() || check.problems.length > 0 || (cap !== null && !cap.ok)} onClick={sendAdvert} data-testid="quick-advert-send">
                   {sending ? 'Sending…' : 'Send advert for approval'}
                 </button>
@@ -528,7 +528,7 @@ export default function QuickPostPage() {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-3">
             <div className="flex items-center gap-3">
               {!sent && <span className="text-sm text-slate-600">{picked.length === 0 ? 'Tick at least one place in step 4' : `${picked.length} ${picked.length === 1 ? 'place' : 'places'}`}</span>}
-              {sent && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-sent">Waiting in <Link className="underline" href="/marketing/approvals">Approvals</Link> ({sent.posts.length - sent.failed.length} of {sent.posts.length})</span>}
+              {sent && <span className="text-sm font-medium text-emerald-700" aria-live="polite" data-testid="quick-sent">Waiting in <Link className="inline-link" href="/marketing/approvals">Approvals</Link> ({sent.posts.length - sent.failed.length} of {sent.posts.length})</span>}
               <button type="button" className="btn btn-primary" disabled={sending || picked.length === 0 || !line.trim() || check.problems.length > 0} onClick={send} data-testid="quick-send">
                 {sending ? 'Sending…' : 'Send for approval'}
               </button>

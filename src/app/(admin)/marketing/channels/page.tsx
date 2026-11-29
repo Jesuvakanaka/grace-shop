@@ -149,7 +149,7 @@ export default function ChannelsPage() {
                 </div>
                 {c.mode === 'api' && c.connector ? <ConnectPanel c={c} onDone={load} /> : null}
                 <details className="mt-3 group" data-testid={`channel-details-${c.kind}`}>
-                  <summary className="cursor-pointer text-sm text-brand-olive-700 min-h-10 flex items-center">What it can and cannot do, and how to set it up</summary>
+                  <summary className="cursor-pointer text-sm text-brand-olive-700 min-h-11 flex items-center">What it can and cannot do, and how to set it up</summary>
                   <div className="mt-2 grid gap-4 sm:grid-cols-2 text-sm">
                     <div>
                       <h4 className="font-medium text-slate-900 mb-1">What it cannot do</h4>

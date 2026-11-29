@@ -44,16 +44,28 @@ export function FileUpload({ onFileSelect, accept = '.xlsx,.xls', label = 'Drop 
 
   return (
     <div 
-      className={`w-full p-8 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+      className={`w-full p-8 border-2 border-dashed rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-olive flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
         isDragging ? 'border-brand-olive bg-brand-lime/10' : 'bg-brand-cream-50 hover:bg-brand-olive-50'
       }`}
       onClick={() => fileInputRef.current?.click()}
+      // MM-16: the drop area is the only way to pick a file, so it is a button for the keyboard and screen readers too.
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInputRef.current?.click();
+        }
+      }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       <input 
         type="file" 
+        aria-label={label}
+        tabIndex={-1}
         className="hidden" 
         ref={fileInputRef} 
         onChange={handleChange} 

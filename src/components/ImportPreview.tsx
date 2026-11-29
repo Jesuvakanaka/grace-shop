@@ -111,14 +111,14 @@ export function ImportPreview({ rows, onConfirm, onCancel, loading = false }: Im
         <button 
           onClick={onCancel}
           disabled={loading}
-          className="px-4 py-2 rounded-lg border bg-white text-sm font-medium uppercase tracking-[0.12em] text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-50"
+          className="max-lg:min-h-11 px-4 py-2 rounded-lg border bg-white text-sm font-medium uppercase tracking-[0.12em] text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-50"
         >
           Cancel
         </button>
         <button 
           onClick={onConfirm}
           disabled={loading || (readyRows === 0 && warningRows === 0)}
-          className="px-4 py-2 rounded-lg bg-brand-olive text-sm font-medium uppercase tracking-[0.12em] text-white hover:bg-brand-olive-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="max-lg:min-h-11 px-4 py-2 rounded-lg bg-brand-olive text-sm font-medium uppercase tracking-[0.12em] text-white hover:bg-brand-olive-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           data-testid="import-confirm-button"
         >
           {loading && <span className="animate-spin inline-block w-4 h-4 border-2 border-white/20 border-t-white rounded-full"></span>}

@@ -61,7 +61,7 @@ export default function EnquiryPage() {
 
   return (
     <div className="space-y-6">
-      <p><Link href="/marketing/enquiries" className="text-sm text-brand-olive-700 underline">All enquiries</Link></p>
+      <p><Link href="/marketing/enquiries" className="tap text-sm text-brand-olive-700 underline">All enquiries</Link></p>
       <ErrorNote message={error} />
       {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="enquiry-note">{note}</p> : null}
 

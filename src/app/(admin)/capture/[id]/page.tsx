@@ -155,7 +155,7 @@ export default function CaptureReviewPage() {
     return (
       <div className="p-6">
         <p className="text-rose-700 mb-3">{loadError}</p>
-        <Link href="/capture" className="text-brand-olive-700 underline">Back to capture</Link>
+        <Link href="/capture" className="text-brand-olive-700 underline tap">Back to capture</Link>
       </div>
     );
   }
@@ -272,7 +272,7 @@ export default function CaptureReviewPage() {
   return (
     <div className="p-4 md:p-6 max-w-5xl space-y-6">
       <div>
-        <Link href="/capture" className="text-sm text-slate-500 hover:text-slate-900">← Capture</Link>
+        <Link href="/capture" className="tap text-sm text-slate-500 hover:text-slate-900">← Capture</Link>
         <h1 className="text-2xl font-bold">Review product #{draft.id}</h1>
       </div>
 
@@ -495,11 +495,11 @@ export default function CaptureReviewPage() {
               </ul>
             </div>
           )}
-          <Link href="/products" className="text-brand-olive-700 underline text-sm">Go to products →</Link>
+          <Link href="/products" className="tap text-brand-olive-700 underline text-sm">Go to products →</Link>
         </section>
       )}
 
-      <p className="text-xs text-slate-400">AI cost estimate: ${(draft.aiCostCents / 100).toFixed(2)}</p>
+      <p className="text-xs text-slate-600">AI cost estimate: ${(draft.aiCostCents / 100).toFixed(2)}</p>
 
       <ConfirmDialog
         open={confirmReject}

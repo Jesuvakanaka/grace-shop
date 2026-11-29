@@ -133,16 +133,16 @@ export default function WebsiteCategoriesPage() {
       <div className="mb-1 text-sm text-slate-500">Website</div>
       <h1 className="text-2xl font-bold mb-2">Categories</h1>
       <nav className="flex gap-4 text-sm mb-6 border-b border-slate-200" aria-label="Website tools">
-        <span className="pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">
+        <span className="inline-flex items-end max-lg:min-h-11 pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">
           Categories
         </span>
-        <Link href="/website/reviews" className="pb-2 text-slate-600 hover:text-slate-900" data-testid="website-nav-reviews">
+        <Link href="/website/reviews" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900" data-testid="website-nav-reviews">
           Reviews
         </Link>
-        <Link href="/website/settings" className="pb-2 text-slate-600 hover:text-slate-900" data-testid="website-nav-settings">
+        <Link href="/website/settings" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900" data-testid="website-nav-settings">
           Site settings
         </Link>
-        <Link href="/products" className="pb-2 text-slate-600 hover:text-slate-900 ml-auto">
+        <Link href="/products" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900 ml-auto">
           Products →
         </Link>
       </nav>
@@ -343,7 +343,7 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
               data-testid="category-edit-slug"
             />
           </div>
-          <button type="button" className="text-xs text-brand-olive-700 underline mt-1" onClick={() => setSlug(slugify(name))}>
+          <button type="button" className="text-xs text-brand-olive-700 link-btn mt-1" onClick={() => setSlug(slugify(name))}>
             Use the name
           </button>
           {error?.field === 'slug' && <p className="text-sm text-rose-700 mt-1" data-testid="category-edit-slug-error">{error.error}</p>}
@@ -361,7 +361,7 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
         <div className="flex items-center gap-3">
           {hero ? <ProductPicture src={hero} alt="" size={72} className="rounded-lg" testId="category-edit-hero" /> : <div className="w-[72px] h-[72px] rounded-lg bg-brand-cream-100" aria-hidden />}
           <div className="flex flex-col gap-2">
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+            <input ref={fileRef} type="file" aria-label="Upload image" accept="image/*" className="hidden" onChange={onFile} />
             <button type="button" className="btn btn-sm btn-secondary" onClick={() => fileRef.current?.click()} disabled={uploading}>
               {uploading ? 'Uploading...' : hero ? 'Replace image' : 'Upload image'}
             </button>

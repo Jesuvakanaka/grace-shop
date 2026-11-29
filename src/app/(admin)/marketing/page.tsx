@@ -99,7 +99,7 @@ export default function MarketingOverviewPage() {
 
       {followUps ? (
         followUps.total === 0 ? (
-          <p className="text-sm text-slate-600" data-testid="followups-none">No follow-ups due. <Link href="/marketing/follow-ups" className="underline">See all follow-ups</Link></p>
+          <p className="text-sm text-slate-600" data-testid="followups-none">No follow-ups due. <Link href="/marketing/follow-ups" className="link-btn">See all follow-ups</Link></p>
         ) : (
           <Card data-testid="followups-card">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -147,7 +147,7 @@ export default function MarketingOverviewPage() {
                 <ul className="mt-1 space-y-1">
                   {d.posts.map((p) => (
                     <li key={p.id}>
-                      <Link href={`/marketing/content/${p.contentId}#post-${p.id}`} className="flex flex-wrap items-center gap-2 text-sm min-h-10">
+                      <Link href={`/marketing/content/${p.contentId}#post-${p.id}`} className="flex flex-wrap items-center gap-2 text-sm min-h-11">
                         <span className="text-slate-500">{timeOf(p.status === 'PUBLISHED' || p.status === 'SHARED' ? p.publishedAt : p.scheduledFor)}</span>
                         <span>{channelLabel(p.channelKind)}</span>
                         <StatusPill status={p.status} />

@@ -26,7 +26,7 @@ export function DraftReport({ outcome, onClose }: { outcome: DraftOutcome; onClo
         <div className="text-amber-800" data-testid="draft-unconfirmed">
           <p>You have not confirmed these details yet, so the posts do not state them as fact: {outcome.unconfirmed.map((u) => u.label.toLowerCase()).join(', ')}. Confirm them and write again to use them.</p>
           <p className="flex flex-wrap gap-x-4 gap-y-1">
-            {outcome.unconfirmed.map((u) => <a key={u.field} href={u.href} className="underline font-medium" data-testid={`confirm-${u.field}`}>Confirm {u.label.toLowerCase()}</a>)}
+            {outcome.unconfirmed.map((u) => <a key={u.field} href={u.href} className="tap underline font-medium" data-testid={`confirm-${u.field}`}>Confirm {u.label.toLowerCase()}</a>)}
           </p>
         </div>
       ) : null}
@@ -36,7 +36,7 @@ export function DraftReport({ outcome, onClose }: { outcome: DraftOutcome; onClo
         </ul>
       ) : null}
       {s.cost ? <p className="text-slate-600" data-testid="draft-cost">{s.cost}</p> : null}
-      {onClose ? <button type="button" className="text-xs text-slate-500 underline" onClick={onClose}>Dismiss</button> : null}
+      {onClose ? <button type="button" className="text-xs text-slate-500 link-btn" onClick={onClose}>Dismiss</button> : null}
     </div>
   );
 }
@@ -159,7 +159,7 @@ export function PlanMyWeek({ onApplied }: { onApplied?: () => void }) {
               <ul className="mt-1 space-y-1">
                 {g.items.map((i) => (
                   <li key={i.postId}>
-                    <label className="flex items-center gap-3 min-h-10 text-sm cursor-pointer">
+                    <label className="flex items-center gap-3 min-h-11 text-sm cursor-pointer">
                       <input type="checkbox" className="h-5 w-5" checked={!unticked.has(i.postId)} onChange={() => toggle(i.postId)} data-testid={`plan-item-${i.postId}`} />
                       <span className="font-medium">{channelLabel(i.channelKind)}</span>
                       {i.mode === 'api' && i.scheduledFor ? <span className="text-slate-500">at {timeOf(i.scheduledFor)}</span> : <span className="text-slate-500">suggested day (you post it by hand)</span>}

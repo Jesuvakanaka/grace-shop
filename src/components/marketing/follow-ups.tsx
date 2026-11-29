@@ -13,12 +13,12 @@ export const dueWords = (it: FollowUpItem, now = new Date()) =>
 export function FollowUpLine({ it, busy, onClose }: { it: FollowUpItem; busy?: boolean; onClose?: (it: FollowUpItem, action: 'done' | 'skip') => void }) {
   // The person's name links to their contact; the rest of the title links to the enquiry, when there is one.
   const at = it.who && it.contactHref ? it.title.indexOf(it.who) : -1;
-  const title = at < 0 ? (it.href ? <Link href={it.href} className="underline decoration-slate-300 underline-offset-2">{it.title}</Link> : it.title) : (
+  const title = at < 0 ? (it.href ? <Link href={it.href} className="tap underline decoration-slate-300 underline-offset-2">{it.title}</Link> : it.title) : (
     <>
       {it.title.slice(0, at)}
-      <Link href={it.contactHref as string} className="underline decoration-slate-400 underline-offset-2" data-testid={`followup-contact-${it.key}`}>{it.who}</Link>
+      <Link href={it.contactHref as string} className="inline-link decoration-slate-400 underline-offset-2" data-testid={`followup-contact-${it.key}`}>{it.who}</Link>
       {it.title.slice(at + (it.who as string).length)}
-      {it.href ? <> · <Link href={it.href} className="underline decoration-slate-300 underline-offset-2">Open the enquiry</Link></> : null}
+      {it.href ? <> · <Link href={it.href} className="tap underline decoration-slate-300 underline-offset-2">Open the enquiry</Link></> : null}
     </>
   );
   return (

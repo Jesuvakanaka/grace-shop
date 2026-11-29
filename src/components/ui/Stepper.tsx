@@ -13,7 +13,7 @@ export function Stepper({ value, onChange, min = 1, max = 9999, testId }: Steppe
     <div className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50" data-testid={testId}>
       <button
         type="button"
-        className="w-10 h-10 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-l-full"
+        className="w-11 h-11 flex items-center justify-center text-slate-600 hover:bg-slate-100 rounded-l-full"
         onClick={() => onChange(Math.max(min, value - 1))}
         aria-label="Decrease"
       >
@@ -22,7 +22,7 @@ export function Stepper({ value, onChange, min = 1, max = 9999, testId }: Steppe
       <span className="w-10 text-center font-semibold text-slate-900">{value}</span>
       <button
         type="button"
-        className="w-10 h-10 flex items-center justify-center text-brand-olive hover:bg-brand-olive-50 rounded-r-full"
+        className="w-11 h-11 flex items-center justify-center text-brand-olive hover:bg-brand-olive-50 rounded-r-full"
         onClick={() => onChange(Math.min(max, value + 1))}
         aria-label="Increase"
       >

@@ -65,7 +65,7 @@ export function Section({
                 key={href}
                 href={href}
                 download
-                className="text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap"
+                className="max-lg:min-h-11 inline-flex items-center text-xs font-medium px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 whitespace-nowrap"
                 data-testid={`csv-${id}${i ? `-${i}` : ''}`}
               >
                 CSV{csv.length > 1 ? ` ${i + 1}` : ''}

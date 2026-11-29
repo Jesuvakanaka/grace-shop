@@ -162,6 +162,7 @@ function PhotoPicker({
       <input
         ref={inputRef}
         type="file"
+        aria-label="Add photo"
         accept="image/*"
         multiple
         className="hidden"
@@ -252,7 +253,7 @@ function HouseModelCard() {
                 Remove
               </button>
             )}
-            <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={choose} />
+            <input ref={inputRef} type="file" aria-label="Choose photo" accept="image/*" className="hidden" onChange={choose} />
           </div>
         </div>
       )}

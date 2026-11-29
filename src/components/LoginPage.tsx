@@ -156,7 +156,7 @@ export function LoginPage() {
                   setIsSetup(!isSetup);
                   setError('');
                 }}
-                className="text-sm text-slate-500 hover:text-brand-olive-700 transition-colors"
+                className="max-lg:min-h-11 text-sm text-slate-500 hover:text-brand-olive-700 transition-colors"
               >
                 {isSetup ? '← Back to Sign In' : 'First time? Set up admin account →'}
               </button>
@@ -168,7 +168,7 @@ export function LoginPage() {
         <p className="mt-6 text-center">
           <a
             href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.home)}
-            className="text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-brand-olive-700 transition-colors"
+            className="tap text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-brand-olive-700 transition-colors"
             data-testid="login-site-link"
           >
             Visit the VYRA website →

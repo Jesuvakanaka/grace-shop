@@ -329,7 +329,7 @@ export default function WebsiteSettingsPage() {
           {preview ? (
             <>
               Preview:{' '}
-              <a href={preview} target="_blank" rel="noopener noreferrer" className="text-brand-olive-700 underline">
+              <a href={preview} target="_blank" rel="noopener noreferrer" className="tap text-brand-olive-700 underline">
                 {preview}
               </a>
             </>
@@ -713,6 +713,7 @@ function ImagePicker({
         <input
           ref={fileRef}
           id={`f-${field}`}
+          aria-label={label}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="hidden"

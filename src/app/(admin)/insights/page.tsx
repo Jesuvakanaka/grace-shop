@@ -112,7 +112,7 @@ export default function InsightsPage() {
                 setPreset(p.key);
                 if (p.key === 'custom' && !custom.from) setCustom({ from: r?.range.from ?? today, to: r?.range.to ?? today });
               }}
-              className={`px-3 py-2 rounded-lg text-sm font-medium border min-h-[40px] ${
+              className={`px-3 py-2 rounded-lg text-sm font-medium border min-h-11 ${
                 preset === p.key ? 'bg-brand-olive border-brand-olive text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
               data-testid={`range-${p.key}`}
@@ -137,7 +137,7 @@ export default function InsightsPage() {
               To
               <input type="date" className="input text-sm mt-1" value={custom.to} max={today} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} data-testid="range-to" />
             </label>
-            <button type="submit" className="btn btn-primary min-h-[40px]" data-testid="range-apply">
+            <button type="submit" className="btn btn-primary min-h-11" data-testid="range-apply">
               Show
             </button>
           </form>
@@ -163,7 +163,7 @@ export default function InsightsPage() {
           ...(r?.feedViews ? ([['feedviews', 'Clean vs Info']] as const) : []),
           ...SECTIONS.slice(1),
         ].map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
+          <a key={id} href={`#${id}`} className="max-lg:min-h-11 inline-flex items-center shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
             {label}
           </a>
         ))}

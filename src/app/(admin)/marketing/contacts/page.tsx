@@ -146,8 +146,8 @@ function ImportCard({ onDone }: { onDone: () => void }) {
       <p className="text-sm text-slate-600 mb-3">A CSV file with the columns <code>name</code>, <code>phone</code>, <code>email</code>. Nobody is marked as agreeing to messages unless the file has a column <code>whatsapp_consent</code>, <code>sms_consent</code> or <code>email_consent</code> with a clear yes or no (and ideally <code>consent_method</code> saying how they agreed). Look at the preview first: nothing is saved until you press Import.</p>
       <ErrorNote message={error} />
       {done ? <p className="mb-3 rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status">{done}</p> : null}
-      <input type="file" accept=".csv,text/csv" className="mb-3 block text-sm" onChange={(e) => readFile(e.target.files?.[0])} data-testid="import-file" />
-      <textarea className="input min-h-28 font-mono text-xs" placeholder={'name,phone,email\nTendai Moyo,0771234567,'} value={csv} onChange={(e) => { setCsv(e.target.value); setPlan(null); }} data-testid="import-csv" />
+      <input type="file" accept=".csv,text/csv" aria-label="CSV file to import" className="mb-3 block min-h-11 text-sm" onChange={(e) => readFile(e.target.files?.[0])} data-testid="import-file" />
+      <textarea aria-label="Or paste the list here" className="input min-h-28 font-mono text-xs" placeholder={'name,phone,email\nTendai Moyo,0771234567,'} value={csv} onChange={(e) => { setCsv(e.target.value); setPlan(null); }} data-testid="import-csv" />
       <div className="mt-3"><button type="button" className="btn btn-secondary" disabled={busy || csv.trim() === ''} onClick={preview} data-testid="import-preview">Preview</button></div>
       {plan && t ? (
         <div className="mt-4 space-y-3" data-testid="import-plan">
@@ -261,7 +261,7 @@ function ContactsPage() {
       {only && items ? (
         <p className="text-sm text-slate-700" data-testid="contact-only">
           {items.length ? 'Showing one person, from a follow-up.' : 'This person is not in your contacts any more.'}{' '}
-          <button type="button" className="inline-flex min-h-11 items-center font-medium text-blue-800 underline underline-offset-2" onClick={showEveryone} data-testid="contact-show-everyone">Show everyone</button>
+          <button type="button" className="link-btn inline-flex min-h-11 items-center font-medium text-blue-800" onClick={showEveryone} data-testid="contact-show-everyone">Show everyone</button>
         </p>
       ) : null}
       {items && !only ? <p className="text-sm text-slate-500" data-testid="contact-total">{total} {total === 1 ? 'contact' : 'contacts'}</p> : null}

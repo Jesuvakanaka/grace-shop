@@ -66,7 +66,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               key={item.href}
               href={item.href}
               onClick={onNavigate}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm ${
+              className={`flex items-center gap-3 px-3 py-2.5 max-lg:min-h-11 rounded-lg transition-colors text-sm ${
                 isActive
                   ? 'bg-brand-olive-50 text-brand-olive-700 font-medium shadow-[inset_3px_0_0_var(--color-brand-lime)]'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -90,7 +90,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           target="_blank"
           rel="noopener"
           onClick={onNavigate}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+          className="flex items-center gap-3 px-3 py-2.5 max-lg:min-h-11 rounded-lg transition-colors text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50"
           data-testid="sidebar-view-website"
         >
           <span>🛍️</span>
@@ -120,7 +120,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               console.error(e);
             }
           }}
-          className="w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer text-sm"
+          className="max-lg:min-h-11 w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer text-sm"
           data-testid="logout-button"
         >
           <span>🚪</span> Logout

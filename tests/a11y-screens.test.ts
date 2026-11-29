@@ -13,18 +13,9 @@ function walk(dir: string): string[] {
     return e.isDirectory() ? walk(p) : /\.tsx$/.test(e.name) ? [p] : []
   })
 }
-/**
- * Screens not held by this file yet, each with its reason. The public shop has its own checks. The marketing, website
- * and Insights screens are fixed in the second part of this work (one pull request per area, to keep each reviewable)
- * and join this list's test when that part lands.
- */
+/** Screens not held by this file, each with its reason. */
 const NOT_YET: Record<string, string> = {
   'src/components/storefront': 'the public shop, checked by its own tests',
-  'src/app/(admin)/marketing': 'part 2 (marketing)',
-  'src/components/marketing': 'part 2 (marketing)',
-  'src/app/(admin)/website': 'part 2 (website)',
-  'src/app/(admin)/insights': 'part 2 (Insights)',
-  'src/components/insights': 'part 2 (Insights)',
 }
 const held = (f: string) => !Object.keys(NOT_YET).some((d) => rel(f).startsWith(d + '/'))
 /** Every admin screen and the components they use, less the areas named above. */
@@ -59,8 +50,6 @@ describe('every field has a label', () => {
       for (const m of s.matchAll(/<(input|select|textarea)\b/g)) {
         const tag = tagAt(s, m.index!)
         if (/type="(hidden|submit|button|reset)"/.test(tag)) continue
-        // A file picker hidden behind its own button: the button carries the words.
-        if (/type="file"/.test(tag) && /className="[^"]*\bhidden\b/.test(tag)) continue
         if (/aria-label(ledby)?=/.test(tag)) continue
         const id = tag.match(/\bid=("[^"]+"|\{[^}]+\})/)
         if (id && htmlFor.has(id[1])) continue
@@ -89,6 +78,64 @@ describe('tap targets are at least 44px on a phone', () => {
     }
     assert.deepStrictEqual(found, [])
   })
+  // className={pill(on)} and the like: read the helpers' own definitions in the same file (two levels deep).
+  // .card and .card-hover pad 20px on every side, so a card that is a link is always taller than 44px.
+  const SIZE = /(?<![\w-])(btn|btn-[a-z]+|card|card-hover|link-btn|tap|(?:max-lg:)?min-h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?h-(?:1[1-9]|[2-9]\d)|(?:max-lg:)?min-h-\[(?:4[4-9]|[5-9]\d)px\]|before:-inset-[\d.]+)(?![\w-])/
+  const INLINE = /(?<![\w-])inline-link(?![\w-])/
+  function unsized(tagName: RegExp, ok: RegExp[]): string[] {
+    const bare: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(tagName)) {
+        const tag = tagAt(s, m.index!)
+        const at = tag.indexOf('className=')
+        const cls = at < 0 ? '' : tag[at + 10] === '"' ? tag.slice(at + 10, tag.indexOf('"', at + 11) + 1) : tagAt(tag.slice(at + 10).replace(/^\{/, '{ '), 0)
+        const define = (text: string) => [...text.matchAll(/\b([A-Za-z_]\w*)\b/g)].map((h) => { const i = s.indexOf(`const ${h[1]} = `); return i < 0 ? '' : s.slice(i, i + 400) }).join(' ')
+        const helpers = define(cls)
+        if (ok.some((r) => r.test(cls) || r.test(helpers) || r.test(define(helpers)))) continue
+        bare.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length} ${tag.replace(/\s+/g, ' ').slice(0, 90)}`)
+      }
+    }
+    return bare
+  }
+  test('every button carries a size: a .btn, a word button (.link-btn or .tap), or 44px of its own', () => {
+    assert.deepStrictEqual(unsized(/<button\b/g, [SIZE]), [])
+  })
+  test('every link carries a size, or is marked .inline-link inside a sentence', () => {
+    // .inline-link is the one allowed exception: a link in the middle of a sentence whose place can
+    // also be reached another way (a tab, the menu). A link on its own line needs 44px, like a button.
+    assert.deepStrictEqual(unsized(/<(?:Link|a)\b(?=[\s>])/g, [SIZE, INLINE]), [])
+  })
+  test('each small inline link opens a place the marketing tabs also reach', () => {
+    // The exception is counted here so a new one is a deliberate choice. Each place is also a tab in
+    // MarketingTabs (a piece of content, a message and a contact open from their own tab's list).
+    const tabs = [...read(path.join(ROOT, 'src/components/marketing/parts.tsx')).matchAll(/\['(\/marketing\/[a-z-]+)', /g)].map((m) => m[1])
+    const reach: Record<string, string> = { 'it.contactHref as string': '/marketing/contacts' }
+    const found: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(/<(?:Link|a)\b(?=[\s>])/g)) {
+        const tag = tagAt(s, m.index!)
+        if (!INLINE.test(tag)) continue
+        const href = tag.match(/href=(?:"([^"]+)"|\{`?([^`}]+)`?\})/)!
+        const to = href[1] ?? reach[href[2]] ?? href[2]
+        assert.ok(tabs.some((t) => to.startsWith(t)), `${rel(f)}: ${to} is not a marketing tab, so the link needs 44px`)
+        found.push(`${rel(f)} ${to}`)
+      }
+    }
+    assert.strictEqual(found.length, 13, found.join('\n'))
+  })
+  test('a word button is a .link-btn, never a bare underline', () => {
+    const found: string[] = []
+    for (const f of FILES) {
+      const s = noComments(read(f))
+      for (const m of s.matchAll(/<button\b/g)) {
+        const tag = tagAt(s, m.index!)
+        if (/className=["`{][^>]*?(?<![\w-])underline(?![\w-])/.test(tag) && !/link-btn/.test(tag)) found.push(`${rel(f)}:${s.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    assert.deepStrictEqual(found, [])
+  })
   test('the shared tab bars and small buttons are 44px tall on a phone', () => {
     assert.match(read(path.join(ROOT, 'src/components/MoneyNav.tsx')), /min-h-11/)
     assert.match(read(path.join(ROOT, 'src/components/AppShell.tsx')), /className="admin-shell /)
@@ -96,7 +143,10 @@ describe('tap targets are at least 44px on a phone', () => {
     const phone = css.slice(css.indexOf('@media (max-width: 1023px)', css.indexOf('MM-16')))
     assert.match(phone, /\.admin-shell \.btn-sm \{\s*min-height: 44px;/)
     assert.match(phone, /\.admin-shell label:has\(> input\[type="checkbox"\]\)/)
+    assert.match(css, /\.admin-shell \.link-btn,\s*\.admin-shell \.tap \{[^}]*min-height: 44px;[^}]*min-width: 44px;/)
     assert.match(css, /\.btn \{[^}]*min-height: 44px;/)
+    assert.match(css, /\.input \{[^}]*min-height: 44px;/)
+    assert.match(css, /\.select \{[^}]*min-height: 44px;/)
   })
 })
 
@@ -132,8 +182,9 @@ describe('text is readable (4.5:1)', () => {
 })
 
 describe('plain words: no work-ticket codes in what the owner reads', () => {
-  test('no ZP- or MM- code in a string or JSX text of the admin screens and their components', () => {
-    const files = FILES
+  test('no ZP- or MM- code in a string or JSX text of the admin screens, their components or the marketing wording', () => {
+    const wording = fs.readdirSync(path.join(ROOT, 'src/lib/marketing')).filter((n) => n.endsWith('.ts')).map((n) => path.join(ROOT, 'src/lib/marketing', n))
+    const files = [...FILES, ...wording]
     const found: string[] = []
     for (const f of files) {
       const s = noComments(read(f))

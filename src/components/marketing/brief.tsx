@@ -278,7 +278,7 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
       {!profile && !draft ? (
         <div className="space-y-2">
           <p className="text-sm text-slate-500">Not worked out yet. It takes a few seconds and is saved on the product.</p>
-          <button type="button" className="text-sm text-brand-olive-700 underline" onClick={() => setDraft(blank(null))} data-testid="profile-write-own">Or write it yourself</button>
+          <button type="button" className="text-sm text-brand-olive-700 link-btn" onClick={() => setDraft(blank(null))} data-testid="profile-write-own">Or write it yourself</button>
         </div>
       ) : null}
 
@@ -323,7 +323,7 @@ export function SellingProfilePanel({ productId, productName, profile, onProfile
           {profile.gaps && profile.gaps.length > 0 ? (
             <div data-testid="profile-gaps">
               <h3 className="font-semibold text-slate-900">Add on the product to make this stronger</h3>
-              <ul className="space-y-1 text-slate-700">{profile.gaps.map((g, i) => <li key={i}>{g.question}{g.whyItMatters ? <span className="text-slate-500"> {g.whyItMatters}</span> : null} <a className="text-brand-olive-700 underline" href={g.href} data-testid="profile-gap-link">Add it on the product</a></li>)}</ul>
+              <ul className="space-y-1 text-slate-700">{profile.gaps.map((g, i) => <li key={i}>{g.question}{g.whyItMatters ? <span className="text-slate-500"> {g.whyItMatters}</span> : null} <a className="tap text-brand-olive-700 underline" href={g.href} data-testid="profile-gap-link">Add it on the product</a></li>)}</ul>
             </div>
           ) : null}
           {details && details.limitations.length > 0 ? <ul className="list-disc pl-5 text-xs text-slate-500" data-testid="profile-limitations">{details.limitations.map((l, i) => <li key={i}>{l}</li>)}</ul> : null}
@@ -388,7 +388,7 @@ function Rows<K extends string>({ title, rows, max, fields, empty, onChange }: {
           {fields.map((f) => (
             <input key={f.key} className="input" value={r[f.key]} maxLength={PROFILE_LIMITS.text} placeholder={f.label} aria-label={`${title} ${i + 1}: ${f.label}`} onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, [f.key]: e.target.value } : x)))} />
           ))}
-          <button type="button" className="text-xs text-rose-700 underline" onClick={() => onChange(rows.filter((_, j) => j !== i))}>Remove</button>
+          <button type="button" className="text-xs text-rose-700 link-btn" onClick={() => onChange(rows.filter((_, j) => j !== i))}>Remove</button>
         </div>
       ))}
       {rows.length < max ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange([...rows, { ...empty }])}>Add one</button> : null}

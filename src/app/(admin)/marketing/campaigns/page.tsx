@@ -53,7 +53,7 @@ export default function CampaignsPage() {
     <div className="space-y-6">
       <ErrorNote message={error} />
       {archived ? (
-        <p className="text-sm text-slate-600" data-testid="campaigns-archived-heading">Archived campaigns, kept for the record. <button type="button" className="link" onClick={() => showArchived(false)}>Back to campaigns</button></p>
+        <p className="text-sm text-slate-600" data-testid="campaigns-archived-heading">Archived campaigns, kept for the record. <button type="button" className="link-btn" onClick={() => showArchived(false)}>Back to campaigns</button></p>
       ) : (
       <Card>
         <form onSubmit={create} className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
@@ -83,7 +83,7 @@ export default function CampaignsPage() {
           </li>
         ))}
       </ul>
-      {archived === false ? <p className="text-sm"><button type="button" className="link" onClick={() => showArchived(true)} data-testid="campaigns-show-archived">Show archived campaigns</button></p> : null}
+      {archived === false ? <p className="text-sm"><button type="button" className="link max-lg:min-h-11" onClick={() => showArchived(true)} data-testid="campaigns-show-archived">Show archived campaigns</button></p> : null}
     </div>
   );
 }

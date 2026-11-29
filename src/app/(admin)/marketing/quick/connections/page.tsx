@@ -86,7 +86,7 @@ export default function QuickConnectionsPage() {
         </p>
       </div>
       <p className="text-sm text-slate-600">
-        Sending is in test mode, so nothing goes out from here. Keys are entered in <Link className="underline" href="/marketing/channels">Channels</Link>.
+        Sending is in test mode, so nothing goes out from here. Keys are entered in <Link className="inline-link" href="/marketing/channels">Channels</Link>.
       </p>
       <ErrorNote message={error} />
       <section className="rounded-xl border border-slate-200 bg-white px-4" aria-labelledby="conn-quick">
