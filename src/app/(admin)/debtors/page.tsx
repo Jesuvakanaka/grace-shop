@@ -184,8 +184,8 @@ export default function DebtorsPage() {
 
             <form onSubmit={handlePaymentSubmit} className="space-y-4" data-testid="debtor-payment-form">
               <div>
-                <label className="label mb-1">Payment Amount (USD)</label>
-                <input
+                <label htmlFor="debtor-payment-amount" className="label mb-1">Payment Amount (USD)</label>
+                <input id="debtor-payment-amount"
                   type="number"
                   step="0.01"
                   className="input w-full"
@@ -199,8 +199,8 @@ export default function DebtorsPage() {
               </div>
 
               <div>
-                <label className="label mb-1">Notes</label>
-                <textarea
+                <label htmlFor="debtor-payment-notes" className="label mb-1">Notes</label>
+                <textarea id="debtor-payment-notes"
                   className="input w-full"
                   value={notes}
                   onChange={e => setNotes(e.target.value)}

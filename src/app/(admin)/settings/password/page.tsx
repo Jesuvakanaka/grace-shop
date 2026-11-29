@@ -58,8 +58,8 @@ export default function ChangePasswordPage() {
 
       <form onSubmit={handleSubmit} className="card space-y-4" data-testid="change-password-form">
         <div>
-          <label className="label">Current password</label>
-          <input
+          <label htmlFor="current-password" className="label">Current password</label>
+          <input id="current-password"
             type="password"
             className="input"
             value={currentPassword}
@@ -70,8 +70,8 @@ export default function ChangePasswordPage() {
           />
         </div>
         <div>
-          <label className="label">New password</label>
-          <input
+          <label htmlFor="new-password" className="label">New password</label>
+          <input id="new-password"
             type="password"
             className="input"
             value={newPassword}
@@ -83,8 +83,8 @@ export default function ChangePasswordPage() {
           />
         </div>
         <div>
-          <label className="label">Confirm new password</label>
-          <input
+          <label htmlFor="confirm-password" className="label">Confirm new password</label>
+          <input id="confirm-password"
             type="password"
             className="input"
             value={confirmPassword}

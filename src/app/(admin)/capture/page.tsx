@@ -139,7 +139,7 @@ function PhotoPicker({
             <img src={url} alt={`Photo ${i + 1}`} className="w-24 h-24 rounded-lg object-cover border border-slate-200" />
             <button
               type="button"
-              className="absolute -top-2 -right-2 w-9 h-9 rounded-full bg-white border border-slate-300 text-slate-700 text-lg leading-none shadow"
+              className="absolute -top-2 -right-2 w-9 h-9 rounded-full bg-white border before:absolute before:-inset-1 before:content-[''] border-slate-300 text-slate-700 text-lg leading-none shadow"
               onClick={() => onChange(files.filter((_, j) => j !== i))}
               aria-label={`Remove photo ${i + 1}`}
             >
@@ -228,7 +228,7 @@ function HouseModelCard() {
 
   return (
     <div className="card p-4 mb-4" data-testid="house-model">
-      <button type="button" className="w-full flex items-center justify-between min-h-10 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button type="button" className="w-full flex items-center justify-between min-h-11 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <span className="font-semibold">House model</span>
         <span className="text-sm text-slate-500">{open ? 'Hide' : url ? 'Set' : 'Not set'}</span>
       </button>
@@ -578,7 +578,7 @@ export default function CapturePage() {
 
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-semibold">Queue</h2>
-        <label className="flex items-center gap-2 text-sm text-slate-700 min-h-10">
+        <label className="flex items-center gap-2 text-sm text-slate-700 min-h-11">
           <input type="checkbox" className="h-5 w-5" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} data-testid="capture-show-all" />
           Show all
         </label>

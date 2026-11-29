@@ -63,8 +63,8 @@ export default function StockLedgerPage() {
       <h1 className="text-xl lg:text-2xl font-bold text-slate-900">Stock Ledger Movement Log</h1>
 
       <div className="card p-4">
-        <label className="label mb-1">Select Product to Inspect</label>
-        <select
+        <label htmlFor="stock-ledger-select" className="label mb-1">Select Product to Inspect</label>
+        <select id="stock-ledger-select"
           className="input w-full"
           value={selectedProductId}
           onChange={e => setSelectedProductId(e.target.value)}

@@ -290,6 +290,23 @@ body {
   font-size: 0.75rem;
 }
 
+/* MM-16: on a phone every tap target in the admin screens is at least 44px tall. A small button keeps its desktop
+   size; a checkbox wrapped in its label takes the label's height. */
+@media (max-width: 1023px) {
+  .admin-shell .btn-sm {
+    min-height: 44px;
+  }
+  .admin-shell label:has(> input[type="checkbox"]),
+  .admin-shell label:has(> input[type="radio"]) {
+    min-height: 44px;
+  }
+}
+.admin-shell input[type="checkbox"],
+.admin-shell input[type="radio"] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 /* Tables */
 .table-container {
   overflow-x: auto;

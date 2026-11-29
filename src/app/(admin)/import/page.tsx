@@ -136,8 +136,8 @@ export default function ImportPage() {
               
               {docType === 'PRODUCT_LIST' && (
                 <div className="max-w-xs">
-                  <label className="label text-slate-600 text-xs mb-1">RMB to USD Exchange Rate for Costs</label>
-                  <input
+                  <label htmlFor="exchange-rate-input" className="label text-slate-600 text-xs mb-1">RMB to USD Exchange Rate for Costs</label>
+                  <input id="exchange-rate-input"
                     type="number"
                     step="0.0001"
                     className="input w-full"

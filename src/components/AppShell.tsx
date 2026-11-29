@@ -27,7 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-brand-cream">
+    <div className="admin-shell flex min-h-screen bg-brand-cream">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">

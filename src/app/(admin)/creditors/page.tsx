@@ -243,8 +243,8 @@ export default function CreditorsPage() {
             
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="label mb-1">Supplier Name</label>
-                <input
+                <label htmlFor="creditor-form-name" className="label mb-1">Supplier Name</label>
+                <input id="creditor-form-name"
                   type="text"
                   className="input w-full"
                   value={newCreditorName}
@@ -256,8 +256,8 @@ export default function CreditorsPage() {
               </div>
 
               <div>
-                <label className="label mb-1">Total Amount Owed (USD)</label>
-                <input
+                <label htmlFor="creditor-form-owed" className="label mb-1">Total Amount Owed (USD)</label>
+                <input id="creditor-form-owed"
                   type="number"
                   step="0.01"
                   className="input w-full"
@@ -270,8 +270,8 @@ export default function CreditorsPage() {
               </div>
 
               <div>
-                <label className="label mb-1">Phone Number</label>
-                <input
+                <label htmlFor="creditor-form-phone" className="label mb-1">Phone Number</label>
+                <input id="creditor-form-phone"
                   type="text"
                   className="input w-full"
                   value={newPhone}
@@ -281,8 +281,8 @@ export default function CreditorsPage() {
               </div>
 
               <div>
-                <label className="label mb-1">Short Description</label>
-                <input
+                <label htmlFor="creditor-form-description" className="label mb-1">Short Description</label>
+                <input id="creditor-form-description"
                   type="text"
                   className="input w-full"
                   value={newDescription}
@@ -326,8 +326,8 @@ export default function CreditorsPage() {
 
             <form onSubmit={handlePaymentSubmit} className="space-y-4" data-testid="creditor-payment-form">
               <div>
-                <label className="label mb-1">Payment Amount (USD)</label>
-                <input
+                <label htmlFor="creditor-payment-amount" className="label mb-1">Payment Amount (USD)</label>
+                <input id="creditor-payment-amount"
                   type="number"
                   step="0.01"
                   className="input w-full"
@@ -341,8 +341,8 @@ export default function CreditorsPage() {
               </div>
 
               <div>
-                <label className="label mb-1">Notes</label>
-                <textarea
+                <label htmlFor="creditor-payment-notes" className="label mb-1">Notes</label>
+                <textarea id="creditor-payment-notes"
                   className="input w-full"
                   value={paymentNotes}
                   onChange={e => setPaymentNotes(e.target.value)}
