@@ -10,8 +10,10 @@ import type { Db } from './audit'
 import { normalizePhone } from './consent'
 import { currentShopKey } from '@/lib/shop-key'
 
-export const SEGMENTS = ['PAST_BUYERS', 'ENQUIRERS'] as const
+export const SEGMENTS = ['PAST_BUYERS', 'ENQUIRERS', 'BOUGHT_PRODUCT', 'ASKED_PRODUCT'] as const
 export type Segment = (typeof SEGMENTS)[number]
+/** ZP-1128 step 4: groups about one product. They need a productId and follow every rule of the two groups above. */
+export const PRODUCT_SEGMENTS: readonly Segment[] = ['BOUGHT_PRODUCT', 'ASKED_PRODUCT']
 export const SEGMENT_MONTHS = { min: 1, max: 24, suggested: 12 } as const
 
 export interface SegmentResult {
@@ -19,6 +21,8 @@ export interface SegmentResult {
   contactIds: number[]
   /** PAST_BUYERS only: sales in the period that count, and how many of them match no contact. */
   gap: { sales: number; unmatched: number } | null
+  /** ASKED_PRODUCT only: people who asked and have bought the product since, so they are left out. */
+  boughtSince?: number
 }
 
 /** The first moment of the period: `months` calendar months before `now`. */
@@ -28,7 +32,7 @@ export function segmentSince(now: Date, months: number): Date {
   return d
 }
 
-export async function segmentMembers(db: Db, a: { segment: Segment; months: number; now?: Date }): Promise<SegmentResult> {
+export async function segmentMembers(db: Db, a: { segment: Segment; months: number; productId?: number; now?: Date }): Promise<SegmentResult> {
   const since = segmentSince(a.now ?? new Date(), a.months)
   const shopKey = currentShopKey()
   const alive = async (ids: Iterable<number>) => {
@@ -42,6 +46,35 @@ export async function segmentMembers(db: Db, a: { segment: Segment; months: numb
   if (a.segment === 'ENQUIRERS') {
     const rows = await db.marketingEnquiry.findMany({ where: { shopKey, createdAt: { gte: since }, contactId: { not: null } }, select: { contactId: true } })
     return { contactIds: await alive(rows.map((r) => r.contactId as number)), gap: null }
+  }
+
+  if (a.segment === 'BOUGHT_PRODUCT' || a.segment === 'ASKED_PRODUCT') {
+    if (!a.productId) return { contactIds: [], gap: a.segment === 'BOUGHT_PRODUCT' ? { sales: 0, unmatched: 0 } : null }
+    if (a.segment === 'BOUGHT_PRODUCT') {
+      const counted = await productSales(db, a.productId, { gte: since })
+      const bySale = await linkSales(db, counted)
+      const members = [...new Set([...bySale.values()].flat())].sort((x, y) => x - y)
+      return { contactIds: members, gap: { sales: counted.length, unmatched: counted.filter((s) => !bySale.has(s.id)).length } }
+    }
+    // People who asked about this product in the period, minus anyone who bought it at or after their first such enquiry.
+    const asked = await db.marketingEnquiry.findMany({
+      where: { shopKey, createdAt: { gte: since }, contactId: { not: null }, productIds: { array_contains: [a.productId] } },
+      select: { contactId: true, createdAt: true },
+    })
+    const firstAsked = new Map<number, Date>()
+    for (const e of asked) {
+      const id = e.contactId as number
+      const was = firstAsked.get(id)
+      if (!was || e.createdAt < was) firstAsked.set(id, e.createdAt)
+    }
+    const live = await alive(firstAsked.keys())
+    if (live.length === 0) return { contactIds: [], gap: null, boughtSince: 0 }
+    const earliest = new Date(Math.min(...live.map((id) => (firstAsked.get(id) as Date).getTime())))
+    const sales = await productSales(db, a.productId, { gte: earliest })
+    const bySale = await linkSales(db, sales)
+    const bought = new Set<number>()
+    for (const s of sales) for (const id of bySale.get(s.id) ?? []) if (firstAsked.has(id) && s.saleDate >= (firstAsked.get(id) as Date)) bought.add(id)
+    return { contactIds: live.filter((id) => !bought.has(id)), gap: null, boughtSince: live.filter((id) => bought.has(id)).length }
   }
 
   // Past buyers. Cancelled sales never count; a sale refunded in full does not make someone a buyer.
@@ -64,6 +97,20 @@ export async function countedSales(db: Db, saleDate: { gte?: Date; lte?: Date })
   return sales
     .filter((s) => !(s.totalAmount > 0 && s.refunds.reduce((t, r) => t + r.amount, 0) >= s.totalAmount - 0.005))
     .map((s) => ({ id: s.id, saleDate: s.saleDate, customerPhone: s.customerPhone }))
+}
+
+/**
+ * ZP-1128 step 4: counted sales (see countedSales) that hold this product, leaving out a sale whose line for this product
+ * was refunded in full. Read only.
+ */
+export async function productSales(db: Db, productId: number, saleDate: { gte?: Date; lte?: Date }): Promise<CountedSale[]> {
+  const items = await db.saleItem.findMany({
+    where: { productId, sale: { status: 'COMPLETED', saleDate } },
+    select: { saleId: true, totalAmount: true, refunds: { where: { voidedAt: null }, select: { amount: true } } },
+  })
+  const keep = new Set(items.filter((i) => !(i.totalAmount > 0 && i.refunds.reduce((t, r) => t + r.amount, 0) >= i.totalAmount - 0.005)).map((i) => i.saleId))
+  if (keep.size === 0) return []
+  return (await countedSales(db, saleDate)).filter((s) => keep.has(s.id))
 }
 
 /**

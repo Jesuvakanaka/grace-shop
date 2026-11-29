@@ -60,7 +60,7 @@ const DOES: Record<string, string> = {
 }
 
 const FIELD: Record<string, string> = {
-  count: 'People in the file', enquiriesCleared: 'Enquiries cleared', consentNotesCleared: 'Permission notes cleared', sendErrorsCleared: 'Send errors cleared', followUpsRemoved: 'Follow-ups removed', made: 'Follow-ups made', // ZP-1120, ZP-1128
+  count: 'People in the file', enquiriesCleared: 'Enquiries cleared', consentNotesCleared: 'Permission notes cleared', sendErrorsCleared: 'Send errors cleared', followUpsRemoved: 'Follow-ups removed', made: 'Follow-ups made', suggestion: 'Started from a suggestion', // ZP-1120, ZP-1128
   messagePerPersonLimit: 'Messages one person gets', messagePerPersonDays: 'In this many days', quietHoursEnabled: 'Quiet hours', quietHoursStart: 'Quiet hours from', quietHoursEnd: 'Quiet hours until', // ZP-1128
     followUpAfterSaleEnabled: 'Check in after a sale', followUpAfterSaleDays: 'Days after the sale',
     retentionEnabled: 'Clear old personal details', enquiryRetentionMonths: 'Keep enquiry details (months)', sendErrorRetentionMonths: 'Keep send errors (months)',

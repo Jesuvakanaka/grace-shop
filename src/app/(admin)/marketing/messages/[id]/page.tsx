@@ -12,7 +12,7 @@ import { BROADCAST_STATUS_CLASSES, BROADCAST_STATUS_LABELS, MESSAGE_CHANNEL_LABE
 interface Broadcast { id: number; name: string; channelKind: string; subject: string | null; text: string; templateName: string | null; status: string; purpose: string; approvedBy: string | null; approvedAt: string | null; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; error: string | null; consentChannel: string; revision: number }
 interface Detail {
   broadcast: Broadcast;
-  audience: { eligible: number; matched: number; withheld: { noAddress: number; noConsent: number; optedOut: number }; segment: { kind: string; months: number; gap: { sales: number; unmatched: number } | null } | null };
+  audience: { eligible: number; matched: number; withheld: { noAddress: number; noConsent: number; optedOut: number }; segment: { kind: string; months: number; gap: { sales: number; unmatched: number } | null; boughtSince?: number } | null };
   blockedReasons: string[];
   preview: { text: string; subject: string | null };
   sentToday: number;
@@ -28,7 +28,7 @@ const PURPOSE_LABELS: Record<string, string> = { PROMOTION: 'An offer or news (n
 const cost = (c: number | null) => (c === null ? 'not known: set the cost per message in Settings' : `about US$${(c / 100).toFixed(2)}`);
 type Criteria = { sources?: string[]; contactIds?: number[]; segment?: string; segmentMonths?: number };
 // ZP-1128: the group in the owner's words.
-const GROUP_WORDS: Record<string, string> = { PAST_BUYERS: 'people who bought from you', ENQUIRERS: 'people who asked about something' };
+const GROUP_WORDS: Record<string, string> = { PAST_BUYERS: 'people who bought from you', ENQUIRERS: 'people who asked about something', BOUGHT_PRODUCT: 'people who bought this product', ASKED_PRODUCT: 'people who asked about this product' };
 const months = (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`;
 const groupLine = (kind: string, n: number) => `${GROUP_WORDS[kind] ?? 'a group'} in the last ${months(n)}`;
 const criteriaLine = (c: Criteria | null) => {
@@ -111,6 +111,12 @@ export default function MessagePage() {
           <p className="text-sm text-slate-600" data-testid="audience-gap">
             {d.audience.segment.gap.unmatched} of {d.audience.segment.gap.sales} {d.audience.segment.gap.sales === 1 ? 'sale' : 'sales'} in that time have no phone number that matches a contact, so those buyers are not included.
           </p>
+        ) : null}
+        {d.audience.segment?.boughtSince ? (
+          <p className="text-sm text-slate-600" data-testid="audience-bought-since">{d.audience.segment.boughtSince} who asked have bought it since, so they are left out.</p>
+        ) : null}
+        {(b as { productId?: number | null }).productId ? (
+          <p className="text-xs text-slate-600" data-testid="audience-product-check">The price in the words and the product are checked again at approval and before each message.</p>
         ) : null}
         {d.audience.matched - d.audience.eligible > 0 ? (
           <p className="text-sm text-slate-500">Left out: {w.noConsent} never said yes, {w.optedOut} stopped, {w.noAddress} have no {b.channelKind === 'EMAIL' ? 'email address' : 'phone number'}.</p>

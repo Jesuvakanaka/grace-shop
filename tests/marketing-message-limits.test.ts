@@ -90,7 +90,9 @@ describe('ZP-1128: every message to a person passes the one send point, and it a
     assert.match(fn('runDueBroadcasts'), /continueSending\(|broadcastAction\(/)
     for (const p of ['src/lib/marketing/quick-db.ts', 'src/lib/marketing/quick-advert.ts', 'src/lib/marketing/enquiries.ts', 'scripts/marketing-run.ts',
       // ZP-1128 step 3: follow-up tasks are reminders only
-      'src/lib/marketing/followups.ts', 'src/app/api/marketing/follow-ups/route.ts', 'src/app/api/marketing/follow-ups/[id]/route.ts', 'src/app/(admin)/marketing/follow-ups/page.tsx', 'src/components/marketing/follow-ups.tsx']) {
+      'src/lib/marketing/followups.ts', 'src/app/api/marketing/follow-ups/route.ts', 'src/app/api/marketing/follow-ups/[id]/route.ts', 'src/app/(admin)/marketing/follow-ups/page.tsx', 'src/components/marketing/follow-ups.tsx',
+      // ZP-1128 step 4: suggestions only make drafts
+      'src/lib/marketing/suggestions.ts', 'src/app/api/marketing/message-suggestions/route.ts', 'src/components/marketing/message-suggestion.tsx']) {
       if (!existsSync(join(root, p))) continue
       assert.ok(!/\.send!?\s*\(/.test(code(readFileSync(join(root, p), 'utf8'))), `${p} never hands a message to a provider itself`)
     }

@@ -67,7 +67,7 @@ async function assertFree(db: Db, d: { phone?: string | null; email?: string | n
   }
 }
 
-export interface ContactFilter { q?: string | null; source?: string | null; channel?: string | null; status?: string | null; limit?: number; offset?: number }
+export interface ContactFilter { id?: number | null; q?: string | null; source?: string | null; channel?: string | null; status?: string | null; limit?: number; offset?: number }
 
 /** Contacts, newest first. `channel` + `status` ('OPTED_IN' | 'OPTED_OUT' | 'NONE') filter on the latest consent. */
 export async function listContacts(db: Db, f: ContactFilter = {}): Promise<{ contacts: ContactDto[]; total: number }> {
@@ -81,6 +81,8 @@ export async function listContacts(db: Db, f: ContactFilter = {}): Promise<{ con
       ...(digits.length >= 3 ? [{ phone: { contains: digits.replace(/^0/, '') } }] : []),
     ]
   }
+  // ZP-1128: one person, for a link from a follow-up. Still this shop only and never an erased person.
+  if (f.id && Number.isInteger(f.id) && f.id > 0) where.id = f.id
   if (f.source) where.source = oneOf(f.source, 'source', CONTACT_SOURCES)
   const limit = Math.min(Math.max(Math.trunc(f.limit ?? 200) || 200, 1), 500)
   const offset = Math.max(Math.trunc(f.offset ?? 0) || 0, 0)

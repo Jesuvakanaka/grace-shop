@@ -424,6 +424,17 @@ Reminders to get in touch yourself. **A follow-up never sends anything**: no sen
 - Possible later step for Michael: a "has not bought for 90 days" reminder (not built).
 - Migration `20261129040000_marketing_follow_ups`: the table and the two settings columns; its rollback is in the file.
 
+### Message drafts from a suggestion (ZP-1128 step 4, MM-12)
+
+On **Messages**, the closed **Start from a suggestion** section makes a normal message **draft**: a care tip, "back in stock", or "buy again". It never sends anything by itself. You check the words, then approve as usual (audience, count, cost), and it goes out only through the one send point, so offers consent, the per-person limit, quiet hours and the daily cap all apply. A care tip needs a yes to offers too (the stricter choice; on Michael's list).
+
+- **Words**: fixed templates in `src/lib/marketing/suggestions.ts` (no AI), filled only from the product's own fields: name, care instructions, the retail price when the website shows it, and its web address. No stock numbers and no urgency.
+- **Who**: "people who bought this product" (care tip, buy again) or "people who asked about this product, minus anyone who bought it since they asked" (back in stock). Both follow every rule of the other groups: exact links only, never consent, erased people never match, fully refunded sales (or lines) do not count, the approved list is fixed at approval. The message page shows the same count and gap lines.
+- **Checked again** at submit, approval, when a send starts and before every message: the product still exists and may be marketed; for back in stock it is still in stock; any price in the words equals the price now; no "only 3 left"; the truth checker (delivery, returns, wholesale). A failure blocks with one plain line telling you to update the words.
+- **Refusals** (shown next to the button): no care instructions, a pre-order for back in stock, sold out or withdrawn, no public site address, words too long for a text.
+- The product list is a search (2 or more letters) or, before you type, the 8 newest published products.
+- A follow-up's person links to their contact (`/marketing/contacts?contact=<id>`), which opens that one person. Erased people have no link.
+
 ### Partners (influencers, resellers, ambassadors)
 
 `MarketingPartner` has a short readable `code` (`[a-z0-9-]`, 3 to 32, checked to survive the analytics tag cleaning). It is the `?src=` tag on their links; **it cannot be changed** once made because links are already out. Results (visits and enquiring visits over the last 30 days) come from `AnalyticsDailySource` where `campaign = code`. The share kit is the tracked link to the shop or one product, fixed words (no prices: nothing is invented), and the product photos for the phone's share sheet. The hub **pays nothing**: commission is a reminder, not a payment.

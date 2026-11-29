@@ -1,6 +1,7 @@
 'use client';
 // ZP-1200: contacts and consent. Nobody is ever marked as agreeing automatically: only you, or a clear "yes" in an imported file you confirm.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { mk } from '@/components/marketing/api';
@@ -174,7 +175,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
   );
 }
 
-export default function ContactsPage() {
+function ContactsPage() {
   const [items, setItems] = useState<Contact[] | null>(null);
   const [total, setTotal] = useState(0);
   const [q, setQ] = useState('');
@@ -184,14 +185,20 @@ export default function ContactsPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [f, setF] = useState({ name: '', phone: '', email: '', notes: '', method: '', WHATSAPP: false, SMS: false, EMAIL: false });
+  // ZP-1128: a link from a follow-up (?contact=12) shows that one person, opened. "Show everyone" goes back to the list.
+  const params = useSearchParams();
+  const router = useRouter();
+  const asked = Number(params.get('contact'));
+  const only = Number.isInteger(asked) && asked > 0 ? asked : null;
 
   const load = useCallback(() => {
     const [channel, status] = filter ? filter.split(':') : ['', ''];
-    const qs = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(channel ? { channel, status } : {}) });
+    const qs = new URLSearchParams(only ? { id: String(only) } : { ...(q.trim() ? { q: q.trim() } : {}), ...(channel ? { channel, status } : {}) });
     mk<{ contacts: Contact[]; total: number }>(`/api/marketing/contacts?${qs}`)
-      .then((d) => { setItems(d.contacts); setTotal(d.total); setError(null); })
+      .then((d) => { setItems(d.contacts); setTotal(d.total); setError(null); if (only && d.contacts[0]?.id === only) { setOpen(only); setTimeout(() => { const el = document.querySelector('[data-testid="contact-only"]'); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120 }); }, 50); } })
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load contacts.'));
-  }, [q, filter]);
+  }, [q, filter, only]);
+  const showEveryone = () => { setOpen(null); router.replace('/marketing/contacts'); };
   useEffect(() => {
     const t = setTimeout(load, 250);
     return () => clearTimeout(t);
@@ -250,8 +257,14 @@ export default function ContactsPage() {
       </div>
 
       {!items && !error ? <Loading /> : null}
-      {items && items.length === 0 ? <EmptyState icon="📇" title="No contacts yet" description="Add the people who asked to hear from you. Contacts from enquiries are not added automatically: the website does not keep phone numbers." /> : null}
-      {items ? <p className="text-sm text-slate-500" data-testid="contact-total">{total} {total === 1 ? 'contact' : 'contacts'}</p> : null}
+      {items && items.length === 0 && !only ? <EmptyState icon="📇" title="No contacts yet" description="Add the people who asked to hear from you. Contacts from enquiries are not added automatically: the website does not keep phone numbers." /> : null}
+      {only && items ? (
+        <p className="text-sm text-slate-700" data-testid="contact-only">
+          {items.length ? 'Showing one person, from a follow-up.' : 'This person is not in your contacts any more.'}{' '}
+          <button type="button" className="inline-flex min-h-11 items-center font-medium text-blue-800 underline underline-offset-2" onClick={showEveryone} data-testid="contact-show-everyone">Show everyone</button>
+        </p>
+      ) : null}
+      {items && !only ? <p className="text-sm text-slate-500" data-testid="contact-total">{total} {total === 1 ? 'contact' : 'contacts'}</p> : null}
       <ul className="space-y-3" data-testid="contact-list">
         {items?.map((c) => (
           <li key={c.id} className="card" data-testid={`contact-${c.id}`}>
@@ -270,4 +283,9 @@ export default function ContactsPage() {
       <ImportCard onDone={load} />
     </div>
   );
+}
+
+// ZP-1128: the page reads ?contact= (a link from a follow-up), so it renders inside Suspense.
+export default function ContactsRoute() {
+  return <Suspense fallback={<Loading />}><ContactsPage /></Suspense>;
 }
