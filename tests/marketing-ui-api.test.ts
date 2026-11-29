@@ -60,7 +60,7 @@ describe('GET /api/marketing/status', () => {
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } })
     const s = await getHubStatus(prisma, {})
     assert.deepStrictEqual([s.enabled, s.live.env, s.live.settings], [true, false, false])
-    const on = await getHubStatus(prisma, { GRACE_MARKETING_LIVE: 'true' })
+    const on = await getHubStatus(prisma, { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' })
     assert.strictEqual(on.live.env, true)
     assert.strictEqual(on.live.settings, false)
   })

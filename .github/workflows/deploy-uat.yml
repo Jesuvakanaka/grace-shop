@@ -270,6 +270,8 @@ jobs:
           fi
           # MARKETING_TOKEN_KEY_FALLBACK=jwt (ZP-1120): UAT stopgap until the grace-shop-uat-marketing-token-key secret
           # exists; then add MARKETING_TOKEN_KEY to WEB_SECRETS and remove the fallback. Never set in production.
+          # GRACE_ENV=uat (ZP-1120 MM-15-AC2): this is the test copy, so the marketing hub never contacts a real
+          # account here, whatever GRACE_MARKETING_LIVE says. Only the live shop's own deploy sets GRACE_ENV=production.
           # --memory=1Gi (ZP-501, was 512Mi): product videos are transcoded in
           # the request with ffmpeg (~150 MB with 2 threads), and /tmp on Cloud
           # Run is in memory (upload <= 60 MB + output <= ~8 MB while processing).
@@ -280,7 +282,7 @@ jobs:
             --service-account="${RUNTIME_SERVICE_ACCOUNT}"
             --set-cloudsql-instances="${CLOUD_SQL_CONNECTION}"
             --set-secrets="${WEB_SECRETS}"
-            --set-env-vars="^@^NODE_ENV=production@GRACE_IMAGE_STORAGE=gcs@GRACE_IMAGE_BUCKET=${IMAGES_BUCKET}@GRACE_STOREFRONT_HOSTS=${GRACE_STOREFRONT_HOSTS}@GRACE_ADMIN_HOSTS=${GRACE_ADMIN_HOSTS}@MARKETING_TOKEN_KEY_FALLBACK=jwt"
+            --set-env-vars="^@^NODE_ENV=production@GRACE_IMAGE_STORAGE=gcs@GRACE_IMAGE_BUCKET=${IMAGES_BUCKET}@GRACE_STOREFRONT_HOSTS=${GRACE_STOREFRONT_HOSTS}@GRACE_ADMIN_HOSTS=${GRACE_ADMIN_HOSTS}@MARKETING_TOKEN_KEY_FALLBACK=jwt@GRACE_ENV=uat"
             --port=8080
             --startup-probe=httpGet.path=/api/health,httpGet.port=8080,periodSeconds=5,timeoutSeconds=3,failureThreshold=24
             --min-instances=0

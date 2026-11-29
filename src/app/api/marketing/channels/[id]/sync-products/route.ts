@@ -7,6 +7,7 @@ import { syncProducts, SYNC_MODES } from '@/lib/marketing/merchant-sync'
 import { asObject, onlyKeys, oneOf } from '@/lib/marketing/validate'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
+import { liveFetch } from '@/lib/marketing/live-fetch'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -20,7 +21,7 @@ export async function POST(request: Request, { params }: Ctx) {
     const o = raw === undefined || raw === null ? {} : asObject(raw)
     onlyKeys(o, ['mode'])
     const mode = o.mode === undefined ? 'products' : oneOf(o.mode, 'mode', SYNC_MODES)
-    return NextResponse.json({ result: await syncProducts(prisma, id, mode, { username: auth.session.username, role: 'OWNER' }, { fetch: (u, i) => fetch(u, i) }) })
+    return NextResponse.json({ result: await syncProducts(prisma, id, mode, { username: auth.session.username, role: 'OWNER' }, { fetch: liveFetch() }) })
   } catch (error) {
     return errorResponse(error, 'send products to Google Merchant Center')
   }

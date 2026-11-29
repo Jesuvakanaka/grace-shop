@@ -3,6 +3,7 @@
 // Checked 2026-11-26. POST https://oauth2.googleapis.com/token, form-encoded client_id, client_secret, refresh_token,
 // grant_type=refresh_token -> { access_token, expires_in, token_type }. Nothing here logs or returns a secret.
 import type { FetchLike } from './types'
+import { NotLiveShopError } from '../live-fetch'
 
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
@@ -27,7 +28,8 @@ export async function exchangeRefreshToken(credentials: Record<string, string>, 
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: 'refresh_token' }).toString(),
     })
-  } catch {
+  } catch (e) {
+    if (e instanceof NotLiveShopError) throw e
     throw new GoogleApiError('Could not reach Google. Check the server has internet access and try again.', 0, true)
   }
   let body: { access_token?: string; error?: string; error_description?: string } | null = null
@@ -58,7 +60,8 @@ export async function googleJson<T = Record<string, unknown>>(
   let res: Response
   try {
     res = await fetchFn(url, init)
-  } catch {
+  } catch (e) {
+    if (e instanceof NotLiveShopError) throw e
     throw new GoogleApiError('Could not reach Google. Check the server has internet access and try again.', 0, true)
   }
   let parsed: unknown = null

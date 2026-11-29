@@ -34,11 +34,11 @@ describe('flags', () => {
   test('live is off unless GRACE_MARKETING_LIVE is exactly "true"', () => {
     assert.strictEqual(liveAllowedByEnv({}), false)
     assert.strictEqual(liveAllowedByEnv({ GRACE_MARKETING_LIVE: '1' }), false)
-    assert.strictEqual(liveAllowedByEnv({ GRACE_MARKETING_LIVE: 'true' }), true)
+    assert.strictEqual(liveAllowedByEnv({ GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' }), true)
   })
 
   const ok = () => ({
-    env: { GRACE_MARKETING_LIVE: 'true' },
+    env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' },
     settings: { liveEnabled: true },
     channel: { status: 'CONNECTED', credentialsEnc: 'v1:x:y:z' },
     post: { approvedBy: 'mike', approvedAt: NOW },

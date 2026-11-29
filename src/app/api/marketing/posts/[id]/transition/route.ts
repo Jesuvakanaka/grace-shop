@@ -11,6 +11,7 @@ import { assertActionFresh } from '@/lib/marketing/revision'
 import { takeReason } from '@/lib/marketing/audit'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
+import { liveFetch } from '@/lib/marketing/live-fetch'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -28,7 +29,7 @@ export async function POST(request: Request, { params }: Ctx) {
     const actor = { username: auth.session.username, role: auth.session.role }
     // Publish and retry now really send the post through its connector (the gate is checked inside).
     if (body.action === 'publish' || body.action === 'retry') {
-      const post = await publishPost(prisma, id, actor, { fetch: (u, i) => fetch(u, i) })
+      const post = await publishPost(prisma, id, actor, { fetch: liveFetch() })
       return NextResponse.json({ post })
     }
     const reason = takeReason(body) // ZP-1120 (MM-15-AC5): the owner's optional words, kept on the audit row

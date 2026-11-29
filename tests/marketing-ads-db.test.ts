@@ -72,7 +72,7 @@ function fakeMeta(overrides: Record<string, unknown | (() => unknown)> = {}) {
 
 const setCap = (cents: number) => prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: cents } })
 const live = async (on: boolean) => {
-  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'
+  process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
   await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
 }
 const iso = (d: Date) => d.toISOString()
@@ -274,7 +274,7 @@ describe('ad lifecycle, gate and cap', () => {
     }
     await live(false)
     await blocked(/switched off/)
-    process.env.GRACE_MARKETING_LIVE = 'true' // env on, setting off
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' // env on, setting off
     await blocked(/settings/)
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
     await prisma.marketingChannel.updateMany({ where: { kind: 'META_ADS' }, data: { status: 'NOT_CONNECTED' } })

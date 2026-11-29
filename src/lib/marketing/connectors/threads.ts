@@ -9,6 +9,7 @@
 // query on GET; it is never put in an error message. The same go-live checks as the Facebook connector run first.
 import { assertCanGoLive } from '../flags'
 import type { Connector, ConnectorContext, ConnectorPost, FetchLike, PublishResult, VerifyResult } from './types'
+import { NotLiveShopError } from '../live-fetch'
 
 export const THREADS_API_VERSION = 'v1.0'
 export const THREADS_MAX_TEXT = 500
@@ -48,7 +49,8 @@ async function call<T>(fetchFn: FetchLike, method: 'GET' | 'POST', path: string,
   let res: Response
   try {
     res = await fetchFn(url, init)
-  } catch {
+  } catch (e) {
+    if (e instanceof NotLiveShopError) throw e
     throw new ThreadsError('Could not reach Threads. Check the server has internet access and try again.', 0, null, true)
   }
   let body: unknown = null

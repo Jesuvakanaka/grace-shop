@@ -15,7 +15,7 @@ import { loadPixelConfigForStorefront, pixelBaseSnippet, pixelConfigForStorefron
 import { WebsiteError } from '../src/lib/website/http'
 
 const savedEnv = process.env.GRACE_MARKETING_LIVE
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => { if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE; else process.env.GRACE_MARKETING_LIVE = savedEnv })
 
 interface Call { method: string; url: string; headers: Record<string, string>; body: string; json: unknown }
@@ -300,19 +300,19 @@ describe('browser Pixel gate', () => {
   const settings = { liveEnabled: true, metaPixelId: '123456789012345' }
   const channel = { status: 'CONNECTED', credentialsEnc: 'v1:x' }
   test('the config exists only when every condition holds', () => {
-    assert.deepStrictEqual(pixelConfigForStorefront({ settings, channel, env: { GRACE_MARKETING_LIVE: 'true' } }), { pixelId: '123456789012345' })
+    assert.deepStrictEqual(pixelConfigForStorefront({ settings, channel, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), { pixelId: '123456789012345' })
     assert.strictEqual(pixelConfigForStorefront({ settings, channel, env: {} }), null)
-    assert.strictEqual(pixelConfigForStorefront({ settings: { ...settings, liveEnabled: false }, channel, env: { GRACE_MARKETING_LIVE: 'true' } }), null)
-    assert.strictEqual(pixelConfigForStorefront({ settings: { ...settings, metaPixelId: null }, channel, env: { GRACE_MARKETING_LIVE: 'true' } }), null)
-    assert.strictEqual(pixelConfigForStorefront({ settings, channel: { status: 'ERROR', credentialsEnc: 'v1:x' }, env: { GRACE_MARKETING_LIVE: 'true' } }), null)
-    assert.strictEqual(pixelConfigForStorefront({ settings, channel: null, env: { GRACE_MARKETING_LIVE: 'true' } }), null)
+    assert.strictEqual(pixelConfigForStorefront({ settings: { ...settings, liveEnabled: false }, channel, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), null)
+    assert.strictEqual(pixelConfigForStorefront({ settings: { ...settings, metaPixelId: null }, channel, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), null)
+    assert.strictEqual(pixelConfigForStorefront({ settings, channel: { status: 'ERROR', credentialsEnc: 'v1:x' }, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), null)
+    assert.strictEqual(pixelConfigForStorefront({ settings, channel: null, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), null)
     // An ID that is not digits never reaches the page's script.
-    assert.strictEqual(pixelConfigForStorefront({ settings: { ...settings, metaPixelId: "1');alert(1);('" }, channel, env: { GRACE_MARKETING_LIVE: 'true' } }), null)
+    assert.strictEqual(pixelConfigForStorefront({ settings: { ...settings, metaPixelId: "1');alert(1);('" }, channel, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), null)
   })
   test('without the live env there is no database read at all (the default storefront is untouched)', async () => {
     const db = new Proxy({}, { get: () => { throw new Error('the database must not be read') } })
     assert.strictEqual(await loadPixelConfigForStorefront(db as never, {}), null)
-    assert.strictEqual(await loadPixelConfigForStorefront(db as never, { GRACE_MARKETING_LIVE: 'true' }), null, 'a database error fails closed')
+    assert.strictEqual(await loadPixelConfigForStorefront(db as never, { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' }), null, 'a database error fails closed')
   })
   test('the base code carries the ID once, sends PageView and refuses a bad ID', () => {
     const s = pixelBaseSnippet('123456789012345')

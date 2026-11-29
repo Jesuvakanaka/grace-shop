@@ -160,7 +160,7 @@ describe('helpers', () => {
   test('allBlockers lists every missing condition', () => {
     const r = allBlockers({ settings: { liveEnabled: false }, channel: null, post: { approvedBy: null, approvedAt: null }, env: {} })
     assert.strictEqual(r.length, 4)
-    assert.deepStrictEqual(allBlockers({ settings: { liveEnabled: true }, channel: { status: 'CONNECTED', credentialsEnc: 'x' }, post: { approvedBy: 'o', approvedAt: new Date() }, env: { GRACE_MARKETING_LIVE: 'true' } }), [])
+    assert.deepStrictEqual(allBlockers({ settings: { liveEnabled: true }, channel: { status: 'CONNECTED', credentialsEnc: 'x' }, post: { approvedBy: 'o', approvedAt: new Date() }, env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' } }), [])
   })
   test('partner codes survive the analytics tag cleaning', () => {
     for (const ok of ['tendai-23', 'zim-reseller', 'abc']) assert.strictEqual(codeProblem(ok), null, ok)

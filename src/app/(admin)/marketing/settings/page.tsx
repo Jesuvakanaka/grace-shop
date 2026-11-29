@@ -18,6 +18,8 @@ export default function SettingsPage() {
   const { reload } = useHubStatus();
   const [s, setS] = useState<Settings | null>(null);
   const [envOn, setEnvOn] = useState(false);
+  // ZP-1120 (MM-15-AC2): whether this server is the live shop; on any other copy nothing reaches a real account.
+  const [server, setServer] = useState<{ production: boolean; note: string | null } | null>(null);
   const [cap, setCap] = useState('');
   const [target, setTarget] = useState('7');
   const [voice, setVoice] = useState('');
@@ -37,9 +39,10 @@ export default function SettingsPage() {
   // ZP-1106: bumped after each save so "Your business" shows the new confirmations.
   const [version, setVersion] = useState(0);
 
-  const apply = (d: { settings: Settings; liveAllowedByEnv: boolean }) => {
+  const apply = (d: { settings: Settings; liveAllowedByEnv: boolean; server?: { production: boolean; note: string | null } }) => {
     setS(d.settings);
     setEnvOn(d.liveAllowedByEnv);
+    if (d.server) setServer(d.server);
     setCap(centsToUsd(d.settings.monthlySpendCapCents));
     setTarget(String(d.settings.weeklyPostTarget));
     setVoice(d.settings.brandVoice ?? '');
@@ -98,7 +101,11 @@ export default function SettingsPage() {
       <Card className="space-y-3">
         <h2 className="font-serif text-xl font-semibold">Live posting</h2>
         <p className="text-sm text-slate-600">When this is on, approved posts can go out through connected channels. It only works when the server switch is also on.</p>
-        <p className="text-sm" data-testid="server-switch">Server switch: <strong>{envOn ? 'on' : 'off'}</strong>{envOn ? '' : ' (nothing can go live until it is turned on on the server)'}</p>
+        {server && !server.production ? (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-testid="server-environment">{server.note}</p>
+        ) : (
+          <p className="text-sm" data-testid="server-switch">Server switch: <strong>{envOn ? 'on' : 'off'}</strong>{envOn ? '' : ' (nothing can go live until it is turned on on the server)'}</p>
+        )}
         <label className="flex items-center gap-3 min-h-12">
           <input type="checkbox" className="h-6 w-6" checked={s.liveEnabled} disabled={busy} onChange={() => (s.liveEnabled ? void put({ liveEnabled: false }, 'Live posting is off.') : setConfirmLive(true))} data-testid="live-toggle" />
           <span className="font-medium">Live posting is {s.liveEnabled ? 'ON' : 'OFF'}</span>

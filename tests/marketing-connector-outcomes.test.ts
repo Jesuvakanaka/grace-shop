@@ -15,7 +15,7 @@ import { failureOfGoogle, GoogleApiError } from '../src/lib/marketing/connectors
 import type { Connector, ConnectorContext, ConnectorPost, PublishResult } from '../src/lib/marketing/connectors/types'
 
 const savedEnv = process.env.GRACE_MARKETING_LIVE
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => {
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv

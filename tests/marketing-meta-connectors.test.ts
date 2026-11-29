@@ -54,7 +54,7 @@ const ctx = (fetchFn: ConnectorContext['fetch'], o: Partial<ConnectorContext> = 
   credentials: { accessToken: 'TOKEN-SECRET-1234' }, externalId: '111', config: null, fetch: fetchFn, gate: goodGate(), ...o,
 })
 
-beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true' })
+beforeEach(() => { process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' })
 after(() => {
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv

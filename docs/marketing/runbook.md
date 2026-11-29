@@ -102,7 +102,16 @@ working is a follow-up.
 3. If they also want a copy of what you held, press **Download contacts (CSV)** first and send them only their own row.
 4. Older details can be cleared on a schedule: Settings → How long to keep personal details (off until you turn it on).
 
-## 6. Where to look
+## 6. Is this the live shop?
+
+- Only a server with `GRACE_ENV=production` can reach real accounts. Any other value, or none, is a test copy: Settings
+  shows "…not the live shop, so nothing goes out to real accounts."
+- If the live shop shows that sentence, its deploy is missing `GRACE_ENV=production`. Add it to the live service's
+  environment variables and redeploy. Never set it on UAT or a demo copy.
+- After a release on the live shop, run `npm run marketing:demo-check`. It only reads. If it lists anything, look at
+  those records by number before trusting Results; it never deletes them for you.
+
+## 7. Where to look
 
 - **Marketing → Activity**: every change, who made it, before and after, and what the platform answered.
 - **Cloud Run logs**: the scheduled jobs print counts and plain reasons, never tokens or contact details.

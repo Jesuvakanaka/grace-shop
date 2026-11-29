@@ -16,6 +16,7 @@ import { hubEnabled } from '../src/lib/marketing/flags'
 import { runDueBroadcasts } from '../src/lib/marketing/broadcasts'
 import { runDuePosts } from '../src/lib/marketing/publish'
 import { applyRetention } from '../src/lib/marketing/privacy'
+import { liveFetch } from '../src/lib/marketing/live-fetch'
 
 async function main(): Promise<number> {
   if (!hubEnabled()) {
@@ -30,9 +31,9 @@ async function main(): Promise<number> {
   }
   const prisma = new PrismaClient()
   try {
-    const r = await runDuePosts(prisma, new Date(), { fetch: (u, init) => fetch(u, init) }, { max })
+    const r = await runDuePosts(prisma, new Date(), { fetch: liveFetch() }, { max })
     // Customer messages: start approved ones whose time has come and carry on with ones being sent (500 a run at most, gently).
-    const m = await runDueBroadcasts(prisma, new Date(), { fetch: (u, init) => fetch(u, init) }, { max: 500 })
+    const m = await runDueBroadcasts(prisma, new Date(), { fetch: liveFetch() }, { max: 500 })
     const kept = await applyRetention(prisma, new Date())
     console.log(JSON.stringify({ retention: kept.enabled ? { enquiriesCleared: kept.enquiries, sendErrorsCleared: kept.sendErrors } : 'off', endedCampaigns: r.endedCampaigns.length, withdrawn: r.withdrawn.length, checked: r.checked, published: r.published.length, failed: r.failed.length, uncertain: r.uncertain.length, blocked: r.blocked.length, reason: r.reason, messages: { started: m.started.length, continued: m.continued.length, blocked: m.blocked.length, reason: m.blocked[0]?.reason ?? null } }))
     // A failed or uncertain post needs the owner, so the run reports it.

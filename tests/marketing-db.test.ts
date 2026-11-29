@@ -200,7 +200,7 @@ describe('post transitions', () => {
     delete process.env.GRACE_MARKETING_LIVE
     await rejects(() => transitionPost(prisma, p.id, 'publish', owner), 409, /server/)
     // env on, settings off
-    process.env.GRACE_MARKETING_LIVE = 'true'
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
     await updateSettings(prisma, { liveEnabled: false }, owner.username)
     await rejects(() => transitionPost(prisma, p.id, 'publish', owner), 409, /settings/)
     // settings on, channel missing
@@ -220,7 +220,7 @@ describe('post transitions', () => {
     const r = await transitionPost(prisma, p.id, 'publish', owner)
     assert.deepStrictEqual([r.status, r.attempts], ['PUBLISHING', 1])
     // and an unapproved post is blocked by the same gate
-    assert.throws(() => assertCanGoLive({ env: { GRACE_MARKETING_LIVE: 'true' }, settings: { liveEnabled: true }, channel: ch, post: { approvedBy: null, approvedAt: null } }), WebsiteError)
+    assert.throws(() => assertCanGoLive({ env: { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' }, settings: { liveEnabled: true }, channel: ch, post: { approvedBy: null, approvedAt: null } }), WebsiteError)
     // finish via the runner actions
     const done = await transitionPost(prisma, p.id, 'published', { username: 'runner', role: 'SYSTEM' }, { externalId: 'fb_1', externalUrl: 'https://facebook.example/1' })
     assert.deepStrictEqual([done.status, done.externalId], ['PUBLISHED', 'fb_1'])

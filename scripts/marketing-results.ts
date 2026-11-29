@@ -6,6 +6,7 @@
 import { PrismaClient } from '@prisma/client'
 import { hubEnabled } from '../src/lib/marketing/flags'
 import { syncAllResults } from '../src/lib/marketing/results'
+import { liveFetch } from '../src/lib/marketing/live-fetch'
 
 async function main(): Promise<number> {
   if (!hubEnabled()) {
@@ -14,7 +15,7 @@ async function main(): Promise<number> {
   }
   const prisma = new PrismaClient()
   try {
-    const s = await syncAllResults(prisma, { username: 'system', role: 'SYSTEM' }, { fetch: (u, init) => fetch(u, init) })
+    const s = await syncAllResults(prisma, { username: 'system', role: 'SYSTEM' }, { fetch: liveFetch() })
     console.log(JSON.stringify({ posts: s.posts, ads: s.ads, postInsightsFailed: s.postInsightsFailed.length, adsFailed: s.adsFailed.length }))
     for (const f of s.postInsightsFailed) console.log(`post ${f.postId}: ${f.error}`)
     for (const f of s.adsFailed) console.log(`ad ${f.adId}: ${f.error}`)

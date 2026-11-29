@@ -5,6 +5,7 @@ import { syncAd } from '@/lib/marketing/ads'
 import { marketingAuth } from '@/lib/marketing/guard'
 import { badRequest, errorResponse } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
+import { liveFetch } from '@/lib/marketing/live-fetch'
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -15,7 +16,7 @@ export async function POST(request: Request, { params }: Ctx) {
   if (!id) return badRequest('Invalid ad id')
   try {
     const actor = { username: auth.session.username, role: auth.session.role }
-    return NextResponse.json({ ad: await syncAd(prisma, id, actor, { fetch: (u, i) => fetch(u, i) }) })
+    return NextResponse.json({ ad: await syncAd(prisma, id, actor, { fetch: liveFetch() }) })
   } catch (error) {
     return errorResponse(error, 'sync ad')
   }

@@ -163,7 +163,7 @@ export function allBlockers(g: GoLiveInput): string[] {
   const okSettings = { liveEnabled: true }
   const okChannel = { status: 'CONNECTED', credentialsEnc: 'x' }
   const okPost = { approvedBy: 'owner', approvedAt: new Date() }
-  const okEnv = { GRACE_MARKETING_LIVE: 'true' }
+  const okEnv = { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' }
   const probes: GoLiveInput[] = [
     { ...g, settings: okSettings, channel: okChannel, post: okPost },
     { ...g, env: okEnv, channel: okChannel, post: okPost },

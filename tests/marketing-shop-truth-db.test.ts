@@ -159,7 +159,7 @@ describe('MM-01-AC4: withdrawn pieces are excluded; pre-orders keep their dates'
   })
 
   test('a post whose product was withdrawn after approval is never sent or scheduled (AT-06)', async () => {
-    process.env.GRACE_MARKETING_LIVE = 'true'
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
     const p = await newProduct()
     const content = await createContent(prisma, { title: 'ZPTRUTH post', productId: p.id }, owner.username)

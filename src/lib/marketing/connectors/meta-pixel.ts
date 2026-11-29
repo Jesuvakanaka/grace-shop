@@ -4,7 +4,7 @@
 // with credentials. Checked before any request; a failed check sends nothing.
 import { createHash } from 'node:crypto'
 import { WebsiteError } from '@/lib/website/http'
-import { liveAllowedByEnv } from '../flags'
+import { serverLiveReason } from '../flags'
 import { failureOf, graphClient } from './meta-graph'
 import type { FetchLike } from './types'
 
@@ -20,7 +20,8 @@ export interface PixelGateInput {
 export type PixelGateCheck = { ok: true; pixelId: string } | { ok: false; reason: string }
 
 export function checkPixelGate(input: PixelGateInput): PixelGateCheck {
-  if (!liveAllowedByEnv(input.env ?? process.env)) return { ok: false, reason: 'Live marketing is switched off on this server (GRACE_MARKETING_LIVE is not "true").' }
+  const serverReason = serverLiveReason(input.env ?? process.env, 'Live marketing')
+  if (serverReason) return { ok: false, reason: serverReason }
   if (!input.settings || input.settings.liveEnabled !== true) return { ok: false, reason: 'Live marketing is switched off in the marketing settings.' }
   const pixelId = input.settings.metaPixelId?.trim()
   if (!pixelId) return { ok: false, reason: 'No Meta Pixel ID is saved in the marketing settings.' }
