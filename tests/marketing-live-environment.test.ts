@@ -15,7 +15,7 @@ const ready = { settings: { liveEnabled: true }, channel: { status: 'CONNECTED',
 describe('ZP-1120 MM-15-AC2: only the live shop may contact real accounts', () => {
   test('only GRACE_ENV=production, exactly, is the live shop; missing, misspelt or other names fail closed with one plain line', () => {
     assert.deepStrictEqual(serverEnvironment({ GRACE_ENV: 'production' }), { production: true, name: 'production', note: null })
-    for (const [value, words] of [[undefined, /GRACE_ENV is not set/], ['', /GRACE_ENV is not set/], ['prod', /"prod" is not one the app knows/], ['Production', /"Production" is not one the app knows/], [' production', /is not one the app knows/],
+    for (const [value, words] of [[undefined, /not marked as the live shop/], ['', /not marked as the live shop/], ['prod', /"prod" is not one the app knows/], ['Production', /"Production" is not one the app knows/], [' production', /is not one the app knows/],
       ['uat', /the test copy \(UAT\), not the live shop/], ['demo', /a demo copy/], ['test', /an automated test run/], ['development', /developer/]] as const) {
       const s = serverEnvironment({ GRACE_ENV: value })
       assert.strictEqual(s.production, false, String(value))

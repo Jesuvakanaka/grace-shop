@@ -24,7 +24,7 @@ export function serverEnvironment(env: Env = process.env): ServerEnvironment {
   const raw = env.GRACE_ENV
   if (raw === 'production') return { production: true, name: 'production', note: null }
   if (raw === undefined || raw.trim() === '') {
-    return { production: false, name: null, note: 'This server does not say it is the live shop (GRACE_ENV is not set), so nothing goes out to real accounts.' }
+    return { production: false, name: null, note: 'This server is not marked as the live shop, so nothing goes out to real accounts.' }
   }
   const name = (ENVIRONMENTS as readonly string[]).includes(raw) ? (raw as Exclude<EnvironmentName, 'production'>) : null
   if (!name) {
