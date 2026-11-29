@@ -5,7 +5,8 @@ posting on in Settings. No demo rows were added.
 
 - `desktop-settings-server.png`, `phone-settings-server.png`: Settings → Live posting. On a copy that is not the live
   shop, the "Server switch" line is replaced by one plain sentence in an amber box (`role="status"`): "This server is the
-  test copy (UAT), not the live shop, so nothing goes out to real accounts." The owner's own switch still shows ON,
+  test copy (UAT), not the live shop, so nothing goes out to real accounts." The sentence "It only works when the server
+  switch is also on." is left out there, since that switch line is not shown. The owner's own switch still shows ON,
   and still does nothing here.
 - `desktop-overview-server.png`, `phone-overview-server.png`: Marketing → Overview. "Live posting is OFF" lists the same
   sentence first, then any other reason (here: no channel connected).

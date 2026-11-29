@@ -82,6 +82,58 @@ const rel = (p: string) => relative(root, p)
 const DOOR = join('src', 'lib', 'marketing', 'live-fetch.ts')
 const RESTORE_DRILL = join('scripts', 'marketing-restore-drill.ts')
 
+/** The code alone: comments and the text of strings removed (a template's ${...} parts are kept, as they are code). */
+function codeOnly(src: string): string {
+  let out = ''
+  const stack: ('code' | 'tpl')[] = ['code']
+  let depth = 0
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i], n = src[i + 1]
+    if (stack[stack.length - 1] === 'tpl') {
+      if (c === '\\') { i++; continue }
+      if (c === '`') { stack.pop(); out += '``'; continue }
+      if (c === '$' && n === '{') { stack.push('code'); depth = 0; out += ' '; i++; continue }
+      if (c === '\n') out += '\n'
+      continue
+    }
+    if (c === '/' && n === '/') { while (i < src.length && src[i] !== '\n') i++; out += '\n'; continue }
+    if (c === '/' && n === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i++; out += ' '; continue }
+    if (c === "'" || c === '"') {
+      const q = c; let text = ''
+      for (i++; i < src.length && src[i] !== q; i++) { if (src[i] === '\\') { text += src[i + 1]; i++ } else text += src[i] }
+      // A string that names a network module or the fetch property is kept as a marker the rules can see.
+      out += /^(node:)?(https?|net|tls|http2|dgram)$|^(node-fetch|undici|axios|got|ky|superagent|request)$|^fetch$/.test(text) ? `"${text}"` : '""'
+      continue
+    }
+    if (c === '`') { stack.push('tpl'); out += '`'; continue }
+    if (stack.length > 1) {
+      if (c === '{') depth++
+      if (c === '}') { if (depth === 0) { stack.pop(); out += ' '; continue } depth-- }
+    }
+    out += c
+  }
+  return out
+}
+
+/** Every way this code could reach the network or the global object without the door. Empty when there is none. */
+function networkProblems(src: string): string[] {
+  const code = codeOnly(src)
+  const found: string[] = []
+  // The identifier fetch on its own: only allowed as a property name or a field (`fetch:` / `fetch?:`), never as a
+  // value, a call, a shorthand `{ fetch }` or a renamed copy. `x.fetch` is a member, not the global.
+  for (const m of code.matchAll(/(?<![.\w$"])fetch(?![\w$"])/g)) {
+    const after = code.slice((m.index ?? 0) + 5)
+    if (!/^\s*\??:/.test(after)) found.push(`bare fetch: ${code.slice(Math.max(0, (m.index ?? 0) - 20), (m.index ?? 0) + 25).replace(/\s+/g, ' ').trim()}`)
+  }
+  // The global object by any name, used as a value (a key named `window:` is fine).
+  for (const m of code.matchAll(/(?<![.\w$])(globalThis|global|window|self)(?![\w$])(?!\s*\??:)/g)) found.push(`global object: ${m[1]}`)
+  if (/\beval\s*\(|\bnew\s+Function\s*\(|\bFunction\s*\(/.test(code)) found.push('eval or Function')
+  if (/["'](node:)?(https?|net|tls|http2|dgram)["']|["'](node-fetch|undici|axios|got|ky|superagent|request)["']/.test(code) && /\b(from|import|require)\b/.test(code)) {
+    for (const m of code.matchAll(/(?:from|import\s*\(|require\s*\()\s*["']((?:node:)?(?:https?|net|tls|http2|dgram)|node-fetch|undici|axios|got|ky|superagent|request)["']/g)) found.push(`network module: ${m[1]}`)
+  }
+  return found
+}
+
 describe('ZP-1120 MM-15-AC2: sweep of every provider path', () => {
   test('the sweep sees the connectors, Quick post (advert and send), Stop all marketing, and the jobs', () => {
     const names = serverFiles.map(rel)
@@ -93,9 +145,36 @@ describe('ZP-1120 MM-15-AC2: sweep of every provider path', () => {
     assert.ok(serverFiles.length > 60)
   })
 
-  test('no server file of the hub calls the global fetch, another HTTP client, or a socket; only the door does', () => {
-    const direct = /(?<![.\w])fetch\s*\(|globalThis\.fetch|\bwindow\.fetch|from ['"](node-fetch|undici|axios|got|http|https|node:http|node:https|net|node:net|tls|node:tls)['"]|require\(['"](node-fetch|undici|axios|got|https?|node:https?)['"]\)/
-    const offenders = serverFiles.filter((p) => rel(p) !== DOOR && rel(p) !== RESTORE_DRILL && direct.test(readFileSync(p, 'utf8'))).map(rel)
+  test('the rule itself rejects every way round the door it knows of, and accepts the hub\'s own patterns', () => {
+    const bad = [
+      ['shorthand hands the global fetch over', 'return syncAd(prisma, id, actor, { fetch })'],
+      ['the global fetch under another name', 'const f2 = fetch\nawait f2(url)'],
+      ['global fetch by index', "await globalThis['fetch'](url)"],
+      ['global fetch by property', 'await global.fetch(url)'],
+      ['globalThis by property', 'await globalThis.fetch(url)'],
+      ['window or self', 'await self.fetch(url)'],
+      ['a direct call', 'await fetch(url)'],
+      ['handed over as a value', 'run({ fetch: fetch })'],
+      ['inside a template expression', 'const t = `${await fetch(url)}`'],
+      ['an HTTP module', "import https from 'node:https'"],
+      ['a dynamic import of one', "const h = await import('undici')"],
+      ['eval', "eval('fet' + 'ch')(url)"],
+    ]
+    for (const [why, code] of bad) assert.ok(networkProblems(code).length > 0, `must reject: ${why}`)
+    const good = [
+      'const res = await ctx.fetch(url, init)',
+      'return { credentials, fetch: deps.fetch, gate }',
+      'interface Deps { fetch: FetchLike; now?: Date }',
+      'out = await transitionAdAction(db, id, "submit", actor, { fetch: noFetch, now })',
+      '// we never fetch here\nconst note = "fetch nothing"',
+      'const s = `fetch ${ctx.fetch.name}`',
+      'window: { from: input.from, to: input.to }',
+    ]
+    for (const code of good) assert.deepStrictEqual(networkProblems(code), [], code)
+  })
+
+  test('no server file of the hub reaches the network, or the global object, except through the door', () => {
+    const offenders = serverFiles.filter((p) => rel(p) !== DOOR && rel(p) !== RESTORE_DRILL).flatMap((p) => networkProblems(readFileSync(p, 'utf8')).map((w) => `${rel(p)}: ${w}`))
     assert.deepStrictEqual(offenders, [])
   })
 
@@ -103,8 +182,9 @@ describe('ZP-1120 MM-15-AC2: sweep of every provider path', () => {
     const entry = serverFiles.filter((p) => rel(p).startsWith(join('src', 'app')) || rel(p).startsWith('scripts'))
     const bad: string[] = []
     for (const p of entry) {
-      const src = readFileSync(p, 'utf8')
-      for (const m of src.matchAll(/\bfetch\s*:\s*([^,}\n]+)/g)) if (!/^liveFetch\(\)/.test(m[1].trim())) bad.push(`${rel(p)}: fetch: ${m[1].trim()}`)
+      if (rel(p) === RESTORE_DRILL) continue
+      const code = codeOnly(readFileSync(p, 'utf8'))
+      for (const m of code.matchAll(/(?<![.\w$])fetch\s*\??:\s*([^,}\n]+)/g)) if (!/^liveFetch\(\)/.test(m[1].trim())) bad.push(`${rel(p)}: fetch: ${m[1].trim()}`)
     }
     assert.deepStrictEqual(bad, [])
   })

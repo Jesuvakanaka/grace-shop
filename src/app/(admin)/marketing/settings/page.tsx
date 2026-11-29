@@ -100,7 +100,7 @@ export default function SettingsPage() {
       <BusinessTruth key={version} onSaved={(revision) => { reload(); setS((p) => (p ? { ...p, revision } : p)); }} />
       <Card className="space-y-3">
         <h2 className="font-serif text-xl font-semibold">Live posting</h2>
-        <p className="text-sm text-slate-600">When this is on, approved posts can go out through connected channels. It only works when the server switch is also on.</p>
+        <p className="text-sm text-slate-600" data-testid="live-explainer">When this is on, approved posts can go out through connected channels.{server && !server.production ? '' : ' It only works when the server switch is also on.'}</p>
         {server && !server.production ? (
           <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-testid="server-environment">{server.note}</p>
         ) : (
