@@ -20,9 +20,10 @@ import { decryptJson } from './secrets'
 import { getSettings } from './settings'
 import { generateTrackingTag } from './tracking'
 import { unsubscribeUrl } from './unsubscribe'
-import { asObject, date, idList, onlyKeys, oneOf, requiredText, text } from './validate'
+import { asObject, date, idList, int, onlyKeys, oneOf, requiredText, text } from './validate'
 import { assertFresh, staleError, takeRevision } from './revision'
 import { personLimitReason, quietHoursNow } from './message-limits'
+import { SEGMENTS, SEGMENT_MONTHS, segmentMembers, type Segment } from './segments'
 
 export const BROADCAST_CHANNELS = ['EMAIL', 'SMS', 'WHATSAPP_CLOUD'] as const
 /** MM-12: what a message is for. Each needs its own consent purpose (PURPOSE_FOR_BROADCAST). */
@@ -56,7 +57,8 @@ export const BROADCAST_TEXT_MAX: Record<string, number> = { SMS: 290, WHATSAPP_C
 const STUCK_AFTER_MS = 10 * 60 * 1000
 const UNSURE = 'Not sure whether this was sent. Check your provider before sending it again.'
 
-export interface AudienceFilter { sources?: string[]; contactIds?: number[] }
+/** ZP-1128: `segment` narrows to past buyers or enquirers of the last `segmentMonths` months (see segments.ts). */
+export interface AudienceFilter { sources?: string[]; contactIds?: number[]; segment?: Segment; segmentMonths?: number }
 
 export interface BroadcastDeps {
   fetch: FetchLike
@@ -111,13 +113,17 @@ const personalise = (s: string, name: string | null) => s.replace(/\{name\}/gi, 
 export function parseFilter(v: unknown): AudienceFilter {
   if (v === undefined || v === null) return {}
   const o = asObject(v)
-  onlyKeys(o, ['sources', 'contactIds'])
+  onlyKeys(o, ['sources', 'contactIds', 'segment', 'segmentMonths'])
   const f: AudienceFilter = {}
   if ('sources' in o) {
     if (!Array.isArray(o.sources) || o.sources.length > 4) throw new WebsiteError(400, 'sources must be a list of sources.', { field: 'audienceFilter' })
     f.sources = [...new Set(o.sources.map((s) => oneOf(s, 'sources', CONTACT_SOURCES)))]
   }
   if ('contactIds' in o) f.contactIds = idList(o.contactIds, 'contactIds', 2000)
+  if ('segment' in o && o.segment !== null && o.segment !== '') {
+    f.segment = oneOf(o.segment, 'segment', SEGMENTS)
+    f.segmentMonths = 'segmentMonths' in o ? int(o.segmentMonths, 'segmentMonths', SEGMENT_MONTHS.min, SEGMENT_MONTHS.max, 'The number of months') : SEGMENT_MONTHS.suggested
+  } else if ('segmentMonths' in o) throw new WebsiteError(400, 'Choose a group before the number of months.', { field: 'audienceFilter' })
   return f
 }
 
@@ -129,6 +135,8 @@ export interface AudienceSummary {
   matched: number
   /** Left out and why. */
   withheld: { noAddress: number; noConsent: number; optedOut: number }
+  /** ZP-1128: the group chosen, and for past buyers the sales that match no contact. */
+  segment: { kind: Segment; months: number; gap: { sales: number; unmatched: number } | null } | null
 }
 
 /** The recipients as of now: latest consent for exactly this channel is OPTED_IN, and the contact has an address. */
@@ -141,8 +149,16 @@ export async function computeAudience(db: Db, b: { channelKind: string; audience
   const where: Prisma.MarketingContactWhereInput = { shopKey: currentShopKey(), erasedAt: null } // ZP-1120: an erased person is never messaged
   if (f.sources?.length) where.source = { in: f.sources }
   if (f.contactIds?.length) where.id = { in: f.contactIds }
+  // ZP-1128: a group only narrows who is considered. Being in it is never consent (checked below, per channel and purpose).
+  let segment: AudienceSummary['segment'] = null
+  if (f.segment) {
+    const months = f.segmentMonths ?? SEGMENT_MONTHS.suggested
+    const m = await segmentMembers(db, { segment: f.segment, months })
+    segment = { kind: f.segment, months, gap: m.gap }
+    where.AND = [{ id: { in: m.contactIds } }]
+  }
   const contacts = await db.marketingContact.findMany({ where, include: { consents: { where: { channel: consentChannel } } }, orderBy: { id: 'asc' } })
-  const out: AudienceSummary = { eligible: [], matched: contacts.length, withheld: { noAddress: 0, noConsent: 0, optedOut: 0 } }
+  const out: AudienceSummary = { eligible: [], matched: contacts.length, withheld: { noAddress: 0, noConsent: 0, optedOut: 0 }, segment }
   for (const c of contacts) {
     const address = addressFor(b.channelKind, c)
     if (!address) { out.withheld.noAddress++; continue }
@@ -201,7 +217,7 @@ export function contentProblems(b: { channelKind: string; text: string; subject:
 
 export interface BroadcastDetail {
   broadcast: BroadcastDto
-  audience: { eligible: number; matched: number; withheld: AudienceSummary['withheld'] }
+  audience: { eligible: number; matched: number; withheld: AudienceSummary['withheld']; segment: AudienceSummary['segment'] }
   /** Plain reasons a send would be refused right now. Empty means it can go. */
   blockedReasons: string[]
   /** The message as the first person would get it (links tagged). */
@@ -256,7 +272,7 @@ export async function getBroadcastDetail(db: Db, id: number, deps: Partial<Broad
     approval,
     estimatedCostCents: estimateCostCents(aud.eligible.length, b.channelKind, settings.messageCostCents),
     broadcast: toDto(b),
-    audience: { eligible: aud.eligible.length, matched: aud.matched, withheld: aud.withheld },
+    audience: { eligible: aud.eligible.length, matched: aud.matched, withheld: aud.withheld, segment: aud.segment },
     blockedReasons: reasons,
     preview: { text: personalise(tagLinks(b.text, b.trackingTag, hosts), aud.eligible[0]?.name ?? null), subject: b.subject },
     sentToday,

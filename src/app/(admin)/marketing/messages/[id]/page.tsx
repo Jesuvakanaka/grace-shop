@@ -12,12 +12,12 @@ import { BROADCAST_STATUS_CLASSES, BROADCAST_STATUS_LABELS, MESSAGE_CHANNEL_LABE
 interface Broadcast { id: number; name: string; channelKind: string; subject: string | null; text: string; templateName: string | null; status: string; purpose: string; approvedBy: string | null; approvedAt: string | null; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; error: string | null; consentChannel: string; revision: number }
 interface Detail {
   broadcast: Broadcast;
-  audience: { eligible: number; matched: number; withheld: { noAddress: number; noConsent: number; optedOut: number } };
+  audience: { eligible: number; matched: number; withheld: { noAddress: number; noConsent: number; optedOut: number }; segment: { kind: string; months: number; gap: { sales: number; unmatched: number } | null } | null };
   blockedReasons: string[];
   preview: { text: string; subject: string | null };
   sentToday: number;
   dailyCap: number;
-  approval: { count: number; costCents: number | null; criteria: { sources?: string[]; contactIds?: number[] } | null; purpose: string; willGet: number; waitingForApproval: number; noLongerEligible: number } | null;
+  approval: { count: number; costCents: number | null; criteria: Criteria | null; purpose: string; willGet: number; waitingForApproval: number; noLongerEligible: number } | null;
   estimatedCostCents: number | null;
   skipped: { reason: string; count: number }[];
   waiting: { count: number; reason: string | null };
@@ -26,9 +26,14 @@ interface Detail {
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const PURPOSE_LABELS: Record<string, string> = { PROMOTION: 'An offer or news (needs agreement to offers)', REVIEW_REQUEST: 'A request for an honest review (needs agreement to feedback requests)' };
 const cost = (c: number | null) => (c === null ? 'not known: set the cost per message in Settings' : `about US$${(c / 100).toFixed(2)}`);
-const criteriaLine = (c: { sources?: string[]; contactIds?: number[] } | null) => {
+type Criteria = { sources?: string[]; contactIds?: number[]; segment?: string; segmentMonths?: number };
+// ZP-1128: the group in the owner's words.
+const GROUP_WORDS: Record<string, string> = { PAST_BUYERS: 'people who bought from you', ENQUIRERS: 'people who asked about something' };
+const months = (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`;
+const groupLine = (kind: string, n: number) => `${GROUP_WORDS[kind] ?? 'a group'} in the last ${months(n)}`;
+const criteriaLine = (c: Criteria | null) => {
   if (!c) return 'everyone who agreed';
-  const parts = [c.sources?.length ? `from ${c.sources.join(', ').toLowerCase()}` : null, c.contactIds?.length ? `${c.contactIds.length} chosen people` : null].filter(Boolean);
+  const parts = [c.segment ? groupLine(c.segment, c.segmentMonths ?? 12) : null, c.sources?.length ? `from ${c.sources.join(', ').toLowerCase()}` : null, c.contactIds?.length ? `${c.contactIds.length} chosen people` : null].filter(Boolean);
   return parts.length ? parts.join(', ') : 'everyone who agreed';
 };
 interface Recipient { id: number; status: string; error: string | null; sentAt: string | null; contact: { id: number; name: string | null; phone: string | null; email: string | null } }
@@ -97,6 +102,16 @@ export default function MessagePage() {
         <h3 className="font-semibold text-slate-900">Who would get it</h3>
         <p className="text-3xl font-semibold" data-testid="audience-count">{d.audience.eligible}</p>
         <p className="text-sm text-slate-600">people agreed to hear from you on this channel and have not stopped.</p>
+        {d.audience.segment ? (
+          <p className="text-sm text-slate-700" data-testid="audience-group">
+            {groupLine(d.audience.segment.kind, d.audience.segment.months).replace(/^./, (x) => x.toUpperCase())}: {d.audience.matched} found, {d.audience.eligible} may get {b.purpose === 'REVIEW_REQUEST' ? 'feedback requests' : 'offers'} this way.
+          </p>
+        ) : null}
+        {d.audience.segment?.gap && d.audience.segment.gap.unmatched > 0 ? (
+          <p className="text-sm text-slate-600" data-testid="audience-gap">
+            {d.audience.segment.gap.unmatched} of {d.audience.segment.gap.sales} {d.audience.segment.gap.sales === 1 ? 'sale' : 'sales'} in that time have no phone number that matches a contact, so those buyers are not included.
+          </p>
+        ) : null}
         {d.audience.matched - d.audience.eligible > 0 ? (
           <p className="text-sm text-slate-500">Left out: {w.noConsent} never said yes, {w.optedOut} stopped, {w.noAddress} have no {b.channelKind === 'EMAIL' ? 'email address' : 'phone number'}.</p>
         ) : null}
