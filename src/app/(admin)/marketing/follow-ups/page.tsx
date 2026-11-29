@@ -37,7 +37,7 @@ export default function FollowUpsPage() {
   }, []);
   useEffect(() => { loadSettings(); }, [loadSettings]);
   useEffect(() => {
-    if (q.trim().length < 2) { setHits([]); return; }
+    if (q.trim().length < 2) return;
     const t = setTimeout(() => {
       mk<{ contacts: ContactHit[] }>(`/api/marketing/contacts?q=${encodeURIComponent(q.trim())}`).then((d) => setHits(d.contacts.slice(0, 8))).catch(() => setHits([]));
     }, 250);
@@ -105,7 +105,7 @@ export default function FollowUpsPage() {
             <div className="sm:col-span-2">
               <label className="label" htmlFor="fu-find">Person</label>
               <input id="fu-find" className="input" type="search" placeholder="Type a name, phone or email" value={q} onChange={(e) => { setQ(e.target.value); setAdd({ ...add, contactId: '' }); }} data-testid="followup-find" />
-              {hits.length ? (
+              {q.trim().length >= 2 && hits.length ? (
                 <select className="select mt-2" aria-label="Choose the person" value={add.contactId} onChange={(e) => setAdd({ ...add, contactId: e.target.value })} data-testid="followup-person">
                   <option value="">Choose…</option>
                   {hits.map((h) => <option key={h.id} value={h.id}>{h.name ?? 'No name saved'}</option>)}
