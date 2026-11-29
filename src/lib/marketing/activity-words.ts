@@ -24,6 +24,7 @@ export interface ActivityView {
 const NOUN: Record<string, string> = {
   post: 'post', content: 'content', campaign: 'campaign', broadcast: 'message', ad: 'ad', channel: 'channel', contact: 'contact',
   audience: 'audience', partner: 'partner', enquiry: 'enquiry', recommendation: 'suggestion', product: 'product', sale: 'sale',
+  followup: 'follow-up',
 }
 const PLURAL: Record<string, string> = { contacts: 'contacts', recommendations: 'suggestions', results: 'the results', settings: 'the marketing settings', marketing: 'all marketing' }
 const ARTICLE = (noun: string) => (/^[aeiou]/.test(noun) ? 'an' : 'a')
@@ -54,11 +55,14 @@ const DOES: Record<string, string> = {
   // ZP-1120 (MM-15-AC5) personal data
   erase: 'erased the personal details of {thing}', export: 'downloaded the contacts as a file',
   retention: 'cleared old personal details, as set in Settings',
+  // ZP-1128 follow-up tasks (they never send anything)
+  done: 'marked {thing} as done', skip: 'marked {thing} as not needed', make_due: 'made the after-sale follow-ups that are due',
 }
 
 const FIELD: Record<string, string> = {
-  count: 'People in the file', enquiriesCleared: 'Enquiries cleared', consentNotesCleared: 'Permission notes cleared', sendErrorsCleared: 'Send errors cleared', // ZP-1120
+  count: 'People in the file', enquiriesCleared: 'Enquiries cleared', consentNotesCleared: 'Permission notes cleared', sendErrorsCleared: 'Send errors cleared', followUpsRemoved: 'Follow-ups removed', made: 'Follow-ups made', // ZP-1120, ZP-1128
   messagePerPersonLimit: 'Messages one person gets', messagePerPersonDays: 'In this many days', quietHoursEnabled: 'Quiet hours', quietHoursStart: 'Quiet hours from', quietHoursEnd: 'Quiet hours until', // ZP-1128
+    followUpAfterSaleEnabled: 'Check in after a sale', followUpAfterSaleDays: 'Days after the sale',
     retentionEnabled: 'Clear old personal details', enquiryRetentionMonths: 'Keep enquiry details (months)', sendErrorRetentionMonths: 'Keep send errors (months)',
   priceOn: 'Price', lines: 'AI lines', leftAsDrafts: 'Left as drafts', photos: 'Photos used', dailyUsd: 'Dollars a day', days: 'Days', submitted: 'Sent for approval', where: 'Where', goal: 'Goal', audience: 'Who sees it', // ZP-1131
   text: 'Words', imageKeys: 'Photos', format: 'Format', title: 'Title', brief: 'Brief', name: 'Name', campaignId: 'Campaign', contentId: 'Content', productId: 'Product',

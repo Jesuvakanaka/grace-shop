@@ -45,23 +45,46 @@ export async function segmentMembers(db: Db, a: { segment: Segment; months: numb
   }
 
   // Past buyers. Cancelled sales never count; a sale refunded in full does not make someone a buyer.
+  const counted = await countedSales(db, { gte: since })
+  const bySale = await linkSales(db, counted)
+  const members = [...new Set([...bySale.values()].flat())].sort((x, y) => x - y)
+  const unmatched = counted.filter((s) => !bySale.has(s.id)).length
+  return { contactIds: members, gap: { sales: counted.length, unmatched } }
+}
+
+export interface CountedSale { id: number; saleDate: Date; customerPhone: string | null }
+
+/** Completed sales in the date range, leaving out any refunded in full (voided refunds do not count). Read only. */
+export async function countedSales(db: Db, saleDate: { gte?: Date; lte?: Date }): Promise<CountedSale[]> {
   const sales = await db.sale.findMany({
-    where: { status: 'COMPLETED', saleDate: { gte: since } },
-    select: { id: true, totalAmount: true, customerPhone: true, refunds: { where: { voidedAt: null }, select: { amount: true } } },
+    where: { status: 'COMPLETED', saleDate },
+    select: { id: true, saleDate: true, totalAmount: true, customerPhone: true, refunds: { where: { voidedAt: null }, select: { amount: true } } },
+    orderBy: { id: 'asc' },
   })
-  const counted = sales.filter((s) => !(s.totalAmount > 0 && s.refunds.reduce((t, r) => t + r.amount, 0) >= s.totalAmount - 0.005))
-  const ids = counted.map((s) => s.id)
+  return sales
+    .filter((s) => !(s.totalAmount > 0 && s.refunds.reduce((t, r) => t + r.amount, 0) >= s.totalAmount - 0.005))
+    .map((s) => ({ id: s.id, saleDate: s.saleDate, customerPhone: s.customerPhone }))
+}
+
+/**
+ * Which existing contacts of this shop each sale belongs to: a Won enquiry naming the sale, the sale's attribution
+ * contact, or the sale's phone (normalised) equal to the contact's phone. Never by name. Erased contacts never match.
+ * Sales that match nobody are absent from the map. Read only.
+ */
+export async function linkSales(db: Db, sales: { id: number; customerPhone: string | null }[]): Promise<Map<number, number[]>> {
+  const shopKey = currentShopKey()
   const bySale = new Map<number, Set<number>>()
   const link = (saleId: number, contactId: number | null) => {
     if (contactId === null) return
     if (!bySale.has(saleId)) bySale.set(saleId, new Set())
     bySale.get(saleId)!.add(contactId)
   }
+  const ids = sales.map((s) => s.id)
   if (ids.length > 0) {
     for (const e of await db.marketingEnquiry.findMany({ where: { shopKey, saleId: { in: ids }, contactId: { not: null } }, select: { saleId: true, contactId: true } })) link(e.saleId as number, e.contactId)
     for (const at of await db.marketingSaleAttribution.findMany({ where: { saleId: { in: ids }, contactId: { not: null } }, select: { saleId: true, contactId: true } })) link(at.saleId, at.contactId)
     const phones = new Map<string, number[]>()
-    for (const s of counted) {
+    for (const s of sales) {
       const p = normalizePhone(s.customerPhone)
       if (p) phones.set(p, [...(phones.get(p) ?? []), s.id])
     }
@@ -70,8 +93,13 @@ export async function segmentMembers(db: Db, a: { segment: Segment; months: numb
       for (const c of byPhone) for (const saleId of phones.get(c.phone as string) ?? []) link(saleId, c.id)
     }
   }
-  const members = await alive([...bySale.values()].flatMap((s) => [...s]))
-  const live = new Set(members)
-  const unmatched = counted.filter((s) => ![...(bySale.get(s.id) ?? [])].some((id) => live.has(id))).length
-  return { contactIds: members, gap: { sales: counted.length, unmatched } }
+  const all = [...new Set([...bySale.values()].flatMap((x) => [...x]))]
+  // ZP-1120: an erased person never matches, also not through an old enquiry or attribution link.
+  const alive = new Set(all.length ? (await db.marketingContact.findMany({ where: { id: { in: all }, shopKey, erasedAt: null }, select: { id: true } })).map((r) => r.id) : [])
+  const out = new Map<number, number[]>()
+  for (const [saleId, set] of bySale) {
+    const live = [...set].filter((id) => alive.has(id)).sort((x, y) => x - y)
+    if (live.length) out.set(saleId, live)
+  }
+  return out
 }

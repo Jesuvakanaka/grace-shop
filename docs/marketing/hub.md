@@ -412,6 +412,18 @@ On the message form, **Group** narrows who is considered: everyone who agreed (d
 - The message page shows one line, for example "People who bought from you in the last 12 months: 14 found, 9 may get offers this way.", and, for buyers only, "31 of 52 sales in that time have no phone number that matches a contact, so those buyers are not included."
 - Known limit: `Sale` has no shop key, so with more than one shop the sales would need one before buyers could be grouped per shop. Contacts are already per shop.
 
+### Follow-ups for the owner (ZP-1128, MM-12)
+
+Reminders to get in touch yourself. **A follow-up never sends anything**: no send button, no draft, no link that sends (the sweep in `tests/marketing-message-limits.test.ts` checks `followups.ts`, its routes and screens). Every follow-up belongs to the owner.
+
+- **Where**: a card on Overview shows up to 5 that are due, with "See all (N)" to `/marketing/follow-ups` (not a tab). When nothing is due the card is one line. The page has Due, Later and Done, an "Add a follow-up" section (a person, a date, a short note) and the one setting, "After a sale", both closed by default.
+- **After a sale** (`MarketingFollowUp`, kind `AFTER_SALE`): the daily job (`scripts/marketing-run.ts`, `makeDueFollowUps`) makes one per completed sale that links to a known contact (same rules as "people who bought from you": Won enquiry, attribution, or exact phone; never by name), due `followUpAfterSaleDays` after the sale (suggested on, 7 days, 1 to 60). It only looks at sales whose check-in day fell in the last 3 days, so switching it on never fills the list with old sales; if the job does not run for more than 3 days, those sales are missed. Cancelled and fully refunded sales, and erased people, never get one. One per sale (unique), so re-running changes nothing; the activity row holds the count only.
+- **Each line** shows the person's name, when it is due, one short phrase about their permission for offers ("Said yes to offers by WhatsApp", "Said stop to offers", "Has not said yes to offers") and the note. Never a phone number. Enquiry follow-up dates are shown in the same list, read only, linking to the enquiry.
+- **Done** and **Not needed** close a task once; Activity reads "marked a follow-up as done" / "as not needed".
+- **Erase** deletes the person's open follow-ups and blanks the note on closed ones (inside the same transaction); a closed one then reads "someone whose details were erased".
+- Possible later step for Michael: a "has not bought for 90 days" reminder (not built).
+- Migration `20261129040000_marketing_follow_ups`: the table and the two settings columns; its rollback is in the file.
+
 ### Partners (influencers, resellers, ambassadors)
 
 `MarketingPartner` has a short readable `code` (`[a-z0-9-]`, 3 to 32, checked to survive the analytics tag cleaning). It is the `?src=` tag on their links; **it cannot be changed** once made because links are already out. Results (visits and enquiring visits over the last 30 days) come from `AnalyticsDailySource` where `campaign = code`. The share kit is the tracked link to the shop or one product, fixed words (no prices: nothing is invented), and the product photos for the phone's share sheet. The hub **pays nothing**: commission is a reminder, not a payment.

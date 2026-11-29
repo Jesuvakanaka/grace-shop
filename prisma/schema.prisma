@@ -1038,6 +1038,9 @@ model MarketingSettings {
   messagePerPersonLimit Int     @default(2)
   messagePerPersonDays  Int     @default(7)
   /// ZP-1128 (MM-12): no message goes out between quietHoursStart and quietHoursEnd (minutes after midnight, Harare).
+  /// ZP-1128 (MM-12): a follow-up task for the owner a set number of days after a sale to a known contact. Sends nothing.
+  followUpAfterSaleEnabled Boolean @default(true)
+  followUpAfterSaleDays    Int     @default(7)
   quietHoursEnabled     Boolean @default(true)
   quietHoursStart       Int     @default(1200)
   quietHoursEnd         Int     @default(480)
@@ -1386,6 +1389,7 @@ model MarketingContact {
   consents   MarketingConsent[]
   recipients MarketingBroadcastRecipient[]
   enquiries  MarketingEnquiry[]
+  followUps  MarketingFollowUp[]
 
   @@unique([shopKey, phone])
   @@unique([shopKey, email])
@@ -1726,4 +1730,32 @@ model ProductCaptureRun {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, createdAt])
+}
+
+/// ZP-1128 (MM-12): a reminder for the owner to get in touch with someone. It never sends anything.
+/// AFTER_SALE tasks are made by the daily job (one per sale); MANUAL ones by the owner. Erasing the person deletes their
+/// open tasks and blanks the note on closed ones.
+model MarketingFollowUp {
+  id        Int       @id @default(autoincrement())
+  shopKey   String    @default("vyra")
+  /// AFTER_SALE | MANUAL
+  kind      String
+  contactId Int?
+  saleId    Int?
+  /// MANUAL only: the owner's short note.
+  note      String?
+  dueAt     DateTime
+  /// OPEN | DONE | SKIPPED ("Not needed")
+  status    String    @default("OPEN")
+  closedBy  String?
+  closedAt  DateTime?
+  createdBy String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  contact MarketingContact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@unique([kind, saleId])
+  @@index([shopKey, status, dueAt])
+  @@index([contactId])
 }

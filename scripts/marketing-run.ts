@@ -9,6 +9,7 @@
 //
 // ZP-1120: when the owner turned retention on in Settings, it also clears personal details older than the set periods
 // (counts only in the output). Off by default, and then it does nothing.
+// ZP-1128: it also makes the owner's after-sale follow-up tasks that are due (reminders only; nothing is sent).
 // It also sends customer messages (approved broadcasts that are due or already sending), only to opted-in contacts, through the same gate.
 // Needs DATABASE_URL. Prints only counts and plain reasons, never tokens. Exits 1 if a post failed.
 import { PrismaClient } from '@prisma/client'
@@ -16,6 +17,7 @@ import { hubEnabled } from '../src/lib/marketing/flags'
 import { runDueBroadcasts } from '../src/lib/marketing/broadcasts'
 import { runDuePosts } from '../src/lib/marketing/publish'
 import { applyRetention } from '../src/lib/marketing/privacy'
+import { makeDueFollowUps } from '../src/lib/marketing/followups'
 import { liveFetch } from '../src/lib/marketing/live-fetch'
 
 async function main(): Promise<number> {
@@ -35,7 +37,9 @@ async function main(): Promise<number> {
     // Customer messages: start approved ones whose time has come and carry on with ones being sent (500 a run at most, gently).
     const m = await runDueBroadcasts(prisma, new Date(), { fetch: liveFetch() }, { max: 500 })
     const kept = await applyRetention(prisma, new Date())
-    console.log(JSON.stringify({ retention: kept.enabled ? { enquiriesCleared: kept.enquiries, sendErrorsCleared: kept.sendErrors } : 'off', endedCampaigns: r.endedCampaigns.length, withdrawn: r.withdrawn.length, checked: r.checked, published: r.published.length, failed: r.failed.length, uncertain: r.uncertain.length, blocked: r.blocked.length, reason: r.reason, messages: { started: m.started.length, continued: m.continued.length, blocked: m.blocked.length, reason: m.blocked[0]?.reason ?? null } }))
+    // ZP-1128: after-sale follow-up tasks for the owner (reminders only, nothing is sent).
+    const fu = await makeDueFollowUps(prisma, new Date())
+    console.log(JSON.stringify({ followUps: fu.enabled ? { made: fu.made } : 'off', retention: kept.enabled ? { enquiriesCleared: kept.enquiries, sendErrorsCleared: kept.sendErrors } : 'off', endedCampaigns: r.endedCampaigns.length, withdrawn: r.withdrawn.length, checked: r.checked, published: r.published.length, failed: r.failed.length, uncertain: r.uncertain.length, blocked: r.blocked.length, reason: r.reason, messages: { started: m.started.length, continued: m.continued.length, blocked: m.blocked.length, reason: m.blocked[0]?.reason ?? null } }))
     // A failed or uncertain post needs the owner, so the run reports it.
     return r.failed.length > 0 || r.uncertain.length > 0 ? 1 : 0
   } finally {

@@ -37,6 +37,7 @@ const ACTIONS_FOR: Record<string, readonly string[]> = {
   'post.*': ['submit', 'approve', 'reject', 'schedule', 'unschedule', 'publish', 'retry', 'start', 'share', 'cancel', 'published', 'failed', 'uncertain', 'confirm_published', 'confirm_not_published'],
   'ad.*': ['submit', 'approve', 'reject', 'create_on_platform', 'start', 'pause', 'cancel'],
   'broadcast.*': ['submit', 'approve', 'reject', 'cancel', 'start'],
+  'followup.*': ['done', 'skip'], // ZP-1128
 }
 
 /** A code that is also part of its own channel's name ("X (Twitter)", "Text messages (SMS)") is a word there. */

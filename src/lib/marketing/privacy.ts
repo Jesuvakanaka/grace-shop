@@ -74,7 +74,10 @@ export async function eraseContact(db: Db, id: number, actor: string, reason: st
     const consents = await clearConsentEvidence(tx, id)
     const messages = (await tx.marketingBroadcastRecipient.updateMany({ where: { contactId: id, error: { not: null } }, data: { error: null } })).count
     const enquiries = await clearEnquiries(tx, { contactId: id })
-    await writeAudit(tx, { actor, action: 'contact.erase', entity: 'contact', entityId: id, detail: { enquiriesCleared: enquiries, consentNotesCleared: consents, sendErrorsCleared: messages }, reason: reason ?? 'The owner erased this person.' })
+    // ZP-1128: their open follow-ups go; closed ones keep only the fact that they were done (the note is free text).
+    const followUps = (await tx.marketingFollowUp.deleteMany({ where: { contactId: id, status: 'OPEN' } })).count
+    await tx.marketingFollowUp.updateMany({ where: { contactId: id, note: { not: null } }, data: { note: null } })
+    await writeAudit(tx, { actor, action: 'contact.erase', entity: 'contact', entityId: id, detail: { enquiriesCleared: enquiries, consentNotesCleared: consents, sendErrorsCleared: messages, followUpsRemoved: followUps }, reason: reason ?? 'The owner erased this person.' })
     return { contactId: id, alreadyErased: false, enquiries, consents, messages }
   }
   return '$transaction' in db ? (db as unknown as { $transaction: <T>(fn: (tx: Db) => Promise<T>) => Promise<T> }).$transaction(run) : run(db)

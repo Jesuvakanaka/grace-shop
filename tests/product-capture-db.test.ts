@@ -190,12 +190,14 @@ describe('ZP-1129 capture conversation', () => {
   })
 
   test('only one round at a time', async () => {
-    let release!: () => void
+    let release: (() => void) | undefined
     const slow = { ask: async () => { await new Promise<void>((r) => { release = r }); return { text: JSON.stringify(base()), costCents: 0, writer: 'claude' as const } }, storage }
     const first = runCaptureRound(prisma, pid, OWNER, slow)
-    await new Promise((r) => setTimeout(r, 50))
+    // Wait until the first round is really waiting on the assistant (a fixed 50ms was too short on a busy CI runner).
+    for (let i = 0; i < 200 && !release; i++) await new Promise((r) => setTimeout(r, 25))
+    assert.ok(release, 'the first round reached the assistant')
     await assert.rejects(() => runCaptureRound(prisma, pid, OWNER, slow), (e: unknown) => e instanceof WebsiteError && e.status === 409)
-    release()
+    release!()
     await first
   })
 

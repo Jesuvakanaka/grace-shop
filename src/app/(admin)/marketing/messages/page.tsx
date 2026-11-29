@@ -127,7 +127,7 @@ export default function MessagesPage() {
             </div>
           ) : null}
           <fieldset className="sm:col-span-2">
-            <legend className="label">Who (only people who agreed are ever included)</legend>
+            <legend className="label">Where they came from (only people who agreed are ever included)</legend>
             <div className="flex flex-wrap gap-4">
               {Object.entries(SOURCE_LABELS).map(([k, l]) => (
                 <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={f.sources.includes(k)} onChange={(e) => setF({ ...f, sources: e.target.checked ? [...f.sources, k] : f.sources.filter((s) => s !== k) })} />{l}</label>
