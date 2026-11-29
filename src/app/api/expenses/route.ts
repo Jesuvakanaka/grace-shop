@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createExpense, getExpenses } from '@/lib/expenses';
+import { ClosedDayError, createExpense, getExpenses } from '@/lib/expenses';
 import { authorize } from '@/lib/api-auth';
 import { isShopDay } from '@/lib/shop-day';
 
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(newExpense, { status: 201 });
   } catch (error: any) {
+    if (error instanceof ClosedDayError) return NextResponse.json({ error: error.message, day: error.day }, { status: 409 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

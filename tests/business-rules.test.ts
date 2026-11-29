@@ -276,6 +276,9 @@ describe('Business Control MVP Tests', () => {
       // Finalize day closing
       const closed = await closeDayClosing(closing.id, 'Owner User', 500, 'system');
       assert.strictEqual(closed.status, 'CLOSED');
+      // Today is closed now, and a closed day refuses new expenses: take the closing away again so the
+      // later sections (and other files) can still record money today.
+      await prisma.dayClosing.delete({ where: { id: closing.id } });
     });
   });
 });
