@@ -17,6 +17,8 @@ export const SETTINGS_FIELDS = [
   'retentionEnabled', 'enquiryRetentionMonths', 'sendErrorRetentionMonths',
   'messagePerPersonLimit', 'messagePerPersonDays', 'quietHoursEnabled', 'quietHoursStart', 'quietHoursEnd',
   'followUpAfterSaleEnabled', 'followUpAfterSaleDays',
+  // Show only Quick post (hides the other Marketing screens; see quick-only.ts).
+  'quickPostOnly',
   /** Fields whose CURRENT value the owner says is right, without changing it. */
   'confirm',
 ] as const
@@ -40,6 +42,7 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   const data: Record<string, unknown> = {}
   if ('liveEnabled' in o) data.liveEnabled = bool(o.liveEnabled, 'liveEnabled')
   if ('productFeedEnabled' in o) data.productFeedEnabled = bool(o.productFeedEnabled, 'productFeedEnabled')
+  if ('quickPostOnly' in o) data.quickPostOnly = bool(o.quickPostOnly, 'quickPostOnly', 'Show only Quick post')
   if ('monthlySpendCapCents' in o) data.monthlySpendCapCents = int(o.monthlySpendCapCents, 'monthlySpendCapCents', 0, 100_000_000)
   if ('weeklyPostTarget' in o) data.weeklyPostTarget = int(o.weeklyPostTarget, 'weeklyPostTarget', 0, 100)
   if ('messageDailyCap' in o) data.messageDailyCap = int(o.messageDailyCap, 'messageDailyCap', 0, 10000)

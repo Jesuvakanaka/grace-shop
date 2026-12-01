@@ -5,11 +5,13 @@ import { getSettings } from './settings'
 
 export interface HubStatus {
   enabled: true
+  /** The owner chose to see only Quick post (and the screens it needs). Nothing else changes. */
+  quickPostOnly: boolean
   live: { env: boolean; envReason: string | null; settings: boolean; connectedChannels: number }
 }
 
 export async function getHubStatus(db: Db, env: Record<string, string | undefined> = process.env): Promise<HubStatus> {
   const settings = await getSettings(db)
   const connectedChannels = await db.marketingChannel.count({ where: { status: 'CONNECTED', credentialsEnc: { not: null } } })
-  return { enabled: true, live: { env: liveAllowedByEnv(env), envReason: serverLiveReason(env), settings: settings.liveEnabled, connectedChannels } }
+  return { enabled: true, quickPostOnly: settings.quickPostOnly, live: { env: liveAllowedByEnv(env), envReason: serverLiveReason(env), settings: settings.liveEnabled, connectedChannels } }
 }
