@@ -2,7 +2,8 @@
 // - The tagged photo: a JPEG copy of the product photo with the tag ribbon (top left) and the price stamp
 //   (bottom right) drawn by code, never by the AI, so the spelling and colours are always the same.
 // - The slideshow clip: the approved "three-picture clip" style (Michael, 28 Nov 2026). 1080x1920 at 30 fps;
-//   each photo fitted to full width over a blurred, darkened cover of itself, a slow 1.00 to 1.07 zoom, 3.6 s
+//   each whole photo (never cropped) as large as fits under the words, over a blurred, darkened cover of itself,
+//   a slow 1.00 to 1.07 zoom anchored at the top (so it never cuts a head), 3.6 s
 //   holds with 0.6 s crossfades and a 1.8 s tail; the line in white serif at the top with "VYRA" in gold under it,
 //   fading in over 0.5 s. H.264 yuv420p with faststart and a silent AAC track, so a sound can be added in TikTok
 //   or Instagram. Frames are composed with sharp; ffmpeg (already in the production image for product videos)
@@ -17,8 +18,10 @@ import { CLIP_TIMING, MAX_CLIP_PHOTOS, clipSeconds, type QuickTag } from './quic
 
 export { MAX_CLIP_PHOTOS, clipSeconds }
 
-export const CLIP = { width: 1080, height: 1920, fps: 30, ...CLIP_TIMING, zoom: 0.07, shift: 70 } as const
+export const CLIP = { width: 1080, height: 1920, fps: 30, ...CLIP_TIMING, zoom: 0.07 } as const
 export const PHOTO_WIDTH = 1080
+/** The baseline of the first row of words on a clip card. */
+const TITLE_Y0 = 110
 
 const RIBBON_COLOURS: Partial<Record<QuickTag, string>> = { SPECIAL: '#9C2F25', COMING_SOON: '#1C5A63', PRE_ORDER: '#5B3F8F' }
 const GOLD = 'rgb(230,200,140)'
@@ -77,21 +80,38 @@ export async function taggedPhoto(key: string, marks: { tag: QuickTag; ribbon: s
   return sharp(data).composite([{ input: Buffer.from(marksSvg(info.width, info.height, marks)), top: 0, left: 0 }]).jpeg({ quality: 88, mozjpeg: true }).toBuffer()
 }
 
-/** One 1080x1920 card: the photo at full width over a blurred, darkened cover of itself, shifted down. */
-async function card(bytes: Buffer): Promise<Buffer> {
-  const { width: W, height: H, shift } = CLIP
-  const bg = await sharp(bytes).rotate().resize(W, H, { fit: 'cover' }).blur(40).modulate({ brightness: 0.55 }).toBuffer()
-  const fg = await sharp(bytes).rotate().resize({ width: W }).toBuffer({ resolveWithObject: true })
-  const fh = Math.min(fg.info.height, H)
-  const top = Math.max(0, Math.min(H - fh, Math.round((H - fh) / 2) + shift))
-  const fgCut = fg.info.height > H ? await sharp(fg.data).extract({ left: 0, top: Math.round((fg.info.height - H) / 2), width: W, height: H }).toBuffer() : fg.data
-  return sharp(bg).composite([{ input: fgCut, top, left: 0 }]).png().toBuffer()
+/** Where the words end: the photo starts below this, so the line never sits over a face. Pure. */
+export function titleBottom(line: string): number {
+  return TITLE_Y0 + (wrapLine(line).length - 1) * 72 + 85 + 24
+}
+
+/**
+ * Where the photo goes on a 1080x1920 card: the whole photo, never cropped, as large as fits below the words,
+ * centred across and placed just under the words (or centred in the space left when it is short). Pure.
+ */
+export function cardLayout(photoW: number, photoH: number, topLimit: number): { width: number; height: number; left: number; top: number } {
+  const { width: W, height: H } = CLIP
+  const room = H - topLimit
+  const scale = Math.min(W / photoW, room / photoH)
+  const width = Math.round(photoW * scale)
+  const height = Math.round(photoH * scale)
+  return { width, height, left: Math.round((W - width) / 2), top: topLimit + Math.round((room - height) / 2) }
+}
+
+/** One 1080x1920 card: the whole photo below the words, over a blurred, darkened cover of itself. */
+async function card(bytes: Buffer, line: string): Promise<Buffer> {
+  const { width: W, height: H } = CLIP
+  const turned = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true })
+  const bg = await sharp(turned.data).resize(W, H, { fit: 'cover' }).blur(40).modulate({ brightness: 0.55 }).toBuffer()
+  const at = cardLayout(turned.info.width, turned.info.height, titleBottom(line))
+  const fg = await sharp(turned.data).resize(at.width, at.height).toBuffer()
+  return sharp(bg).composite([{ input: fg, top: at.top, left: at.left }]).png().toBuffer()
 }
 
 /** The transparent text layer: the line at the top, "VYRA" in gold under it. Pure. */
 export function titleSvg(line: string): string {
   const rows = wrapLine(line)
-  const y0 = 110
+  const y0 = TITLE_Y0
   const text = rows.map((r, i) => `<text x="540" y="${y0 + i * 72}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="58" fill="#fff">${escapeXml(r)}</text>`).join('')
   const brand = `<text x="540" y="${y0 + (rows.length - 1) * 72 + 85}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="32" letter-spacing="6" fill="${GOLD}">VYRA</text>`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CLIP.width}" height="${CLIP.height}"><g style="filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))">${text}${brand}</g></svg>`
@@ -107,8 +127,8 @@ export function clipArgs(dir: string, n: number, out: string): string[] {
   args.push('-f', 'lavfi', '-t', String(clipSeconds(n)), '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100')
   const f: string[] = []
   lens.forEach((len, i) => {
-    // Slow zoom: scale up over the segment, then crop the centre back to 1080x1920.
-    f.push(`[${i}:v]scale=w='trunc(${W}*(1+${zoom}*t/${len})/2)*2':h=-2:eval=frame,crop=${W}:${H},setsar=1,fps=${fps},format=yuv420p[v${i}]`)
+    // Slow zoom: scale up over the segment, then crop back to 1080x1920 from the top, so the zoom never cuts a head.
+    f.push(`[${i}:v]scale=w='trunc(${W}*(1+${zoom}*t/${len})/2)*2':h=-2:eval=frame,crop=${W}:${H}:(iw-${W})/2:0,setsar=1,fps=${fps},format=yuv420p[v${i}]`)
   })
   let last = 'v0'
   let offset = 0
@@ -129,7 +149,7 @@ export async function slideshowClip(keys: string[], line: string, opts: { storag
   const storage = opts.storage ?? getImageStorage()
   const dir = await mkdtemp(path.join(videoTempRoot(), 'vyra-clip-'))
   try {
-    for (const [i, k] of keys.entries()) await writeFile(path.join(dir, `card${i}.png`), await card(await photoBytes(storage, k)))
+    for (const [i, k] of keys.entries()) await writeFile(path.join(dir, `card${i}.png`), await card(await photoBytes(storage, k), line))
     await writeFile(path.join(dir, 'title.png'), await sharp(Buffer.from(titleSvg(line))).png().toBuffer())
     const out = path.join(dir, 'clip.mp4')
     await runTool(opts.ffmpeg ?? ffmpegPath(), clipArgs(dir, keys.length, out), { timeoutMs: opts.timeoutMs ?? 120_000, maxStdoutBytes: 64 * 1024 })

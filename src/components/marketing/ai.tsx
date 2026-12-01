@@ -78,7 +78,7 @@ export function SuggestionsPanel({ limit = 4 }: { limit?: number }) {
             <li key={s.productId} className="flex gap-3 rounded-lg border border-slate-200 p-3" data-testid={`suggestion-${s.productId}`}>
               {s.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- private same-origin picture
-                <img src={s.photo} alt="" className="h-16 w-16 shrink-0 rounded object-cover" />
+                <img src={s.photo} alt="" className="h-16 w-16 shrink-0 rounded object-cover object-top" />
               ) : <span className="h-16 w-16 shrink-0 rounded bg-slate-100" />}
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-slate-900 truncate">{s.name}</p>
