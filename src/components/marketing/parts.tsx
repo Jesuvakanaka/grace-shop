@@ -97,7 +97,7 @@ export function PhotoTicker({ keys, selected, onChange, max }: { keys: string[];
               aria-label="Use this photo"
             />
             {/* eslint-disable-next-line @next/next/no-img-element -- private same-origin picture */}
-            <img src={imageUrlForKey(key)} alt="" className={`h-24 w-24 rounded-lg object-cover border-2 ${on ? 'border-brand-olive' : 'border-slate-200'}`} />
+            <img src={imageUrlForKey(key)} alt="" className={`h-24 w-24 rounded-lg object-cover object-top border-2 ${on ? 'border-brand-olive' : 'border-slate-200'}`} />
           </label>
         );
       })}
@@ -135,7 +135,7 @@ export function ProductSearch({ onPick, extraIds = [], pickedIds = [], label = '
             <button type="button" onClick={() => onPick(p)} className="flex w-full items-center gap-3 p-2 text-left hover:bg-slate-50 min-h-12" data-testid={`product-option-${p.id}`}>
               {p.photos[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element -- private same-origin picture
-                <img src={p.photos[0].url} alt="" className="h-10 w-10 rounded object-cover" />
+                <img src={p.photos[0].url} alt="" className="h-10 w-10 rounded object-cover object-top" />
               ) : (
                 <span className="h-10 w-10 rounded bg-slate-100" />
               )}

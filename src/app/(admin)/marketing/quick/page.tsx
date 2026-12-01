@@ -54,6 +54,14 @@ const CTA_LABEL: Record<AdvertGoal, string> = { SEEN: 'Learn more', WEBSITE: 'Sh
 const pill = (on: boolean) => `${PILL} ${pillOn(on)}`;
 interface SendOutcome { contentId: number; posts: { id: number; channelKind: string; status: string }[]; failed: { channel: string; reason: string }[]; already: boolean }
 
+/**
+ * How each channel frames the photo in the preview. Crops keep the top of the photo, so a head is never cut:
+ * WhatsApp Status fills a tall screen, the Instagram feed is at most 4:5; the others show the whole photo.
+ */
+const PREVIEW_FRAME: Partial<Record<QuickChannel, string>> = {
+  WHATSAPP_STATUS: 'aspect-[9/16] object-cover object-top',
+  INSTAGRAM: 'aspect-[4/5] object-cover object-top',
+};
 const shortLink = (u: string | null) => (u ? u.replace(/^https?:\/\//, '') : 'your website link');
 /** Tags that need product data the shop does not keep yet: hidden, not greyed, until that data exists. */
 const NEEDS_DATA: QuickTag[] = ['SPECIAL', 'COMING_SOON'];
@@ -261,7 +269,7 @@ export default function QuickPostPage() {
                   <button key={p.id} type="button" onClick={() => choose(p)} aria-pressed={piece?.id === p.id} data-testid={`quick-piece-${p.id}`}
                     className={`max-lg:min-h-11 text-left rounded-lg overflow-hidden border-2 bg-slate-50 ${piece?.id === p.id ? 'border-brand-olive-600' : 'border-transparent'}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.photos[0].url} alt="" className="block w-full aspect-[4/5] object-cover" />
+                    <img src={p.photos[0].url} alt="" className="block w-full aspect-[4/5] object-cover object-top" />
                     <span className="block px-2 py-1.5 text-xs leading-tight">{p.name}{p.suggested !== 'NONE' && sug && <span className="block font-semibold text-brand-olive-700">{sug.label}</span>}</span>
                   </button>
                 );
@@ -274,7 +282,7 @@ export default function QuickPostPage() {
                   {piece.photos.map((ph, i) => (
                     <button key={ph.imageKey} type="button" onClick={() => setPhoto(ph.imageKey)} aria-pressed={photo === ph.imageKey} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`max-lg:min-h-11 shrink-0 rounded border-2 ${photo === ph.imageKey ? 'border-brand-olive-600' : 'border-transparent'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
+                      <img src={ph.url} alt="" className="h-20 w-16 object-cover object-top rounded" />
                     </button>
                   ))}
                 </div>
@@ -361,7 +369,7 @@ export default function QuickPostPage() {
                     <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => { setAdvert(null); setAdPhotos((c) => (on ? (c.length > 1 ? c.filter((k) => k !== ph.imageKey) : c) : c.length < MAX_ADVERT_PHOTOS ? [...c, ph.imageKey] : c)); }}
                       className={`max-lg:min-h-11 relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`} aria-label={`Photo ${i + 1} of ${piece.photos.length}`} data-testid="quick-ad-photo">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
+                      <img src={ph.url} alt="" className="h-20 w-16 object-cover object-top rounded" />
                       {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{adPhotos.indexOf(ph.imageKey) + 1}</span>}
                     </button>
                   );
@@ -436,7 +444,7 @@ export default function QuickPostPage() {
                     <button key={ph.imageKey} type="button" aria-pressed={on} onClick={() => setClipPhotos((c) => (on ? c.filter((k) => k !== ph.imageKey) : c.length < MAX_CLIP_PHOTOS ? [...c, ph.imageKey] : c))}
                       aria-label={`Photo ${i + 1} of ${piece.photos.length}`} className={`max-lg:min-h-11 relative shrink-0 rounded border-2 ${on ? 'border-brand-olive-600' : 'border-transparent opacity-60'}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={ph.url} alt="" className="h-20 w-16 object-cover rounded" />
+                      <img src={ph.url} alt="" className="h-20 w-16 object-cover object-top rounded" />
                       {on && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-brand-olive-700 text-[11px] font-bold text-white">{clipPhotos.indexOf(ph.imageKey) + 1}</span>}
                     </button>
                   );
@@ -471,7 +479,7 @@ export default function QuickPostPage() {
                 {(adPhotos.length ? adPhotos : photo ? [photo] : []).map((k) => {
                   const u = piece.photos.find((p) => p.imageKey === k)?.url;
                   /* eslint-disable-next-line @next/next/no-img-element */
-                  return u ? <img key={k} src={u} alt="" className={`block aspect-[4/5] object-cover snap-start ${adPhotos.length > 1 ? 'w-4/5 shrink-0' : 'w-full'}`} /> : null;
+                  return u ? <img key={k} src={u} alt="" className={`block aspect-[4/5] object-cover object-top snap-start ${adPhotos.length > 1 ? 'w-4/5 shrink-0' : 'w-full'}`} /> : null;
                 })}
               </div>
               <div className="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5">
@@ -499,7 +507,7 @@ export default function QuickPostPage() {
               {photoUrl && (
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photoUrl} alt="" className={`block w-full object-cover ${preview === 'WHATSAPP_STATUS' ? 'aspect-[9/16]' : 'aspect-[4/5]'}`} />
+                  <img src={photoUrl} alt="" className={`block w-full ${PREVIEW_FRAME[preview] ?? 'h-auto'}`} />
                   {marks.ribbon && <span className={`absolute left-0 top-3 px-3 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-white ${RIBBON_CLASS[tag] ?? 'bg-slate-900'}`} data-testid="quick-ribbon">{marks.ribbon}</span>}
                   {marks.stamp && <span className="absolute bottom-3 right-3 rounded-full bg-white px-3.5 py-1.5 font-bold text-slate-900 shadow" data-testid="quick-stamp">{marks.stamp}</span>}
                   {preview === 'WHATSAPP_STATUS' && <p className="absolute inset-x-0 bottom-14 px-4 text-center text-lg font-semibold text-white drop-shadow">{check.line || 'Your line goes here.'}</p>}

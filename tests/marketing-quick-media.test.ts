@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import assert from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import sharp from 'sharp'
-import { CLIP, clipArgs, clipSeconds, escapeXml, marksSvg, slideshowClip, taggedPhoto, titleSvg, wrapLine } from '../src/lib/marketing/quick-media'
+import { CLIP, cardLayout, clipArgs, clipSeconds, escapeXml, titleBottom, marksSvg, slideshowClip, taggedPhoto, titleSvg, wrapLine } from '../src/lib/marketing/quick-media'
 import type { ImageStorage } from '../src/lib/storage/keys'
 
 const KEY_A = `products/${'a'.repeat(32)}.webp`
@@ -52,6 +52,28 @@ describe('clip timing', () => {
     assert.ok(a.includes('6') && a.includes('anullsrc=channel_layout=stereo:sample_rate=44100'))
     assert.ok(a.includes('+faststart') && a.includes('yuv420p'))
     assert.strictEqual(a[a.indexOf('-protocol_whitelist') + 1], 'file')
+  })
+})
+
+describe('heads are never cut (Michael, 1 Dec)', () => {
+  test('a clip card shows the whole photo below the words, for tall, usual and wide photos', () => {
+    for (const [w, h] of [[900, 1350], [600, 1600], [1200, 800], [1080, 1920]]) {
+      const top = titleBottom('Olive dungaree shorts meet a ringer tee.')
+      const at = cardLayout(w, h, top)
+      assert.ok(at.top >= top, `${w}x${h}: the photo starts below the words`)
+      assert.ok(at.top + at.height <= CLIP.height && at.left >= 0 && at.left + at.width <= CLIP.width, `${w}x${h}: the whole photo is on the card`)
+      assert.ok(Math.abs(at.width / at.height - w / h) < 0.01, `${w}x${h}: not stretched or cropped`)
+    }
+    // The usual 2:3 product photo fills the width.
+    assert.strictEqual(cardLayout(900, 1350, titleBottom('Navy, always.')).width, CLIP.width)
+  })
+  test('the words end lower when the line takes two rows', () => {
+    assert.ok(titleBottom('Olive dungaree shorts meet a ringer tee.') > titleBottom('Navy, always.'))
+  })
+  test('the slow zoom crops from the top, not the centre', () => {
+    const a = clipArgs('/tmp/x', 2, '/tmp/x/out.mp4')
+    const graph = a[a.indexOf('-filter_complex') + 1]
+    assert.match(graph, /crop=1080:1920:\(iw-1080\)\/2:0,/)
   })
 })
 
