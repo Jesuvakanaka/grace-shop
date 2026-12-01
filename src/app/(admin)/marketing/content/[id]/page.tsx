@@ -11,12 +11,13 @@ import { canRewrite } from '@/lib/marketing/ui';
 import { mk, type ChannelItem, type Content, type PickerProduct, type Post } from '@/components/marketing/api';
 import { DraftReport, writeWithAi, type DraftOutcome } from '@/components/marketing/ai';
 import { BriefForm, EMPTY_BRIEF, SellingProfilePanel, briefBody, briefFromContent, briefProblem, useProductSelling, type BriefValue } from '@/components/marketing/brief';
-import { Card, ErrorNote, Loading, PhotoTicker } from '@/components/marketing/parts';
+import { Card, ErrorNote, Loading, PhotoTicker, useHubStatus } from '@/components/marketing/parts';
 
 export default function ContentPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();
+  const { status } = useHubStatus(); // Show only Quick post: no link to the hidden Campaigns screen
   const [content, setContent] = useState<Content | null>(null);
   const [channels, setChannels] = useState<ChannelItem[]>([]);
   const [product, setProduct] = useState<PickerProduct | null>(null);
@@ -160,7 +161,7 @@ export default function ContentPage() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary" onClick={saveDetails} disabled={busy || title.trim() === ''}>Save</button>
           <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>Delete</button>
-          {content.campaignId ? <Link href={`/marketing/campaigns/${content.campaignId}`} className="btn btn-secondary">Campaign</Link> : null}
+          {content.campaignId && !status?.quickPostOnly ? <Link href={`/marketing/campaigns/${content.campaignId}`} className="btn btn-secondary">Campaign</Link> : null}
         </div>
       </Card>
 

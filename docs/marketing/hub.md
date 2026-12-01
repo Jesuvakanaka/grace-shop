@@ -105,6 +105,8 @@ Editing the words, photos or format of an approved or scheduled post sends it ba
 
 Overview (live status, counts, this week, share bundles ready), Campaigns, Content (pick a product and photos, tick channels, edit each channel's words with a live character count, act on each post), Approvals (the queue), Channels (what each channel can and can't do, and how to switch it on), Ads (Meta or Google, the monthly budget, one card per ad), Audiences (who sees an ad), Results (visits, enquiries, spend per channel, post, product, campaign and ad, plus weekly advice), Contacts (people and their consent), Messages (customer broadcasts), Partners (influencers and resellers with codes), Settings (live switch, spend cap, weekly target, brand voice, Pixel ID), Activity (the audit log). Manual channels show a share bundle: photos through the phone's share sheet as JPEG, the caption with its tracking link, Copy caption, and Mark as shared.
 
+**Show only Quick post** (Settings, off by default; `MarketingSettings.quickPostOnly`). When on, the tabs are Quick post, Approvals, Ads, Channels and Settings, the screens Quick post uses (`src/lib/marketing/quick-only.ts`). One content item (`/marketing/content/<id>`, the Edit button on an approval) also stays open. Any other Marketing screen sends the owner to Quick post. It only changes what is shown: nothing is deleted, the APIs answer as before, and the background jobs run as before.
+
 ## AI (`src/lib/marketing/ai/`)
 
 Three helpers. Only the first calls a model.

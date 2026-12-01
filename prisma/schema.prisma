@@ -1080,6 +1080,8 @@ model MarketingSettings {
   retentionEnabled         Boolean @default(false)
   enquiryRetentionMonths   Int     @default(24)
   sendErrorRetentionMonths Int     @default(12)
+  /// Show only Quick post: hides the other Marketing screens (nothing is deleted or stopped). Off by default.
+  quickPostOnly        Boolean  @default(false)
   updatedBy            String?
   /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
   revision             Int      @default(1)
