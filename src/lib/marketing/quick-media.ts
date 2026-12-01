@@ -3,7 +3,7 @@
 //   (bottom right) drawn by code, never by the AI, so the spelling and colours are always the same.
 // - The slideshow clip: the approved "three-picture clip" style (Michael, 28 Nov 2026). 1080x1920 at 30 fps;
 //   each whole photo (never cropped) as large as fits under the words, over a blurred, darkened cover of itself,
-//   a slow 1.00 to 1.07 zoom anchored at the top (so it never cuts a head), 3.6 s
+//   a slow 1.00 to 1.07 zoom anchored at the top (so it never cuts a head) and centred across, 3.6 s
 //   holds with 0.6 s crossfades and a 1.8 s tail; the line in white serif at the top with "VYRA" in gold under it,
 //   fading in over 0.5 s. H.264 yuv420p with faststart and a silent AAC track, so a sound can be added in TikTok
 //   or Instagram. Frames are composed with sharp; ffmpeg (already in the production image for product videos)
@@ -87,24 +87,71 @@ export function titleBottom(line: string): number {
   return TITLE_Y0 + (t.rows.length - 1) * t.leading + 85 + 24
 }
 
-/** Type sizes tried for the clip's words, largest first, and how many characters a row may hold at each. */
+/** Type sizes tried for the clip's words, largest first. Below the last, the type steps down by 2px until the line fits. */
 const TITLE_SIZES = [58, 50, 44, 38] as const
+const TITLE_MIN_SIZE = 20
 const TITLE_MAX_ROWS = 4
-/** The widest a row may be on the 1080 card, with a margin each side. DejaVu Serif Bold averages about 0.62 em. */
+/** The widest a row may be on the 1080 card, with a margin each side. */
 export const TITLE_MAX_WIDTH = 960
-const charsAt = (size: number) => Math.floor(TITLE_MAX_WIDTH / (size * 0.62))
 
 /**
- * The clip's words, always inside the card: the largest type at which the whole line fits in at most four rows,
- * a word too long for a row is broken. Nothing is ever joined past the edge. Pure.
+ * DejaVu Serif Bold advance widths for the printable ASCII characters (space to ~), in thousandths of an em, read from
+ * the font file. Anything else counts as wider than the widest of these (W), so an accent or emoji never runs off.
+ */
+const SERIF_BOLD_WIDTHS = [
+  348, 439, 521, 838, 696, 950, 903, 306, 473, 473, 523, 838, 348, 415, 348, 365, 696, 696, 696, 696, 696, 696, 696, 696,
+  696, 696, 369, 369, 838, 838, 838, 586, 1000, 776, 845, 796, 867, 762, 710, 854, 945, 468, 473, 869, 703, 1107, 914, 871,
+  752, 871, 831, 722, 744, 872, 776, 1123, 776, 714, 730, 473, 365, 473, 838, 500, 500, 648, 699, 609, 699, 636, 430, 699,
+  727, 380, 362, 693, 380, 1058, 727, 667, 699, 699, 527, 563, 462, 727, 581, 861, 596, 581, 568, 643, 364, 643, 838,
+] as const
+const OTHER_WIDTH = 1250
+
+/** How wide `text` is drawn in DejaVu Serif Bold at `size` px. Pure. */
+export function titleWidth(text: string, size: number): number {
+  let em = 0
+  for (const ch of text) {
+    const c = ch.codePointAt(0)!
+    em += c >= 32 && c <= 126 ? SERIF_BOLD_WIDTHS[c - 32] : OTHER_WIDTH
+  }
+  return (em / 1000) * size
+}
+
+/** Break a line into rows no wider than `max` px at `size`, at spaces; a word too wide for a row is broken. Pure. */
+function wrapToWidth(text: string, size: number, max: number): string[] {
+  const fits = (s: string) => titleWidth(s, size) <= max
+  const pieces = (word: string): string[] => {
+    if (fits(word)) return [word]
+    const out: string[] = []
+    let cur = ''
+    for (const ch of word) {
+      if (cur && !fits(cur + ch)) { out.push(cur); cur = ch } else cur += ch
+    }
+    if (cur) out.push(cur)
+    return out
+  }
+  const rows: string[] = []
+  let cur = ''
+  for (const word of text.trim().split(/\s+/).flatMap(pieces)) {
+    if (cur && !fits(`${cur} ${word}`)) { rows.push(cur); cur = word } else cur = cur ? `${cur} ${word}` : word
+  }
+  if (cur) rows.push(cur)
+  return rows
+}
+
+/**
+ * The clip's words, always inside the card: the largest type at which the whole line fits in at most four rows of
+ * at most TITLE_MAX_WIDTH, measured from the font's real letter widths. A word too wide for a row is broken. Pure.
  */
 export function titleLayout(line: string): { rows: string[]; size: number; leading: number } {
-  for (const size of TITLE_SIZES) {
-    const rows = wrapLine(line, charsAt(size), Number.POSITIVE_INFINITY)
-    if (rows.length <= TITLE_MAX_ROWS) return { rows, size, leading: Math.round(size * 1.24) }
+  const sizes: number[] = [...TITLE_SIZES]
+  for (let s = TITLE_SIZES[TITLE_SIZES.length - 1] - 2; s >= TITLE_MIN_SIZE; s -= 2) sizes.push(s)
+  let rows: string[] = []
+  let size: number = TITLE_MIN_SIZE
+  for (size of sizes) {
+    rows = wrapToWidth(line, size, TITLE_MAX_WIDTH)
+    if (rows.length <= TITLE_MAX_ROWS) break
   }
-  const size = TITLE_SIZES[TITLE_SIZES.length - 1]
-  return { rows: wrapLine(line, charsAt(size), TITLE_MAX_ROWS), size, leading: Math.round(size * 1.24) }
+  return { rows, size, leading: Math.round(size * 1.24) }
 }
 
 /**
@@ -154,7 +201,10 @@ export function clipArgs(dir: string, n: number, out: string): string[] {
   const f: string[] = []
   lens.forEach((len, i) => {
     // Slow zoom: scale up over the segment, then crop back to 1080x1920 from the top, so the zoom never cuts a head.
-    f.push(`[${i}:v]scale=w='trunc(${W}*(1+${zoom}*t/${len})/2)*2':h=-2:eval=frame,crop=${W}:${H}:(iw-${W})/2:0,setsar=1,fps=${fps},format=yuv420p[v${i}]`)
+    // crop works out iw once, from the first frame, so x is worked out again on every frame from the same width the
+    // scale gives at time t: the crop stays centred across as the frame grows.
+    const grown = `trunc(${W}*(1+${zoom}*t/${len})/2)*2`
+    f.push(`[${i}:v]scale=w='${grown}':h=-2:eval=frame,crop=${W}:${H}:x='(${grown}-${W})/2':y=0,setsar=1,fps=${fps},format=yuv420p[v${i}]`)
   })
   let last = 'v0'
   let offset = 0

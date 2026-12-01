@@ -5,7 +5,7 @@ import { LINE_MAX } from '../src/lib/marketing/quick'
 import assert from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import sharp from 'sharp'
-import { CLIP, TITLE_MAX_WIDTH, cardLayout, clipArgs, clipSeconds, escapeXml, titleBottom, titleLayout, marksSvg, slideshowClip, taggedPhoto, titleSvg, wrapLine } from '../src/lib/marketing/quick-media'
+import { CLIP, TITLE_MAX_WIDTH, cardLayout, clipArgs, clipSeconds, escapeXml, titleBottom, titleLayout, marksSvg, slideshowClip, taggedPhoto, titleSvg, titleWidth, wrapLine } from '../src/lib/marketing/quick-media'
 import type { ImageStorage } from '../src/lib/storage/keys'
 
 const KEY_A = `products/${'a'.repeat(32)}.webp`
@@ -82,20 +82,27 @@ describe('heads are never cut (Michael, 1 Dec)', () => {
     const line = `${word.slice(0, LINE_MAX)} $1,234.50.`
     const t = titleLayout(line)
     assert.ok(t.rows.length <= 4)
-    for (const r of t.rows) assert.ok(r.length * t.size * 0.62 <= TITLE_MAX_WIDTH, `"${r}" fits at ${t.size}px`)
+    for (const r of t.rows) assert.ok(titleWidth(r, t.size) <= TITLE_MAX_WIDTH, `"${r}" fits at ${t.size}px`)
     assert.strictEqual(t.rows.join(' '), line.trim().split(/\s+/).join(' '))
-    assert.ok(t.size < 58, 'a long line uses smaller type')
     assert.strictEqual(titleLayout('Navy, always.').size, 58, 'a short line keeps the big type')
     // A run of letters with no spaces is broken, never pushed off the edge.
-    for (const r of titleLayout('x'.repeat(80)).rows) assert.ok(r.length * titleLayout('x'.repeat(80)).size * 0.62 <= TITLE_MAX_WIDTH)
+    const run = titleLayout('W'.repeat(80))
+    assert.ok(run.rows.length <= 4)
+    for (const r of run.rows) assert.ok(titleWidth(r, run.size) <= TITLE_MAX_WIDTH)
   })
   test('the words end lower when the line takes two rows', () => {
     assert.ok(titleBottom('Olive dungaree shorts meet a ringer tee.') > titleBottom('Navy, always.'))
   })
-  test('the slow zoom crops from the top, not the centre', () => {
+  test('the slow zoom crops from the top, centred across on every frame', () => {
     const a = clipArgs('/tmp/x', 2, '/tmp/x/out.mp4')
     const graph = a[a.indexOf('-filter_complex') + 1]
-    assert.match(graph, /crop=1080:1920:\(iw-1080\)\/2:0,/)
+    assert.match(graph, /crop=1080:1920:x='\(trunc\(1080\*\(1\+0\.07\*t\/4\.2\)\/2\)\*2-1080\)\/2':y=0,/)
+  })
+  test('capitals and wide letters are measured, not averaged', () => {
+    assert.ok(titleWidth('WWWW', 58) > titleWidth('iiii', 58) * 2)
+    // 25 capitals at 58px measure about 1,250px, so they must not share one row (they did with the old 0.62 em guess).
+    const t = titleLayout('NEW WOMENS MAXI GOWNS NOW')
+    for (const r of t.rows) assert.ok(titleWidth(r, t.size) <= TITLE_MAX_WIDTH, `"${r}" fits at ${t.size}px`)
   })
 })
 
@@ -118,6 +125,62 @@ describe('rendering', () => {
     assert.strictEqual(video.height, CLIP.height)
     assert.ok(info.streams.some((s) => s.codec_name === 'aac'))
     assert.ok(Math.abs(Number(info.format.duration) - clipSeconds(2)) < 0.2)
+  })
+
+  // The white of the words, as drawn: no pixel may sit outside the 960 px middle of the card (60 px margin a side).
+  const inkColumns = async (line: string) => {
+    const { data, info } = await sharp(Buffer.from(titleSvg(line))).raw().toBuffer({ resolveWithObject: true })
+    let left = Infinity
+    let right = -1
+    for (let y = 0; y < titleBottom(line); y++) for (let x = 0; x < info.width; x++) {
+      const i = (y * info.width + x) * info.channels
+      if (data[i + 3] > 200 && data[i] > 200 && data[i + 1] > 200 && data[i + 2] > 200) { left = Math.min(left, x); right = Math.max(right, x) }
+    }
+    return { left, right }
+  }
+  test('drawn words stay inside the card, even all capitals heavy in W and M at the longest line with a price', async () => {
+    const margin = (CLIP.width - TITLE_MAX_WIDTH) / 2
+    const caps = 'WOMENS MAXI GOWNS NOW IN: MEGA WOW MEMBERS MUM AND WOMEN WOW MAXI GOWN MEGA MUM MEMBERS WO'
+    assert.strictEqual(caps.length, LINE_MAX)
+    const lines = [
+      `${caps} $1,234.50.`,
+      'NEW WOMENS MAXI GOWNS NOW',
+      'BLACK FRIDAY MEGA SALE NOW ON: WOMENS AND MENS DENIM, GOWNS AND MAXI DRESSES AT HALF. $45.',
+      'W'.repeat(LINE_MAX),
+    ]
+    for (const line of lines) {
+      const t = titleLayout(line)
+      assert.ok(t.rows.length <= 4, `${line}: ${t.rows.length} rows`)
+      assert.strictEqual(t.rows.join('').replace(/\s/g, ''), line.replace(/\s/g, ''), `${line}: nothing dropped`)
+      const ink = await inkColumns(line)
+      assert.ok(ink.left >= margin - 2 && ink.right <= CLIP.width - margin + 2, `${line}: drawn from x=${ink.left} to x=${ink.right}`)
+    }
+  })
+
+  test('at full zoom all four edges of the photo are still on screen, and the zoom stays centred', { skip: !hasFfmpeg && 'ffmpeg is not installed here' }, async () => {
+    // A 2:3 photo with a blue stripe down each side and a red stripe across the top and bottom.
+    const [w, h, s] = [900, 1350, 8]
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#ccc"/><rect width="${s}" height="${h}" fill="#00f"/><rect x="${w - s}" width="${s}" height="${h}" fill="#00f"/><rect width="${w}" height="${s}" fill="#f00"/><rect y="${h - s}" width="${w}" height="${s}" fill="#f00"/></svg>`
+    const bytes = await sharp(Buffer.from(svg)).webp({ quality: 95 }).toBuffer()
+    const storage = { kind: 'local', put: async () => {}, exists: async () => true, get: async () => ({ stream: new Blob([new Uint8Array(bytes)]).stream(), size: null, contentType: 'image/webp' }), remove: async () => {} } as unknown as ImageStorage
+    const line = 'Navy, always.'
+    const clip = await slideshowClip([KEY_A], line, { storage })
+    const at = cardLayout(w, h, titleBottom(line))
+    // The last frame, where the zoom is largest.
+    const frame = spawnSync('ffmpeg', ['-v', 'error', '-sseof', '-0.1', '-i', 'pipe:0', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], { input: clip, maxBuffer: 1 << 26 }).stdout
+    assert.strictEqual(frame.length, CLIP.width * CLIP.height * 3)
+    const px = (x: number, y: number) => frame.subarray((y * CLIP.width + x) * 3, (y * CLIP.width + x) * 3 + 3)
+    const blue = (x: number, y: number) => { const [r, g, b] = px(x, y); return b > 150 && r < 90 && g < 90 }
+    const red = (x: number, y: number) => { const [r, g, b] = px(x, y); return r > 150 && g < 90 && b < 90 }
+    const midY = at.top + Math.round(at.height / 2)
+    const cols = Array.from({ length: CLIP.width }, (_, x) => x).filter((x) => blue(x, midY))
+    assert.ok(cols.some((x) => x < 100), `left edge on screen (blue at ${cols[0]})`)
+    assert.ok(cols.some((x) => x > CLIP.width - 100), `right edge on screen (blue at ${cols.at(-1)})`)
+    assert.ok(Math.abs(cols[0] - (CLIP.width - 1 - cols.at(-1)!)) <= 6, `zoom centred: ${cols[0]} from the left, ${CLIP.width - 1 - cols.at(-1)!} from the right`)
+    // Inside the photo's column, look for the red top and bottom stripes (the blurred cover behind is dark, not red).
+    const rows = Array.from({ length: CLIP.height }, (_, y) => y).filter((y) => y > at.top - 20 && y < CLIP.height - 2 && red(CLIP.width / 2, y))
+    assert.ok(rows.some((y) => y < at.top + 40), 'top edge on screen')
+    assert.ok(rows.some((y) => y > at.top + at.height), `bottom edge on screen (red rows end at ${rows.at(-1)})`)
   })
 
   test('a photo that is not a product photo is refused', async () => {
