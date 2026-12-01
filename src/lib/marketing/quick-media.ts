@@ -34,7 +34,8 @@ export const escapeXml = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&l
 export function wrapLine(text: string, width = 26, rows = 3): string[] {
   const out: string[] = []
   let cur = ''
-  for (const word of text.trim().split(/\s+/)) {
+  const words = text.trim().split(/\s+/).flatMap((w) => (w.length <= width ? [w] : w.match(new RegExp(`.{1,${width}}`, 'g')) ?? [w]))
+  for (const word of words) {
     if (cur && (cur + ' ' + word).length > width) { out.push(cur); cur = word } else cur = cur ? `${cur} ${word}` : word
   }
   if (cur) out.push(cur)
@@ -82,17 +83,42 @@ export async function taggedPhoto(key: string, marks: { tag: QuickTag; ribbon: s
 
 /** Where the words end: the photo starts below this, so the line never sits over a face. Pure. */
 export function titleBottom(line: string): number {
-  return TITLE_Y0 + (wrapLine(line).length - 1) * 72 + 85 + 24
+  const t = titleLayout(line)
+  return TITLE_Y0 + (t.rows.length - 1) * t.leading + 85 + 24
+}
+
+/** Type sizes tried for the clip's words, largest first, and how many characters a row may hold at each. */
+const TITLE_SIZES = [58, 50, 44, 38] as const
+const TITLE_MAX_ROWS = 4
+/** The widest a row may be on the 1080 card, with a margin each side. DejaVu Serif Bold averages about 0.62 em. */
+export const TITLE_MAX_WIDTH = 960
+const charsAt = (size: number) => Math.floor(TITLE_MAX_WIDTH / (size * 0.62))
+
+/**
+ * The clip's words, always inside the card: the largest type at which the whole line fits in at most four rows,
+ * a word too long for a row is broken. Nothing is ever joined past the edge. Pure.
+ */
+export function titleLayout(line: string): { rows: string[]; size: number; leading: number } {
+  for (const size of TITLE_SIZES) {
+    const rows = wrapLine(line, charsAt(size), Number.POSITIVE_INFINITY)
+    if (rows.length <= TITLE_MAX_ROWS) return { rows, size, leading: Math.round(size * 1.24) }
+  }
+  const size = TITLE_SIZES[TITLE_SIZES.length - 1]
+  return { rows: wrapLine(line, charsAt(size), TITLE_MAX_ROWS), size, leading: Math.round(size * 1.24) }
 }
 
 /**
- * Where the photo goes on a 1080x1920 card: the whole photo, never cropped, as large as fits below the words,
+ * Where the photo goes on a 1080x1920 card: the whole photo, never cropped, as large as fits below the words and inside what the slow zoom keeps,
  * centred across and placed just under the words (or centred in the space left when it is short). Pure.
  */
 export function cardLayout(photoW: number, photoH: number, topLimit: number): { width: number; height: number; left: number; top: number } {
-  const { width: W, height: H } = CLIP
-  const room = H - topLimit
-  const scale = Math.min(W / photoW, room / photoH)
+  const { width: W, height: H, zoom } = CLIP
+  // The slow zoom grows the card by (1 + zoom) and crops back from the top, centred across: only x in
+  // [(W - W/(1+zoom))/2, (W + W/(1+zoom))/2] and y below H/(1+zoom) stay on screen at the end. The photo fits there.
+  const safeW = Math.floor(W / (1 + zoom))
+  const safeBottom = Math.floor(H / (1 + zoom))
+  const room = safeBottom - topLimit
+  const scale = Math.min(safeW / photoW, room / photoH)
   const width = Math.round(photoW * scale)
   const height = Math.round(photoH * scale)
   return { width, height, left: Math.round((W - width) / 2), top: topLimit + Math.round((room - height) / 2) }
@@ -110,10 +136,10 @@ async function card(bytes: Buffer, line: string): Promise<Buffer> {
 
 /** The transparent text layer: the line at the top, "VYRA" in gold under it. Pure. */
 export function titleSvg(line: string): string {
-  const rows = wrapLine(line)
+  const { rows, size, leading } = titleLayout(line)
   const y0 = TITLE_Y0
-  const text = rows.map((r, i) => `<text x="540" y="${y0 + i * 72}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="58" fill="#fff">${escapeXml(r)}</text>`).join('')
-  const brand = `<text x="540" y="${y0 + (rows.length - 1) * 72 + 85}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="32" letter-spacing="6" fill="${GOLD}">VYRA</text>`
+  const text = rows.map((r, i) => `<text x="540" y="${y0 + i * leading}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="${size}" fill="#fff">${escapeXml(r)}</text>`).join('')
+  const brand = `<text x="540" y="${y0 + (rows.length - 1) * leading + 85}" text-anchor="middle" font-family="${SERIF}" font-weight="700" font-size="32" letter-spacing="6" fill="${GOLD}">VYRA</text>`
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CLIP.width}" height="${CLIP.height}"><g style="filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))">${text}${brand}</g></svg>`
 }
 

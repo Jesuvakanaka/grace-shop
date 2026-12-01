@@ -1,10 +1,11 @@
 // ZP-1131 Quick post: the tagged photo and the slideshow clip. Pure checks of the drawing and the ffmpeg timing,
 // then real renders with sharp and (when ffmpeg is installed) ffmpeg, from made-up photos held in memory.
 import { describe, test } from 'node:test'
+import { LINE_MAX } from '../src/lib/marketing/quick'
 import assert from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import sharp from 'sharp'
-import { CLIP, cardLayout, clipArgs, clipSeconds, escapeXml, titleBottom, marksSvg, slideshowClip, taggedPhoto, titleSvg, wrapLine } from '../src/lib/marketing/quick-media'
+import { CLIP, TITLE_MAX_WIDTH, cardLayout, clipArgs, clipSeconds, escapeXml, titleBottom, titleLayout, marksSvg, slideshowClip, taggedPhoto, titleSvg, wrapLine } from '../src/lib/marketing/quick-media'
 import type { ImageStorage } from '../src/lib/storage/keys'
 
 const KEY_A = `products/${'a'.repeat(32)}.webp`
@@ -64,8 +65,29 @@ describe('heads are never cut (Michael, 1 Dec)', () => {
       assert.ok(at.top + at.height <= CLIP.height && at.left >= 0 && at.left + at.width <= CLIP.width, `${w}x${h}: the whole photo is on the card`)
       assert.ok(Math.abs(at.width / at.height - w / h) < 0.01, `${w}x${h}: not stretched or cropped`)
     }
-    // The usual 2:3 product photo fills the width.
-    assert.strictEqual(cardLayout(900, 1350, titleBottom('Navy, always.')).width, CLIP.width)
+    // The usual 2:3 product photo still fills most of the card.
+    assert.ok(cardLayout(900, 1350, titleBottom('Navy, always.')).width >= 0.9 * CLIP.width)
+  })
+  test('nothing is lost at full zoom: the photo sits inside what the 1.07 zoom keeps on screen', () => {
+    const s = 1 + CLIP.zoom
+    for (const [w, h] of [[900, 1350], [600, 1600], [1200, 800], [1080, 1920]]) {
+      const at = cardLayout(w, h, titleBottom('Navy, always.'))
+      // After the zoom, a point (x, y) is at (x*s - (W*s - W)/2, y*s): every corner must still be on the 1080x1920 card.
+      const shown = (x: number, y: number) => { const X = x * s - (CLIP.width * s - CLIP.width) / 2; const Y = y * s; return X >= -0.5 && X <= CLIP.width + 0.5 && Y <= CLIP.height + 0.5 }
+      assert.ok(shown(at.left, at.top + at.height) && shown(at.left + at.width, at.top + at.height), `${w}x${h}: feet and sides stay on screen`)
+    }
+  })
+  test('the longest allowed line with a price always fits inside the card, with nothing dropped', () => {
+    const word = 'Message us today to hold yours, sizes two to six, in olive and in navy, while they last now.'
+    const line = `${word.slice(0, LINE_MAX)} $1,234.50.`
+    const t = titleLayout(line)
+    assert.ok(t.rows.length <= 4)
+    for (const r of t.rows) assert.ok(r.length * t.size * 0.62 <= TITLE_MAX_WIDTH, `"${r}" fits at ${t.size}px`)
+    assert.strictEqual(t.rows.join(' '), line.trim().split(/\s+/).join(' '))
+    assert.ok(t.size < 58, 'a long line uses smaller type')
+    assert.strictEqual(titleLayout('Navy, always.').size, 58, 'a short line keeps the big type')
+    // A run of letters with no spaces is broken, never pushed off the edge.
+    for (const r of titleLayout('x'.repeat(80)).rows) assert.ok(r.length * titleLayout('x'.repeat(80)).size * 0.62 <= TITLE_MAX_WIDTH)
   })
   test('the words end lower when the line takes two rows', () => {
     assert.ok(titleBottom('Olive dungaree shorts meet a ringer tee.') > titleBottom('Navy, always.'))
