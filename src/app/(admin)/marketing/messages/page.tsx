@@ -8,6 +8,7 @@ import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
 import { MessageSuggestion } from '@/components/marketing/message-suggestion';
 import { BROADCAST_STATUS_CLASSES, BROADCAST_STATUS_LABELS, MESSAGE_CHANNEL_LABELS, SOURCE_LABELS, progressLine } from '@/lib/marketing/messages-ui';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Row { id: number; name: string; channelKind: string; status: string; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; createdAt: string }
 const LIMITS: Record<string, number> = { SMS: 290, WHATSAPP_CLOUD: 1024, EMAIL: 20000 };
@@ -174,7 +175,7 @@ export default function MessagesPage() {
                 <div key={k}><label className="text-sm text-slate-600" htmlFor={`m-cost-${k}`}>{l}</label><input id={`m-cost-${k}`} className="input" type="number" min={0} max={1000} step="0.1" value={costs[k] ?? ''} onChange={(e) => setCosts({ ...costs, [k]: e.target.value })} data-testid={`message-cost-${k}`} /></div>
               ))}
             </div>
-            {limErr ? <p className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-testid="message-limits-error">{limErr}</p> : null}
+            <LiveMessage tone="error" className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="message-limits-error">{limErr}</LiveMessage>
             <button type="button" className="btn btn-secondary mt-3" onClick={saveCap} disabled={cap === ''} data-testid="message-limits-save">Save limits and costs</button>
             <p className="mt-1 text-xs text-slate-600">Messages go out gently, about one a second. Each text or WhatsApp message costs money: start small.</p>
           </div>

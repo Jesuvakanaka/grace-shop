@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProductPicture } from '@/components/ProductPicture';
 import type { CaptureDto, ChartPoint, ChartRow } from '@/lib/products/capture';
 import { DONT_KNOW, OTHER, fieldKey } from '@/lib/products/capture-model';
+import { LiveMessage } from '@/components/LiveMessage';
 
 type Draft = { values: string[]; otherText: string };
 const SOURCE_LABEL: Record<string, string> = { ORIGINAL: 'Photo of the actual piece', GENERATED: 'AI-generated image', UNKNOWN: 'Not said yet' };
@@ -111,9 +112,9 @@ export function ProductCapture({ productId, startOpen = false, focusField = null
         <button type="button" className="btn btn-ghost text-sm" onClick={() => run('later', () => call(productId, { action: 'state', status: 'LATER' }), 'Saved as a draft. Come back any time, on any device.')} disabled={busy !== null} data-testid="capture-later">Finish later</button>
       </div>
 
-      {error ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert" data-testid="capture-error">{error}</p> : null}
+      <LiveMessage tone="error" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" data-testid="capture-error">{error}</LiveMessage>
       {!error && c.error ? <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" data-testid="capture-last-error">{c.error}</p> : null}
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-3 py-2 text-sm text-brand-olive-700" role="status" data-testid="capture-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-3 py-2 text-sm text-brand-olive-700" data-testid="capture-note">{note}</LiveMessage>
 
       {/* Photos: the owner says where each came from. The assistant never decides it from looks. */}
       <div>
@@ -357,7 +358,7 @@ function SizeCharts({ c, productId, onSaved }: { c: CaptureDto; productId: numbe
             <button type="button" className="text-xs link-btn text-slate-500" onClick={() => setEdit({ ...edit, rows: [...edit.rows, { size: '', values: {} }] })}>Add a size</button>
           </div>
           <p className="text-xs text-slate-500">Leave a box blank when you have not measured it. Blank is shown as not known, never as 0.</p>
-          {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : null}
+          <LiveMessage tone="error" className="text-sm text-rose-700">{error}</LiveMessage>
           <div className="flex gap-2"><button type="button" className="btn btn-primary min-h-12" onClick={save} data-testid="capture-chart-save">Save chart</button><button type="button" className="btn btn-ghost min-h-12" onClick={() => setEdit(null)}>Cancel</button></div>
         </div>
       )}

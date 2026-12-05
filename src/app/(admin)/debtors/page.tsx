@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { MoneyNav } from '@/components/MoneyNav';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export default function DebtorsPage() {
   const [debtors, setDebtors] = useState<any[]>([]);
@@ -85,7 +86,7 @@ export default function DebtorsPage() {
       <h1 className="text-xl lg:text-2xl font-bold text-slate-900">Debtors Directory</h1>
       <MoneyNav />
 
-      {message && <div className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</div>}
+      <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</LiveMessage>
 
       <div className="card table-container">
         {/* Mobile card list */}
@@ -180,7 +181,7 @@ export default function DebtorsPage() {
               Recording payment for customer <strong className="text-slate-900">{selectedDebtor.customerName}</strong>. Outstanding balance: <strong className="text-slate-900">{formatCurrency(selectedDebtor.outstandingBalance)}</strong>.
             </p>
             
-            {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</div>}
+            <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</LiveMessage>
 
             <form onSubmit={handlePaymentSubmit} className="space-y-4" data-testid="debtor-payment-form">
               <div>

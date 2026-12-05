@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface FormFieldProps {
   label: string;
@@ -17,7 +18,7 @@ export function FormField({ label, error, required, children }: FormFieldProps) 
         {required && <span className="text-rose-700 ml-1">*</span>}
       </label>
       {children}
-      {error && <span className="text-xs text-rose-700 mt-1">{error}</span>}
+      <LiveMessage tone="error" className="text-xs text-rose-700 mt-1">{error}</LiveMessage>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
 import { CONVERSATION_LABELS, ENQUIRY_CHANNEL_LABELS, ENQUIRY_STATUS_CLASSES, ENQUIRY_STATUS_LABELS, EVENT_LABELS, followUpLine } from '@/lib/marketing/enquiries-ui';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Enquiry {
   id: number; contactId: number | null; contactName: string | null; customerName: string | null; customerPhone: string | null; channelKind: string; conversation: string
@@ -63,7 +64,7 @@ export default function EnquiryPage() {
     <div className="space-y-6">
       <p><Link href="/marketing/enquiries" className="tap text-sm text-brand-olive-700 underline">All enquiries</Link></p>
       <ErrorNote message={error} />
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="enquiry-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" data-testid="enquiry-note">{note}</LiveMessage>
 
       <Card className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">

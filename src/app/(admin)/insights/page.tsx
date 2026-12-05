@@ -21,6 +21,7 @@ import {
   VideosReport,
 } from '@/components/insights/reports';
 import { FeedViewReport } from '@/components/insights/feed-view';
+import { LiveMessage } from '@/components/LiveMessage';
 
 type Preset = 'today' | '7d' | '30d' | 'custom';
 const PRESETS: { key: Preset; label: string }[] = [
@@ -149,11 +150,9 @@ export default function InsightsPage() {
             {r.range.liveDays.length > 0 ? `; ${r.range.liveDays.map(fmt.day).join(' and ')} counted live (up to a minute old)` : ''}.
           </p>
         )}
-        {r && r.range.liveUnavailable.length > 0 && (
-          <p className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2" role="status" data-testid="live-unavailable">
-            {r.range.liveUnavailable.map(fmt.day).join(' and ')} could not be counted just now and is left out. Try again in a minute.
-          </p>
-        )}
+        <LiveMessage tone="done" className="text-xs rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2" data-testid="live-unavailable">
+          {r && r.range.liveUnavailable.length > 0 ? `${r.range.liveUnavailable.map(fmt.day).join(' and ')} could not be counted just now and is left out. Try again in a minute.` : null}
+        </LiveMessage>
       </div>
 
       <nav aria-label="Reports" className="flex gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 pb-1 no-print">
@@ -169,7 +168,7 @@ export default function InsightsPage() {
         ))}
       </nav>
 
-      {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm" role="alert">{error}</div>}
+      <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm">{error}</LiveMessage>
       {loading && !r && <div className="p-8 text-center text-slate-500">Loading insights…</div>}
       {preset === 'custom' && !applied && !r && <p className="text-sm text-slate-500">Choose the dates and press Show.</p>}
 

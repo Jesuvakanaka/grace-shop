@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
 import { CONSENT_CHANNEL_LABELS, CONSENT_STATE_CLASSES, CONSENT_STATE_LABELS, SOURCE_LABELS } from '@/lib/marketing/messages-ui';
+import { LiveMessage } from '@/components/LiveMessage';
 
 const CHANNELS = ['WHATSAPP', 'SMS', 'EMAIL'] as const;
 type Consent = Record<(typeof CHANNELS)[number], string>;
@@ -145,7 +146,7 @@ function ImportCard({ onDone }: { onDone: () => void }) {
       <h3 className="font-semibold text-slate-900 mb-1">Import from a file</h3>
       <p className="text-sm text-slate-600 mb-3">A CSV file with the columns <code>name</code>, <code>phone</code>, <code>email</code>. Nobody is marked as agreeing to messages unless the file has a column <code>whatsapp_consent</code>, <code>sms_consent</code> or <code>email_consent</code> with a clear yes or no (and ideally <code>consent_method</code> saying how they agreed). Look at the preview first: nothing is saved until you press Import.</p>
       <ErrorNote message={error} />
-      {done ? <p className="mb-3 rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status">{done}</p> : null}
+      <LiveMessage tone="done" className="mb-3 rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700">{done}</LiveMessage>
       <input type="file" accept=".csv,text/csv" aria-label="CSV file to import" className="mb-3 block min-h-11 text-sm" onChange={(e) => readFile(e.target.files?.[0])} data-testid="import-file" />
       <textarea aria-label="Or paste the list here" className="input min-h-28 font-mono text-xs" placeholder={'name,phone,email\nTendai Moyo,0771234567,'} value={csv} onChange={(e) => { setCsv(e.target.value); setPlan(null); }} data-testid="import-csv" />
       <div className="mt-3"><button type="button" className="btn btn-secondary" disabled={busy || csv.trim() === ''} onClick={preview} data-testid="import-preview">Preview</button></div>
@@ -220,7 +221,7 @@ function ContactsPage() {
   return (
     <div className="space-y-6">
       <ErrorNote message={error} />
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="contact-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" data-testid="contact-note">{note}</LiveMessage>
       <Card>
         <p className="text-sm text-slate-600 mb-3">You can only message people who have told you they want to hear from you, on that exact channel. A new contact starts with <strong>no</strong> permission.</p>
         <form onSubmit={add} className="grid gap-3 sm:grid-cols-2" data-testid="contact-form">
