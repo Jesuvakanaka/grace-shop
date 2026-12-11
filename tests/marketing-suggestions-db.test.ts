@@ -130,12 +130,12 @@ beforeEach(async () => {
 
 describe('ZP-1128 step 4: the words (fixed templates, from the product\'s own fields only)', () => {
   const p: SuggestionProduct = { id: 1, productName: 'Linen dress', publicName: 'Sage linen dress', published: true, listingType: 'IN_STOCK', currentQuantity: 3, preorderShipFrom: null, preorderShipTo: null, wholesalePriceUsd: null, wholesaleMinQuantity: null, care: 'Wash cold, inside out. Dry in the shade', sellingPriceUsd: 40, priceDisplay: 'SHOW_PRICE', slug: 'sage-linen-dress' }
-  const link = 'https://vyra.example/p/sage-linen-dress'
+  const link = 'https://vyra.example/vyra/p/sage-linen-dress'
   test('each kind, word for word; no stock number, no urgency; price only when the website shows it', () => {
     assert.deepStrictEqual(suggestionWords('CARE_TIP', p, null), { name: 'Care tip: Sage linen dress', subject: 'Caring for your Sage linen dress', text: 'Hi {name}, a care tip for your Sage linen dress: Wash cold, inside out. Dry in the shade. Thank you for shopping with us.' })
-    assert.deepStrictEqual(suggestionWords('BACK_IN_STOCK', p, link), { name: 'Back in stock: Sage linen dress', subject: 'Sage linen dress is back in stock', text: 'Hi {name}, you asked us about Sage linen dress. It is back in stock at $40. You can see it here: https://vyra.example/p/sage-linen-dress' })
-    assert.deepStrictEqual(suggestionWords('BUY_AGAIN', p, link), { name: 'Buy again: Sage linen dress', subject: 'Sage linen dress', text: 'Hi {name}, thank you for buying Sage linen dress from us. If you would like another, it is here at $40: https://vyra.example/p/sage-linen-dress' })
-    assert.strictEqual(suggestionWords('BUY_AGAIN', { ...p, priceDisplay: 'ASK_FOR_PRICE' }, link).text, 'Hi {name}, thank you for buying Sage linen dress from us. If you would like another, it is here: https://vyra.example/p/sage-linen-dress')
+    assert.deepStrictEqual(suggestionWords('BACK_IN_STOCK', p, link), { name: 'Back in stock: Sage linen dress', subject: 'Sage linen dress is back in stock', text: 'Hi {name}, you asked us about Sage linen dress. It is back in stock at $40. You can see it here: https://vyra.example/vyra/p/sage-linen-dress' })
+    assert.deepStrictEqual(suggestionWords('BUY_AGAIN', p, link), { name: 'Buy again: Sage linen dress', subject: 'Sage linen dress', text: 'Hi {name}, thank you for buying Sage linen dress from us. If you would like another, it is here at $40: https://vyra.example/vyra/p/sage-linen-dress' })
+    assert.strictEqual(suggestionWords('BUY_AGAIN', { ...p, priceDisplay: 'ASK_FOR_PRICE' }, link).text, 'Hi {name}, thank you for buying Sage linen dress from us. If you would like another, it is here: https://vyra.example/vyra/p/sage-linen-dress')
     assert.strictEqual(suggestionWords('BACK_IN_STOCK', { ...p, sellingPriceUsd: 39.5 }, link).text.includes('at $39.50.'), true)
     for (const k of ['CARE_TIP', 'BACK_IN_STOCK', 'BUY_AGAIN'] as const) {
       const w = suggestionWords(k, { ...p, currentQuantity: 2 }, link).text
@@ -160,7 +160,7 @@ describe('ZP-1128 step 4: making a draft', () => {
     const b = await prisma.marketingBroadcast.findUniqueOrThrow({ where: { id } })
     assert.deepStrictEqual({ status: b.status, purpose: b.purpose, suggestion: b.suggestion, productId: b.productId, channelKind: b.channelKind, approvedAt: b.approvedAt }, { status: 'DRAFT', purpose: 'PROMOTION', suggestion: 'BUY_AGAIN', productId: pr.id, channelKind: 'SMS', approvedAt: null })
     assert.deepStrictEqual(b.audienceFilter, { segment: 'BOUGHT_PRODUCT', segmentMonths: 12, productId: pr.id })
-    assert.strictEqual(b.text, `Hi {name}, thank you for buying ${pr.productName} from us. If you would like another, it is here at $40: https://vyra.example/p/${pr.slug}`)
+    assert.strictEqual(b.text, `Hi {name}, thank you for buying ${pr.productName} from us. If you would like another, it is here at $40: https://vyra.example/vyra/p/${pr.slug}`)
     assert.strictEqual(await prisma.marketingBroadcastRecipient.count({ where: { broadcastId: id } }), 0)
     const audit = await prisma.marketingAuditLog.findMany({ where: { entity: 'broadcast', entityId: id } })
     assert.deepStrictEqual(audit.map((a) => [a.action, a.detail]), [['broadcast.create', { channel: 'SMS', suggestion: 'BUY_AGAIN' }]])
@@ -268,7 +268,7 @@ describe('ZP-1128 step 4: approval and sending, with the price and stock checked
     await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { quietHoursEnabled: false } })
     const { continueSending } = await import('../src/lib/marketing/broadcasts')
     await continueSending(prisma, id, owner, depsFor(p.connector))
-    assert.deepStrictEqual(p.sent.map((m) => [m.to, m.text]), [[a.phone, `Hi Tariro, thank you for buying ${pr.productName} from us. If you would like another, it is here at $40: https://vyra.example/p/${pr.slug}?src=${(await prisma.marketingBroadcast.findUniqueOrThrow({ where: { id } })).trackingTag}`]])
+    assert.deepStrictEqual(p.sent.map((m) => [m.to, m.text]), [[a.phone, `Hi Tariro, thank you for buying ${pr.productName} from us. If you would like another, it is here at $40: https://vyra.example/vyra/p/${pr.slug}?src=${(await prisma.marketingBroadcast.findUniqueOrThrow({ where: { id } })).trackingTag}`]])
   })
 
   test('the price changes after approval: the send is blocked with a plain reason and nothing goes out', async () => {

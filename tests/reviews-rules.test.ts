@@ -431,13 +431,13 @@ describe('review links', () => {
   test('absolute URL prefers the storefront host, else /site on the admin host', () => {
     assert.strictEqual(
       reviewAbsoluteUrl({ token, storefrontHosts: ['vyra.co.zw'], host: 'admin.example' }),
-      `https://vyra.co.zw/review/${token}`,
+      `https://vyra.co.zw/vyra/review/${token}`,
     )
-    assert.strictEqual(reviewAbsoluteUrl({ token, storefrontHosts: [], host: 'localhost:3455' }), `http://localhost:3455/site/review/${token}`)
+    assert.strictEqual(reviewAbsoluteUrl({ token, storefrontHosts: [], host: 'localhost:3455' }), `http://localhost:3455/site/vyra/review/${token}`)
     assert.strictEqual(reviewAbsoluteUrl({ token: 'bad', storefrontHosts: [], host: 'localhost' }), null)
   })
   test('WhatsApp link has no number and carries the ready message', () => {
-    const url = `https://vyra.co.zw/review/${token}`
+    const url = `https://vyra.co.zw/vyra/review/${token}`
     const message = reviewInviteMessage({ firstName: 'Tendai', pieceName: 'Velvet Dress', url })
     assert.match(message, /^Hi Tendai, thank you for shopping with VYRA!/)
     assert.ok(message.includes('Velvet Dress'))
@@ -455,7 +455,7 @@ describe('structured data (genuine approved reviews only)', () => {
     ReturnType<typeof toPublicReview>
   >
   test('Product with AggregateRating and Review items', () => {
-    const ld = productReviewsJsonLd({ name: 'Velvet', url: 'https://vyra.co.zw/p/velvet', image: null, summary: { average: 4.5, count: 2 }, reviews: [review] })
+    const ld = productReviewsJsonLd({ name: 'Velvet', url: 'https://vyra.co.zw/vyra/p/velvet', image: null, summary: { average: 4.5, count: 2 }, reviews: [review] })
     assert.ok(ld)
     assert.strictEqual(ld['@type'], 'Product')
     assert.deepStrictEqual(ld.aggregateRating, { '@type': 'AggregateRating', ratingValue: 4.5, reviewCount: 2, bestRating: 5, worstRating: 1 })

@@ -44,10 +44,13 @@ export function hasBoundShop(): boolean {
   return Boolean(storage.getStore()?.shop)
 }
 
-/** Run fn (and everything it awaits) for this store. */
-export function runAsShop<T>(shop: string, fn: () => T): T {
+/**
+ * Run fn (and everything it awaits) for this store. Always async: a Prisma query is lazy (it runs when awaited), so
+ * fn's result is awaited inside the store's scope, never after it.
+ */
+export async function runAsShop<T>(shop: string, fn: () => T | PromiseLike<T>): Promise<T> {
   if (!isShopKey(shop)) throw new Error('Not a store key.')
-  return storage.run({ shop, pinned: true }, fn)
+  return storage.run({ shop, pinned: true }, async () => await fn())
 }
 
 /**

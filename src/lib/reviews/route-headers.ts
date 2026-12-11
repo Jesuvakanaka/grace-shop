@@ -13,5 +13,6 @@ export const REVIEW_RESPONSE_HEADERS: Readonly<Record<string, string>> = Object.
 
 /** The review page on either front door (not the API). */
 export function isReviewPagePath(pathname: string): boolean {
-  return /^(?:\/site)?\/review(?:\/|$)/i.test(pathname)
+  // Multi-store: /<store>/review/<token> (and the old /review/<token>, which redirects), on either host.
+  return /^(?:\/site)?(?:\/[a-z0-9][a-z0-9-]{0,39})?\/review(?:\/|$)/i.test(pathname)
 }

@@ -206,7 +206,7 @@ describe('ad lifecycle, gate and cap', () => {
     const ad = await newAd()
     assert.strictEqual(ad.status, 'DRAFT')
     assert.match(ad.trackingTag, /^mk[a-f0-9]{12}$/)
-    assert.strictEqual(ad.link, `https://vyra.example/p/zp1200ads-pink-dress?src=${ad.trackingTag}`)
+    assert.strictEqual(ad.link, `https://vyra.example/vyra/p/zp1200ads-pink-dress?src=${ad.trackingTag}`)
     assert.strictEqual(ad.spendCents, 0)
     await rejects(() => createAd(prisma, { headline: 'x', primaryText: 'y', dailyBudgetCents: 50, startsAt: iso(FUTURE) }, 'x'), 400)
     await rejects(() => createAd(prisma, { headline: 'x', primaryText: 'y', dailyBudgetCents: 500, startsAt: iso(END), endsAt: iso(FUTURE) }, 'x'), 400)
@@ -555,7 +555,7 @@ describe('product feed from the real public catalogue', () => {
   test('the public routes answer 404 while the feed is switched off, and need no sign-in', async () => {
     await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { productFeedEnabled: false } })
     assert.strictEqual((await feedCsv.GET(new Request('https://x/api/public/marketing/feed.csv'))).status, 404)
-    assert.strictEqual((await feedXml.GET(new Request('https://x/api/public/marketing/feed.xml'))).status, 404)
+    assert.strictEqual((await feedXml.GET(new Request('https://x/api/public/marketing/feed.xml?store=vyra'))).status, 404)
     process.env.GRACE_MARKETING_HUB = 'false'
     await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { productFeedEnabled: true } })
     assert.strictEqual((await feedCsv.GET(new Request('https://x/api/public/marketing/feed.csv'))).status, 404, 'kill switch wins')

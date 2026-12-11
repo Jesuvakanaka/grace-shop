@@ -197,7 +197,7 @@ describe('syncProducts: every condition blocks, and nothing is sent', () => {
     const row = await ch()
     const f = fake(routes)
     const r = await syncProducts(prisma, row.id, 'register-feed', owner, { fetch: f.fn })
-    assert.deepStrictEqual(r, { mode: 'register-feed', dataSource: `accounts/${MERCHANT}/dataSources/50`, feedUrl: 'https://shop.zp1200.example/api/public/marketing/feed.xml' })
+    assert.deepStrictEqual(r, { mode: 'register-feed', dataSource: `accounts/${MERCHANT}/dataSources/50`, feedUrl: 'https://shop.zp1200.example/api/public/marketing/feed.xml?store=vyra' })
   })
 
   test('revoked credentials move the channel to ERROR with a plain message', async () => {

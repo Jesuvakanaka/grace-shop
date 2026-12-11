@@ -24,7 +24,7 @@ describe('feed items', () => {
     assert.strictEqual(i.availability, 'in stock')
     assert.strictEqual(i.condition, 'new')
     assert.strictEqual(i.price, '12.00 USD')
-    assert.strictEqual(i.link, 'https://vyra.example/p/pink-party-dress?src=feed')
+    assert.strictEqual(i.link, 'https://vyra.example/vyra/p/pink-party-dress?src=feed')
     assert.strictEqual(i.brand, 'VYRA')
     assert.strictEqual(i.google_product_category, 'Apparel & Accessories > Clothing > Dresses')
   })
@@ -54,7 +54,7 @@ describe('feed items', () => {
     assert.strictEqual(i.description, 'Pink party dress')
   })
   test('on UAT (no storefront host) the request host is used; with neither, the product is skipped', () => {
-    assert.strictEqual(buildFeedItems([product()], { storefrontHosts: [], host: 'uat.example.com' })[0].link, 'https://uat.example.com/site/p/pink-party-dress?src=feed')
+    assert.strictEqual(buildFeedItems([product()], { storefrontHosts: [], host: 'uat.example.com' })[0].link, 'https://uat.example.com/site/vyra/p/pink-party-dress?src=feed')
     assert.strictEqual(buildFeedItems([product()], { storefrontHosts: [], host: null }).length, 0)
   })
 })

@@ -11,7 +11,7 @@ import { SignJWT } from 'jose'
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'zp1120-route-auth-secret-0123456789abcdef'
 
 import { createToken, getJwtSecret } from '../src/lib/auth'
-import { currentShopKey } from '../src/lib/shop-key'
+import { currentShopKey, runAsShop } from '../src/lib/shop-key'
 
 const ROOT = path.join(__dirname, '..', 'src', 'app', 'api', 'marketing')
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
@@ -74,16 +74,17 @@ describe('ZP-1120 MM-15-AC1: every marketing API refuses anyone but this shop\'s
   test('no sign-in: 401', () => expectAll(undefined, 401, 'Unauthorized'))
   test('a forged or damaged token: 401', () => expectAll('not-a-token', 401, 'Unauthorized'))
   test('staff: 403', () => expectAll(tokens.staff, 403, 'Forbidden'))
-  test('an owner of another shop: 403', () => expectAll(tokens.otherShop, 403, 'This sign-in belongs to another shop.'))
+  // Multi-store: a sign-in now picks its store (it works only in that store's records). Work already fixed to one store
+  // refuses a sign-in for another one.
+  test('an owner of another store, where the work is for this store: 403', () =>
+    runAsShop('vyra', () => expectAll(tokens.otherShop, 403, 'This sign-in belongs to another store.')))
   test('a session made before sessions named their shop: sign in again (401)', () => expectAll(tokens.noShop, 401, 'Please sign in again.'))
   test('this shop\'s owner, with the hub switched off: 404 everywhere', async () => {
     process.env.GRACE_MARKETING_HUB = 'false'
     try { await expectAll(tokens.owner, 404, 'Not found') } finally { if (saved.hub === undefined) delete process.env.GRACE_MARKETING_HUB; else process.env.GRACE_MARKETING_HUB = saved.hub }
   })
-  test('the same owner session is refused once the deployment serves a different shop', async () => {
-    process.env.GRACE_SHOP_KEY = 'second-shop'
-    try { await expectAll(tokens.owner, 403, 'This sign-in belongs to another shop.') } finally { if (saved.shop === undefined) delete process.env.GRACE_SHOP_KEY; else process.env.GRACE_SHOP_KEY = saved.shop }
-  })
+  test('this store\'s owner session is refused for work fixed to a different store', () =>
+    runAsShop('second-shop', () => expectAll(tokens.owner, 403, 'This sign-in belongs to another store.')))
 })
 
 describe('ZP-1120 MM-15-AC1: the shop key', () => {

@@ -73,7 +73,8 @@ export const PREVIEW_RESPONSE_HEADERS: Readonly<Record<string, string>> = Object
   'Cache-Control': 'private, no-store',
 })
 
-const PRODUCT_PATH = new RegExp(`^(?:${STOREFRONT_PREFIX})?/p/[^/]+/?$`)
+// Multi-store: /<store>/p/<slug> (and the old /p/<slug>, which redirects), on either host.
+const PRODUCT_PATH = new RegExp(`^(?:${STOREFRONT_PREFIX})?(?:/[a-z0-9][a-z0-9-]{0,39})?/p/[^/]+/?$`)
 
 /** A product page URL (admin `/site/p/x` or storefront `/p/x`) with a `preview` parameter. */
 export function isProductPreviewRequest(pathname: string, searchParams: URLSearchParams): boolean {

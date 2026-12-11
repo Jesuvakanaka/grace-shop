@@ -531,7 +531,7 @@ describe('admin website API (ZP-483)', () => {
       const res = await call(previewRoute.POST, 'POST', { id: String(p.id) })
       assert.strictEqual(res.status, 200, JSON.stringify(res.json))
       assert.deepStrictEqual(await verifyPreviewToken(res.json.token), { productId: p.id })
-      assert.strictEqual(res.json.url, `/site/p/zp483-preview-me?preview=${res.json.token}`)
+      assert.strictEqual(res.json.url, `/site/vyra/p/zp483-preview-me?preview=${res.json.token}`)
       assert.ok(new Date(res.json.expiresAt).getTime() > Date.now())
       assert.strictEqual((await call(previewRoute.POST, 'POST', { id: '987654321' })).status, 404)
     })
