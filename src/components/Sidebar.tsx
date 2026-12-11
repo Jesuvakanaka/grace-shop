@@ -6,9 +6,10 @@ import { useAuth } from '@/components/AuthProvider';
 import { useMarketingEnabled } from '@/components/useMarketingEnabled';
 import { pendingReviewsLabel, usePendingReviews } from '@/components/usePendingReviews';
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
-import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
+import { SITE_ROUTES, sitePath, storeBase } from '@/lib/storefront/paths';
+import { StoreSwitcher } from '@/components/StoreSwitcher';
 
-const navItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean }[] = [
+const navItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean; platformAdmin?: boolean }[] = [
   { label: 'Dashboard', href: '/', icon: '📊', testId: 'sidebar-dashboard' },
   { label: 'Daily Log', href: '/daily-log', icon: '📋', testId: 'sidebar-daily-log' },
   { label: 'Products', href: '/products', icon: '📦', testId: 'sidebar-products' },
@@ -30,6 +31,8 @@ const navItems: { label: string; href: string; icon: string; testId: string; own
   // ZP-1200: the Marketing hub (hidden when GRACE_MARKETING_HUB is "false").
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'sidebar-marketing', ownerOnly: true, marketing: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'sidebar-exchange-rate', ownerOnly: true },
+  // Multi-store: create and pause stores (people who run VYRA only).
+  { label: 'Stores', href: '/stores', icon: '🏬', testId: 'sidebar-stores', platformAdmin: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'sidebar-change-password' },
 ];
 
@@ -42,7 +45,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const router = useRouter();
   const { user, logout } = useAuth();
   const marketingOn = useMarketingEnabled();
-  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
+  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.platformAdmin && !user?.platformAdmin));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
@@ -55,6 +58,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           <h1 className="font-sans text-xl font-medium tracking-[0.38em] text-slate-900 leading-none">VYRA</h1>
           <p className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">Stock, Cash &amp; Credit</p>
         </div>
+      </div>
+      <div className="px-3 pt-3">
+        <StoreSwitcher testId="sidebar-store-switcher" />
       </div>
 
       <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
@@ -84,9 +90,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             </Link>
           );
         })}
-        {/* Back to the public VYRA website (served under /site on the admin host). */}
+        {/* This store's own website (served under /site/<store> on the admin host). */}
         <a
-          href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.home)}
+          href={sitePath(storeBase(STOREFRONT_PREFIX, user?.store?.key), SITE_ROUTES.home)}
           target="_blank"
           rel="noopener"
           onClick={onNavigate}

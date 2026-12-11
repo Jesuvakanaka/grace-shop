@@ -21,6 +21,8 @@ import {
 } from "@/lib/reviews/rules";
 import { Wordmark } from "../Brand";
 import { cn } from "../cn";
+import { useSiteBase } from "../SiteBase";
+import { withStoreParam } from "@/lib/storefront/paths";
 
 type Piece = { name: string; image: { url: string; srcSet: string; alt: string } | null };
 
@@ -79,6 +81,8 @@ function StarRow({
 }
 
 export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }: Props) {
+  // Multi-store: this page sends no Referer, so the calls name the store themselves.
+  const siteBase = useSiteBase();
   const uid = useId();
   const [stars, setStars] = useState(0);
   const [shopStars, setShopStars] = useState(0);
@@ -123,7 +127,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
     const body = new FormData();
     body.set("file", file);
     try {
-      const res = await fetch("/api/public/reviews/photo", {
+      const res = await fetch(withStoreParam("/api/public/reviews/photo", siteBase), {
         method: "POST",
         body,
         credentials: "same-origin",
@@ -147,7 +151,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
     setConsent(false);
     if (fileRef.current) fileRef.current.value = "";
     // Delete it on the server too (best effort; an unused photo is also swept nightly).
-    fetch("/api/public/reviews/photo", {
+    fetch(withStoreParam("/api/public/reviews/photo", siteBase), {
       method: "DELETE",
       credentials: "same-origin",
       headers: { [REVIEW_TOKEN_HEADER]: token },
@@ -161,7 +165,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
     setErrors({});
     const withPhoto = photo.kind === "ready";
     try {
-      const res = await fetch("/api/public/reviews", {
+      const res = await fetch(withStoreParam("/api/public/reviews", siteBase), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",

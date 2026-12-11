@@ -63,3 +63,32 @@ export function openShopSlot(): ShopSlot {
   storage.enterWith(slot)
   return slot
 }
+
+/**
+ * The request header that names the store of a storefront request. Only src/proxy.ts sets it, from the URL
+ * (/<store>/... on a storefront host, /site/<store>/... on the admin host), and it always drops a copy sent by the
+ * browser, so a visitor can't choose it.
+ */
+export const STORE_HEADER = 'x-grace-store'
+
+/**
+ * The store this piece of work is for, for the database client (src/lib/db.ts).
+ * - A bound store (runAsShop or a sign-in) wins.
+ * - Inside the Next server: the store the proxy put on the request. A request with none fails (no store is guessed),
+ *   and so does a read inside a cache entry (cached reads take the store as an argument: src/lib/storefront/store-cache.ts).
+ * - Outside the Next server (scripts, jobs, tests): the deployment default.
+ */
+export async function resolveShopKey(): Promise<string> {
+  const slot = storage.getStore()
+  if (slot?.shop) return slot.shop
+  if (!process.env.NEXT_RUNTIME) return defaultShopKey()
+  const { headers } = await import('next/headers')
+  const value = (await headers()).get(STORE_HEADER)
+  if (isShopKey(value)) return value
+  throw new Error('No store for this request.')
+}
+
+/** For public API route handlers: run the handler bound to the request's store (named by the proxy). */
+export async function inRequestStore<T>(fn: () => Promise<T>): Promise<T> {
+  return runAsShop(await resolveShopKey(), fn)
+}

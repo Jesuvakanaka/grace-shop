@@ -9,10 +9,12 @@ import type { NextRequest } from 'next/server'
 import prisma from '@/lib/db'
 import { getImageStorage } from '@/lib/storage/images'
 import { servePublicImage } from '@/lib/storefront/public-image'
+import { serveFromStores } from '@/lib/storefront/media-store'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params
-  return servePublicImage(key, request.nextUrl.searchParams, { db: prisma, storage: getImageStorage() })
+  // Multi-store: from whichever live store the picture belongs to (src/lib/storefront/media-store.ts).
+  return serveFromStores(() => servePublicImage(key, request.nextUrl.searchParams, { db: prisma, storage: getImageStorage() }))
 }

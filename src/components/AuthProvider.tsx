@@ -3,11 +3,26 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 
+/** Multi-store: a store the signed-in person works in, with their role there. */
+export interface UserStore {
+  key: string;
+  name: string;
+  status: string;
+  role?: string;
+}
+
 interface User {
   id: number;
   username: string;
   fullName: string;
+  /** The role in the store this sign-in is for. */
   role: string;
+  /** May create and pause stores (the Stores screen). */
+  platformAdmin?: boolean;
+  /** The store this sign-in is for. */
+  store?: UserStore;
+  /** Every store the person works in (the store switcher). */
+  stores?: UserStore[];
 }
 
 interface AuthContextType {
@@ -15,6 +30,7 @@ interface AuthContextType {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  switchStore: (key: string) => Promise<void>;
   isOwner: boolean;
 }
 
@@ -23,6 +39,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   login: async () => {},
   logout: async () => {},
+  switchStore: async () => {},
   isOwner: false,
 });
 
@@ -78,8 +95,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(data.error || 'Login failed');
     }
 
-    const data = await res.json();
-    setUser(data.user);
+    // The session read gives the store and the switcher list as well as the person.
+    await checkSession();
+  };
+
+  /** Move the sign-in to another store, then start the back office afresh so nothing of the last store stays on screen. */
+  const switchStore = async (key: string) => {
+    const res = await fetch('/api/auth/switch-store', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ store: key }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Could not switch store');
+    }
+    window.location.assign('/');
   };
 
   const logout = async () => {
@@ -88,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isOwner: user?.role === 'OWNER' }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, switchStore, isOwner: user?.role === 'OWNER' }}>
       {children}
     </AuthContext.Provider>
   );

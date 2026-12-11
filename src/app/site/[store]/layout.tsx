@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { storeForPage } from "@/lib/storefront/store-page";
 import { SiteBaseProvider } from "@/components/storefront";
 import { SimpleTopBar } from "@/components/storefront/SimpleTopBar";
 import { StorefrontFrame } from "@/components/storefront/feed/StorefrontFrame";
@@ -27,21 +29,28 @@ import { getStorefrontPixel } from "@/lib/marketing/pixel-request";
 //
 // ZP-500: the landing page (/) is a full-screen feed with no header or
 // footer; StorefrontFrame decides that from the selected layout segment.
-export const metadata: Metadata = {
-  title: {
-    template: "%s – VYRA",
-    default: "VYRA – Wear Different.",
-  },
-  description: "VYRA. Wear different. Premium fashion, in store and on WhatsApp.",
-  // Not launched yet: keep every storefront page out of search engines.
-  robots: { index: false, follow: false },
-};
+// Multi-store: this shell serves one store's pages, at /<store>/... (src/proxy.ts names the store on the request).
+// A store that doesn't exist, is paused, or is still a draft (outside the admin host's preview) is a 404.
+type LayoutProps = Readonly<{ children: React.ReactNode; params: Promise<{ store: string }> }>;
 
-export default async function StorefrontLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export async function generateMetadata({ params }: { params: Promise<{ store: string }> }): Promise<Metadata> {
+  const { store } = await params;
+  const found = await storeForPage(store);
+  const name = found?.key === "vyra" || !found ? "VYRA" : found.name;
+  return {
+    title: {
+      template: `%s – ${name}`,
+      default: found?.key === "vyra" || !found ? "VYRA – Wear Different." : `${name} on VYRA`,
+    },
+    description: found?.key === "vyra" || !found ? "VYRA. Wear different. Premium fashion, in store and on WhatsApp." : `${name}, on VYRA. Enquire on WhatsApp.`,
+    // Not launched yet: keep every storefront page out of search engines.
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function StorefrontLayout({ children, params }: LayoutProps) {
+  const { store } = await params;
+  if (!(await storeForPage(store))) notFound();
   const [shell, menu, feedView, pixel] = await Promise.all([getShellData(), getMenuData(), getFeedViewMode(), getStorefrontPixel()]);
   const tree = (
     // ZP-543: first, so its inline script sets <html data-feed-view> before the feed is painted.

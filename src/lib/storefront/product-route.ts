@@ -14,6 +14,8 @@ import type { PublishedProductResult } from './catalogue'
 import type { PublicProduct } from './dto'
 import { SITE_ROUTES } from './paths'
 import { absoluteSiteUrl, primaryStorefrontHost } from './public-url'
+import { currentShopKey } from '@/lib/shop-key'
+import { storeBase } from './paths'
 
 export type ProductRouteDecision =
   | { kind: 'product'; product: PublicProduct }
@@ -97,9 +99,11 @@ export function productAbsoluteUrl(input: {
   slug: string
   storefrontHosts: readonly string[]
   host: string | null | undefined
+  /** Multi-store: the store of the piece (default: the current store). */
+  store?: string
 }): string | null {
   if (!isValidSlug(input.slug)) return null
   // A shared link always prefers the public storefront, even from UAT.
-  const base = primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX
+  const base = storeBase(primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX, input.store ?? currentShopKey())
   return absoluteSiteUrl({ base, path: SITE_ROUTES.product(input.slug), storefrontHosts: input.storefrontHosts, host: input.host })
 }

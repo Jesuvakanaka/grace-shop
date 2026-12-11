@@ -5,6 +5,7 @@ import { legacyMarketingKeyMaterial, marketingKeyMaterial } from './keys'
 import { writeAudit, type Db } from './audit'
 import { CONSENT_CHANNELS, type ConsentChannel } from './consent'
 import { stopEverything } from './consent-records'
+import { currentShopKey } from '@/lib/shop-key'
 
 const INFO = 'grace-marketing-unsubscribe-v1'
 
@@ -45,7 +46,8 @@ export function verifyUnsubscribeToken(token: unknown): { contactId: number; cha
 }
 
 export function unsubscribeUrl(origin: string, contactId: number, channel: ConsentChannel): string {
-  return `${origin.replace(/\/+$/, '')}/api/public/marketing/unsubscribe?t=${encodeURIComponent(signUnsubscribeToken(contactId, channel))}`
+  // Multi-store: the link names its store, so the opt-out reaches that store's contact (src/proxy.ts).
+  return `${origin.replace(/\/+$/, '')}/api/public/marketing/unsubscribe?t=${encodeURIComponent(signUnsubscribeToken(contactId, channel))}&store=${encodeURIComponent(currentShopKey())}`
 }
 
 /** Writes OPTED_OUT (history row) unless the contact is already opted out for that channel. Returns what happened. */

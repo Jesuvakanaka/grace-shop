@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client'
-import { currentShopKey } from './shop-key'
+import { resolveShopKey } from './shop-key'
 
 // Multi-store (ZP-1120 MM-15-AC1 for marketing, now every business table): every scoped record carries the store it
 // belongs to (shopKey). The client scopes every read, change and delete of those records to the current store
@@ -98,7 +98,9 @@ function makeClient(): PrismaClient {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
-          return query(scopeArgs(model, operation, args as Record<string, unknown> | undefined, currentShopKey()) as typeof args)
+          // Only work that touches a store's records needs a store (a sign-in reads User and Store without one).
+          if (!SHOP_SCOPED_MODELS.has(model) && !SCOPED_RELATIONS.get(model)?.size) return query(args)
+          return query(scopeArgs(model, operation, args as Record<string, unknown> | undefined, await resolveShopKey()) as typeof args)
         },
       },
     },

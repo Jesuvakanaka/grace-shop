@@ -4,7 +4,7 @@
 import type { PrismaClient, Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 import { isShopKey, runAsShop } from '@/lib/shop-key'
-import { ADMIN_PAGE_SECTIONS } from '@/lib/host-routing'
+import { RESERVED_STORE_KEYS } from '@/lib/host-routing'
 import { WebsiteError } from '@/lib/website/http'
 
 export const STORE_STATUSES = ['DRAFT', 'LIVE', 'PAUSED'] as const
@@ -12,18 +12,7 @@ export type StoreStatus = (typeof STORE_STATUSES)[number]
 export const STORE_ROLES = ['OWNER', 'STAFF'] as const
 export type StoreRole = (typeof STORE_ROLES)[number]
 
-/**
- * Names a store can't take: every top-level path of the public site and the back office, so vyra.co.zw/<store>
- * never hides a page. tests/stores.test.ts fails if a new top-level storefront page is added without listing it here.
- */
-export const RESERVED_STORE_KEYS: ReadonlySet<string> = new Set([
-  // Storefront pages (src/app/site/*) and their clean URLs.
-  'shop', 'new', 'collections', 'p', 'visit', 'about', 'privacy', 'review', 'stores', 'site',
-  // Shared paths.
-  'api', 'brand', '_next', 'admin', 'login', 'logout', 'setup', 'account', 'help', 'www', 'static', 'public',
-  'favicon.ico', 'robots.txt', 'sitemap.xml', 'manifest.webmanifest', 'icon', 'apple-icon',
-  ...ADMIN_PAGE_SECTIONS,
-])
+export { RESERVED_STORE_KEYS } from '@/lib/host-routing'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -131,6 +120,20 @@ export async function createStore(input: CreateStoreInput, actor: string, db: Pr
     const row = await db.store.create({
       data: { key, name, status: 'DRAFT', createdBy: actor, members: { create: { userId: owner.id, role: 'OWNER' } } },
     })
+    // Its website starts with its own name, not VYRA's (the owner fills in the rest under Website settings).
+    await runAsShop(key, () =>
+      db.siteSettings.upsert({
+        where: { shopKey: key },
+        update: {},
+        create: {
+          seoTitle: name,
+          heroHeadline: name,
+          enquiryTemplate: `Hi ${name}, I'm interested in {product} ({url})`,
+          generalEnquiryMessage: `Hi ${name}, I'd like to ask about your collection.`,
+          updatedBy: actor,
+        },
+      }),
+    )
     return toSummary(row)
   } catch (error) {
     if ((error as { code?: string }).code === 'P2002') throw new WebsiteError(409, `A store at /${key} already exists.`, { field: 'key' })
