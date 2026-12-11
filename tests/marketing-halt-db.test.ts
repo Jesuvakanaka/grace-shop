@@ -23,7 +23,7 @@ let savedLive = false
 
 before(async () => { savedLive = (await getSettings(prisma)).liveEnabled })
 after(async () => {
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: savedLive } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: savedLive } })
   await prisma.marketingAd.deleteMany({ where: { id: { in: made.ad } } })
   await prisma.marketingBroadcast.deleteMany({ where: { id: { in: made.broadcast } } })
   await prisma.marketingPost.deleteMany({ where: { contentId: { in: made.content } } })
@@ -61,7 +61,7 @@ describe('ZP-1120 MM-15-AC6: halt and pending provider stops', () => {
     assert.deepStrictEqual(mine(before).filter((x) => x.kind === 'post').map((x) => x.name), ['ZP1120HALT post on Facebook Page', 'ZP1120HALT post on Telegram channel'])
 
     // This ad's account is not connected, so the platform cannot be asked: the stop stays pending, and says where to do it.
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true } })
     const r = await haltAll(prisma, owner, null, { fetch: async () => { throw new Error('no network in tests') } })
     assert.strictEqual(r.halted, true)
     assert.strictEqual((await getSettings(prisma)).liveEnabled, false)

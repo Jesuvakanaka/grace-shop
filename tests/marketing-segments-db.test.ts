@@ -84,7 +84,7 @@ after(async () => {
   await prisma.marketingChannel.delete({ where: { id: channelId } })
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username, 'system'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
-  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
   for (const [k, v] of [['GRACE_MARKETING_LIVE', savedEnv.live], ['GRACE_ENV', savedEnv.env], ['GRACE_STOREFRONT_HOSTS', savedEnv.hosts]] as const) {
     if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
@@ -93,7 +93,7 @@ after(async () => {
 
 beforeEach(async () => {
   process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
 })
 
 describe('ZP-1128: who counts as a past buyer (read only, exact links only)', () => {

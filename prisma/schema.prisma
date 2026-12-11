@@ -14,32 +14,74 @@ datasource db {
 // ─── Authentication ────────────────────────────────────────────────────────────
 
 model User {
+  id            Int      @id @default(autoincrement())
+  username      String   @unique
+  password      String // bcrypt hashed
+  fullName      String
+  role          String   @default("STAFF") // OWNER or STAFF (legacy: the role in store "vyra"; StoreMember.role decides)
+  /// Multi-store: may create, rename and pause stores (the Stores screen). Not a role inside any store.
+  platformAdmin Boolean  @default(false)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships StoreMember[]
+}
+
+// ─── Stores (multi-store) ──────────────────────────────────────────────────────
+// Every business record carries the key of the store it belongs to (shopKey). These two tables are deliberately
+// not scoped: the Stores screen and sign-in read across stores.
+
+model Store {
   id        Int      @id @default(autoincrement())
-  username  String   @unique
-  password  String // bcrypt hashed
-  fullName  String
-  role      String   @default("STAFF") // OWNER or STAFF
-  active    Boolean  @default(true)
+  /// The store's address on the site (vyra.co.zw/<key>) and the shopKey on its records. Never changes.
+  key       String   @unique
+  name      String
+  /// DRAFT (only its owners see it), LIVE (on its own pages and the main VYRA page), PAUSED (hidden everywhere).
+  status    String   @default("DRAFT")
+  createdBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  members StoreMember[]
+}
+
+model StoreMember {
+  id        Int      @id @default(autoincrement())
+  storeKey  String
+  userId    Int
+  role      String   @default("STAFF") // OWNER or STAFF in this store
+  createdAt DateTime @default(now())
+
+  store Store @relation(fields: [storeKey], references: [key], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([storeKey, userId])
+  @@index([userId])
 }
 
 // ─── Settings ──────────────────────────────────────────────────────────────────
 
 model ExchangeRate {
   id            Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey       String   @default("vyra")
   rmbToUsd      Float // e.g. 0.14 means 1 RMB = 0.14 USD
   effectiveDate DateTime
   notes         String?
   createdBy     String?
   createdAt     DateTime @default(now())
+
+  @@index([shopKey])
 }
 
 // ─── Products & Stock ──────────────────────────────────────────────────────────
 
 model Product {
   id                   Int      @id @default(autoincrement())
-  itemNumber           String   @unique
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey              String   @default("vyra")
+  itemNumber           String
   productName          String
   imageUrl             String? // Path to product image
   unitCostRmb          Float    @default(0)
@@ -70,7 +112,7 @@ model Product {
   // republishing does not make it a "new arrival" again.
   publishedAt         DateTime?
   publicName          String? // falls back to productName
-  slug                String?      @unique
+  slug                String?
   publicDescription   String?
   categoryId          Int?
   priceDisplay        PriceDisplay @default(ASK_FOR_PRICE)
@@ -117,7 +159,10 @@ model Product {
   sizeCharts              ProductSizeChart[]
   captureRuns             ProductCaptureRun[]
 
+  @@unique([shopKey, itemNumber])
+  @@unique([shopKey, slug])
   @@index([categoryId])
+  @@index([shopKey])
 }
 
 // ─── AI product capture (ZP-1100). See docs/storefront/ai-capture.md.
@@ -144,6 +189,8 @@ enum CaptureImageMode {
 // products/<hash>.webp. generatedKeys index = slot, '' = not made yet.
 model CaptureDraft {
   id              Int              @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String           @default("vyra")
   status          CaptureStatus    @default(NEW)
   imageMode       CaptureImageMode
   listingType     ListingType      @default(IN_STOCK)
@@ -171,6 +218,7 @@ model CaptureDraft {
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([status])
+  @@index([shopKey])
 }
 
 // ─── Product video (ZP-501). See docs/storefront/videos.md.
@@ -184,6 +232,8 @@ enum ProductVideoStatus {
 
 model ProductVideo {
   id              Int                @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String             @default("vyra")
   productId       Int                @unique
   status          ProductVideoStatus @default(PROCESSING)
   // Storage keys, e.g. videos/<32 hex>.mp4 and videos/<32 hex>.webp; null
@@ -214,6 +264,7 @@ model ProductVideo {
 
   @@index([videoKey])
   @@index([posterKey])
+  @@index([shopKey])
 }
 
 // ZP-507: one "Love it" heart per device and piece. Anonymous: only a keyed
@@ -222,6 +273,8 @@ model ProductVideo {
 // docs/storefront/hearts.md.
 model ProductLove {
   id        Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey   String   @default("vyra")
   productId Int
   /// HMAC-SHA256(key, deviceId + ":" + productId), lowercase hex (64 chars).
   hash      String   @unique @db.Char(64)
@@ -230,6 +283,7 @@ model ProductLove {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+  @@index([shopKey])
 }
 
 // ZP-506: popularity score and feed rank of a public piece, written by the
@@ -238,6 +292,8 @@ model ProductLove {
 // every run (idempotent). See docs/storefront/ranking.md.
 model ProductPopularity {
   productId  Int      @id
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String   @default("vyra")
   /// Analytics day (Harare) of the run that wrote the row; the window ends the day before.
   day        DateTime @db.Date
   /// 100 = the average look (see src/lib/ranking/score.ts).
@@ -255,6 +311,8 @@ model ProductPopularity {
   computedAt DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([shopKey])
 }
 
 // ZP-506: "Rank automatically" (popularity decides the feed order and Featured)
@@ -281,8 +339,10 @@ enum PriceDisplay {
 
 model Category {
   id             Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey        String   @default("vyra")
   name           String
-  slug           String   @unique
+  slug           String
   description    String?
   heroImageKey   String? // storage key, e.g. products/<32 hex>.webp
   sortOrder      Int      @default(0)
@@ -294,6 +354,9 @@ model Category {
   updatedAt      DateTime @updatedAt
 
   products Product[]
+
+  @@unique([shopKey, slug])
+  @@index([shopKey])
 }
 
 // Storefront gallery: the source of truth for the public site. The primary
@@ -303,6 +366,8 @@ model Category {
 // exists only in the migration SQL (Prisma 6 cannot declare partial indexes).
 model ProductImage {
   id          Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey     String   @default("vyra")
   productId   Int
   imageKey    String // storage key, e.g. products/<32 hex>.webp
   alt         String?
@@ -321,23 +386,30 @@ model ProductImage {
 
   @@unique([productId, imageKey])
   @@index([productId, sortOrder])
+  @@index([shopKey])
 }
 
 // An old product slug that still resolves. It points at the product, not at
 // another slug, so redirects never chain or loop.
 model ProductSlugRedirect {
   id        Int      @id @default(autoincrement())
-  oldSlug   String   @unique
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey   String   @default("vyra")
+  oldSlug   String
   productId Int
   createdAt DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  @@unique([shopKey, oldSlug])
   @@index([productId])
+  @@index([shopKey])
 }
 
 model StockMovement {
   id             Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey        String   @default("vyra")
   productId      Int
   movementDate   DateTime
   movementType   String // OPENING_BALANCE, SALE, PURCHASE, RETURN, ADJUSTMENT
@@ -352,12 +424,16 @@ model StockMovement {
   createdAt      DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id])
+
+  @@index([shopKey])
 }
 
 // ─── Sales ─────────────────────────────────────────────────────────────────────
 
 model Sale {
   id            Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey       String    @default("vyra")
   saleDate      DateTime
   paymentType   String // CASH, CREDIT, MIXED
   customerName  String?
@@ -379,12 +455,16 @@ model Sale {
   items       SaleItem[]
   refunds     SaleRefund[]
   attribution MarketingSaleAttribution?
+
+  @@index([shopKey])
 }
 
 /// MM-13: money given back (or taken off what a customer owes) for a sale, on its own date.
 /// Never edited or deleted: a mistake is corrected by voiding the row, which reverses its effects and keeps it.
 model SaleRefund {
   id         Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String    @default("vyra")
   saleId     Int
   saleItemId Int?
   refundDate DateTime
@@ -407,10 +487,13 @@ model SaleRefund {
 
   @@index([saleId])
   @@index([refundDate])
+  @@index([shopKey])
 }
 
 model SaleItem {
   id          Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey     String   @default("vyra")
   saleId      Int
   productId   Int
   quantity    Int
@@ -421,12 +504,16 @@ model SaleItem {
   sale    Sale         @relation(fields: [saleId], references: [id])
   product Product      @relation(fields: [productId], references: [id])
   refunds SaleRefund[]
+
+  @@index([shopKey])
 }
 
 // ─── Expenses ──────────────────────────────────────────────────────────────────
 
 model Expense {
   id            Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey       String   @default("vyra")
   expenseDate   DateTime
   category      String
   description   String
@@ -436,6 +523,8 @@ model Expense {
   notes         String?
   createdBy     String?
   createdAt     DateTime @default(now())
+
+  @@index([shopKey])
 }
 
 // ─── Shop days (ZP-1125) ─────────────────────────────────────────────────────
@@ -443,16 +532,22 @@ model Expense {
 /// The day the shop moved from UTC days to Harare days (see src/lib/shop-day.ts). One row (id 1), written once by
 /// its migration and never changed: the database refuses any update or delete. No row: the shop stays on UTC days.
 model BusinessCalendar {
-  id             Int      @id @default(1)
+  id             Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey        String   @unique @default("vyra")
   harareDaysFrom DateTime @db.Date
   createdAt      DateTime @default(now())
+
+  @@index([shopKey])
 }
 
 // ─── Cash Position ─────────────────────────────────────────────────────────────
 
 model CashPosition {
   id                     Int      @id @default(autoincrement())
-  cashDate               DateTime @unique
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey                String   @default("vyra")
+  cashDate               DateTime
   openingCash            Float    @default(0)
   cashSales              Float    @default(0)
   debtorPaymentsReceived Float    @default(0)
@@ -468,12 +563,17 @@ model CashPosition {
   createdBy              String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
+
+  @@unique([shopKey, cashDate])
+  @@index([shopKey])
 }
 
 // ─── Debtors (Credit Sales) ────────────────────────────────────────────────────
 
 model Debtor {
   id                 Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey            String   @default("vyra")
   customerName       String
   phoneNumber        String?
   totalCreditAmount  Float    @default(0)
@@ -486,10 +586,14 @@ model Debtor {
   updatedAt          DateTime @updatedAt
 
   transactions DebtorTransaction[]
+
+  @@index([shopKey])
 }
 
 model DebtorTransaction {
   id              Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   debtorId        Int
   transactionDate DateTime
   transactionType String // CREDIT_SALE, PAYMENT
@@ -501,12 +605,16 @@ model DebtorTransaction {
   createdAt       DateTime @default(now())
 
   debtor Debtor @relation(fields: [debtorId], references: [id])
+
+  @@index([shopKey])
 }
 
 // ─── Creditors (Suppliers) ─────────────────────────────────────────────────────
 
 model Creditor {
   id                 Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey            String    @default("vyra")
   creditorName       String
   phoneNumber        String?
   description        String?
@@ -521,10 +629,14 @@ model Creditor {
   updatedAt          DateTime  @updatedAt
 
   transactions CreditorTransaction[]
+
+  @@index([shopKey])
 }
 
 model CreditorTransaction {
   id              Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   creditorId      Int
   transactionDate DateTime
   transactionType String // PURCHASE, PAYMENT
@@ -536,13 +648,17 @@ model CreditorTransaction {
   createdAt       DateTime @default(now())
 
   creditor Creditor @relation(fields: [creditorId], references: [id])
+
+  @@index([shopKey])
 }
 
 // ─── Day Closing ───────────────────────────────────────────────────────────────
 
 model DayClosing {
   id                     Int      @id @default(autoincrement())
-  closingDate            DateTime @unique
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey                String   @default("vyra")
+  closingDate            DateTime
   openingCash            Float    @default(0)
   totalCashSales         Float    @default(0)
   totalCreditSales       Float    @default(0)
@@ -563,12 +679,17 @@ model DayClosing {
   createdBy              String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
+
+  @@unique([shopKey, closingDate])
+  @@index([shopKey])
 }
 
 // ─── Import System ─────────────────────────────────────────────────────────────
 
 model ImportDocument {
   id               Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey          String    @default("vyra")
   filename         String
   documentType     String // PRODUCT_LIST, OPENING_STOCK, BUSINESS_CONTROL
   status           String    @default("DRAFT") // DRAFT, COMPLETED, FAILED, CANCELLED
@@ -583,10 +704,14 @@ model ImportDocument {
 
   rows   ImportRow[]
   errors ImportError[]
+
+  @@index([shopKey])
 }
 
 model ImportRow {
   id                 Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey            String   @default("vyra")
   importDocumentId   Int
   sheetName          String?
   rowNumber          Int
@@ -599,10 +724,14 @@ model ImportRow {
 
   importDocument ImportDocument @relation(fields: [importDocumentId], references: [id])
   errors         ImportError[]
+
+  @@index([shopKey])
 }
 
 model ImportError {
   id               Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey          String   @default("vyra")
   importDocumentId Int
   importRowId      Int?
   errorType        String // MISSING_FIELD, INVALID_NUMBER, DUPLICATE, VALIDATION
@@ -611,6 +740,8 @@ model ImportError {
 
   importDocument ImportDocument @relation(fields: [importDocumentId], references: [id])
   importRow      ImportRow?     @relation(fields: [importRowId], references: [id])
+
+  @@index([shopKey])
 }
 
 // ─── Website: site settings (ZP-486) ───────────────────────────────────────────
@@ -619,7 +750,9 @@ model ImportError {
 // Validation: src/lib/site-settings/validate.ts. See docs/storefront/site-settings.md.
 
 model SiteSettings {
-  id Int @id @default(1)
+  id      Int    @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey String @unique @default("vyra")
 
   // Contacts
   whatsappNumber        String? // E.164, e.g. +263771234567
@@ -687,6 +820,8 @@ model SiteSettings {
   updatedBy String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([shopKey])
 }
 
 // ─── First-party analytics (ZP-493) ────────────────────────────────────────────
@@ -700,6 +835,8 @@ model SiteSettings {
 /// One event from the storefront tracker (POST /api/public/events).
 model AnalyticsEvent {
   id         BigInt   @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String   @default("vyra")
   /// Random UUID made by the browser per event: a retried or replayed batch is stored once (createMany skipDuplicates).
   eventId    String   @unique @db.Uuid
   /// When it happened (client clock; replaced by receivedAt when more than 24 h back or 5 min ahead).
@@ -726,11 +863,14 @@ model AnalyticsEvent {
   @@index([day, type])
   @@index([productId, day])
   @@index([visitId])
+  @@index([shopKey])
 }
 
 /// One row per analytics day: the whole site.
 model AnalyticsDailyVisits {
-  day             DateTime @id @db.Date
+  day             DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   /// Visits that started this day (visit_start).
   visits          Int      @default(0)
   /// Distinct device ids among them (null ids not counted).
@@ -748,11 +888,15 @@ model AnalyticsDailyVisits {
   /// Visits with at least one whatsapp_enquire.
   enquiringVisits Int      @default(0)
   updatedAt       DateTime @default(now()) @updatedAt
+
+  @@id([shopKey, day])
 }
 
 /// Visits per day by referrer bucket, device class and campaign tag.
 model AnalyticsDailySource {
   day             DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   /// instagram | tiktok | whatsapp | facebook | google | direct | other
   source          String   @db.VarChar(16)
   /// phone | tablet | desktop
@@ -764,12 +908,15 @@ model AnalyticsDailySource {
   enquiringVisits Int      @default(0)
   totalSeconds    Float    @default(0)
 
-  @@id([day, source, deviceClass, campaign])
+  @@id([shopKey, day, source, deviceClass, campaign])
+  @@index([shopKey])
 }
 
 /// Per piece per day (ZP-505 Insights, ZP-506 ranking). Keyed by productId; slug is the latest seen.
 model AnalyticsDailyPiece {
   day             DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   productId       Int
   slug            String   @db.VarChar(80)
   /// look_view events / distinct visits with one.
@@ -808,13 +955,16 @@ model AnalyticsDailyPiece {
   restockVisits     Int   @default(0)
   shareVisits       Int   @default(0)
 
-  @@id([day, productId])
+  @@id([shopKey, day, productId])
   @@index([productId, day])
+  @@index([shopKey])
 }
 
 /// Per photo per day: photo index (1-based) and image file name ("" when not sent).
 model AnalyticsDailyPhoto {
   day          DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey      String   @default("vyra")
   productId    Int
   photoIndex   Int
   image        String   @default("") @db.VarChar(64)
@@ -824,13 +974,16 @@ model AnalyticsDailyPhoto {
   dwellSeconds Float    @default(0)
   dwellCount   Int      @default(0)
 
-  @@id([day, productId, photoIndex, image])
+  @@id([shopKey, day, productId, photoIndex, image])
   @@index([productId, day])
+  @@index([shopKey])
 }
 
 /// Per product video per day.
 model AnalyticsDailyVideo {
   day          DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey      String   @default("vyra")
   productId    Int
   slug         String   @db.VarChar(80)
   starts       Int      @default(0)
@@ -843,8 +996,9 @@ model AnalyticsDailyVideo {
   reached100   Int      @default(0)
   watchSeconds Float    @default(0)
 
-  @@id([day, productId])
+  @@id([shopKey, day, productId])
   @@index([productId, day])
+  @@index([shopKey])
 }
 
 // ─── Customer reviews (ZP-508). See docs/storefront/reviews.md.
@@ -862,6 +1016,8 @@ enum ReviewStatus {
 
 model ReviewInvite {
   id           Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey      String    @default("vyra")
   /// sha256(token) as 64 lowercase hex. The token itself is never stored.
   tokenHash    String    @unique
   /// true = shop-only review link. A piece link whose product was deleted
@@ -886,10 +1042,13 @@ model ReviewInvite {
   review  Review?
 
   @@index([productId])
+  @@index([shopKey])
 }
 
 model Review {
   id           Int          @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey      String       @default("vyra")
   inviteId     Int          @unique
   /// true = shop-only review: `stars` is the shop rating.
   shopOnly     Boolean      @default(false)
@@ -925,6 +1084,7 @@ model Review {
 
   @@index([status, productId])
   @@index([photoKey])
+  @@index([shopKey])
 }
 
 // ─── ZP-505: rollups for the Insights page (docs/admin/insights.md) ──────────
@@ -937,6 +1097,8 @@ model Review {
 /// so the steps never go up.
 model AnalyticsDailyJourney {
   day               DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey           String   @default("vyra")
   /// Same buckets as AnalyticsDailySource.
   source            String   @db.VarChar(16)
   deviceClass       String   @db.VarChar(16)
@@ -952,42 +1114,52 @@ model AnalyticsDailyJourney {
   /// whatsapp_enquire events of these visits (that day or the next).
   whatsappTaps      Int      @default(0)
 
-  @@id([day, source, deviceClass, campaign])
+  @@id([shopKey, day, source, deviceClass, campaign])
+  @@index([shopKey])
 }
 
 /// Visits by looks seen: the larger of the visit's visit_end "looks" and its
 /// distinct pieces with a look_view, capped at 100 (100 = 100 or more).
 model AnalyticsDailyDepth {
-  day    DateTime @db.Date
-  looks  Int
-  visits Int      @default(0)
+  day     DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey String   @default("vyra")
+  looks   Int
+  visits  Int      @default(0)
 
-  @@id([day, looks])
+  @@id([shopKey, day, looks])
+  @@index([shopKey])
 }
 
 /// Visits by the hour (0-23, Africa/Harare) their visit_start happened.
 model AnalyticsDailyHour {
   day             DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   hour            Int
   visits          Int      @default(0)
   enquiringVisits Int      @default(0)
   whatsappTaps    Int      @default(0)
 
-  @@id([day, hour])
+  @@id([shopKey, day, hour])
+  @@index([shopKey])
 }
 
 /// slow_load / load_error / action_failed events, by day of the event.
 model AnalyticsDailyHealth {
-  day    DateTime @db.Date
+  day     DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey String   @default("vyra")
   /// slow_load | load_error | action_failed
-  kind   String   @db.VarChar(16)
+  kind    String   @db.VarChar(16)
   /// load_error "what" or action_failed "action"; "" for slow_load.
-  detail String   @default("") @db.VarChar(40)
-  events Int      @default(0)
+  detail  String   @default("") @db.VarChar(40)
+  events  Int      @default(0)
   /// Distinct visits with one.
-  visits Int      @default(0)
+  visits  Int      @default(0)
 
-  @@id([day, kind, detail])
+  @@id([shopKey, day, kind, detail])
+  @@index([shopKey])
 }
 
 /// ZP-544: the feed-view A/B test (ZP-543). Test visits only (their
@@ -996,6 +1168,8 @@ model AnalyticsDailyHealth {
 /// See docs/storefront/analytics.md.
 model AnalyticsDailyFeedView {
   day             DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   /// clean | info
   view            String   @db.VarChar(8)
   /// Test visits that started this day with this view.
@@ -1009,13 +1183,16 @@ model AnalyticsDailyFeedView {
   /// Visits with at least one restock_request.
   restockVisits   Int      @default(0)
 
-  @@id([day, view])
+  @@id([shopKey, day, view])
+  @@index([shopKey])
 }
 
 /// Size / colour demand per piece, by day of the event. Values are the
 /// piece's own option spelling (checked at ingest).
 model AnalyticsDailyOption {
   day             DateTime @db.Date
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey         String   @default("vyra")
   productId       Int
   /// size | colour
   kind            String   @db.VarChar(8)
@@ -1027,65 +1204,66 @@ model AnalyticsDailyOption {
   /// restock_request events carrying this size.
   restockRequests Int      @default(0)
 
-  @@id([day, productId, kind, value])
+  @@id([shopKey, day, productId, kind, value])
   @@index([productId, day])
+  @@index([shopKey])
 }
 
 // VYRA Marketing hub (ZP-1200). Kinds and statuses are strings validated in
 // src/lib/marketing/, so a new channel needs no migration.
 model MarketingSettings {
-  id                   Int      @id @default(1)
-  shopKey              String   @default("vyra")
-  liveEnabled          Boolean  @default(false)
-  monthlySpendCapCents Int      @default(0)
-  metaPixelId          String?
-  productFeedEnabled   Boolean  @default(false)
-  weeklyPostTarget     Int      @default(7)
-  brandVoice           String?
+  id                       Int      @id @default(autoincrement())
+  shopKey                  String   @unique @default("vyra")
+  liveEnabled              Boolean  @default(false)
+  monthlySpendCapCents     Int      @default(0)
+  metaPixelId              String?
+  productFeedEnabled       Boolean  @default(false)
+  weeklyPostTarget         Int      @default(7)
+  brandVoice               String?
   /// Most customer messages (all broadcasts together) that may be sent in one day.
-  messageDailyCap      Int      @default(100)
+  messageDailyCap          Int      @default(100)
   /// ZP-1128 (MM-12): at most this many messages to one person within messagePerPersonDays, per purpose.
-  messagePerPersonLimit Int     @default(2)
-  messagePerPersonDays  Int     @default(7)
+  messagePerPersonLimit    Int      @default(2)
+  messagePerPersonDays     Int      @default(7)
   /// ZP-1128 (MM-12): no message goes out between quietHoursStart and quietHoursEnd (minutes after midnight, Harare).
   /// ZP-1128 (MM-12): a follow-up task for the owner a set number of days after a sale to a known contact. Sends nothing.
-  followUpAfterSaleEnabled Boolean @default(true)
-  followUpAfterSaleDays    Int     @default(7)
-  quietHoursEnabled     Boolean @default(true)
-  quietHoursStart       Int     @default(1200)
-  quietHoursEnd         Int     @default(480)
+  followUpAfterSaleEnabled Boolean  @default(true)
+  followUpAfterSaleDays    Int      @default(7)
+  quietHoursEnabled        Boolean  @default(true)
+  quietHoursStart          Int      @default(1200)
+  quietHoursEnd            Int      @default(480)
   /// One line that says what the shop is; every AI prompt opens with it.
-  shopDescription      String?
+  shopDescription          String?
   /// Shop policies the AI may quote when it answers a buyer's doubt. Empty means "ask the owner".
-  policyDelivery       String?
-  policyReturns        String?
-  policyOrdering       String?
+  policyDelivery           String?
+  policyReturns            String?
+  policyOrdering           String?
   // ZP-1106 (MM-01): the shop's truth, confirmed by the owner. Never inferred (not from photos, not from
   // the phone number). v1 supports one currency (USD) and one time zone (Africa/Harare) and refuses others.
   /// Where the shop sells, in the owner's words. Null until the owner says.
-  market               String?
-  currency             String?
-  timeZone             String?
+  market                   String?
+  currency                 String?
+  timeZone                 String?
   /// RETAIL | WHOLESALE | BOTH. Null until the owner says.
-  salesMode            String?
+  salesMode                String?
   /// How customers reach the shop first: WHATSAPP | PHONE | EMAIL | IN_SHOP.
-  contactRoute         String?
+  contactRoute             String?
   /// [string]: who the owner thinks buys. Hypotheses, never facts.
-  audienceNotes        Json     @default("[]")
+  audienceNotes            Json     @default("[]")
   /// { field: { by, at } }: who confirmed each shop fact, and when.
-  confirmations        Json     @default("{}")
+  confirmations            Json     @default("{}")
   /// MM-12-AC3: what one message costs per channel, in US cents ({ "SMS": 3 }). A channel not listed is "not known".
-  messageCostCents     Json     @default("{}")
+  messageCostCents         Json     @default("{}")
   /// ZP-1120 (MM-15-AC5): the retention clean-up of personal fields. Off until the owner turns it on; periods in months.
-  retentionEnabled         Boolean @default(false)
-  enquiryRetentionMonths   Int     @default(24)
-  sendErrorRetentionMonths Int     @default(12)
+  retentionEnabled         Boolean  @default(false)
+  enquiryRetentionMonths   Int      @default(24)
+  sendErrorRetentionMonths Int      @default(12)
   /// Show only Quick post: hides the other Marketing screens (nothing is deleted or stopped). Off by default.
-  quickPostOnly        Boolean  @default(false)
-  updatedBy            String?
+  quickPostOnly            Boolean  @default(false)
+  updatedBy                String?
   /// ZP-1120 (MM-15-AC3): +1 on every update (database trigger). An edit made from an older revision is refused.
-  revision             Int      @default(1)
-  updatedAt            DateTime @updatedAt
+  revision                 Int      @default(1)
+  updatedAt                DateTime @updatedAt
 }
 
 model MarketingChannel {
@@ -1135,12 +1313,15 @@ model MarketingCampaign {
 
 model MarketingCampaignProduct {
   campaignId Int
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String @default("vyra")
   productId  Int
 
   campaign MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   product  Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@id([campaignId, productId])
+  @@index([shopKey])
 }
 
 model MarketingContent {
@@ -1218,6 +1399,8 @@ model MarketingPost {
 /// Why someone buys one product: worked out once by the AI, corrected by the owner, read by every writer.
 model MarketingSellingProfile {
   id            Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey       String    @default("vyra")
   productId     Int       @unique
   /// [{ who, moment }]
   buyers        Json      @default("[]")
@@ -1244,11 +1427,15 @@ model MarketingSellingProfile {
   updatedAt     DateTime  @updatedAt
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([shopKey])
 }
 
 /// ZP-1129: every version of a product's selling profile (AI writes and owner edits), never deleted.
 model MarketingSellingProfileVersion {
   id            Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey       String   @default("vyra")
   productId     Int
   /// AI | OWNER_EDIT | OWNER_CONFIRM
   kind          String
@@ -1259,6 +1446,7 @@ model MarketingSellingProfileVersion {
   createdAt     DateTime @default(now())
 
   @@index([productId, createdAt])
+  @@index([shopKey])
 }
 
 model MarketingAuditLog {
@@ -1383,8 +1571,8 @@ model MarketingRecommendation {
 // VYRA Marketing hub, contacts, consent, broadcasts and partners (ZP-1200).
 // A message may go only to a contact whose LATEST consent row for that exact channel is OPTED_IN.
 model MarketingContact {
-  id        Int      @id @default(autoincrement())
-  shopKey   String   @default("vyra")
+  id        Int       @id @default(autoincrement())
+  shopKey   String    @default("vyra")
   name      String?
   /// E.164, e.g. +263771234567
   phone     String?
@@ -1393,8 +1581,8 @@ model MarketingContact {
   source    String
   notes     String?
   createdBy String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   /// ZP-1120 (MM-15-AC5): set when the owner erased this person. Name, phone, email and notes are then empty for good.
   erasedAt  DateTime?
 
@@ -1411,6 +1599,8 @@ model MarketingContact {
 /// History: a new row for every change, the latest row (recordedAt, then id) wins.
 model MarketingConsent {
   id         Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String   @default("vyra")
   contactId  Int
   /// WHATSAPP | SMS | EMAIL
   channel    String
@@ -1429,6 +1619,7 @@ model MarketingConsent {
 
   @@index([contactId, channel, recordedAt])
   @@index([contactId, channel, purpose, recordedAt])
+  @@index([shopKey])
 }
 
 model MarketingBroadcast {
@@ -1480,6 +1671,8 @@ model MarketingBroadcast {
 
 model MarketingBroadcastRecipient {
   id          Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey     String    @default("vyra")
   broadcastId Int
   contactId   Int
   /// PENDING | SENDING | SENT | FAILED | SKIPPED
@@ -1496,6 +1689,7 @@ model MarketingBroadcastRecipient {
   @@unique([broadcastId, contactId])
   @@index([broadcastId, status])
   @@index([status, sentAt])
+  @@index([shopKey])
 }
 
 /// An influencer, reseller or ambassador. `code` is the ?src= tag on their links.
@@ -1599,6 +1793,8 @@ model MarketingEnquiry {
 /// MM-11-AC5: the enquiry's history. Never edited or deleted.
 model MarketingEnquiryEvent {
   id         Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String   @default("vyra")
   enquiryId  Int
   /// CREATED | STATUS | NOTE | ASSIGNED | FOLLOW_UP | SALE_LINKED | SALE_UNLINKED | CONTACT_SET | REPLY_COPIED | REPLY_SENT_BY_OWNER | DUPLICATE_EVENT
   kind       String
@@ -1611,6 +1807,7 @@ model MarketingEnquiryEvent {
   enquiry MarketingEnquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
 
   @@index([enquiryId, at])
+  @@index([shopKey])
 }
 
 // ─── ZP-1129: product capture conversation (prompt 1A) ─────────────────────────────────────────────
@@ -1618,6 +1815,8 @@ model MarketingEnquiryEvent {
 // the owner reviews it. See src/lib/products/capture.ts.
 model ProductCapture {
   id             Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey        String    @default("vyra")
   productId      Int       @unique
   /// questions | measurements | review
   stage          String    @default("questions")
@@ -1640,10 +1839,14 @@ model ProductCapture {
 
   product   Product                  @relation(fields: [productId], references: [id], onDelete: Cascade)
   questions ProductCaptureQuestion[]
+
+  @@index([shopKey])
 }
 
 model ProductCaptureQuestion {
   id           Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey      String   @default("vyra")
   captureId    Int
   productId    Int
   round        Int
@@ -1662,11 +1865,14 @@ model ProductCaptureQuestion {
   answers ProductCaptureAnswer[]
 
   @@index([productId, round])
+  @@index([shopKey])
 }
 
 /// Answers are never edited: a correction is a new answer, so history stays.
 model ProductCaptureAnswer {
   id         Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String   @default("vyra")
   questionId Int
   productId  Int
   /// chosen option values
@@ -1679,11 +1885,14 @@ model ProductCaptureAnswer {
   question ProductCaptureQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+  @@index([shopKey])
 }
 
 /// A confirmed product fact with where it came from. Replaced facts stay as SUPERSEDED (AC04).
 model ProductFact {
   id             Int       @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey        String    @default("vyra")
   productId      Int
   field          String
   value          String
@@ -1700,11 +1909,14 @@ model ProductFact {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, field])
+  @@index([shopKey])
 }
 
 /// One chart per kind (garment or body), variant and supplier batch; each size keeps its own values (AC06).
 model ProductSizeChart {
   id         Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey    String   @default("vyra")
   productId  Int
   /// GARMENT | BODY
   kind       String
@@ -1725,12 +1937,15 @@ model ProductSizeChart {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+  @@index([shopKey])
 }
 
 /// Every AI call for capture (1A) and selling profile (1B): exact prompt version, input, raw reply and check result.
 /// Kept as evaluation evidence (AC13). Image bytes are never stored here.
 model ProductCaptureRun {
   id            Int      @id @default(autoincrement())
+  /// Multi-store: the store this record belongs to (src/lib/db.ts scopes every query to it).
+  shopKey       String   @default("vyra")
   productId     Int
   /// 1A | 1B
   prompt        String
@@ -1747,6 +1962,7 @@ model ProductCaptureRun {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, createdAt])
+  @@index([shopKey])
 }
 
 /// ZP-1128 (MM-12): a reminder for the owner to get in touch with someone. It never sends anything.

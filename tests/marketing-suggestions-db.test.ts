@@ -112,7 +112,7 @@ after(async () => {
   // Only this file's rows: its own actors, and anything recorded about the messages, contacts and follow-ups it made.
   await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: { in: [owner.username, staff.username] } }, { entity: 'broadcast', entityId: { in: ids.broadcasts } }, { entity: 'contact', entityId: { in: ids.contacts } }, { entity: 'followup', entityId: { in: ids.followUps } }] } })
   if (saved) {
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
     // The shared settings row is exactly as it was before this file ran (it was left at quiet 00:00 to 23:59 once).
     const s = await getSettings(prisma)
     assert.deepStrictEqual(Object.fromEntries(Object.keys(saved).map((k) => [k, (s as unknown as Record<string, unknown>)[k]])), saved)
@@ -125,7 +125,7 @@ after(async () => {
 
 beforeEach(async () => {
   process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
 })
 
 describe('ZP-1128 step 4: the words (fixed templates, from the product\'s own fields only)', () => {
@@ -261,11 +261,11 @@ describe('ZP-1128 step 4: approval and sending, with the price and stock checked
     const approved = await approve(id, depsFor(p.connector))
     assert.deepStrictEqual({ count: approved.broadcast.approvedCount, ids: (approved.broadcast.approvedAudience as { contactIds: number[] }).contactIds }, { count: 1, ids: [a.id] })
     const late = await person({ offers: true }); await bought(late, pr.id) // after approval: not added
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { quietHoursEnabled: true, quietHoursStart: 0, quietHoursEnd: 23 * 60 + 59 } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { quietHoursEnabled: true, quietHoursStart: 0, quietHoursEnd: 23 * 60 + 59 } })
     const quiet = await broadcastAction(prisma, id, 'send', owner, depsFor(p.connector))
     assert.match(quiet.run?.stoppedBecause ?? '', /^Quiet hours/, 'quiet hours apply')
     assert.strictEqual(p.sent.length, 0)
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { quietHoursEnabled: false } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { quietHoursEnabled: false } })
     const { continueSending } = await import('../src/lib/marketing/broadcasts')
     await continueSending(prisma, id, owner, depsFor(p.connector))
     assert.deepStrictEqual(p.sent.map((m) => [m.to, m.text]), [[a.phone, `Hi Tariro, thank you for buying ${pr.productName} from us. If you would like another, it is here at $40: https://vyra.example/p/${pr.slug}?src=${(await prisma.marketingBroadcast.findUniqueOrThrow({ where: { id } })).trackingTag}`]])
@@ -336,13 +336,13 @@ describe('ZP-1128 step 4: approval and sending, with the price and stock checked
     const id = await draft('BUY_AGAIN', pr.id)
     const s = await getSettings(prisma)
     const was = s.policyDelivery
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { policyDelivery: null } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { policyDelivery: null } })
     try {
       const b = await prisma.marketingBroadcast.findUniqueOrThrow({ where: { id } })
       await updateBroadcast(prisma, id, { text: `${b.text} Free delivery.`, revision: b.revision }, owner)
       await assert.rejects(approve(id, depsFor(fakeProvider().connector)), /talks about delivery/)
     } finally {
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: { policyDelivery: was } })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { policyDelivery: was } })
     }
   })
 })

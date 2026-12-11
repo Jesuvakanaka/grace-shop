@@ -38,7 +38,7 @@ const HOURS = {
 
 describe('/api/website/settings', () => {
   before(async () => {
-    saved = await prisma.siteSettings.findUnique({ where: { id: 1 } })
+    saved = await prisma.siteSettings.findUnique({ where: { shopKey: 'vyra' } })
     await prisma.siteSettings.deleteMany({})
     ownerToken = await createToken(910001, 'zp486-owner', 'OWNER')
     staffToken = await createToken(910002, 'zp486-staff', 'STAFF')
@@ -100,7 +100,7 @@ describe('/api/website/settings', () => {
     assert.strictEqual(body.settings.whatsappNumber, '+263771234567')
     assert.strictEqual(body.settings.heroHeadline, 'Style Your Way')
 
-    const row = await prisma.siteSettings.findUniqueOrThrow({ where: { id: 1 } })
+    const row = await prisma.siteSettings.findUniqueOrThrow({ where: { shopKey: 'vyra' } })
     assert.strictEqual(row.updatedBy, 'zp486-owner')
     assert.deepStrictEqual(row.openingHours, HOURS)
     assert.strictEqual(row.fewLeftThreshold, 5)

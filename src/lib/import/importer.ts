@@ -1,3 +1,4 @@
+import { currentShopKey } from '@/lib/shop-key';
 import { prisma } from '@/lib/db';
 import { receiptKey } from '@/lib/sales';
 import { ensureCashPosition } from '@/lib/cash-position';
@@ -160,7 +161,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
           const openingQuantity = mapped.openingQuantity || 0;
 
           const product = await tx.product.upsert({
-            where: { itemNumber: mapped.itemNumber },
+            where: { shopKey_itemNumber: { shopKey: currentShopKey(), itemNumber: mapped.itemNumber } },
             update: {
               productName: mapped.productName,
               unitCostRmb,
@@ -239,7 +240,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             const sale = importedSaleFields(mapped);
             if (sale.cashAmount > 0) {
               // ZP-1125: the closing of the shop day the sale belongs to.
-              const closing = await tx.dayClosing.findUnique({ where: { closingDate: await dayDateOf(tx, sale.saleDate) } });
+              const closing = await tx.dayClosing.findFirst({ where: { closingDate: await dayDateOf(tx, sale.saleDate) } });
               if (closing?.status === 'CLOSED') throw new Error(`${await dayOf(tx, sale.saleDate)} is already closed, so its cash cannot change. Reopen the day or record the sale by hand.`);
             }
             await tx.sale.create({

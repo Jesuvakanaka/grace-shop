@@ -74,7 +74,7 @@ after(async () => {
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
   // Only this file's rows: its own actors, and anything recorded about the messages, contacts and enquiries it made.
   await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: { in: [owner.username, staff.username] } }, { entity: 'broadcast', entityId: { in: ids.broadcasts } }, { entity: 'contact', entityId: { in: ids.contacts } }, { entity: 'enquiry', entityId: { in: ids.enquiries } }] } })
-  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
   for (const [k, v] of [['GRACE_MARKETING_LIVE', savedEnv.live], ['GRACE_ENV', savedEnv.env], ['GRACE_STOREFRONT_HOSTS', savedEnv.hosts]] as const) {
     if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
@@ -82,7 +82,7 @@ after(async () => {
 })
 beforeEach(async () => {
   process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 20, messagePerPersonDays: 7, quietHoursEnabled: false } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 20, messagePerPersonDays: 7, quietHoursEnabled: false } })
 })
 
 describe('ZP-1117: asking people to recommend you', () => {
@@ -128,7 +128,7 @@ describe('ZP-1117: asking people to recommend you', () => {
   })
 
   test('the per-person limit counts it with offers, not with feedback requests', async () => {
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { messagePerPersonLimit: 1 } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messagePerPersonLimit: 1 } })
     const c = await person({ offers: true, feedback: true })
     const p = fakeProvider()
     await sendNow((await message('PROMOTION', [c.id], 'New linen dresses are in.')).id, p)
@@ -144,7 +144,7 @@ describe('ZP-1117: asking people to recommend you', () => {
     const c = await person({ offers: true })
     const b = await message('REFERRAL_REQUEST', [c.id])
     const p = fakeProvider()
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { quietHoursEnabled: true, quietHoursStart: 0, quietHoursEnd: 23 * 60 + 59 } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { quietHoursEnabled: true, quietHoursStart: 0, quietHoursEnd: 23 * 60 + 59 } })
     await sendNow(b.id, p) // waits: quiet hours
     await recordConsent(prisma, c.id, { channel: 'SMS', status: 'OPTED_OUT', method: 'said stop' }, owner.username)
     const r = await prisma.marketingBroadcastRecipient.findFirst({ where: { broadcastId: b.id } })

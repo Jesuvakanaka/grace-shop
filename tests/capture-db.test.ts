@@ -124,18 +124,18 @@ describe('capture processing', () => {
   })
 
   test('ZP-1130: the listing writer is given the shop line from Marketing settings, never a made-up kind of shop', async () => {
-    const saved = await prisma.marketingSettings.findUnique({ where: { id: 1 }, select: { shopDescription: true, market: true } })
+    const saved = await prisma.marketingSettings.findUnique({ where: { shopKey: 'vyra' }, select: { shopDescription: true, market: true } })
     try {
-      await prisma.marketingSettings.upsert({ where: { id: 1 }, update: { shopDescription: null, market: null }, create: { id: 1 } })
+      await prisma.marketingSettings.upsert({ where: { shopKey: 'vyra' }, update: { shopDescription: null, market: null }, create: { } })
       shopsSent.length = 0
       await runNextStep(prisma, (await make()).id, deps())
       assert.deepStrictEqual(shopsSent, ['VYRA'], 'no line set: just the name')
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: { shopDescription: 'clothing for women and girls.', market: 'Harare' } })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { shopDescription: 'clothing for women and girls.', market: 'Harare' } })
       shopsSent.length = 0
       await runNextStep(prisma, (await make()).id, deps())
       assert.deepStrictEqual(shopsSent, ['VYRA, clothing for women and girls in Harare'])
     } finally {
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: { shopDescription: saved?.shopDescription ?? null, market: saved?.market ?? null } })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { shopDescription: saved?.shopDescription ?? null, market: saved?.market ?? null } })
     }
   })
 
@@ -169,7 +169,7 @@ describe('capture processing', () => {
   })
 
   test('the house model is sent LAST for women, and not for children', async () => {
-    const before = await prisma.siteSettings.findUnique({ where: { id: 1 }, select: { captureHouseModelKey: true } })
+    const before = await prisma.siteSettings.findUnique({ where: { shopKey: 'vyra' }, select: { captureHouseModelKey: true } })
     await setHouseModel(prisma, await pic(30, 30, 30), storage)
     const houseKey = (await getHouseModelKey(prisma))!
     const houseBytes = (await storage.get(houseKey))!
@@ -201,7 +201,7 @@ describe('capture processing', () => {
       assert.strictEqual(calls[0].refs.length, 1)
       assert.doesNotMatch(calls[0].prompt, /house model/)
     } finally {
-      if (before) await prisma.siteSettings.update({ where: { id: 1 }, data: { captureHouseModelKey: before.captureHouseModelKey } })
+      if (before) await prisma.siteSettings.update({ where: { shopKey: 'vyra' }, data: { captureHouseModelKey: before.captureHouseModelKey } })
       else await clearHouseModel(prisma)
     }
   })

@@ -55,7 +55,7 @@ function captureWriter() {
 before(async () => {
   const s = await getSettings(prisma)
   savedSettings = Object.fromEntries(SETTINGS_KEYS.map((k) => [k, (s as Record<string, unknown>)[k]]))
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { market: null, currency: null, timeZone: null, salesMode: null, contactRoute: null, audienceNotes: [], confirmations: {}, policyDelivery: null, policyReturns: null } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { market: null, currency: null, timeZone: null, salesMode: null, contactRoute: null, audienceNotes: [], confirmations: {}, policyDelivery: null, policyReturns: null } })
   const ch = await prisma.marketingChannel.create({
     data: { kind: 'FACEBOOK_PAGE', name: 'ZPTRUTH Page', status: 'CONNECTED', externalId: PAGE, credentialsEnc: encryptJson({ accessToken: 'EAAB-zp1106' }), connectedBy: owner.username, connectedAt: new Date() },
   })
@@ -68,7 +68,7 @@ after(async () => {
   await prisma.marketingChannel.deleteMany({ where: { externalId: PAGE } })
   await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: owner.username }, { actor: 'zptruth-other' }, { entity: 'product', entityId: { in: productIds } }] } })
   await prisma.product.deleteMany({ where: { id: { in: productIds } } })
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: savedSettings as never })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: savedSettings as never })
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv
   await prisma.$disconnect()
@@ -92,7 +92,7 @@ describe('MM-01-AC3: owner corrections persist, with who confirmed them and when
     await updateSettings(prisma, { market: 'Harare and Bulawayo' }, 'zptruth-other', new Date('2026-11-29T09:00:00.000Z'))
     const market = (await getSetupState(prisma)).items.find((x) => x.field === 'market')!
     assert.strictEqual(market.confirmedBy, owner.username)
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { brandVoice: 'warm, plain words' } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { brandVoice: 'warm, plain words' } })
     assert.strictEqual((await getSetupState(prisma)).items.find((x) => x.field === 'brandVoice')!.status, 'unconfirmed')
     await updateSettings(prisma, { confirm: ['brandVoice', 'policyReturns'] }, owner.username)
     const after = await getSetupState(prisma)
@@ -160,7 +160,7 @@ describe('MM-01-AC4: withdrawn pieces are excluded; pre-orders keep their dates'
 
   test('a post whose product was withdrawn after approval is never sent or scheduled (AT-06)', async () => {
     process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true } })
     const p = await newProduct()
     const content = await createContent(prisma, { title: 'ZPTRUTH post', productId: p.id }, owner.username)
     contentIds.push(content.id)
@@ -208,7 +208,7 @@ describe('MM-01-AC4: withdrawn pieces are excluded; pre-orders keep their dates'
 
 describe('MM-01-AC2 and AC5: unknown policies and wholesale terms reach the writer as rules', () => {
   test('unknown delivery and returns are "never mention"; the wholesale price only with the shop\'s mode and both terms', async () => {
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { policyDelivery: null, policyReturns: 'Exchanges within 7 days.', salesMode: 'RETAIL' } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { policyDelivery: null, policyReturns: 'Exchanges within 7 days.', salesMode: 'RETAIL' } })
     const p = await newProduct({ wholesalePriceUsd: 12, wholesaleMinQuantity: 6 })
     const c = await createContent(prisma, { title: 'ZPTRUTH wholesale', productId: p.id, channels: ['X'] }, owner.username)
     contentIds.push(c.id)
@@ -220,7 +220,7 @@ describe('MM-01-AC2 and AC5: unknown policies and wholesale terms reach the writ
     assert.strictEqual(retail.product.wholesaleText, null)
     assert.strictEqual(retail.truth?.facts.wholesale.ok, false)
 
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { salesMode: 'BOTH' } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { salesMode: 'BOTH' } })
     await draftContentPosts(prisma, c.id, { actor: owner.username, write: w.write })
     assert.strictEqual(w.seen[1].product.wholesaleText, '$12 each when you buy 6 or more')
 

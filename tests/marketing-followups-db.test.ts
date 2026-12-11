@@ -55,11 +55,11 @@ after(async () => {
   await prisma.sale.deleteMany({ where: { id: { in: ids.sales } } })
   await prisma.marketingContact.deleteMany({ where: { id: { in: ids.contacts } } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner, 'system'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
-  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
   await prisma.$disconnect()
 })
 beforeEach(async () => {
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { followUpAfterSaleEnabled: true, followUpAfterSaleDays: 7 } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { followUpAfterSaleEnabled: true, followUpAfterSaleDays: 7 } })
 })
 
 describe('ZP-1128: the daily job makes after-sale follow-ups, never a backlog', () => {
@@ -102,7 +102,7 @@ describe('ZP-1128: the daily job makes after-sale follow-ups, never a backlog', 
     for (const s of [cancelled, refunded, s3]) assert.strictEqual(await taskFor(s.id), null)
 
     const c4 = await person(); const s4 = await sale(c4.phone, 7)
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { followUpAfterSaleEnabled: false } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { followUpAfterSaleEnabled: false } })
     assert.deepStrictEqual(await makeDueFollowUps(prisma, NOW), { enabled: false, made: 0 })
     assert.strictEqual(await taskFor(s4.id), null)
   })

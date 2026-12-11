@@ -54,7 +54,7 @@ before(async () => {
 after(async () => {
   await prisma.marketingChannel.deleteMany({ where: { id: { in: channelIds } } })
   await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: owner.username }, { actor: staff.username }, { entity: 'channel', entityId: { in: channelIds } }] } })
-  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv
   if (savedHosts === undefined) delete process.env.GRACE_STOREFRONT_HOSTS
@@ -147,7 +147,7 @@ describe('syncProducts: every condition blocks, and nothing is sent', () => {
   }
   const set = async (live: boolean, feed = true) => {
     process.env.GRACE_MARKETING_LIVE = live ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: live, productFeedEnabled: feed } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: live, productFeedEnabled: feed } })
   }
   const loadProducts = async () => [product(1, 12), product(2, null), product(3, 20)]
   const ch = () => prisma.marketingChannel.findFirstOrThrow({ where: { kind: 'GOOGLE_MERCHANT', externalId: MERCHANT } })

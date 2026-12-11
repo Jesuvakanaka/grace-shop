@@ -84,10 +84,10 @@ describe('ZP-1125 follow-up: no expense on a closed day', () => {
       )
     }
     assert.strictEqual(await prisma.expense.count({ where: { description: { startsWith: 'ZP1127 closed' } } }), 0)
-    assert.strictEqual(await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate('2032-04-10') } }), null)
+    assert.strictEqual(await prisma.cashPosition.findFirst({ where: { cashDate: shopDayDate('2032-04-10') } }), null)
     const ok = await createExpense({ expenseDate: at('2032-04-11'), category: 'Other', description: 'ZP1127 open day', amount: 9 })
     assert.ok(ok.id)
-    assert.strictEqual((await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: shopDayDate('2032-04-11') } })).expensesPaid, 9)
+    assert.strictEqual((await prisma.cashPosition.findFirstOrThrow({ where: { cashDate: shopDayDate('2032-04-11') } })).expensesPaid, 9)
   })
 
   test('by hand today (the Daily Log): the line says to record it tomorrow with the real date', async () => {

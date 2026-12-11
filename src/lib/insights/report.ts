@@ -66,7 +66,7 @@ export async function liveDaysFor(db: Db, range: Pick<InsightsRange, 'from' | 't
   const live: string[] = []
   const inRange = (d: string) => range.from <= d && d <= range.to
   if (inRange(yesterday)) {
-    const rolled = await db.analyticsDailyVisits.findUnique({ where: { day: dayToDate(yesterday) }, select: { day: true } })
+    const rolled = await db.analyticsDailyVisits.findFirst({ where: { day: dayToDate(yesterday) }, select: { day: true } })
     if (!rolled) {
       const raw = await db.analyticsEvent.findFirst({ where: { day: dayToDate(yesterday) }, select: { id: true } })
       if (raw) live.push(yesterday)

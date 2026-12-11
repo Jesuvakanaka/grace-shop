@@ -23,10 +23,10 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { analyticsDay, ANALYTICS_TIME_ZONE } from '@/lib/analytics/events'
 import { getAvailability } from '@/lib/storefront-model/rules'
-import { SITE_SETTINGS_ID } from '@/lib/site-settings/db'
 import { rankForDay, type RankCandidate } from './order'
 import { computeScores, rankingWindow, type LoveDay, type PieceDayRow, type ReviewStat } from './score'
 import type { FeedRankingMode } from './feed-order'
+import { currentShopKey } from '@/lib/shop-key'
 
 /** Same as the storefront's visibility rule (src/lib/storefront/queries.ts PUBLIC_PRODUCT_WHERE). */
 const PUBLIC_WHERE = {
@@ -68,8 +68,8 @@ export async function runRanking(db: PrismaClient, options: { now?: Date } = {})
     // in force when Featured is written. The settings PUT takes the same row
     // lock, so an owner's switch waits for the run (and vice versa).
     const [settings] = (await tx.$queryRawUnsafe(
-      `SELECT "feedRanking", "fewLeftThreshold" FROM "SiteSettings" WHERE id = $1 FOR UPDATE`,
-      SITE_SETTINGS_ID,
+      `SELECT "feedRanking", "fewLeftThreshold" FROM "SiteSettings" WHERE "shopKey" = $1 FOR UPDATE`,
+      currentShopKey(),
     )) as { feedRanking: FeedRankingMode; fewLeftThreshold: number }[]
     const mode: FeedRankingMode = settings?.feedRanking ?? 'AUTO'
 
@@ -201,6 +201,6 @@ export function splitRankArg(argv: readonly string[]): { rank: boolean; rest: st
 
 /** "Rank automatically" is on (Featured is read-only for the owner). */
 export async function isAutoRanking(db: Pick<PrismaClient, 'siteSettings'> | Prisma.TransactionClient): Promise<boolean> {
-  const row = await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID }, select: { feedRanking: true } })
+  const row = await db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { feedRanking: true } })
   return (row?.feedRanking ?? 'AUTO') === 'AUTO'
 }

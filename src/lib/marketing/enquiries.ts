@@ -339,7 +339,7 @@ export async function replySuggestions(db: Db, id: number): Promise<ReplySuggest
   const products = productIds.length
     ? await db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, productName: true, publicName: true, published: true, listingType: true, currentQuantity: true, preorderShipFrom: true, preorderShipTo: true, sellingPriceUsd: true } })
     : []
-  const settings = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { policyDelivery: true } })
+  const settings = await db.marketingSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { policyDelivery: true } })
   const channel = CONSENT_CHANNEL_OF[e.channelKind as EnquiryChannel]
   let promotionAllowed = false
   if (e.contactId && channel) {
