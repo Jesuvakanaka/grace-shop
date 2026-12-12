@@ -14,7 +14,9 @@
 // Needs DATABASE_URL. Prints only counts.
 // Scheduling: docs/storefront/analytics.md ("Rollup job").
 import { PrismaClient } from '@prisma/client'
-import { parseRollupArgs, runRollup } from '../src/lib/analytics/rollup'
+import scoped from '../src/lib/db'
+import { forEachStore } from '../src/lib/stores'
+import { parseRollupArgs, pruneAnalytics, runRollup } from '../src/lib/analytics/rollup'
 import { runReviewPhotoCleanup } from '../src/lib/reviews/cleanup-job'
 import { runRanking, splitRankArg } from '../src/lib/ranking/job'
 import { runNightlySteps, type NightlyStep } from '../src/lib/ranking/nightly'
@@ -27,9 +29,14 @@ async function main(): Promise<number> {
     const steps: NightlyStep[] = [
       {
         name: 'analytics-rollup',
+        // Multi-store: every store's day is rolled up on its own (raw SQL filtered by store); pruning is shared.
         run: async () => {
-          const result = await runRollup(prisma, plan)
-          return { from: plan.from, to: plan.to, days: result.days.length, skipped: result.skipped, pruned: result.pruned }
+          const runs = await forEachStore((store) => runRollup(prisma, { ...plan, prune: false, shop: store.key }))
+          const failed = runs.filter((r) => !r.ok)
+          if (failed.length) throw new Error(failed.map((r) => `${r.store}: ${'error' in r ? r.error : ''}`).join('; '))
+          const pruned = plan.prune ? await pruneAnalytics(prisma) : null
+          const skipped = runs.flatMap((r) => (r.ok ? r.result.skipped.map((d) => `${r.store} ${d}`) : []))
+          return { from: plan.from, to: plan.to, stores: runs.length, skipped, pruned }
         },
       },
     ]
@@ -38,8 +45,11 @@ async function main(): Promise<number> {
       steps.push({
         name: 'ranking',
         run: async () => {
-          const r = await runRanking(prisma)
-          return { day: r.day, mode: r.mode, pieces: r.pieces, totalViews: r.totalViews, ranked: r.ranked, featuredChanged: r.featuredChanged.length }
+          // The ranking reads and writes through the scoped client, once per store.
+          const runs = await forEachStore(() => runRanking(scoped))
+          const failed = runs.filter((r) => !r.ok)
+          if (failed.length) throw new Error(failed.map((r) => `${r.store}: ${'error' in r ? r.error : ''}`).join('; '))
+          return { stores: runs.map((x) => (x.ok ? { store: x.store, day: x.result.day, mode: x.result.mode, pieces: x.result.pieces, ranked: x.result.ranked, featuredChanged: x.result.featuredChanged.length } : null)) }
         },
       })
     }

@@ -24,7 +24,7 @@ import {
 } from './feed'
 import { getFeedRanking, getReviewsIndex, listPublishedCategories, listPublishedProducts, type PublicProduct } from './index'
 import { productAbsoluteUrl } from './product-route'
-import { getSiteBase } from './site-base'
+import { getRequestStore, getSiteBase } from './site-base'
 
 /** Every public piece, newest published first, from the cached catalogue. */
 async function newestFirst(): Promise<PublicProduct[]> {
@@ -63,12 +63,13 @@ export type FeedLoad = { tab: string; tabs: FeedTab[]; page: FeedPage<FeedItem> 
  * in). `through` extends the load to a remembered slide.
  */
 export async function loadFeed(input: { tab: unknown; offset?: number; limit?: number; through?: string | null }): Promise<FeedLoad> {
-  const [{ ordered, tabs }, settings, base, h, reviews] = await Promise.all([
+  const [{ ordered, tabs }, settings, base, h, reviews, store] = await Promise.all([
     feedSource(),
     getPublicSiteSettings(),
     getSiteBase(),
     headers(),
     getReviewsIndex(), // ZP-508: cached entry; "★ 4.8 (12)" in the caption
+    getRequestStore(),
   ])
   const tab = resolveFeedTab(input.tab, tabs)
   const storefrontHosts = hostRoutingConfigFromEnv().storefrontHosts
@@ -77,7 +78,7 @@ export async function loadFeed(input: { tab: unknown; offset?: number; limit?: n
   const ctx = {
     base,
     contacts: settings.contacts,
-    productUrl: (slug: string) => productAbsoluteUrl({ slug, storefrontHosts, host }),
+    productUrl: (slug: string) => productAbsoluteUrl({ slug, storefrontHosts, host, store: store ?? undefined }),
     rating: (slug: string) => reviews.products[slug]?.summary ?? null,
   }
   return { tab, tabs, page: { ...page, items: page.items.map((p) => toFeedItem(p, ctx)) } }
@@ -89,13 +90,13 @@ export async function loadFeed(input: { tab: unknown; offset?: number; limit?: n
  * piece, which has no Share link: it is not public yet).
  */
 export async function feedItemFor(product: PublicProduct, options: { preview: boolean }): Promise<FeedItem> {
-  const [settings, base, h, reviews] = await Promise.all([getPublicSiteSettings(), getSiteBase(), headers(), getReviewsIndex()])
+  const [settings, base, h, reviews, store] = await Promise.all([getPublicSiteSettings(), getSiteBase(), headers(), getReviewsIndex(), getRequestStore()])
   const storefrontHosts = hostRoutingConfigFromEnv().storefrontHosts
   const host = h.get('host')
   const item = toFeedItem(product, {
     base,
     contacts: settings.contacts,
-    productUrl: (slug: string) => productAbsoluteUrl({ slug, storefrontHosts, host }),
+    productUrl: (slug: string) => productAbsoluteUrl({ slug, storefrontHosts, host, store: store ?? undefined }),
     rating: (slug: string) => (options.preview ? null : (reviews.products[slug]?.summary ?? null)),
   })
   return options.preview ? { ...item, shareUrl: null } : item

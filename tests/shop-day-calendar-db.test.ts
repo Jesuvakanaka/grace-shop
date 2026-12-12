@@ -101,7 +101,7 @@ describe('S in this database', () => {
     await assert.rejects(prisma.$executeRawUnsafe(`UPDATE "BusinessCalendar" SET "harareDaysFrom" = "harareDaysFrom" + 1`), /fixed and cannot be changed/)
     await assert.rejects(prisma.businessCalendar.deleteMany({}), /fixed and cannot be changed/)
     assert.strictEqual((await getShopCalendar(prisma)).harareFrom, cal.harareFrom)
-    const row = await prisma.businessCalendar.findUniqueOrThrow({ where: { id: 1 } })
+    const row = await prisma.businessCalendar.findUniqueOrThrow({ where: { shopKey: 'vyra' } })
     assert.strictEqual(row.harareDaysFrom.toISOString().slice(0, 10), cal.harareFrom)
   })
 })

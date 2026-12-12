@@ -69,7 +69,7 @@ function product(slug: string, over: Partial<PublicProduct> = {}): PublicProduct
   }
 }
 
-const URL_ = 'https://vyra.example/p/lime-wrap-dress'
+const URL_ = 'https://vyra.example/vyra/p/lime-wrap-dress'
 
 describe('WhatsApp enquiry link', () => {
   test('round trip: spaces, &, #, ?, newlines and emoji decode to the intended text', () => {
@@ -81,7 +81,7 @@ describe('WhatsApp enquiry link', () => {
   })
 
   test('url with its own query and hash stays inside the message', () => {
-    const url = 'https://vyra.example/p/a-b?x=1&y=2#top'
+    const url = 'https://vyra.example/vyra/p/a-b?x=1&y=2#top'
     const href = productEnquiryHref(settings(), { name: 'Dress', url })
     assert.strictEqual(messageOf(href), `Hi VYRA, I'm interested in Dress (${url})`)
   })
@@ -283,12 +283,12 @@ describe('route decision', () => {
 describe('preview responses (proxy headers)', () => {
   test('detects a product URL with a preview parameter on both hosts', () => {
     const q = (s: string) => new URLSearchParams(s)
-    assert.strictEqual(isProductPreviewRequest('/site/p/olive-draft', q('preview=abc')), true)
+    assert.strictEqual(isProductPreviewRequest('/site/vyra/p/olive-draft', q('preview=abc')), true)
     assert.strictEqual(isProductPreviewRequest('/p/olive-draft', q('preview=abc')), true)
-    assert.strictEqual(isProductPreviewRequest('/site/p/olive-draft', q('preview=')), true)
-    assert.strictEqual(isProductPreviewRequest('/site/p/olive-draft', q('')), false)
+    assert.strictEqual(isProductPreviewRequest('/site/vyra/p/olive-draft', q('preview=')), true)
+    assert.strictEqual(isProductPreviewRequest('/site/vyra/p/olive-draft', q('')), false)
     assert.strictEqual(isProductPreviewRequest('/site/shop', q('preview=abc')), false)
-    assert.strictEqual(isProductPreviewRequest('/site/p/a/b', q('preview=abc')), false)
+    assert.strictEqual(isProductPreviewRequest('/site/vyra/p/a/b', q('preview=abc')), false)
     assert.strictEqual(isProductPreviewRequest('/products/1', q('preview=abc')), false)
   })
 
@@ -319,23 +319,23 @@ describe('absolute product URL for the enquiry message', () => {
   test('configured storefront host wins: clean https URL', () => {
     assert.strictEqual(
       productAbsoluteUrl({ slug: 'lime-wrap-dress', storefrontHosts: ['vyra.example'], host: 'grace-uat.a.run.app' }),
-      'https://vyra.example/p/lime-wrap-dress',
+      'https://vyra.example/vyra/p/lime-wrap-dress',
     )
   })
 
   test('no storefront host: the request host with /site', () => {
     assert.strictEqual(
       productAbsoluteUrl({ slug: 'lime-wrap-dress', storefrontHosts: [], host: 'grace-uat.a.run.app' }),
-      'https://grace-uat.a.run.app/site/p/lime-wrap-dress',
+      'https://grace-uat.a.run.app/site/vyra/p/lime-wrap-dress',
     )
   })
 
   test('local hosts use http and keep the port', () => {
     assert.strictEqual(
       productAbsoluteUrl({ slug: 'a', storefrontHosts: [], host: 'localhost:3490' }),
-      'http://localhost:3490/site/p/a',
+      'http://localhost:3490/site/vyra/p/a',
     )
-    assert.strictEqual(productAbsoluteUrl({ slug: 'a', storefrontHosts: [], host: '127.0.0.1:3490' }), 'http://127.0.0.1:3490/site/p/a')
+    assert.strictEqual(productAbsoluteUrl({ slug: 'a', storefrontHosts: [], host: '127.0.0.1:3490' }), 'http://127.0.0.1:3490/site/vyra/p/a')
   })
 
   test('a malformed Host header gives no URL (the message drops it)', () => {

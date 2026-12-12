@@ -9,6 +9,7 @@
 // docs/storefront/analytics.md.
 import type { PrismaClient } from '@prisma/client'
 import { addDays, ANALYTICS_TIME_ZONE, analyticsDay, isDay } from './events'
+import { currentShopKey } from '@/lib/shop-key'
 
 /** Raw events older than this many days are deleted. */
 export const RAW_RETENTION_DAYS = 90
@@ -19,6 +20,12 @@ export const DEFAULT_DAYS = 2
 
 type Db = Pick<PrismaClient, '$transaction' | '$executeRawUnsafe'>
 type Tx = Pick<PrismaClient, '$executeRawUnsafe' | '$queryRawUnsafe'>
+
+/**
+ * Multi-store: every rollup and live query reads only one store's events. $2 is the store key in every statement
+ * below that has $1 (the day), and the daily rows are written with it.
+ */
+const SHOP_EVENTS = `(SELECT * FROM "AnalyticsEvent" WHERE "shopKey" = $2)`
 
 const BOUNCE_SECONDS = 5
 /** ZP-505: depth rows are capped here: looks = MAX_DEPTH means "this many or more". */
@@ -38,7 +45,7 @@ const VISITS_CTE = `
            MAX((props->>'duration')::float8) FILTER (WHERE type = 'visit_end') AS duration,
            MAX((props->>'looks')::int) FILTER (WHERE type = 'visit_end') AS looks,
            BOOL_OR(type = 'whatsapp_enquire') AS enquired
-    FROM "AnalyticsEvent"
+    FROM ${SHOP_EVENTS} "AnalyticsEvent"
     WHERE day BETWEEN $1::date AND $1::date + 1
       AND type IN ('visit_start', 'visit_end', 'whatsapp_enquire')
     GROUP BY "visitId"
@@ -94,7 +101,7 @@ export const VISIT_ROWS_SELECT = `
            BOOL_OR(type = 'size_select') AS sized,
            COUNT(*) FILTER (WHERE type = 'whatsapp_enquire') AS taps,
            BOOL_OR(type = 'feed_end_reached') AS feed_end
-    FROM "AnalyticsEvent"
+    FROM ${SHOP_EVENTS} "AnalyticsEvent"
     WHERE day BETWEEN $1::date AND $1::date + 1
       AND type IN ('visit_start', 'visit_end', 'look_view', 'details_show', ${OPEN_TYPES.map((t) => `'${t}'`).join(', ')}, 'size_select',
                    'whatsapp_enquire', 'feed_end_reached')
@@ -158,7 +165,7 @@ export const ROLLUP_SELECTS = {
     ),
     select: `WITH last_end AS (
         SELECT DISTINCT ON ("visitId") "visitId", "productId"
-        FROM "AnalyticsEvent"
+        FROM ${SHOP_EVENTS} "AnalyticsEvent"
         WHERE day = $1::date AND type = 'visit_end'
         ORDER BY "visitId", "occurredAt" DESC
       ),
@@ -188,7 +195,7 @@ export const ROLLUP_SELECTS = {
                ${count('love_off')} AS love_off,
                (COUNT(DISTINCT "visitId") FILTER (
                  WHERE (CASE WHEN type = 'photo_view' THEN (props->>'index')::int END) >= 2))::int AS photo_swipers
-        FROM "AnalyticsEvent"
+        FROM ${SHOP_EVENTS} "AnalyticsEvent"
         WHERE day = $1::date AND "productId" IS NOT NULL AND slug IS NOT NULL
         GROUP BY "productId"
       ),
@@ -206,7 +213,7 @@ export const ROLLUP_SELECTS = {
                BOOL_OR(type = 'whatsapp_enquire') AS enquired,
                BOOL_OR(type = 'restock_request') AS restocked,
                BOOL_OR(type = 'share') AS shared
-        FROM "AnalyticsEvent"
+        FROM ${SHOP_EVENTS} "AnalyticsEvent"
         WHERE day = $1::date AND "productId" IS NOT NULL AND slug IS NOT NULL
         GROUP BY "productId", "visitId"
       ),
@@ -244,7 +251,7 @@ export const ROLLUP_SELECTS = {
              (COUNT(DISTINCT "visitId") FILTER (WHERE type = 'photo_view'))::int AS viewers,
              ${sumProp('photo_dwell', 'seconds')} AS "dwellSeconds",
              ${count('photo_dwell')} AS "dwellCount"
-      FROM "AnalyticsEvent"
+      FROM ${SHOP_EVENTS} "AnalyticsEvent"
       WHERE day = $1::date AND type IN ('photo_view', 'photo_dwell') AND "productId" IS NOT NULL AND slug IS NOT NULL
       GROUP BY "productId", (props->>'index')::int, COALESCE(props->>'image', '')`,
   },
@@ -260,7 +267,7 @@ export const ROLLUP_SELECTS = {
              (COUNT(*) FILTER (WHERE type = 'video_progress' AND props->>'pct' = '75'))::int AS reached75,
              (COUNT(*) FILTER (WHERE type = 'video_progress' AND props->>'pct' = '100'))::int AS reached100,
              ${sumProp('video_seconds', 'seconds')} AS "watchSeconds"
-      FROM "AnalyticsEvent"
+      FROM ${SHOP_EVENTS} "AnalyticsEvent"
       WHERE day = $1::date AND type IN ('video_start', 'video_progress', 'video_replay', 'video_seconds')
         AND "productId" IS NOT NULL AND slug IS NOT NULL
       GROUP BY "productId"`,
@@ -301,7 +308,7 @@ export const ROLLUP_SELECTS = {
     columns: cols('kind, detail, events, visits'),
     select: `SELECT type AS kind, COALESCE(props->>'what', props->>'action', '') AS detail,
              COUNT(*)::int AS events, COUNT(DISTINCT "visitId")::int AS visits
-      FROM "AnalyticsEvent"
+      FROM ${SHOP_EVENTS} "AnalyticsEvent"
       WHERE day = $1::date AND type IN ('slow_load', 'load_error', 'action_failed')
       GROUP BY type, COALESCE(props->>'what', props->>'action', '')`,
   },
@@ -312,7 +319,7 @@ export const ROLLUP_SELECTS = {
              COUNT(*) FILTER (WHERE e.type IN ('size_select', 'colour_select'))::int AS selects,
              COUNT(*) FILTER (WHERE e.type = 'whatsapp_enquire')::int AS enquiries,
              COUNT(*) FILTER (WHERE e.type = 'restock_request')::int AS "restockRequests"
-      FROM "AnalyticsEvent" e
+      FROM ${SHOP_EVENTS} e
       CROSS JOIN LATERAL (VALUES ('size', e.props->>'size'), ('colour', e.props->>'colour')) AS o(kind, value)
       WHERE e.day = $1::date AND e.type IN ('size_select', 'colour_select', 'whatsapp_enquire', 'restock_request')
         AND e."productId" IS NOT NULL AND o.value IS NOT NULL
@@ -332,7 +339,7 @@ export const ROLLUP_SELECTS = {
                BOOL_OR(type IN (${OPEN_TYPES.map((t) => `'${t}'`).join(', ')})) AS opened,
                BOOL_OR(type = 'whatsapp_enquire') AS enquired,
                BOOL_OR(type = 'restock_request') AS restocked
-        FROM "AnalyticsEvent"
+        FROM ${SHOP_EVENTS} "AnalyticsEvent"
         WHERE day BETWEEN $1::date AND $1::date + 1
           AND type IN ('visit_start', ${OPEN_TYPES.map((t) => `'${t}'`).join(', ')}, 'whatsapp_enquire', 'restock_request')
         GROUP BY "visitId"
@@ -351,14 +358,14 @@ export const ROLLUP_SELECTS = {
 
 const insert = ({ table, columns, select }: RollupSelect, extra: { column: string; value: string } | null = null) => {
   const list = columns.join(', ')
-  return `INSERT INTO "${table}" (day, ${list}${extra ? `, ${extra.column}` : ''})
-   SELECT $1::date, ${list}${extra ? `, ${extra.value}` : ''} FROM (${select}) AS s`
+  return `INSERT INTO "${table}" ("shopKey", day, ${list}${extra ? `, ${extra.column}` : ''})
+   SELECT $2, $1::date, ${list}${extra ? `, ${extra.value}` : ''} FROM (${select}) AS s`
 }
 
 const S = ROLLUP_SELECTS
 
 const STATEMENTS: string[] = [
-  ...Object.values(S).map((s) => `DELETE FROM "${s.table}" WHERE day = $1::date`),
+  ...Object.values(S).map((s) => `DELETE FROM "${s.table}" WHERE day = $1::date AND "shopKey" = $2`),
 
   insert(S.visits, { column: '"updatedAt"', value: 'now()' }),
   insert(S.source),
@@ -405,7 +412,8 @@ export function oldestRollableDay(now: Date = new Date()): string {
  * - with no raw events at all while rollups for it exist.
  * Such a day is skipped and its rollups are left exactly as they are.
  */
-export async function rollupDay(db: Db, day: string, options: { now?: Date } = {}): Promise<RollupDayResult> {
+export async function rollupDay(db: Db, day: string, options: { now?: Date; shop?: string } = {}): Promise<RollupDayResult> {
+  const shop = options.shop ?? currentShopKey()
   if (!isDay(day)) throw new Error(`Not a date: ${day}`)
   const oldest = oldestRollableDay(options.now)
   if (day < oldest) {
@@ -414,15 +422,16 @@ export async function rollupDay(db: Db, day: string, options: { now?: Date } = {
   return db.$transaction(async (tx: Tx) => {
     await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${ROLLUP_STATEMENT_TIMEOUT}'`)
     const [{ raw, rolled }] = (await tx.$queryRawUnsafe(
-      `SELECT EXISTS (SELECT 1 FROM "AnalyticsEvent" WHERE day = $1::date) AS raw,
-              (EXISTS (SELECT 1 FROM "AnalyticsDailyVisits" WHERE day = $1::date)
-               OR EXISTS (SELECT 1 FROM "AnalyticsDailyPiece" WHERE day = $1::date)) AS rolled`,
+      `SELECT EXISTS (SELECT 1 FROM "AnalyticsEvent" WHERE day = $1::date AND "shopKey" = $2) AS raw,
+              (EXISTS (SELECT 1 FROM "AnalyticsDailyVisits" WHERE day = $1::date AND "shopKey" = $2)
+               OR EXISTS (SELECT 1 FROM "AnalyticsDailyPiece" WHERE day = $1::date AND "shopKey" = $2)) AS rolled`,
       day,
+      shop,
     )) as Array<{ raw: boolean; rolled: boolean }>
     if (!raw && rolled) {
       return { day, status: 'skipped' as const, reason: 'no raw events but rollups exist; rollups kept' }
     }
-    await rollupDayInTransaction(tx, day)
+    await rollupDayInTransaction(tx, day, shop)
     return { day, status: 'done' as const }
   }, ROLLUP_TRANSACTION)
 }
@@ -432,10 +441,10 @@ export async function rollupDay(db: Db, day: string, options: { now?: Date } = {
  * (no checks, no statement timeout). Used by rollupDay (and tests). The
  * Insights page never writes: it runs ROLLUP_SELECTS read-only instead.
  */
-export async function rollupDayInTransaction(tx: Pick<PrismaClient, '$executeRawUnsafe'>, day: string): Promise<void> {
+export async function rollupDayInTransaction(tx: Pick<PrismaClient, '$executeRawUnsafe'>, day: string, shop: string = currentShopKey()): Promise<void> {
   if (!isDay(day)) throw new Error(`Not a date: ${day}`)
   for (const sql of STATEMENTS) {
-    if (sql.includes('$1')) await tx.$executeRawUnsafe(sql, day)
+    if (sql.includes('$1')) await tx.$executeRawUnsafe(sql, day, shop)
     else await tx.$executeRawUnsafe(sql)
   }
 }
@@ -530,12 +539,12 @@ export function parseRollupArgs(argv: readonly string[], now: Date = new Date())
 }
 
 /** Roll up every day of the plan (oldest first), then prune if asked. Skipped days are reported, never deleted. */
-export async function runRollup(db: Db, plan: RollupPlan & { now?: Date }) {
+export async function runRollup(db: Db, plan: RollupPlan & { now?: Date; shop?: string }) {
   const days: string[] = []
   const skipped: string[] = []
   for (let d = plan.from; d <= plan.to; d = addDays(d, 1)) days.push(d)
   for (const day of days) {
-    const result = await rollupDay(db, day, { now: plan.now })
+    const result = await rollupDay(db, day, { now: plan.now, shop: plan.shop })
     if (result.status === 'skipped') skipped.push(day)
   }
   const pruned = plan.prune ? await pruneAnalytics(db, plan.now ?? new Date()) : null

@@ -1,14 +1,16 @@
 'use client';
 
+import { isCatalogPage } from '@/lib/store-features';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { useMarketingEnabled } from '@/components/useMarketingEnabled';
 import { pendingReviewsLabel, usePendingReviews } from '@/components/usePendingReviews';
 import { Sheet } from '@/components/ui/Sheet';
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
-import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
+import { SITE_ROUTES, sitePath, storeBase } from '@/lib/storefront/paths';
+import { StoreSwitcher } from '@/components/StoreSwitcher';
 
-const moreItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean }[] = [
+const moreItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean; platformAdmin?: boolean }[] = [
   { label: 'Daily Log', href: '/daily-log', icon: '📋', testId: 'more-nav-daily-log' },
   { label: 'Sales', href: '/sales', icon: '💰', testId: 'more-nav-sales' },
   { label: 'Stock Ledger', href: '/stock-ledger', icon: '📒', testId: 'more-nav-stock-ledger' },
@@ -21,6 +23,7 @@ const moreItems: { label: string; href: string; icon: string; testId: string; ow
   { label: 'Import Data', href: '/import', icon: '📥', testId: 'more-nav-import', ownerOnly: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'more-nav-exchange-rate', ownerOnly: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'more-nav-change-password' },
+  { label: 'Stores', href: '/stores', icon: '🏬', testId: 'more-nav-stores', platformAdmin: true },
 ];
 
 interface MoreSheetProps {
@@ -31,16 +34,19 @@ interface MoreSheetProps {
 export function MoreSheet({ open, onClose }: MoreSheetProps) {
   const { user } = useAuth();
   const marketingOn = useMarketingEnabled();
-  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
+  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.platformAdmin && !user?.platformAdmin) && !(user?.store?.catalogOnly && !isCatalogPage(item.href)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
   return (
     <Sheet open={open} onClose={onClose} title="More">
       <div className="space-y-1">
-        {/* Back to the public VYRA website (served under /site on the admin host). */}
+        <div className="px-1 pb-2">
+          <StoreSwitcher testId="more-store-switcher" />
+        </div>
+        {/* This store's own website (served under /site/<store> on the admin host). */}
         <a
-          href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.home)}
+          href={sitePath(storeBase(STOREFRONT_PREFIX, user?.store?.key), SITE_ROUTES.home)}
           target="_blank"
           rel="noopener"
           onClick={onClose}

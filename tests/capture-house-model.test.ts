@@ -18,14 +18,14 @@ let hadRow = false
 before(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), 'house-model-'))
   storage = new LocalImageStorage(dir)
-  const row = await prisma.siteSettings.findUnique({ where: { id: 1 }, select: { captureHouseModelKey: true } })
+  const row = await prisma.siteSettings.findUnique({ where: { shopKey: 'vyra' }, select: { captureHouseModelKey: true } })
   hadRow = !!row
   original = row?.captureHouseModelKey ?? null
 })
 
 after(async () => {
-  if (hadRow) await prisma.siteSettings.update({ where: { id: 1 }, data: { captureHouseModelKey: original } })
-  else await prisma.siteSettings.deleteMany({ where: { id: 1 } })
+  if (hadRow) await prisma.siteSettings.update({ where: { shopKey: 'vyra' }, data: { captureHouseModelKey: original } })
+  else await prisma.siteSettings.deleteMany({ where: { shopKey: 'vyra' } })
   await rm(dir, { recursive: true, force: true })
   await prisma.$disconnect()
 })

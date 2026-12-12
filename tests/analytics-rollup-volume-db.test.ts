@@ -76,7 +76,7 @@ describe('rollup at volume', () => {
     console.log(`# rollup of ${EVENTS} events: ${ms} ms`)
     assert.strictEqual(result.status, 'done')
 
-    const visits = await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(DAY) } })
+    const visits = await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(DAY) } })
     assert.strictEqual(visits!.visits, EVENTS / PER_VISIT)
     assert.strictEqual(visits!.endedVisits, EVENTS / PER_VISIT)
     assert.strictEqual(visits!.totalSeconds, 30 * (EVENTS / PER_VISIT))

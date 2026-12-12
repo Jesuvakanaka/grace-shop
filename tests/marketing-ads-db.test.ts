@@ -70,10 +70,10 @@ function fakeMeta(overrides: Record<string, unknown | (() => unknown)> = {}) {
   return { fn, calls, deps: (extra: Partial<AdDeps> = {}): AdDeps => ({ fetch: fn, baseUrl: 'https://vyra.example', ...extra }) }
 }
 
-const setCap = (cents: number) => prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: cents } })
+const setCap = (cents: number) => prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { monthlySpendCapCents: cents } })
 const live = async (on: boolean) => {
   process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: on } })
 }
 const iso = (d: Date) => d.toISOString()
 const FUTURE = new Date(Date.now() + 2 * 86_400_000)
@@ -144,7 +144,7 @@ after(async () => {
   await prisma.productImage.deleteMany({ where: { productId } })
   await prisma.product.deleteMany({ where: { id: { in: [productId, unpublishedId] } } })
   await prisma.category.deleteMany({ where: { id: categoryId } })
-  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv
   if (savedHosts === undefined) delete process.env.GRACE_STOREFRONT_HOSTS
@@ -206,7 +206,7 @@ describe('ad lifecycle, gate and cap', () => {
     const ad = await newAd()
     assert.strictEqual(ad.status, 'DRAFT')
     assert.match(ad.trackingTag, /^mk[a-f0-9]{12}$/)
-    assert.strictEqual(ad.link, `https://vyra.example/p/zp1200ads-pink-dress?src=${ad.trackingTag}`)
+    assert.strictEqual(ad.link, `https://vyra.example/vyra/p/zp1200ads-pink-dress?src=${ad.trackingTag}`)
     assert.strictEqual(ad.spendCents, 0)
     await rejects(() => createAd(prisma, { headline: 'x', primaryText: 'y', dailyBudgetCents: 50, startsAt: iso(FUTURE) }, 'x'), 400)
     await rejects(() => createAd(prisma, { headline: 'x', primaryText: 'y', dailyBudgetCents: 500, startsAt: iso(END), endsAt: iso(FUTURE) }, 'x'), 400)
@@ -276,7 +276,7 @@ describe('ad lifecycle, gate and cap', () => {
     await blocked(/switched off/)
     process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production' // env on, setting off
     await blocked(/settings/)
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true } })
     await prisma.marketingChannel.updateMany({ where: { kind: 'META_ADS' }, data: { status: 'NOT_CONNECTED' } })
     await blocked(/not connected/)
     await prisma.marketingChannel.updateMany({ where: { kind: 'META_ADS' }, data: { status: 'CONNECTED' } })
@@ -404,7 +404,7 @@ describe('sync, results and the cap safety net', () => {
     const today = new Date().toISOString().slice(0, 10)
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
     await prisma.analyticsDailySource.upsert({
-      where: { day_source_deviceClass_campaign: { day: new Date(`${today}T00:00:00Z`), source: 'facebook', deviceClass: 'phone', campaign: ad.trackingTag } },
+      where: { shopKey_day_source_deviceClass_campaign: { shopKey: 'vyra', day: new Date(`${today}T00:00:00Z`), source: 'facebook', deviceClass: 'phone', campaign: ad.trackingTag } },
       update: {}, create: { day: new Date(`${today}T00:00:00Z`), source: 'facebook', deviceClass: 'phone', campaign: ad.trackingTag, visits: 7, enquiringVisits: 2 },
     })
     const insights = { data: [
@@ -424,7 +424,7 @@ describe('sync, results and the cap safety net', () => {
     // Recorded spend counts as committed.
     assert.ok((await recordedTodayAndYesterday()) >= 225)
     // Lower the cap under what was spent: the next sync pauses the running ad.
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: 1 } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { monthlySpendCapCents: 1 } })
     const m2 = fakeMeta({ [`GET /${created.externalAdId}/insights`]: insights })
     const paused = await syncAd(prisma, ad.id, owner, m2.deps())
     assert.strictEqual(paused.status, 'PAUSED_ON_PLATFORM')
@@ -492,7 +492,7 @@ describe('ZP-1106 (MM-01-AC2/AC4): ads follow the product truth', () => {
   test('the generator gets the shop from settings and the truth lines; copy with an unknown policy is thrown away', async () => {
     const s = await getSettings(prisma)
     const keep = { shopDescription: s.shopDescription, market: s.market, policyDelivery: s.policyDelivery, policyReturns: s.policyReturns, brandVoice: s.brandVoice }
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { shopDescription: 'a family clothing shop', market: null, policyDelivery: null, policyReturns: null, brandVoice: null } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { shopDescription: 'a family clothing shop', market: null, policyDelivery: null, policyReturns: null, brandVoice: null } })
     try {
       const ad = await newAd()
       let seen: Record<string, unknown> | null = null
@@ -517,11 +517,11 @@ describe('ZP-1106 (MM-01-AC2/AC4): ads follow the product truth', () => {
       const refused = await prisma.marketingAuditLog.count({ where: { action: 'ad.ai_draft_refused', entityId: ad.id } })
       assert.strictEqual(refused, 3)
       // A policy the owner confirmed may be said.
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: { policyDelivery: 'We deliver in town.' } })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { policyDelivery: 'We deliver in town.' } })
       const ok = await draftAdCopy(prisma, ad.id, owner.username, async () => ({ copy: { headline: 'Delivered to you', primaryText: 'We deliver in town.', description: null }, costCents: 1 }))
       assert.strictEqual(ok.headline, 'Delivered to you')
     } finally {
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: keep })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: keep })
     }
   })
 })
@@ -553,13 +553,13 @@ describe('product feed from the real public catalogue', () => {
     await prisma.product.update({ where: { id: productId }, data: { priceDisplay: 'SHOW_PRICE' } })
   })
   test('the public routes answer 404 while the feed is switched off, and need no sign-in', async () => {
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { productFeedEnabled: false } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { productFeedEnabled: false } })
     assert.strictEqual((await feedCsv.GET(new Request('https://x/api/public/marketing/feed.csv'))).status, 404)
-    assert.strictEqual((await feedXml.GET(new Request('https://x/api/public/marketing/feed.xml'))).status, 404)
+    assert.strictEqual((await feedXml.GET(new Request('https://x/api/public/marketing/feed.xml?store=vyra'))).status, 404)
     process.env.GRACE_MARKETING_HUB = 'false'
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { productFeedEnabled: true } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { productFeedEnabled: true } })
     assert.strictEqual((await feedCsv.GET(new Request('https://x/api/public/marketing/feed.csv'))).status, 404, 'kill switch wins')
     delete process.env.GRACE_MARKETING_HUB
-    await prisma.marketingSettings.update({ where: { id: 1 }, data: { productFeedEnabled: false } })
+    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { productFeedEnabled: false } })
   })
 })

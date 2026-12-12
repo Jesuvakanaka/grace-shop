@@ -8,6 +8,7 @@ import {
   CONTACT_ROUTES, SALES_MODES, SUPPORTED_CURRENCIES, SUPPORTED_TIME_ZONES, TRUTH_FIELDS, readAudienceNotes, readConfirmations, setupState,
   type Confirmations, type SetupState, type SiteFacts, type TruthField,
 } from './shop-truth'
+import { currentShopKey } from '@/lib/shop-key'
 
 export const SETTINGS_FIELDS = [
   'liveEnabled', 'monthlySpendCapCents', 'metaPixelId', 'productFeedEnabled', 'weeklyPostTarget', 'brandVoice', 'messageDailyCap', 'messageCostCents', 'shopDescription', 'policyDelivery', 'policyReturns', 'policyOrdering',
@@ -31,7 +32,7 @@ function clockMinutes(v: unknown, field: string, label: string): number {
 
 /** The one settings row (id 1), created with the safe defaults when missing. */
 export async function getSettings(db: Db): Promise<MarketingSettings> {
-  return db.marketingSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } })
+  return db.marketingSettings.upsert({ where: { shopKey: currentShopKey() }, update: {}, create: {} })
 }
 
 export async function updateSettings(db: Db, body: unknown, actor: string, now?: Date): Promise<MarketingSettings> {
@@ -112,7 +113,7 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
   const at = (now ?? new Date()).toISOString()
   const confirmed = [...new Set([...confirm, ...TRUTH_FIELDS.filter((f) => f in changed)])]
   for (const f of confirmed) confirmations[f] = { by: actor, at }
-  const res = await db.marketingSettings.updateMany({ where: { id: 1, revision: before.revision }, data: { ...data, confirmations: confirmations as never, updatedBy: actor } })
+  const res = await db.marketingSettings.updateMany({ where: { shopKey: currentShopKey(), revision: before.revision }, data: { ...data, confirmations: confirmations as never, updatedBy: actor } })
   if (res.count === 0) throw staleError(before.revision + 1)
   const row = await getSettings(db)
   if (Object.keys(changed).length > 0 || confirm.length > 0) {
@@ -123,7 +124,7 @@ export async function updateSettings(db: Db, body: unknown, actor: string, now?:
 
 /** The contact facts the website settings already hold. Read, never copied. */
 export async function siteFacts(db: Db): Promise<SiteFacts> {
-  const s = await db.siteSettings.findUnique({ where: { id: 1 }, select: { whatsappNumber: true, phone: true, email: true, address: true, openingHours: true, paymentMethods: true, holdHours: true } })
+  const s = await db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { whatsappNumber: true, phone: true, email: true, address: true, openingHours: true, paymentMethods: true, holdHours: true } })
   return {
     whatsappNumber: s?.whatsappNumber ?? null, phone: s?.phone ?? null, email: s?.email ?? null, address: s?.address ?? null,
     openingHoursSet: s?.openingHours !== null && s?.openingHours !== undefined, paymentMethods: s?.paymentMethods ?? null, holdHours: s?.holdHours ?? null,

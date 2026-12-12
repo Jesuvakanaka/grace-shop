@@ -4,16 +4,16 @@
 //   per public piece (keyed by its public ref "V-0099"). No scores or parts leave the server through it.
 // - loadPopularity: scores and parts for the admin (Insights).
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { SITE_SETTINGS_ID } from '@/lib/site-settings/db'
 import { publicProductRef } from '@/lib/storefront/product-ref'
 import type { FeedRanking, FeedRankingMode } from './feed-order'
 import type { ScoreParts } from './score'
+import { currentShopKey } from '@/lib/shop-key'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
 export async function loadFeedRanking(db: Db): Promise<FeedRanking> {
   const [settings, rows] = await Promise.all([
-    db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID }, select: { feedRanking: true } }),
+    db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { feedRanking: true } }),
     db.productPopularity.findMany({
       where: { rank: { not: null }, product: { published: true, slug: { not: null }, category: { is: { published: true } } } },
       select: { productId: true, rank: true },
@@ -62,7 +62,7 @@ export async function loadPopularity(db: Db, ids: readonly number[]): Promise<Ma
 /** The latest run: when, and whether it ranked (enough data). null before the first run. */
 export async function loadRankingStatus(db: Db): Promise<{ computedAt: string; day: string; ranked: boolean; mode: FeedRankingMode } | null> {
   const [settings, latest, ranked] = await Promise.all([
-    db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID }, select: { feedRanking: true } }),
+    db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { feedRanking: true } }),
     db.productPopularity.findFirst({ orderBy: { computedAt: 'desc' }, select: { computedAt: true, day: true } }),
     db.productPopularity.count({ where: { rank: { not: null } } }),
   ])

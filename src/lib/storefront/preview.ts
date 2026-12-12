@@ -54,7 +54,7 @@ export async function loadPreviewCandidate(
 ): Promise<PreviewCandidate | null> {
   if (!isValidSlug(slug)) return null
   const [row, fewLeftThreshold] = await Promise.all([
-    db.product.findUnique({ where: { slug }, select: PRODUCT_SELECT }) as Promise<PublicProductRow | null>,
+    db.product.findFirst({ where: { slug }, select: PRODUCT_SELECT }) as Promise<PublicProductRow | null>,
     readFewLeftThreshold(db),
   ])
   if (!row) return null

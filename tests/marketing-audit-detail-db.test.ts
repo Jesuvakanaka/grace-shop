@@ -178,7 +178,7 @@ describe('ZP-1120 MM-15-AC5: each edit keeps old and new values, the revision an
       assert.strictEqual(a.revisionBefore, before.revision)
       assert.strictEqual(a.reason, 'Busy season.')
     } finally {
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: { weeklyPostTarget: before.weeklyPostTarget } })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { weeklyPostTarget: before.weeklyPostTarget } })
     }
   })
 })

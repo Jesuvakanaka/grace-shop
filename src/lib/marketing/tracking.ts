@@ -5,6 +5,8 @@ import { STOREFRONT_PREFIX } from '@/lib/host-routing'
 import { SITE_ROUTES } from '@/lib/storefront/paths'
 import { absoluteSiteUrl, primaryStorefrontHost } from '@/lib/storefront/public-url'
 import { productAbsoluteUrl } from '@/lib/storefront/product-route'
+import { currentShopKey } from '@/lib/shop-key'
+import { storeBase } from '@/lib/storefront/paths'
 
 export const TRACKING_TAG = /^mk[a-z0-9]{6,36}$/
 
@@ -27,7 +29,7 @@ export function buildTrackedLink(input: LinkInput): string | null {
   if (input.slug) url = productAbsoluteUrl({ slug: input.slug, storefrontHosts: input.storefrontHosts, host: input.host })
   if (!url) {
     url = absoluteSiteUrl({
-      base: primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX,
+      base: storeBase(primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX, currentShopKey()),
       path: SITE_ROUTES.home,
       storefrontHosts: input.storefrontHosts,
       host: input.host,

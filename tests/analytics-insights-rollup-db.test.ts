@@ -242,7 +242,7 @@ describe('ZP-505 rollups', () => {
   })
 
   test('piece: photoSwipers counts visits that reached a 2nd photo', async () => {
-    const p1 = await prisma.analyticsDailyPiece.findUnique({ where: { day_productId: { day, productId: P1 } } })
+    const p1 = await prisma.analyticsDailyPiece.findUnique({ where: { shopKey_day_productId: { shopKey: 'vyra', day, productId: P1 } } })
     assert.strictEqual(p1!.photoSwipers, 1)
     assert.strictEqual(p1!.photoViews, 4)
   })

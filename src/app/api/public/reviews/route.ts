@@ -15,6 +15,7 @@ import { deletePhotoIfUnreferenced } from '@/lib/reviews/photos'
 import { isSameOriginRequest } from '@/lib/reviews/same-origin'
 import { getImageStorage } from '@/lib/storage/images'
 import { TokenBucketLimiter, clientKey } from '@/lib/storefront/rate-limit'
+import { inRequestStore } from '@/lib/shop-key'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +28,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
   NextResponse.json(body, { status, headers: { ...NO_STORE, ...headers } })
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const limit = limiter.take(clientKey(request.headers))
   if (!limit.ok) return json({ error: 'Too many attempts. Please try again in a minute.' }, 429, { 'Retry-After': String(limit.retryAfterSeconds) })
   if (!isSameOriginRequest(request.headers)) return json({ error: 'Forbidden' }, 403)
@@ -66,4 +67,9 @@ export async function POST(request: Request) {
     console.error('[reviews] submit failed:', error instanceof Error ? error.message : error)
     return json({ error: 'Something went wrong. Please try again.' }, 500)
   }
+}
+
+// Multi-store: every read and write here is for the request's store (src/proxy.ts, src/lib/shop-key.ts).
+export async function POST(request: Request) {
+  return inRequestStore(() => handlePOST(request))
 }

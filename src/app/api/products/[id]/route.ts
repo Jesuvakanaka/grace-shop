@@ -4,9 +4,8 @@ import { authorize, OWNER_ONLY } from '@/lib/api-auth';
 import { parseWholesaleFields } from '@/lib/validation/product';
 import { checkImageUrl, ProductImageError, updateProductAndGallery } from '@/lib/website/product-image-sync';
 import { revalidateStorefront } from '@/lib/website/revalidate';
-import { PrismaClient } from '@prisma/client';
+import prisma from '@/lib/db';
 
-const prisma = new PrismaClient();
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authorize(request);

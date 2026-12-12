@@ -35,7 +35,7 @@ const noCache: CacheFn = ((fn: () => Promise<unknown>) => fn) as unknown as Cach
 describe('phase 1: settings pictures and threshold', () => {
   before(async () => {
     await cleanup()
-    saved = await prisma.siteSettings.findUnique({ where: { id: 1 } })
+    saved = await prisma.siteSettings.findUnique({ where: { shopKey: 'vyra' } })
     tmp = await mkdtemp(path.join(tmpdir(), 'p1c-'))
     storage = new LocalImageStorage(tmp)
     for (const c of ['a', 'b', 'c', 'd', 'e', 'f']) await storage.put(KEY(c), Buffer.from(`webp-${c}`))
@@ -115,7 +115,7 @@ describe('phase 1: settings pictures and threshold', () => {
   })
 
   test('no settings row: the default threshold (3)', async () => {
-    const row = await prisma.siteSettings.findUniqueOrThrow({ where: { id: 1 } })
+    const row = await prisma.siteSettings.findUniqueOrThrow({ where: { shopKey: 'vyra' } })
     await prisma.siteSettings.deleteMany({})
     try {
       const r = (await createStorefront({ db: prisma, cache: noCache }).getPublishedProductBySlug('p1c-one')) as {

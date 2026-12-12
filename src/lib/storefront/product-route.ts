@@ -14,6 +14,8 @@ import type { PublishedProductResult } from './catalogue'
 import type { PublicProduct } from './dto'
 import { SITE_ROUTES } from './paths'
 import { absoluteSiteUrl, primaryStorefrontHost } from './public-url'
+import { currentShopKey } from '@/lib/shop-key'
+import { storeBase } from './paths'
 
 export type ProductRouteDecision =
   | { kind: 'product'; product: PublicProduct }
@@ -71,7 +73,8 @@ export const PREVIEW_RESPONSE_HEADERS: Readonly<Record<string, string>> = Object
   'Cache-Control': 'private, no-store',
 })
 
-const PRODUCT_PATH = new RegExp(`^(?:${STOREFRONT_PREFIX})?/p/[^/]+/?$`)
+// Multi-store: /<store>/p/<slug> (and the old /p/<slug>, which redirects), on either host.
+const PRODUCT_PATH = new RegExp(`^(?:${STOREFRONT_PREFIX})?(?:/[a-z0-9][a-z0-9-]{0,39})?/p/[^/]+/?$`)
 
 /** A product page URL (admin `/site/p/x` or storefront `/p/x`) with a `preview` parameter. */
 export function isProductPreviewRequest(pathname: string, searchParams: URLSearchParams): boolean {
@@ -97,9 +100,11 @@ export function productAbsoluteUrl(input: {
   slug: string
   storefrontHosts: readonly string[]
   host: string | null | undefined
+  /** Multi-store: the store of the piece (default: the current store). */
+  store?: string
 }): string | null {
   if (!isValidSlug(input.slug)) return null
   // A shared link always prefers the public storefront, even from UAT.
-  const base = primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX
+  const base = storeBase(primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX, input.store ?? currentShopKey())
   return absoluteSiteUrl({ base, path: SITE_ROUTES.product(input.slug), storefrontHosts: input.storefrontHosts, host: input.host })
 }

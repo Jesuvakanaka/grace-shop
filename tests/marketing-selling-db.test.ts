@@ -65,7 +65,7 @@ before(async () => {
 
 after(async () => {
   await prisma.marketingContent.deleteMany({ where: { id: { in: contentIds } } })
-  await prisma.marketingSettings.update({ where: { id: 1 }, data: savedSettings })
+  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: savedSettings })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: owner.username } })
   await prisma.product.deleteMany({ where: { id: productId } })
   if (savedHub === undefined) delete process.env.GRACE_MARKETING_HUB

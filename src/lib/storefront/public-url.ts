@@ -9,8 +9,7 @@
 //   localhost / 127.0.0.1 / [::1] / *.localhost.
 // - X-Forwarded-Host and X-Forwarded-Proto are never read.
 // - Anything malformed gives null (callers then leave the URL out).
-import { STOREFRONT_PREFIX } from '@/lib/host-routing'
-import { sitePath, type SiteBase } from './paths'
+import { isAdminBase, sitePath, type SiteBase } from './paths'
 
 /** host[:port]: DNS name or IPv4, or a bracketed IPv6 address; port 1-65535. */
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[[0-9a-f:.]+\])(?::(\d{1,5}))?$/
@@ -44,11 +43,11 @@ export function absoluteSiteUrl(input: {
   storefrontHosts: readonly string[]
   host: string | null | undefined
 }): string | null {
-  if (input.base === '') {
+  if (!isAdminBase(input.base)) {
     const configured = primaryStorefrontHost(input.storefrontHosts)
-    return configured ? `https://${configured}${sitePath('', input.path)}` : null
+    return configured ? `https://${configured}${sitePath(input.base, input.path)}` : null
   }
   const host = cleanHost(input.host)
   if (!host) return null
-  return `${LOCAL.test(host) ? 'http' : 'https'}://${host}${sitePath(STOREFRONT_PREFIX, input.path)}`
+  return `${LOCAL.test(host) ? 'http' : 'https'}://${host}${sitePath(input.base, input.path)}`
 }

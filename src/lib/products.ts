@@ -27,7 +27,7 @@ export async function createProduct(data: {
   notes?: string
   createdBy?: string
 }) {
-  const existing = await prisma.product.findUnique({
+  const existing = await prisma.product.findFirst({
     where: { itemNumber: data.itemNumber }
   })
   if (existing) {

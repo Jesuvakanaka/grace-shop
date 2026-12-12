@@ -9,7 +9,8 @@ import { useToast } from '@/components/Toast';
 import { slugify, type PublishMissing } from '@/lib/storefront-model';
 import { publicProductRef } from '@/lib/storefront/product-ref';
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
-import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
+import { SITE_ROUTES, sitePath, storeBase } from '@/lib/storefront/paths';
+import { useAuth } from '@/components/AuthProvider';
 import {
   ALT_TEXT_MAX,
   DESCRIPTION_HINT,
@@ -153,6 +154,8 @@ export function WebsiteSection({
   onPictureChange: (url: string | null) => void;
   onStatusChange: () => void;
 }) {
+  // Multi-store: the piece is on this store's own site.
+  const { user } = useAuth();
   const toast = useToast();
   const [product, setProduct] = useState<WebsiteProduct | null>(null);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
@@ -375,7 +378,7 @@ export function WebsiteSection({
         )}
         {product.published && product.slug && (
           <a
-            href={sitePath(STOREFRONT_PREFIX, SITE_ROUTES.product(product.slug))}
+            href={sitePath(storeBase(STOREFRONT_PREFIX, user?.store?.key), SITE_ROUTES.product(product.slug))}
             target="_blank"
             rel="noopener"
             className="tap inline-block text-sm font-medium text-brand-olive-700 underline underline-offset-4 mt-2"

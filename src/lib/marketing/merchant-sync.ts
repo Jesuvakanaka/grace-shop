@@ -16,6 +16,7 @@ import { assertCanSync } from './flags'
 import { decryptJson } from './secrets'
 import { getSettings } from './settings'
 import type { Actor } from './state'
+import { currentShopKey } from '@/lib/shop-key'
 
 export const SYNC_MODES = ['products', 'register-feed'] as const
 export type SyncMode = (typeof SYNC_MODES)[number]
@@ -60,7 +61,7 @@ export async function syncProducts(db: Db, channelId: number, mode: SyncMode, ac
 
   if (mode === 'register-feed') {
     if (!origin) throw new WebsiteError(409, 'The public site address is not set (GRACE_STOREFRONT_HOSTS), so Google cannot fetch the feed.')
-    const feedUrl = `${origin}/api/public/marketing/feed.xml`
+    const feedUrl = `${origin}/api/public/marketing/feed.xml?store=${encodeURIComponent(currentShopKey())}`
     try {
       const r = await registerFeedSource(ctx, feedUrl)
       await saveConfig({ feedDataSource: r.name })

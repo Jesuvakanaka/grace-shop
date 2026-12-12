@@ -130,5 +130,5 @@ working is a follow-up.
 
 - **Marketing → Activity**: every change, who made it, before and after, and what the platform answered.
 - **Cloud Run logs**: the scheduled jobs print counts and plain reasons, never tokens or contact details.
-- **Wrong shop**: a sign-in from another shop is refused ("This sign-in belongs to another shop."), and records of another
-  shop are never read or changed (`GRACE_SHOP_KEY`, default `vyra`).
+- **Wrong store**: a sign-in from another store is refused ("This sign-in belongs to another store."), and records of
+  another store are never read or changed. Each store's hub is separate; see `docs/stores.md`.

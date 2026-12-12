@@ -54,7 +54,7 @@ describe('liveDay', () => {
     assert.strictEqual(timeout.sql, `SET LOCAL statement_timeout = '${LIVE_STATEMENT_TIMEOUT}'`)
     assert.ok(parseInt(LIVE_STATEMENT_TIMEOUT, 10) <= 10, 'short')
     assert.strictEqual(query.sql, LIVE_DAY_SQL)
-    assert.deepStrictEqual(query.params, ['2026-11-01'])
+    assert.deepStrictEqual(query.params, ['2026-11-01', 'vyra'])
   })
 
   test('single-flight: concurrent requests for the same day share one query', async () => {

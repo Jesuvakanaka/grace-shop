@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/components/AuthProvider';
 
 function HomeIcon({ active }: { active: boolean }) {
   return (
@@ -46,6 +47,9 @@ interface BottomNavProps {
 
 export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
   const pathname = usePathname();
+  const { user, isOwner } = useAuth();
+  // A catalogue-only store has no dashboard or money pages, and only owners have a quick action (Add stock).
+  const catalogOnly = Boolean(user?.store?.catalogOnly);
 
   const isHome = pathname === '/';
   const isStock = STOCK_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
@@ -66,16 +70,19 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
       data-testid="bottom-nav"
     >
       <div className="flex items-end justify-around px-2 pt-2 pb-2 max-w-lg mx-auto">
-        <Link href="/" className={tabClass(isHome)} data-testid="bottom-nav-home">
-          <HomeIcon active={isHome} />
-          <span>Home</span>
-        </Link>
+        {!catalogOnly && (
+          <Link href="/" className={tabClass(isHome)} data-testid="bottom-nav-home">
+            <HomeIcon active={isHome} />
+            <span>Home</span>
+          </Link>
+        )}
 
         <Link href="/products" className={tabClass(isStock)} data-testid="bottom-nav-stock">
           <StockIcon active={isStock} />
           <span>Stock</span>
         </Link>
 
+        {(!catalogOnly || isOwner) && (
         <button
           type="button"
           onClick={onActionClick}
@@ -89,11 +96,14 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
             </svg>
           </span>
         </button>
+        )}
 
-        <Link href="/cash" className={tabClass(isMoney)} data-testid="bottom-nav-money">
-          <MoneyIcon active={isMoney} />
-          <span>Money</span>
-        </Link>
+        {!catalogOnly && (
+          <Link href="/cash" className={tabClass(isMoney)} data-testid="bottom-nav-money">
+            <MoneyIcon active={isMoney} />
+            <span>Money</span>
+          </Link>
+        )}
 
         <button type="button" onClick={onMoreClick} className={tabClass(isMore)} data-testid="bottom-nav-more">
           <MoreIcon active={isMore} />

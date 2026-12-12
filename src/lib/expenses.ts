@@ -16,7 +16,7 @@ export class ClosedDayError extends Error {
 /** The shop day of `at` when that day is already closed, else null. */
 export async function closedDayOf(db: Db, at: Date): Promise<string | null> {
   const day = await dayOf(db, at)
-  const closing = await db.dayClosing.findUnique({ where: { closingDate: shopDayDate(day) }, select: { status: true } })
+  const closing = await db.dayClosing.findFirst({ where: { closingDate: shopDayDate(day) }, select: { status: true } })
   return closing?.status === 'CLOSED' ? day : null
 }
 

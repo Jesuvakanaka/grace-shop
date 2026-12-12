@@ -25,7 +25,7 @@ export async function ensureCashPosition(db: Db, at: Date, createdBy?: string) {
 /** The cash position row of shop day `day` (YYYY-MM-DD), created if it does not exist yet. */
 export async function ensureCashPositionForDay(db: Db, day: string, createdBy?: string) {
   const cashDate = shopDayDate(day)
-  const existing = await db.cashPosition.findUnique({ where: { cashDate } })
+  const existing = await db.cashPosition.findFirst({ where: { cashDate } })
   if (existing) return existing
 
   const prev = await db.cashPosition.findFirst({
@@ -37,5 +37,5 @@ export async function ensureCashPositionForDay(db: Db, day: string, createdBy?: 
     data: [{ cashDate, openingCash, expectedClosingCash: openingCash, createdBy }],
     skipDuplicates: true
   })
-  return db.cashPosition.findUniqueOrThrow({ where: { cashDate } })
+  return db.cashPosition.findFirstOrThrow({ where: { cashDate } })
 }

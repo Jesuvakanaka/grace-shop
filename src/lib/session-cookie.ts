@@ -12,12 +12,13 @@ interface SignedInUser {
 }
 
 /**
- * The sign-in response for POST /api/auth/login:
- * body `{ user: { id, username, fullName, role } }` plus the HttpOnly session cookie.
+ * The sign-in response for POST /api/auth/login (and the store switch):
+ * body `{ user: { id, username, fullName, role, store } }` plus the HttpOnly session cookie.
+ * Multi-store: a sign-in is for one store; `role` is the person's role in that store.
  * Throws if the JWT secret is misconfigured; callers turn that into a generic 500.
  */
-export async function signedInResponse(user: SignedInUser): Promise<NextResponse> {
-  const token = await createToken(user.id, user.username, user.role);
+export async function signedInResponse(user: SignedInUser, store?: string): Promise<NextResponse> {
+  const token = await createToken(user.id, user.username, user.role, store);
 
   const response = NextResponse.json({
     user: {
@@ -25,6 +26,7 @@ export async function signedInResponse(user: SignedInUser): Promise<NextResponse
       username: user.username,
       fullName: user.fullName,
       role: user.role,
+      ...(store ? { store } : {}),
     },
   });
 

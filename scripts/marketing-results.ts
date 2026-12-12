@@ -3,7 +3,8 @@
 // as you like (daily is enough). Needs DATABASE_URL. Prints counts only, never tokens.
 //
 //   npm run marketing:results
-import { PrismaClient } from '@prisma/client'
+import prisma from '../src/lib/db'
+import { forEachStore } from '../src/lib/stores'
 import { hubEnabled } from '../src/lib/marketing/flags'
 import { syncAllResults } from '../src/lib/marketing/results'
 import { liveFetch } from '../src/lib/marketing/live-fetch'
@@ -13,13 +14,23 @@ async function main(): Promise<number> {
     console.log('marketing-results: the marketing hub is switched off (GRACE_MARKETING_HUB=false).')
     return 0
   }
-  const prisma = new PrismaClient()
   try {
-    const s = await syncAllResults(prisma, { username: 'system', role: 'SYSTEM' }, { fetch: liveFetch() })
-    console.log(JSON.stringify({ posts: s.posts, ads: s.ads, postInsightsFailed: s.postInsightsFailed.length, adsFailed: s.adsFailed.length }))
-    for (const f of s.postInsightsFailed) console.log(`post ${f.postId}: ${f.error}`)
-    for (const f of s.adsFailed) console.log(`ad ${f.adId}: ${f.error}`)
-    return s.adsFailed.length > 0 ? 1 : 0
+    // Multi-store: once per LIVE store, each inside its own store's scope.
+    const runs = await forEachStore(() => syncAllResults(prisma, { username: 'system', role: 'SYSTEM' }, { fetch: liveFetch() }), { status: ['LIVE'] })
+    let code = 0
+    for (const run of runs) {
+      if (!run.ok) {
+        console.error(`marketing-results [${run.store}] failed: ${run.error}`)
+        code = 1
+        continue
+      }
+      const s = run.result
+      console.log(JSON.stringify({ store: run.store, posts: s.posts, ads: s.ads, postInsightsFailed: s.postInsightsFailed.length, adsFailed: s.adsFailed.length }))
+      for (const f of s.postInsightsFailed) console.log(`[${run.store}] post ${f.postId}: ${f.error}`)
+      for (const f of s.adsFailed) console.log(`[${run.store}] ad ${f.adId}: ${f.error}`)
+      if (s.adsFailed.length > 0) code = 1
+    }
+    return code
   } finally {
     await prisma.$disconnect()
   }

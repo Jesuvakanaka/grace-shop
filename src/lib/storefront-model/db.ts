@@ -77,8 +77,8 @@ export function setProductSlug(db: Db, productId: number, newSlug: string): Prom
     const slug = slugify(newSlug)
     const [live, redirect] = slug
       ? await Promise.all([
-          tx.product.findUnique({ where: { slug }, select: { id: true } }),
-          tx.productSlugRedirect.findUnique({ where: { oldSlug: slug }, select: { productId: true } }),
+          tx.product.findFirst({ where: { slug }, select: { id: true } }),
+          tx.productSlugRedirect.findFirst({ where: { oldSlug: slug }, select: { productId: true } }),
         ])
       : [null, null]
     const plan = planSlugChange({
@@ -90,7 +90,7 @@ export function setProductSlug(db: Db, productId: number, newSlug: string): Prom
     })
     if (!plan.ok) return plan
     if (plan.changed) {
-      if (plan.removeRedirect) await tx.productSlugRedirect.delete({ where: { oldSlug: plan.removeRedirect } })
+      if (plan.removeRedirect) await tx.productSlugRedirect.deleteMany({ where: { oldSlug: plan.removeRedirect } })
       await tx.product.update({ where: { id: productId }, data: { slug: plan.slug } })
       if (plan.addRedirect) await tx.productSlugRedirect.create({ data: { oldSlug: plan.addRedirect, productId } })
     }
@@ -188,9 +188,9 @@ export async function resolveProductSlug(
   db: Db,
   slug: string,
 ): Promise<{ productId: number; slug: string; redirected: boolean } | null> {
-  const live = await db.product.findUnique({ where: { slug }, select: { id: true } })
+  const live = await db.product.findFirst({ where: { slug }, select: { id: true } })
   if (live) return { productId: live.id, slug, redirected: false }
-  const redirect = await db.productSlugRedirect.findUnique({
+  const redirect = await db.productSlugRedirect.findFirst({
     where: { oldSlug: slug },
     select: { product: { select: { id: true, slug: true } } },
   })

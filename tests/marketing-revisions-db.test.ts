@@ -108,7 +108,7 @@ describe('ZP-1120 MM-15-AC3: revision numbers', () => {
       await assert.rejects(() => updateSettings(prisma, { weeklyPostTarget: 0, revision: before.revision }, owner.username), stale)
       assert.strictEqual((await getSettings(prisma)).weeklyPostTarget, before.weeklyPostTarget + 1)
     } finally {
-      await prisma.marketingSettings.update({ where: { id: 1 }, data: { weeklyPostTarget: before.weeklyPostTarget } })
+      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { weeklyPostTarget: before.weeklyPostTarget } })
     }
   })
 

@@ -127,7 +127,7 @@ describe('rollupDay', () => {
   test('aggregates one day', async () => {
     await rollupDay(prisma, D)
 
-    const visits = await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(D) } })
+    const visits = await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(D) } })
     assert.ok(visits)
     assert.deepStrictEqual(
       {
@@ -203,13 +203,13 @@ describe('rollupDay', () => {
     await rollupDay(prisma, D)
     assert.strictEqual(await prisma.analyticsDailyPiece.count({ where: { day: dayToDate(D) } }), 2)
     assert.strictEqual(await prisma.analyticsDailySource.count({ where: { day: dayToDate(D) } }), 3)
-    const visits = await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(D) } })
+    const visits = await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(D) } })
     assert.strictEqual(visits!.visits, 3)
   })
 
   test('a day without data gets a zero visits row and nothing else', async () => {
     await rollupDay(prisma, '2031-02-01')
-    const v = await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate('2031-02-01') } })
+    const v = await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate('2031-02-01') } })
     assert.strictEqual(v!.visits, 0)
     assert.strictEqual(await prisma.analyticsDailyPiece.count({ where: { day: dayToDate('2031-02-01') } }), 0)
   })
@@ -219,7 +219,7 @@ describe('runRollup', () => {
   test('backfills a date range', async () => {
     const result = await runRollup(prisma, { from: PREV, to: D, prune: false, now: at(NEXT) })
     assert.deepStrictEqual(result.days, [PREV, D])
-    const prev = await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(PREV) } })
+    const prev = await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(PREV) } })
     assert.strictEqual(prev!.visits, 1)
     const src = await prisma.analyticsDailySource.findMany({ where: { day: dayToDate(PREV) } })
     assert.deepStrictEqual(src.map((s) => [s.source, s.deviceClass, s.campaign]), [['tiktok', 'phone', '']])
@@ -235,18 +235,18 @@ describe('retention', () => {
       (await prisma.analyticsEvent.findMany({ where: { visitId: { in: [VA, VB, VC, VP] } } })).map((e) => e.type),
       ['visit_end'],
     )
-    assert.ok(await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(D) } }), 'rollups kept')
+    assert.ok(await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(D) } }), 'rollups kept')
 
     // 25 months after D: the rollups of D go, those of a later day stay.
     await rollupDay(prisma, '2031-04-11')
     await pruneAnalytics(prisma, at('2033-04-10')) // D is exactly 25 months old: still kept (PREV goes)
-    assert.strictEqual(await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(PREV) } }), null)
-    assert.ok(await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(D) } }))
+    assert.strictEqual(await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(PREV) } }), null)
+    assert.ok(await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(D) } }))
     const r2 = await pruneAnalytics(prisma, at('2033-04-11'))
     assert.ok(r2.rollupsDeleted >= 1)
-    assert.strictEqual(await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(D) } }), null)
+    assert.strictEqual(await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(D) } }), null)
     assert.strictEqual(await prisma.analyticsDailyPiece.count({ where: { day: dayToDate(D) } }), 0)
-    assert.ok(await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate('2031-04-11') } }))
+    assert.ok(await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate('2031-04-11') } }))
   })
 })
 
@@ -298,7 +298,7 @@ describe('never rebuilds a day whose raw events are gone (review M2)', () => {
     const result = await rollupDay(prisma, OLD)
     assert.strictEqual(result.status, 'skipped')
     assert.match(result.reason ?? '', /90 days/)
-    assert.strictEqual((await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(OLD) } }))!.visits, 42)
+    assert.strictEqual((await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(OLD) } }))!.visits, 42)
     assert.strictEqual(await prisma.analyticsDailyPiece.count({ where: { day: dayToDate(OLD) } }), 1)
   })
 
@@ -306,12 +306,12 @@ describe('never rebuilds a day whose raw events are gone (review M2)', () => {
     await prisma.analyticsDailyVisits.create({ data: { day: dayToDate(EMPTY), visits: 7 } })
     const result = await rollupDay(prisma, EMPTY)
     assert.strictEqual(result.status, 'skipped')
-    assert.strictEqual((await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(EMPTY) } }))!.visits, 7)
+    assert.strictEqual((await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(EMPTY) } }))!.visits, 7)
   })
 
   test('runRollup reports skipped days and does not delete them', async () => {
     const result = await runRollup(prisma, { from: EMPTY, to: EMPTY, prune: false })
     assert.deepStrictEqual(result.skipped, [EMPTY])
-    assert.strictEqual((await prisma.analyticsDailyVisits.findUnique({ where: { day: dayToDate(EMPTY) } }))!.visits, 7)
+    assert.strictEqual((await prisma.analyticsDailyVisits.findFirst({ where: { day: dayToDate(EMPTY) } }))!.visits, 7)
   })
 })

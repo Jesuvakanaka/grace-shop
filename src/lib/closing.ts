@@ -7,7 +7,7 @@ import { dayRange, getShopCalendar } from '@/lib/shop-day-db'
 export async function getDayClosingSummary(day: string) {
   const targetDate = shopDayDate(day)
   const window = await dayRange(prisma, day)
-  const cashPosition = await prisma.cashPosition.findUnique({ where: { cashDate: targetDate } })
+  const cashPosition = await prisma.cashPosition.findFirst({ where: { cashDate: targetDate } })
   
   const sales = await prisma.sale.findMany({
     // ZP-1118: a cancelled sale counts nowhere.
@@ -64,7 +64,7 @@ export async function createOrUpdateDayClosing(day: string, data: {
   const summary = await getDayClosingSummary(day)
   const targetDate = shopDayDate(day)
   
-  let closing = await prisma.dayClosing.findUnique({ where: { closingDate: targetDate } })
+  let closing = await prisma.dayClosing.findFirst({ where: { closingDate: targetDate } })
   
   const updateData = {
     ...summary,
@@ -110,7 +110,7 @@ export async function closeDayClosing(id: number, signOffName: string, actualCou
   const cashVariance = actualCountedCash - closing.expectedClosingCash
 
   // Update cash position
-  const cashPos = await prisma.cashPosition.findUnique({ where: { cashDate: closing.closingDate } })
+  const cashPos = await prisma.cashPosition.findFirst({ where: { cashDate: closing.closingDate } })
   if (cashPos) {
     await prisma.cashPosition.update({
       where: { id: cashPos.id },
@@ -131,7 +131,7 @@ export async function closeDayClosing(id: number, signOffName: string, actualCou
 }
 
 export async function getDayClosing(day: string) {
-  return prisma.dayClosing.findUnique({
+  return prisma.dayClosing.findFirst({
     where: { closingDate: shopDayDate(day) }
   })
 }

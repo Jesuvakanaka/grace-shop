@@ -35,7 +35,9 @@ describe('ZP-1120 MM-15-AC1: the database client keeps each shop to its own reco
     for (const m of ['MarketingSettings', 'MarketingChannel', 'MarketingCampaign', 'MarketingContent', 'MarketingPost', 'MarketingAuditLog', 'MarketingAudience', 'MarketingAd', 'MarketingContact', 'MarketingBroadcast', 'MarketingPartner', 'MarketingSaleAttribution', 'MarketingEnquiry']) {
       assert.ok(SHOP_SCOPED_MODELS.has(m), m)
     }
-    assert.ok(!SHOP_SCOPED_MODELS.has('Product') && !SHOP_SCOPED_MODELS.has('Sale'), 'shop-wide tables are untouched')
+    // Multi-store: every business table is scoped now; only the sign-in and store tables are shared.
+    assert.ok(SHOP_SCOPED_MODELS.has('Product') && SHOP_SCOPED_MODELS.has('Sale'), 'business tables are scoped')
+    assert.ok(!SHOP_SCOPED_MODELS.has('User') && !SHOP_SCOPED_MODELS.has('Store') && !SHOP_SCOPED_MODELS.has('StoreMember'), 'shared tables are untouched')
   })
 
   test('reads, changes and deletes get the shop; creates are stamped; another shop or a move is refused', () => {
@@ -47,7 +49,7 @@ describe('ZP-1120 MM-15-AC1: the database client keeps each shop to its own reco
     assert.deepStrictEqual(scopeArgs('MarketingContact', 'createMany', { data: [{ name: 'a' }] }, 'vyra'), { data: [{ name: 'a', shopKey: 'vyra' }] })
     assert.throws(() => scopeArgs('MarketingContent', 'create', { data: { title: 't', shopKey: OTHER } }, 'vyra'), /only be created for this shop/)
     assert.throws(() => scopeArgs('MarketingContent', 'update', { where: { id: 1 }, data: { shopKey: OTHER } }, 'vyra'), /cannot be moved/)
-    assert.deepStrictEqual(scopeArgs('Product', 'findMany', { where: { id: 1 } }, 'vyra'), { where: { id: 1 } })
+    assert.deepStrictEqual(scopeArgs('User', 'findMany', { where: { id: 1 } }, 'vyra'), { where: { id: 1 } })
   })
 
   test('content of another shop: not found by ID, not listed, not counted, not changed, not deleted', async () => {
