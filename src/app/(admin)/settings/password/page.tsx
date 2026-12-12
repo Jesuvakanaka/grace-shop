@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { MIN_PASSWORD_LENGTH, validatePasswordChange } from '@/lib/password-policy';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export default function ChangePasswordPage() {
   const { user } = useAuth();
@@ -96,16 +97,8 @@ export default function ChangePasswordPage() {
           />
         </div>
 
-        {error && (
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm" data-testid="change-password-error">
-            {error}
-          </div>
-        )}
-        {message && (
-          <div className="p-3 bg-brand-olive-50 border border-brand-olive-200 rounded-lg text-brand-olive-700 text-sm" data-testid="change-password-success">
-            {message}
-          </div>
-        )}
+        <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm" data-testid="change-password-error">{error}</LiveMessage>
+        <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 rounded-lg text-brand-olive-700 text-sm" data-testid="change-password-success">{message}</LiveMessage>
 
         <button type="submit" disabled={saving} className="btn btn-primary w-full" data-testid="change-password-submit">
           {saving ? 'Saving...' : 'Change Password'}

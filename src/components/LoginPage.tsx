@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
 import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -131,11 +132,7 @@ export function LoginPage() {
               />
             </div>
 
-            {error && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">
-                {error}
-              </div>
-            )}
+            <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">{error}</LiveMessage>
 
             <button
               type="submit"

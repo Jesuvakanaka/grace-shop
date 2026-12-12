@@ -5,6 +5,8 @@ import { useShopDate } from '@/components/useShopDay';
 import { ShopToday } from '@/components/ShopToday';
 import { useAuth } from '@/components/AuthProvider';
 import { MoneyNav } from '@/components/MoneyNav';
+import { LiveMessage } from '@/components/LiveMessage';
+import { varianceWords } from '@/lib/variance-words';
 
 export default function CashPositionPage() {
   const { isOwner } = useAuth();
@@ -107,8 +109,8 @@ export default function CashPositionPage() {
         </div>
       </div>
 
-      {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm max-w-xl">{error}</div>}
-      {message && <div className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</div>}
+      <LiveMessage tone="error" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm max-w-xl">{error}</LiveMessage>
+      <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</LiveMessage>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 card p-6 space-y-6">
@@ -168,6 +170,7 @@ export default function CashPositionPage() {
               }`} data-testid="cash-variance">
                 {formatCurrency(data?.variance)}
               </div>
+              {varianceWords(data?.variance) && <span className="block text-sm text-slate-600" data-testid="cash-variance-words">{varianceWords(data?.variance)}</span>}
             </div>
           </div>
         </div>

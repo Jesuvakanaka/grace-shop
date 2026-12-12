@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useShopDay } from '@/components/useShopDay';
 import { ShopToday } from '@/components/ShopToday';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export default function DailyLogPage() {
   const [activeTab, setActiveTab] = useState<'sales' | 'expenses' | 'debtors' | 'creditors'>('sales');
@@ -257,8 +258,8 @@ export default function DailyLogPage() {
         ))}
       </div>
 
-      {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-lg">{error}</div>}
-      {message && <div className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-lg">{message}</div>}
+      <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-lg">{error}</LiveMessage>
+      <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-lg">{message}</LiveMessage>
 
       <div className="card p-6 max-w-lg">
         {activeTab === 'sales' && (

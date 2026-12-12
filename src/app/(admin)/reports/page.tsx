@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { formatShopDay } from '@/lib/shop-day';
+import { LiveMessage } from '@/components/LiveMessage';
+import { varianceWords } from '@/lib/variance-words';
 
 type ReportType = 'products' | 'sales' | 'expenses' | 'cash' | 'debtors' | 'creditors' | 'closing' | 'ledger';
 
@@ -142,7 +144,7 @@ export default function ReportsHubPage() {
         )}
       </div>
 
-      {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm no-print">{error}</div>}
+      <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm no-print">{error}</LiveMessage>
 
       {/* Printable Area */}
       <div className="bg-white border border-slate-200 rounded-xl p-8 print:p-0 print:bg-white print:border-none" data-testid="report-printable-area">
@@ -314,6 +316,7 @@ export default function ReportsHubPage() {
                   <span>Variance:</span>
                   <span className={`font-mono ${reportData.variance < 0 ? 'text-rose-700' : 'text-brand-olive'} print:text-black`}>
                     {formatCurrency(reportData.variance)}
+                    {varianceWords(reportData.variance) && <span className="block text-right text-sm font-normal text-slate-600 print:text-black">{varianceWords(reportData.variance)}</span>}
                   </span>
                 </div>
               </div>

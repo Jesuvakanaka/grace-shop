@@ -8,6 +8,7 @@ import {
 } from '@/lib/marketing/ui';
 import { mk, type PickerProduct, type Post } from './api';
 import { Card, ErrorNote } from './parts';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export type DraftOutcome = DraftOutcomeDto & { posts: Post[] };
 
@@ -70,7 +71,7 @@ export function SuggestionsPanel({ limit = 4 }: { limit?: number }) {
     <Card>
       <h2 className="font-serif text-xl font-semibold text-slate-900 mb-3">Worth promoting this week</h2>
       <ErrorNote message={error} />
-      {!items && !error ? <p className="text-sm text-slate-500" role="status">Looking at your products…</p> : null}
+      <LiveMessage tone="done" className="text-sm text-slate-500">{!items && !error ? 'Looking at your products…' : null}</LiveMessage>
       {items && items.length === 0 ? <p className="text-sm text-slate-500" data-testid="suggestions-empty">Nothing stands out yet. Publish some products and check back.</p> : null}
       {items && items.length > 0 ? (
         <ul className="grid gap-3 sm:grid-cols-2" data-testid="suggestions">

@@ -66,12 +66,12 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
       data-testid="bottom-nav"
     >
       <div className="flex items-end justify-around px-2 pt-2 pb-2 max-w-lg mx-auto">
-        <Link href="/" className={tabClass(isHome)} data-testid="bottom-nav-home">
+        <Link href="/" className={tabClass(isHome)} aria-current={isHome ? 'page' : undefined} data-testid="bottom-nav-home">
           <HomeIcon active={isHome} />
           <span>Home</span>
         </Link>
 
-        <Link href="/products" className={tabClass(isStock)} data-testid="bottom-nav-stock">
+        <Link href="/products" className={tabClass(isStock)} aria-current={isStock ? 'page' : undefined} data-testid="bottom-nav-stock">
           <StockIcon active={isStock} />
           <span>Stock</span>
         </Link>
@@ -90,7 +90,7 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
           </span>
         </button>
 
-        <Link href="/cash" className={tabClass(isMoney)} data-testid="bottom-nav-money">
+        <Link href="/cash" className={tabClass(isMoney)} aria-current={isMoney ? 'page' : undefined} data-testid="bottom-nav-money">
           <MoneyIcon active={isMoney} />
           <span>Money</span>
         </Link>

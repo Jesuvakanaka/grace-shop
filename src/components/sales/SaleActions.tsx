@@ -2,6 +2,7 @@
 // ZP-1118 (MM-13-AC5): refunds, cancellations and corrections for one sale on the sales log.
 // The server decides what is allowed (owner only, amounts, pieces); this only asks and shows the answer.
 import React, { useState } from 'react';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Refund {
   id: number
@@ -155,7 +156,7 @@ export default function SaleActions({ sale, onChange }: { sale: SaleRow; onChang
           </div>
         </div>
       )}
-      {error && <p className="text-red-700" role="alert">{error}</p>}
+      <LiveMessage tone="error" className="text-red-700">{error}</LiveMessage>
     </div>
   );
 }

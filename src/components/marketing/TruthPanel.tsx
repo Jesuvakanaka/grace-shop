@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Metric { value: number | null; state: 'KNOWN' | 'UNKNOWN' | 'NOT_AVAILABLE'; label: string; note?: string }
 interface Truth {
@@ -78,7 +79,7 @@ export function TruthPanel({ from, to, campaignId: fixedCampaign }: { from: stri
   return (
     <div className="space-y-6" data-testid="truth-panel">
       <ErrorNote message={error} />
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="truth-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" data-testid="truth-note">{note}</LiveMessage>
       {!fixedCampaign ? (
         <div className="max-w-sm">
           <label className="label" htmlFor="truth-campaign">Show</label>
