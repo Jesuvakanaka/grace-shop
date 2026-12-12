@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSession, ROLES, type Role, type Session } from '@/lib/auth';
-import { isShopKey, openShopSlot } from '@/lib/shop-key';
+import { defaultShopKey, isShopKey, openShopSlot } from '@/lib/shop-key';
+import { isCatalogApi, isCatalogOnlyStore } from '@/lib/store-features';
 
 export const OWNER_ONLY: readonly Role[] = ['OWNER'];
 export const ANY_ROLE: readonly Role[] = ROLES;
@@ -15,6 +16,7 @@ export type AuthResult =
  *   - valid token, role not in `roles`      -> 403 { error: 'Forbidden' }
  *   - JWT secret misconfigured (fail closed) -> 500 { error: 'Server misconfigured' }
  *   - token without a store                 -> 401 { error: 'Please sign in again.' }
+ *   - money API for a catalogue-only store  -> 403 (src/lib/store-features.ts)
  *
  * Multi-store: on success the session's store is bound for the rest of the calling handler, so every query after
  * `await authorize(...)` reads and writes only that store's records (src/lib/shop-key.ts, src/lib/db.ts). Call it
@@ -48,6 +50,17 @@ export async function authorize(request: Request, roles: readonly Role[] = ANY_R
   if (!(roles as readonly string[]).includes(raw.role)) {
     return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
+  if (isCatalogOnlyStore(raw.shop, defaultShopKey()) && !isCatalogApi(apiPath(request))) {
+    return { ok: false, response: NextResponse.json({ error: 'This store has the catalogue, stock and marketing only.' }, { status: 403 }) };
+  }
   slot.shop = raw.shop;
   return { ok: true, session: raw as Session };
+}
+
+function apiPath(request: Request): string {
+  try {
+    return new URL(request.url).pathname;
+  } catch {
+    return '';
+  }
 }

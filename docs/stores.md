@@ -1,7 +1,11 @@
 # Stores (multi-store hosting)
 
-One deployment, one database, many stores. Each store is its own business: its own pieces, stock, sales, cash,
-closing, website settings, marketing hub and analytics. LIVE stores' pieces also appear together on the main page.
+One deployment, one database, many stores. LIVE stores' pieces appear together on the main VYRA page.
+
+The main store (`GRACE_SHOP_KEY`, default `vyra`) keeps the whole back office. Every other store is
+**catalogue-only**: its own pieces and photos, stock, website and marketing hub. It has no sales, refunds, cash,
+expenses, debtors, creditors, day closing, imports or reports. The admin menus hide those pages, and their APIs refuse a
+catalogue-only sign-in (403). The lists are in `src/lib/store-features.ts`.
 
 ## Addresses
 

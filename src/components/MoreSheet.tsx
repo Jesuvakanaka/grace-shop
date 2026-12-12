@@ -1,5 +1,6 @@
 'use client';
 
+import { isCatalogPage } from '@/lib/store-features';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { useMarketingEnabled } from '@/components/useMarketingEnabled';
@@ -33,7 +34,7 @@ interface MoreSheetProps {
 export function MoreSheet({ open, onClose }: MoreSheetProps) {
   const { user } = useAuth();
   const marketingOn = useMarketingEnabled();
-  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.platformAdmin && !user?.platformAdmin));
+  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.platformAdmin && !user?.platformAdmin) && !(user?.store?.catalogOnly && !isCatalogPage(item.href)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 

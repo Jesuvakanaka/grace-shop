@@ -28,6 +28,8 @@ import * as storesRoute from '../src/app/api/stores/route'
 import * as loginRoute from '../src/app/api/auth/login/route'
 import * as switchRoute from '../src/app/api/auth/switch-store/route'
 import * as sessionRoute from '../src/app/api/auth/session/route'
+import * as salesRoute from '../src/app/api/sales/route'
+import * as cashRoute from '../src/app/api/cash/route'
 
 const TAG = `${Date.now().toString(36)}`
 const B = `zpms-b-${TAG}`
@@ -259,5 +261,29 @@ describe('the VYRA main page', () => {
     assert.deepStrictEqual(interleave<number | string>([[1, 2, 3, 4], ['a'], ['x', 'y']], 6), [1, 'a', 'x', 2, 'y', 3])
     assert.deepStrictEqual(interleave([[1, 2], []], 10), [1, 2])
     assert.deepStrictEqual(interleave([], 3), [])
+  })
+})
+
+describe('an added store is catalogue-only', () => {
+  test('its sign-in is refused on sales and cash, and still reaches products', async () => {
+    const tokenB = await createToken(ownerB, `zpms-b-${TAG}`, 'OWNER', B)
+    assert.strictEqual((await salesRoute.GET(req('GET', '/api/sales', tokenB))).status, 403)
+    assert.strictEqual((await cashRoute.GET(req('GET', '/api/cash', tokenB))).status, 403)
+    assert.strictEqual((await productsRoute.GET(req('GET', '/api/products', tokenB))).status, 200)
+  })
+
+  test('the main store keeps sales and cash', async () => {
+    const tokenA = await createToken(ownerA, `zpms-a-${TAG}`, 'OWNER', 'vyra')
+    assert.notStrictEqual((await salesRoute.GET(req('GET', '/api/sales', tokenA))).status, 403)
+    assert.notStrictEqual((await cashRoute.GET(req('GET', '/api/cash', tokenA))).status, 403)
+  })
+
+  test('the session tells the back office which store is catalogue-only', async () => {
+    const tokenB = await createToken(ownerB, `zpms-b-${TAG}`, 'OWNER', B)
+    const tokenA = await createToken(ownerA, `zpms-a-${TAG}`, 'OWNER', 'vyra')
+    const sb = (await (await sessionRoute.GET(req('GET', '/api/auth/session', tokenB))).json()) as { user: { store: { catalogOnly: boolean } } }
+    const sa = (await (await sessionRoute.GET(req('GET', '/api/auth/session', tokenA))).json()) as { user: { store: { catalogOnly: boolean } } }
+    assert.strictEqual(sb.user.store.catalogOnly, true)
+    assert.strictEqual(sa.user.store.catalogOnly, false)
   })
 })

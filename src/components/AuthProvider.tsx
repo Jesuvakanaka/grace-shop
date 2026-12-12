@@ -9,6 +9,8 @@ export interface UserStore {
   name: string;
   status: string;
   role?: string;
+  /** Not the main store: catalogue, stock and marketing only (src/lib/store-features.ts). */
+  catalogOnly?: boolean;
 }
 
 interface User {

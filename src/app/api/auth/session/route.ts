@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import prisma from '@/lib/db';
-import { isShopKey } from '@/lib/shop-key';
+import { defaultShopKey, isShopKey } from '@/lib/shop-key';
+import { isCatalogOnlyStore } from '@/lib/store-features';
 import { membershipsOf } from '@/lib/stores';
 
 /**
@@ -37,7 +38,12 @@ export async function GET(request: Request) {
         fullName: user.fullName,
         role: current.role,
         platformAdmin: user.platformAdmin,
-        store: { key: current.storeKey, name: current.storeName, status: current.storeStatus },
+        store: {
+          key: current.storeKey,
+          name: current.storeName,
+          status: current.storeStatus,
+          catalogOnly: isCatalogOnlyStore(current.storeKey, defaultShopKey()),
+        },
         stores: stores.map((m) => ({ key: m.storeKey, name: m.storeName, status: m.storeStatus, role: m.role })),
       },
     });

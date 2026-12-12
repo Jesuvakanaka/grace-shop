@@ -1,5 +1,6 @@
 'use client';
 
+import { isCatalogPage } from '@/lib/store-features';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
@@ -45,7 +46,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const router = useRouter();
   const { user, logout } = useAuth();
   const marketingOn = useMarketingEnabled();
-  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.platformAdmin && !user?.platformAdmin));
+  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.platformAdmin && !user?.platformAdmin) && !(user?.store?.catalogOnly && !isCatalogPage(item.href)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
