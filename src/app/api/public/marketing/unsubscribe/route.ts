@@ -3,7 +3,6 @@
 // one-click unsubscribe from mail apps. It only ever writes OPTED_OUT, and works even when the hub is switched off.
 import prisma from '@/lib/db'
 import { applyUnsubscribe } from '@/lib/marketing/unsubscribe'
-import { inRequestStore } from '@/lib/shop-key'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,13 +34,13 @@ async function handle(request: Request, token: string | null, asJson: boolean): 
     : page('You are unsubscribed', 'You will not get these messages from VYRA any more. If this was a mistake, just tell the shop and we will add you back.', 200)
 }
 
-async function handleGET(request: Request) {
+export async function GET(request: Request) {
   const url = new URL(request.url)
   const asJson = url.searchParams.get('format') === 'json' || (request.headers.get('accept') ?? '').includes('application/json')
   return handle(request, url.searchParams.get('t'), asJson)
 }
 
-async function handlePOST(request: Request) {
+export async function POST(request: Request) {
   const url = new URL(request.url)
   let token = url.searchParams.get('t')
   if (!token) {
@@ -55,14 +54,4 @@ async function handlePOST(request: Request) {
   }
   const wantsPage = (request.headers.get('accept') ?? '').includes('text/html') && url.searchParams.get('format') !== 'json'
   return handle(request, token, !wantsPage)
-}
-
-// Multi-store: every read and write here is for the request's store (src/proxy.ts, src/lib/shop-key.ts).
-export async function GET(request: Request) {
-  return inRequestStore(() => handleGET(request))
-}
-
-// Multi-store: every read and write here is for the request's store (src/proxy.ts, src/lib/shop-key.ts).
-export async function POST(request: Request) {
-  return inRequestStore(() => handlePOST(request))
 }

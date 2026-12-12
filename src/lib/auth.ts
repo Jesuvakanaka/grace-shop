@@ -9,7 +9,7 @@ export interface Session {
   userId: number
   username: string
   role: Role
-  /** The store the session was made for (multi-store; ZP-1120). authorize() refuses a session without one. */
+  /** ZP-1120 (MM-15-AC1): the shop the session was made for. Absent on sessions made before the claim existed. */
   shop?: string
 }
 
@@ -48,9 +48,8 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash)
 }
 
-/** A sign-in for one store. The store defaults to the current one (the deployment default outside a request). */
-export async function createToken(userId: number, username: string, role: string, shop: string = currentShopKey()): Promise<string> {
-  return await new SignJWT({ userId, username, role, shop })
+export async function createToken(userId: number, username: string, role: string): Promise<string> {
+  return await new SignJWT({ userId, username, role, shop: currentShopKey() })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('24h')

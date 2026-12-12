@@ -8,22 +8,8 @@
 // getSiteBase() (server, ./site-base.ts) or useSiteBase() (client components).
 import { classifyHost, STOREFRONT_PREFIX, type HostRoutingConfig } from '@/lib/host-routing'
 
-/**
- * "/site" on the admin/UAT host, "" on a storefront host, plus "/<store>" on a store's pages (multi-store):
- * "/grace" or "/site/grace". The VYRA main page has no store part.
- */
-export type SiteBase = string
-
-/** True for a base on the admin/UAT host ("/site", "/site/<store>"). */
-export function isAdminBase(base: SiteBase): boolean {
-  return base === STOREFRONT_PREFIX || base.startsWith(`${STOREFRONT_PREFIX}/`)
-}
-
-/** The base of a store's pages for a host base ("" or "/site"). */
-export function storeBase(hostBase: SiteBase, store: string | null | undefined): SiteBase {
-  const root = isAdminBase(hostBase) ? STOREFRONT_PREFIX : ''
-  return store ? `${root}/${store}` : root
-}
+/** "/site" on the admin/UAT host, "" on a storefront host. */
+export type SiteBase = '' | typeof STOREFRONT_PREFIX
 
 /** The clean storefront paths. Page builders link to these (through sitePath). */
 export const SITE_ROUTES = {
@@ -41,8 +27,8 @@ export const SITE_ROUTES = {
 } as const
 
 /** The site base for a request's Host header. */
-export function siteBaseForHost(host: string | null | undefined, config: HostRoutingConfig, store?: string | null): SiteBase {
-  return storeBase(classifyHost(host, config) === 'storefront' ? '' : STOREFRONT_PREFIX, store)
+export function siteBaseForHost(host: string | null | undefined, config: HostRoutingConfig): SiteBase {
+  return classifyHost(host, config) === 'storefront' ? '' : STOREFRONT_PREFIX
 }
 
 /** Absolute URLs, protocol-relative URLs, mailto:/tel: and in-page "#" links. */
@@ -66,18 +52,4 @@ export function sitePath(base: SiteBase, path: string): string {
   p = pathname
   if (base === '') return `${p}${suffix}`
   return `${base}${p === '/' ? '' : p}${suffix}`
-}
-
-/** The store of a base ("/grace", "/site/grace"), or null on the main page. */
-export function storeOfBase(base: SiteBase): string | null {
-  const rest = isAdminBase(base) ? base.slice(STOREFRONT_PREFIX.length) : base
-  const store = rest.split('/')[1]
-  return store ? store : null
-}
-
-/** A public API path with the page's store, for calls the browser makes without a Referer (src/proxy.ts). */
-export function withStoreParam(path: string, base: SiteBase): string {
-  const store = storeOfBase(base)
-  if (!store) return path
-  return `${path}${path.includes('?') ? '&' : '?'}store=${encodeURIComponent(store)}`
 }

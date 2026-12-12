@@ -13,7 +13,6 @@ import { WebsiteError } from '@/lib/website/http'
 import { SLOT_COUNT, getDraft, isBusy, toDraftDto, type CaptureDraftDto } from './drafts'
 import { getHouseModelKey } from './house-model'
 import { ownerMessage } from './owner-message'
-import { currentShopKey } from '@/lib/shop-key'
 
 export { ownerMessage }
 
@@ -84,7 +83,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       const categories = await db.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       const references = await Promise.all(row.referenceKeys.map((k) => readBytes(deps.storage, k)))
       // ZP-1130: the shop is named only as the owner described it in Marketing settings (read, never created here).
-      const settings = await db.marketingSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { shopDescription: true, market: true } })
+      const settings = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { shopDescription: true, market: true } })
       const result = await deps.writeListing({
         references,
         categories,

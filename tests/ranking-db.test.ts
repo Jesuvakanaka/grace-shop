@@ -44,7 +44,7 @@ const ids: Record<string, number> = {}
 let originalMode: 'AUTO' | 'NEWEST' = 'AUTO'
 
 async function setMode(mode: 'AUTO' | 'NEWEST') {
-  await prisma.siteSettings.upsert({ where: { shopKey: 'vyra' }, create: { feedRanking: mode }, update: { feedRanking: mode } })
+  await prisma.siteSettings.upsert({ where: { id: 1 }, create: { id: 1, feedRanking: mode }, update: { feedRanking: mode } })
 }
 
 async function cleanup() {
@@ -80,7 +80,7 @@ describe('ranking nightly step and admin rules (ZP-506)', () => {
   before(async () => {
     ownerToken = await createToken(900506, 'zp506-owner', 'OWNER')
     await cleanup()
-    originalMode = ((await prisma.siteSettings.findUnique({ where: { shopKey: 'vyra' } }))?.feedRanking ?? 'AUTO') as 'AUTO' | 'NEWEST'
+    originalMode = ((await prisma.siteSettings.findUnique({ where: { id: 1 } }))?.feedRanking ?? 'AUTO') as 'AUTO' | 'NEWEST'
     await setMode('AUTO')
     const cat = await prisma.category.create({ data: { slug: 'zp506-cat', name: 'ZP506', published: true } })
     const old = new Date(NOW.getTime() - 40 * DAY_MS)
@@ -311,7 +311,7 @@ describe('ranking nightly step and admin rules (ZP-506)', () => {
   test('a settings save waits for a running ranking (both lock the SiteSettings row)', async () => {
     let released = 0
     const holder = prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "SiteSettings" WHERE "shopKey" = 'vyra' FOR UPDATE`
+      await tx.$queryRaw`SELECT id FROM "SiteSettings" WHERE id = 1 FOR UPDATE`
       await new Promise((r) => setTimeout(r, 600))
       released = Date.now()
     })

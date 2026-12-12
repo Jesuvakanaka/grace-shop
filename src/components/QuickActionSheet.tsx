@@ -20,10 +20,8 @@ const actions = [
 ];
 
 export function QuickActionSheet({ open, onClose }: QuickActionSheetProps) {
-  const { isOwner, user } = useAuth();
-  // A catalogue-only store records no sales or payments (src/lib/store-features.ts).
-  const money = user?.store?.catalogOnly ? [] : actions;
-  const shown = isOwner ? [addStock, ...money] : money;
+  const { isOwner } = useAuth();
+  const shown = isOwner ? [addStock, ...actions] : actions;
   return (
     <Sheet open={open} onClose={onClose} title="Quick action">
       <div className="space-y-2">

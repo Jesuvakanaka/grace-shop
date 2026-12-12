@@ -9,7 +9,6 @@ import { readSiteSettings, updateSiteSettings } from '@/lib/site-settings/db'
 import { revalidateSiteSettings, settingsRevalidateScope } from '@/lib/site-settings/revalidate'
 import { validateSiteSettingsInput } from '@/lib/site-settings/validate'
 import { runRanking } from '@/lib/ranking/job'
-import { currentShopKey } from '@/lib/shop-key'
 
 export async function GET(request: Request) {
   const auth = await authorize(request, OWNER_ONLY)
@@ -46,7 +45,7 @@ export async function PUT(request: Request) {
     // ZP-506: the same row lock the ranking run holds (src/lib/ranking/job.ts),
     // so a save waits for a running ranking and is never overwritten by it.
     const { before, settings } = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "SiteSettings" WHERE "shopKey" = ${currentShopKey()} FOR UPDATE`
+      await tx.$queryRaw`SELECT id FROM "SiteSettings" WHERE id = 1 FOR UPDATE`
       const before = await readSiteSettings(tx)
       return { before, settings: await updateSiteSettings(tx, result.value, auth.session.username) }
     })

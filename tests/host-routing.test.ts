@@ -10,9 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   ADMIN_PAGE_SECTIONS,
-  LEGACY_STOREFRONT_SECTIONS,
-  RESERVED_STORE_KEYS,
-  storeSegment,
   classifyHost,
   decideHostRouting,
   normalizeHost,
@@ -127,9 +124,8 @@ describe('decideHostRouting: storefront host', () => {
   test('matrix', () => {
     const expected: Record<string, unknown> = {
       '/': { action: 'rewrite', pathname: '/site' },
-      // Multi-store: the old single-shop pages redirect to the default store's.
-      '/shop': { action: 'redirect', pathname: '/vyra/shop' },
-      '/p/x': { action: 'redirect', pathname: '/vyra/p/x' },
+      '/shop': { action: 'rewrite', pathname: '/site/shop' },
+      '/p/x': { action: 'rewrite', pathname: '/site/p/x' },
       '/brand/vyra-mark.svg': { action: 'next', noindex: false },
       '/_next/static/chunks/app.js': { action: 'next', noindex: false },
       '/api/public/x': { action: 'next', noindex: false },
@@ -153,7 +149,7 @@ describe('decideHostRouting: storefront host', () => {
 
   test('/sitemap.xml and /siteinfo are not mistaken for the /site prefix', () => {
     assert.deepStrictEqual(sf('/sitemap.xml'), { action: 'next', noindex: false });
-    assert.deepStrictEqual(sf('/siteinfo'), { action: 'rewrite', pathname: '/site/siteinfo', store: 'siteinfo' });
+    assert.deepStrictEqual(sf('/siteinfo'), { action: 'rewrite', pathname: '/site/siteinfo' });
   });
 
   test('public files pass through', () => {
@@ -216,47 +212,6 @@ describe('decideHostRouting: storefront host', () => {
   });
 });
 
-describe('decideHostRouting: stores (multi-store)', () => {
-  const sf = (pathname: string) => decideHostRouting({ host: 'vyra.example', pathname }, CONFIGURED);
-  const admin = (pathname: string) => decideHostRouting({ host: 'admin.localhost', pathname }, CONFIGURED);
-
-  test('storefront host: /<store>/... is that store\'s page; / is the main page', () => {
-    assert.deepStrictEqual(sf('/'), { action: 'rewrite', pathname: '/site' });
-    assert.deepStrictEqual(sf('/grace'), { action: 'rewrite', pathname: '/site/grace', store: 'grace' });
-    assert.deepStrictEqual(sf('/grace/p/denim'), { action: 'rewrite', pathname: '/site/grace/p/denim', store: 'grace' });
-    assert.deepStrictEqual(sf('/vyra/shop'), { action: 'rewrite', pathname: '/site/vyra/shop', store: 'vyra' });
-  });
-
-  test('storefront host: every old page goes to the default store, keeping the rest of the path', () => {
-    for (const section of LEGACY_STOREFRONT_SECTIONS) {
-      assert.deepStrictEqual(sf(`/${section}/x`), { action: 'redirect', pathname: `/vyra/${section}/x` }, section);
-    }
-    const other = decideHostRouting({ host: 'vyra.example', pathname: '/p/x' }, { ...CONFIGURED, defaultStore: 'grace' });
-    assert.deepStrictEqual(other, { action: 'redirect', pathname: '/grace/p/x' });
-  });
-
-  test('storefront host: a malformed store name is never a store', () => {
-    assert.deepStrictEqual(sf('/Grace'), { action: 'rewrite', pathname: '/site/Grace' });
-    assert.deepStrictEqual(sf('/-x'), { action: 'rewrite', pathname: '/site/-x' });
-  });
-
-  test('admin host: /site/<store>/... names the store; /site is the main page; old pages redirect', () => {
-    assert.deepStrictEqual(admin('/site'), { action: 'next', noindex: true });
-    assert.deepStrictEqual(admin('/site/grace/p/x'), { action: 'next', noindex: true, store: 'grace' });
-    assert.deepStrictEqual(admin('/site/p/x'), { action: 'redirect', pathname: '/site/vyra/p/x' });
-    assert.deepStrictEqual(admin('/site/shop'), { action: 'redirect', pathname: '/site/vyra/shop' });
-    assert.deepStrictEqual(admin('/products'), { action: 'next', noindex: true });
-  });
-
-  test('reserved names are never stores', () => {
-    for (const name of ['api', 'site', 'brand', 'stores', 'products', 'settings', 'shop', 'p']) {
-      assert.strictEqual(storeSegment(name), null, name);
-      assert.ok(RESERVED_STORE_KEYS.has(name), name);
-    }
-    assert.strictEqual(storeSegment('grace'), 'grace');
-  });
-});
-
 describe('decideHostRouting: admin host and no env are unchanged', () => {
   const cases: Array<[string, HostRoutingConfig, string | null]> = [
     ['admin host', CONFIGURED, 'admin.localhost:3485'],
@@ -270,10 +225,7 @@ describe('decideHostRouting: admin host and no env are unchanged', () => {
   for (const [label, config, host] of cases) {
     test(`${label}: every path passes through with noindex`, () => {
       for (const p of [...MATRIX_PATHS, '/site', '/site/', '/api/auth/session', '/api/health']) {
-        const d = decideHostRouting({ host, pathname: p }, config);
-        // Multi-store: /site/<store> names the store (here "x"); everything else is unchanged.
-        if (p === '/site/x') assert.deepStrictEqual(d, { action: 'next', noindex: true, store: 'x' }, p);
-        else assert.deepStrictEqual(d, { action: 'next', noindex: true }, p);
+        assert.deepStrictEqual(decideHostRouting({ host, pathname: p }, config), { action: 'next', noindex: true }, p);
       }
     });
   }

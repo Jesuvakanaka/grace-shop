@@ -176,7 +176,7 @@ describe('storefront public data layer (database)', () => {
 
   describe('slugs', () => {
     test('an old slug returns redirectTo; an unknown or invalid slug returns null', async () => {
-      const p = await prisma.product.findFirstOrThrow({ where: { slug: 'zp484-p2' } })
+      const p = await prisma.product.findUniqueOrThrow({ where: { slug: 'zp484-p2' } })
       assert.deepStrictEqual(await setProductSlug(prisma, p.id, 'zp484-p2-renamed'), { ok: true, slug: 'zp484-p2-renamed' })
       try {
         assert.deepStrictEqual(await getPublishedProductBySlug(prisma, 'zp484-p2'), { redirectTo: 'zp484-p2-renamed' })
@@ -190,7 +190,7 @@ describe('storefront public data layer (database)', () => {
     })
 
     test('an old slug of an unpublished product does not redirect', async () => {
-      const p = await prisma.product.findFirstOrThrow({ where: { slug: 'zp484-unpublished' } })
+      const p = await prisma.product.findUniqueOrThrow({ where: { slug: 'zp484-unpublished' } })
       await setProductSlug(prisma, p.id, 'zp484-unpublished-2')
       assert.strictEqual(await getPublishedProductBySlug(prisma, 'zp484-unpublished'), null)
       assert.strictEqual(await getPublishedProductBySlug(prisma, 'zp484-unpublished-2'), null)
@@ -276,7 +276,7 @@ describe('storefront public data layer (database)', () => {
     })
 
     test('public in the database but the bytes are missing: 404', async () => {
-      const p = await prisma.product.findFirstOrThrow({ where: { slug: 'zp484-p4' } })
+      const p = await prisma.product.findUniqueOrThrow({ where: { slug: 'zp484-p4' } })
       await prisma.productImage.create({ data: { productId: p.id, imageKey: KEY('e'), isPrimary: true } })
       assert.strictEqual((await get(`${HEX('e')}.webp`)).status, 404)
     })
@@ -293,7 +293,7 @@ describe('storefront public data layer (database)', () => {
       cache = new ByteLruCache(8 * 1024 * 1024)
       const bytes = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#a33' } }).webp().toBuffer()
       await storage.put(KEY(SIZED), bytes)
-      const cat = await prisma.category.findFirstOrThrow({ where: { slug: 'zp484-pub' } })
+      const cat = await prisma.category.findUniqueOrThrow({ where: { slug: 'zp484-pub' } })
       const p = await product({ slug: 'zp484-sized', published: true, publishedAt: at(1), categoryId: cat.id }, [KEY(SIZED)])
       productId = p.id
     })

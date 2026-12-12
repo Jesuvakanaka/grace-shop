@@ -51,7 +51,7 @@ describe('storefront cache entries are bounded', () => {
       })
       await prisma.productImage.create({ data: { productId: p.id, imageKey: KEY(String(n)), isPrimary: true } })
     }
-    const p1 = await prisma.product.findFirstOrThrow({ where: { slug: 'zp484c-1' } })
+    const p1 = await prisma.product.findUniqueOrThrow({ where: { slug: 'zp484c-1' } })
     await setProductSlug(prisma, p1.id, 'zp484c-1-new') // zp484c-1 becomes a redirect
   })
   after(async () => {

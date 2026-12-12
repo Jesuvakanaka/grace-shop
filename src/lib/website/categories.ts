@@ -51,7 +51,7 @@ async function checkTypedSlug(tx: Tx, raw: string, categoryId: number | null): P
   if (isReservedSlug(slug)) {
     throw new WebsiteError(400, `Slug "${slug}" is reserved for the website; choose another (e.g. "${slug}-1")`, { field: 'slug' })
   }
-  const other = await tx.category.findFirst({ where: { slug }, select: { id: true } })
+  const other = await tx.category.findUnique({ where: { slug }, select: { id: true } })
   if (other && other.id !== categoryId) {
     throw new WebsiteError(400, `Slug "${slug}" is already used by another category`, { field: 'slug' })
   }

@@ -49,7 +49,7 @@ after(async () => {
   if (channelIds.length) await prisma.marketingChannel.deleteMany({ where: { id: { in: channelIds } } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username] } } })
   await prisma.product.deleteMany({ where: { id: productId } })
-  if (savedSettings) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: savedSettings })
+  if (savedSettings) await prisma.marketingSettings.update({ where: { id: 1 }, data: savedSettings })
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv
   if (savedHub === undefined) delete process.env.GRACE_MARKETING_HUB
@@ -64,8 +64,8 @@ describe('settings', () => {
     await prisma.marketingSettings.deleteMany({})
     const a = await getSettings(prisma)
     const b = await getSettings(prisma)
-    assert.strictEqual(a.id, b.id)
-    assert.strictEqual(await prisma.marketingSettings.count(), 1)
+    assert.strictEqual(a.id, 1)
+    assert.strictEqual(b.id, 1)
     assert.strictEqual(a.liveEnabled, false)
     assert.strictEqual(a.monthlySpendCapCents, 0)
     assert.strictEqual(await prisma.marketingSettings.count(), 1)

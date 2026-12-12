@@ -6,8 +6,6 @@ import { STOREFRONT_PREFIX } from '@/lib/host-routing'
 import { absoluteSiteUrl, primaryStorefrontHost } from '@/lib/storefront/public-url'
 import { SITE_ROUTES } from '@/lib/storefront/paths'
 import { isWellFormedReviewTokenShape } from './token-shape'
-import { currentShopKey } from '@/lib/shop-key'
-import { storeBase } from '@/lib/storefront/paths'
 
 /**
  * The absolute review URL: the public storefront host when one is configured
@@ -20,8 +18,7 @@ export function reviewAbsoluteUrl(input: {
   host: string | null | undefined
 }): string | null {
   if (!isWellFormedReviewTokenShape(input.token)) return null
-  // Multi-store: the review page is on the current store's site.
-  const base = storeBase(primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX, currentShopKey())
+  const base = primaryStorefrontHost(input.storefrontHosts) ? '' : STOREFRONT_PREFIX
   return absoluteSiteUrl({ base, path: SITE_ROUTES.review(input.token), storefrontHosts: input.storefrontHosts, host: input.host })
 }
 

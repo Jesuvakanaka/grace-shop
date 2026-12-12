@@ -6,7 +6,6 @@ import { writeAudit, type Db } from './audit'
 import { transitionAdAction, type AdDeps } from './ads'
 import { getChannel } from './channels'
 import type { Actor } from './state'
-import { currentShopKey } from '@/lib/shop-key'
 
 export interface PendingStop {
   kind: 'ad' | 'message' | 'post'
@@ -25,7 +24,7 @@ const platformOf = (kind: string) => (kind === 'GOOGLE_ADS' ? 'Google Ads' : 'Me
 
 /** What is still going on, or may still be, on a platform. Shown whether or not the owner has halted. */
 export async function pendingStops(db: Db): Promise<HaltStatus> {
-  const settings = await db.marketingSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { liveEnabled: true } })
+  const settings = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { liveEnabled: true } })
   const [ads, messages, posts] = await Promise.all([
     db.marketingAd.findMany({ where: { status: { in: ['ACTIVE', 'CREATING'] } }, select: { id: true, headline: true, status: true, channelKind: true }, orderBy: { id: 'asc' } }),
     db.marketingBroadcast.findMany({ where: { status: 'SENDING' }, select: { id: true, name: true }, orderBy: { id: 'asc' } }),
@@ -49,8 +48,8 @@ export async function pendingStops(db: Db): Promise<HaltStatus> {
 
 /** Stop everything: the live switch goes off first, then each running ad is paused on its platform. */
 export async function haltAll(db: Db, actor: Actor, reason: string | null, deps: AdDeps): Promise<HaltResult> {
-  const before = await db.marketingSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { liveEnabled: true } })
-  await db.marketingSettings.upsert({ where: { shopKey: currentShopKey() }, update: { liveEnabled: false, updatedBy: actor.username }, create: { liveEnabled: false, updatedBy: actor.username } })
+  const before = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { liveEnabled: true } })
+  await db.marketingSettings.upsert({ where: { id: 1 }, update: { liveEnabled: false, updatedBy: actor.username }, create: { id: 1, liveEnabled: false, updatedBy: actor.username } })
   const running = await db.marketingAd.findMany({ where: { status: 'ACTIVE' }, select: { id: true }, orderBy: { id: 'asc' } })
   const paused: number[] = []
   const pauseFailed: { id: number; error: string }[] = []

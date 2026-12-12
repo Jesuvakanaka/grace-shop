@@ -10,13 +10,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { listPublishedProducts } from '@/lib/storefront'
 import { parsePublicProductsQuery } from '@/lib/storefront/public-products-query'
 import { TokenBucketLimiter, clientKey } from '@/lib/storefront/rate-limit'
-import { inRequestStore } from '@/lib/shop-key'
 
 export const dynamic = 'force-dynamic'
 
 const limiter = new TokenBucketLimiter({ capacity: 60, refillPerSecond: 1 })
 
-async function handleGET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   const limit = limiter.take(clientKey(request.headers))
   if (!limit.ok) {
     return NextResponse.json(
@@ -42,9 +41,4 @@ async function handleGET(request: NextRequest) {
     console.error('Public products failed', error instanceof Error ? error.message : error)
     return NextResponse.json({ error: 'Unavailable' }, { status: 500, headers: { 'Cache-Control': 'no-store' } })
   }
-}
-
-// Multi-store: every read and write here is for the request's store (src/proxy.ts, src/lib/shop-key.ts).
-export async function GET(request: NextRequest) {
-  return inRequestStore(() => handleGET(request))
 }

@@ -79,7 +79,7 @@ async function rollAndRank(days: string[]) {
 describe('forged events cannot buy the top of the feed (ZP-506 review)', () => {
   before(async () => {
     await cleanup()
-    await prisma.siteSettings.upsert({ where: { shopKey: 'vyra' }, create: {}, update: {} })
+    await prisma.siteSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} })
     const cat = await prisma.category.create({ data: { slug: 'zp506m-cat', name: 'ZP506M', published: true } })
     for (let i = 1; i <= N; i++) {
       const p = await prisma.product.create({

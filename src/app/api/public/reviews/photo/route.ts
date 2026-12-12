@@ -24,7 +24,6 @@ import { LINK_MESSAGES, REVIEW_PHOTO_MAX_BYTES, REVIEW_PHOTO_MAX_UPLOADS, REVIEW
 import { isSameOriginRequest } from '@/lib/reviews/same-origin'
 import { getImageStorage, ImageRejectedError, saveProductImage, sniffImageType } from '@/lib/storage/images'
 import { TokenBucketLimiter, clientKey } from '@/lib/storefront/rate-limit'
-import { inRequestStore } from '@/lib/shop-key'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,7 +45,7 @@ function guard(request: Request): Response | null {
   return null
 }
 
-async function handlePOST(request: Request) {
+export async function POST(request: Request) {
   const refused = guard(request)
   if (refused) return refused
 
@@ -96,7 +95,7 @@ async function handlePOST(request: Request) {
   }
 }
 
-async function handleDELETE(request: Request) {
+export async function DELETE(request: Request) {
   const refused = guard(request)
   if (refused) return refused
   try {
@@ -108,14 +107,4 @@ async function handleDELETE(request: Request) {
     console.error('[reviews] photo remove failed:', error instanceof Error ? error.message : error)
     return json({ error: 'The photo could not be removed. Please try again.' }, 500)
   }
-}
-
-// Multi-store: every read and write here is for the request's store (src/proxy.ts, src/lib/shop-key.ts).
-export async function POST(request: Request) {
-  return inRequestStore(() => handlePOST(request))
-}
-
-// Multi-store: every read and write here is for the request's store (src/proxy.ts, src/lib/shop-key.ts).
-export async function DELETE(request: Request) {
-  return inRequestStore(() => handleDELETE(request))
 }

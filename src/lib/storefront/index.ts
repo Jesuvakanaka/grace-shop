@@ -9,7 +9,7 @@
 // with tags. Exactly two entries (catalogue, categories; ./cached), so
 // requests can never grow the cache. revalidateStorefront expires them.
 import 'server-only'
-import { cachePerStore } from './store-cache'
+import { unstable_cache } from 'next/cache'
 import prisma from '@/lib/db'
 import { createStorefront, type CacheFn } from './cached'
 import { loadPreviewCandidate } from './preview'
@@ -39,8 +39,7 @@ export {
   type RevalidateScope,
 } from './cache-tags'
 
-// Multi-store: every cached read is one entry per store (./store-cache).
-const storefront = createStorefront({ db: prisma, cache: cachePerStore as unknown as CacheFn })
+const storefront = createStorefront({ db: prisma, cache: unstable_cache as unknown as CacheFn })
 
 export const {
   listPublishedProducts,

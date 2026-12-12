@@ -3,7 +3,6 @@
 // closing, dashboard, importer, the sales ledger and the marketing sales report) asks here, and nowhere else.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { shopDayDate, shopDayOf, shopDayWindow, shopDaysWindow, storedShopDay, UTC_DAYS, type ShopCalendar } from './shop-day'
-import { currentShopKey } from '@/lib/shop-key'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -18,7 +17,7 @@ export async function getShopCalendar(db: Db): Promise<ShopCalendar> {
   if (override) return override
   if (cached) return cached
   try {
-    const row = await db.businessCalendar.findUnique({ where: { shopKey: currentShopKey() }, select: { harareDaysFrom: true } })
+    const row = await db.businessCalendar.findUnique({ where: { id: 1 }, select: { harareDaysFrom: true } })
     cached = Object.freeze({ harareFrom: row ? storedShopDay(row.harareDaysFrom) : null })
     return cached
   } catch (err) {

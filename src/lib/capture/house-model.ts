@@ -3,11 +3,11 @@
 import type { PrismaClient } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { getImageStorage, ImageRejectedError, imageUrlForKey, saveProductImage, type ImageStorage } from '@/lib/storage/images'
-import { currentShopKey } from '@/lib/shop-key'
 
+const SETTINGS_ID = 1
 
 export async function getHouseModelKey(db: PrismaClient): Promise<string | null> {
-  const row = await db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { captureHouseModelKey: true } })
+  const row = await db.siteSettings.findUnique({ where: { id: SETTINGS_ID }, select: { captureHouseModelKey: true } })
   return row?.captureHouseModelKey ?? null
 }
 
@@ -29,13 +29,13 @@ export async function setHouseModel(
     throw error
   }
   await db.siteSettings.upsert({
-    where: { shopKey: currentShopKey() },
-    create: { captureHouseModelKey: key },
+    where: { id: SETTINGS_ID },
+    create: { id: SETTINGS_ID, captureHouseModelKey: key },
     update: { captureHouseModelKey: key },
   })
   return { url: imageUrlForKey(key) }
 }
 
 export async function clearHouseModel(db: PrismaClient): Promise<void> {
-  await db.siteSettings.updateMany({ where: { shopKey: currentShopKey() }, data: { captureHouseModelKey: null } })
+  await db.siteSettings.updateMany({ where: { id: SETTINGS_ID }, data: { captureHouseModelKey: null } })
 }

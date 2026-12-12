@@ -4,7 +4,7 @@
 //
 //   const settings = await getPublicSiteSettings()
 //   const link = buildWhatsAppLink(settings, { product, url })
-import { cachePerStore } from '@/lib/storefront/store-cache'
+import { unstable_cache } from 'next/cache'
 import type { PrismaClient } from '@prisma/client'
 import prisma from '@/lib/db'
 import { readFeedViewMode, readSiteSettings } from './db'
@@ -40,7 +40,7 @@ export const PUBLIC_SETTINGS_CACHE_OPTIONS = Object.freeze({
  * other instances. The project does not enable Cache Components, so this uses
  * unstable_cache rather than 'use cache' + cacheTag.
  */
-export const getPublicSiteSettings: () => Promise<PublicSiteSettings> = cachePerStore(
+export const getPublicSiteSettings: () => Promise<PublicSiteSettings> = unstable_cache(
   () => loadPublicSiteSettings(),
   ['site-settings:public:v1'],
   { tags: [...PUBLIC_SETTINGS_CACHE_OPTIONS.tags], revalidate: PUBLIC_SETTINGS_CACHE_OPTIONS.revalidate },
@@ -53,7 +53,7 @@ export const getPublicSiteSettings: () => Promise<PublicSiteSettings> = cachePer
  * page load (at once on the instance that handled it, within a minute on the
  * other). Kept out of PublicSiteSettings so that DTO's shape is unchanged.
  */
-export const getFeedViewMode: () => Promise<FeedViewMode> = cachePerStore(
+export const getFeedViewMode: () => Promise<FeedViewMode> = unstable_cache(
   () => readFeedViewMode(prisma),
   ['site-settings:feed-view:v1'],
   { tags: [...PUBLIC_SETTINGS_CACHE_OPTIONS.tags], revalidate: PUBLIC_SETTINGS_CACHE_OPTIONS.revalidate },

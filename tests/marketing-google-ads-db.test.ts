@@ -59,10 +59,10 @@ function fakeGoogle(overrides: Record<string, unknown> = {}) {
 }
 const mutateCalls = (c: Call[]) => c.filter((x) => x.url.endsWith(':mutate'))
 
-const setCap = (cents: number) => prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { monthlySpendCapCents: cents } })
+const setCap = (cents: number) => prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: cents } })
 const live = async (on: boolean) => {
   process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: on } })
+  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
 }
 const FUTURE = new Date(Date.now() + 2 * 86_400_000)
 const END = new Date(Date.now() + 5 * 86_400_000)
@@ -98,7 +98,7 @@ after(async () => {
   await prisma.marketingContent.deleteMany({ where: { id: contentId } })
   for (const k of ['GOOGLE_ADS', 'X'] as const) if (!had[k]) await prisma.marketingChannel.deleteMany({ where: { kind: k } })
   await prisma.marketingAuditLog.deleteMany({ where: { OR: [{ actor: { in: [owner.username, staff.username] } }, { entity: 'ad', entityId: { in: adIds } }, { entity: 'post', entityId: { in: postIds } }] } })
-  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv
   await prisma.$disconnect()
@@ -156,7 +156,7 @@ describe('Google ad: same steps as Meta', () => {
     await rejects(() => step(blocked.id, 'create_on_platform', none.deps()), 409, /switched off on this server/)
     process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
     await rejects(() => step(blocked.id, 'create_on_platform', none.deps()), 409, /marketing settings/)
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
     const ch = await prisma.marketingChannel.findFirstOrThrow({ where: { kind: 'GOOGLE_ADS' } })
     await prisma.marketingChannel.update({ where: { id: ch.id }, data: { status: 'NOT_CONNECTED' } })
     await rejects(() => step(blocked.id, 'create_on_platform', none.deps()), 409, /not connected/)

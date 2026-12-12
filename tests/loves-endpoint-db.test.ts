@@ -120,7 +120,7 @@ describe('POST /api/public/loves', () => {
     await POST(request({ slug: SLUG, on: true, device: device(4) }))
     const rows = await prisma.productLove.findMany({ where: { productId } })
     assert.strictEqual(rows.length, 1)
-    assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['createdAt', 'hash', 'id', 'productId', 'shopKey'])
+    assert.deepStrictEqual(Object.keys(rows[0]).sort(), ['createdAt', 'hash', 'id', 'productId'])
     assert.match(rows[0].hash, /^[0-9a-f]{64}$/)
     assert.strictEqual(rows[0].hash, loveHash(loveHashKey(), device(4), productId))
     const all = JSON.stringify(rows, (_, v) => (typeof v === 'bigint' ? String(v) : v))

@@ -45,7 +45,7 @@ export async function approveDraft(
     const aiKeys = new Set(draft.imageMode === 'AI' ? generated : [])
 
     const itemNumber = itemNumberRaw || `CAP-${draft.id}`
-    if (await tx.product.findFirst({ where: { itemNumber }, select: { id: true } })) {
+    if (await tx.product.findUnique({ where: { itemNumber }, select: { id: true } })) {
       throw new WebsiteError(400, `Item number ${itemNumber} is already used.`, { field: 'itemNumber' })
     }
 

@@ -12,7 +12,6 @@
 import { SignJWT, jwtVerify } from 'jose'
 import { getJwtSecret } from '@/lib/auth'
 import { STOREFRONT_PREFIX } from '@/lib/host-routing'
-import { currentShopKey } from '@/lib/shop-key'
 
 export const PREVIEW_TOKEN_PURPOSE = 'preview'
 /** 30 minutes. */
@@ -80,5 +79,5 @@ export async function verifyPreviewTokenFor(
 
 /** Storefront URL of a product with a preview token (admin host path). */
 export function previewUrlFor(slug: string, token: string): string {
-  return `${STOREFRONT_PREFIX}/${currentShopKey()}/p/${encodeURIComponent(slug)}?preview=${encodeURIComponent(token)}`
+  return `${STOREFRONT_PREFIX}/p/${encodeURIComponent(slug)}?preview=${encodeURIComponent(token)}`
 }

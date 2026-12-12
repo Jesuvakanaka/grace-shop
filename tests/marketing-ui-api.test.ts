@@ -49,7 +49,7 @@ after(async () => {
   await prisma.marketingContent.deleteMany({ where: { id: contentId } })
   await prisma.product.deleteMany({ where: { id: { in: [liveProductId, draftProductId] } } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: 'zp1200-ui-owner' } })
-  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
   if (savedHub === undefined) delete process.env.GRACE_MARKETING_HUB
   else process.env.GRACE_MARKETING_HUB = savedHub
   await prisma.$disconnect()
@@ -57,7 +57,7 @@ after(async () => {
 
 describe('GET /api/marketing/status', () => {
   test('reports each live switch and never claims live when one is missing', async () => {
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: false } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } })
     const s = await getHubStatus(prisma, {})
     assert.deepStrictEqual([s.enabled, s.live.env, s.live.settings], [true, false, false])
     const on = await getHubStatus(prisma, { GRACE_ENV: 'production', GRACE_MARKETING_LIVE: 'true' })

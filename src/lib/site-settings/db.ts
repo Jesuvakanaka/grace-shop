@@ -5,8 +5,8 @@ import { validateOpeningHours } from './validate'
 import { settingsImageKeys } from './dto'
 import { readSizeChart } from '@/lib/storefront-model/size-chart'
 import type { FeedViewMode } from '@/lib/storefront/feed-view'
-import { currentShopKey } from '@/lib/shop-key'
 
+export const SITE_SETTINGS_ID = 1
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -24,7 +24,7 @@ export function rowToSiteSettings(row: SiteSettings | null): SiteSettingsData {
 
 /** Current settings; the defaults when the row is missing (the migration seeds it). */
 export async function readSiteSettings(db: Db): Promise<SiteSettingsData> {
-  return rowToSiteSettings(await db.siteSettings.findUnique({ where: { shopKey: currentShopKey() } }))
+  return rowToSiteSettings(await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID } }))
 }
 
 /** True when `key` is one of the CURRENT settings pictures (settingsImageKeys). Uncached. */
@@ -34,13 +34,13 @@ export async function isSettingsImageKey(db: Db, key: string): Promise<boolean> 
 
 /** The "few left" threshold the storefront uses; the default when the row is missing. */
 export async function readFewLeftThreshold(db: Db): Promise<number> {
-  const row = await db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { fewLeftThreshold: true } })
+  const row = await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID }, select: { fewLeftThreshold: true } })
   return row?.fewLeftThreshold ?? SITE_SETTINGS_DEFAULTS.fewLeftThreshold
 }
 
 /** ZP-543: the feed view setting; the default (CLEAN) when the row is missing. */
 export async function readFeedViewMode(db: Db): Promise<FeedViewMode> {
-  const row = await db.siteSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { feedView: true } })
+  const row = await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID }, select: { feedView: true } })
   return row?.feedView ?? SITE_SETTINGS_DEFAULTS.feedView
 }
 
@@ -68,8 +68,8 @@ export async function updateSiteSettings(
 ): Promise<SiteSettingsData> {
   const data = { ...toColumns(patch), updatedBy }
   const row = await db.siteSettings.upsert({
-    where: { shopKey: currentShopKey() },
-    create: { ...data },
+    where: { id: SITE_SETTINGS_ID },
+    create: { id: SITE_SETTINGS_ID, ...data },
     update: data,
   })
   return rowToSiteSettings(row)

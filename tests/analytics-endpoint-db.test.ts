@@ -130,7 +130,7 @@ describe('POST /api/public/events', () => {
     assert.deepStrictEqual(stored[2].props, { seconds: 3.5 })
     // Nothing personal: the table has no IP / user agent / referrer URL columns.
     assert.deepStrictEqual(Object.keys(stored[0]).sort(), [
-      'collection', 'day', 'deviceId', 'eventId', 'id', 'occurredAt', 'page', 'productId', 'props', 'receivedAt', 'shopKey', 'slug', 'type', 'visitId',
+      'collection', 'day', 'deviceId', 'eventId', 'id', 'occurredAt', 'page', 'productId', 'props', 'receivedAt', 'slug', 'type', 'visitId',
     ])
   })
 

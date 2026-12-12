@@ -9,8 +9,8 @@ import { MetaPixel } from '../src/components/storefront/MetaPixel'
 import { PixelViewContent } from '../src/components/storefront/PixelViewContent'
 import { loadPixelConfigForStorefront, pixelConfigForStorefront } from '../src/lib/marketing/pixel'
 
-const layout = readFileSync('src/app/site/[store]/layout.tsx', 'utf8')
-const product = readFileSync('src/app/site/[store]/p/[slug]/page.tsx', 'utf8')
+const layout = readFileSync('src/app/site/layout.tsx', 'utf8')
+const product = readFileSync('src/app/site/p/[slug]/page.tsx', 'utf8')
 
 describe('Pixel on the storefront', () => {
   test('gate closed (default): no config, no database read, so nothing is added to the page', async () => {

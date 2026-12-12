@@ -92,6 +92,6 @@ describe('preview token (ZP-483)', () => {
   })
 
   test('previewUrlFor builds the storefront product URL', () => {
-    assert.strictEqual(previewUrlFor('gold-evening-dress', 'a.b.c'), '/site/vyra/p/gold-evening-dress?preview=a.b.c')
+    assert.strictEqual(previewUrlFor('gold-evening-dress', 'a.b.c'), '/site/p/gold-evening-dress?preview=a.b.c')
   })
 })

@@ -107,7 +107,7 @@ describe('Business Control MVP Tests', () => {
 
   describe('3. Core Sales Loop', () => {
     test('Cash sale reduces stock, increases cash position', async () => {
-      const product = await prisma.product.findFirst({ where: { itemNumber: 'P001' } });
+      const product = await prisma.product.findUnique({ where: { itemNumber: 'P001' } });
       const originalStock = product!.currentQuantity;
 
       // Record Sale
@@ -129,7 +129,7 @@ describe('Business Control MVP Tests', () => {
     });
 
     test('Credit sale reduces stock, increases debtor outstanding balance', async () => {
-      const product = await prisma.product.findFirst({ where: { itemNumber: 'P001' } });
+      const product = await prisma.product.findUnique({ where: { itemNumber: 'P001' } });
       const originalStock = product!.currentQuantity;
 
       const saleDate = new Date();
@@ -155,7 +155,7 @@ describe('Business Control MVP Tests', () => {
     });
 
     test('Negative stock prevention', async () => {
-      const product = await prisma.product.findFirst({ where: { itemNumber: 'P001' } });
+      const product = await prisma.product.findUnique({ where: { itemNumber: 'P001' } });
       const currentQty = product!.currentQuantity;
 
       await assert.rejects(

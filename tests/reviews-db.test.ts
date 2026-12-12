@@ -205,7 +205,7 @@ describe('reviews (database)', () => {
     test('create a link: URL, WhatsApp link without a number, expiry; unknown product 404', async () => {
       const r = await call(invitesRoute.POST, 'POST', { body: { productId: pub.id, customerName: 'Tendai' }, headers: { host: 'localhost:3455' } })
       assert.strictEqual(r.status, 201)
-      assert.match(r.json.url, /^http:\/\/localhost:3455\/site\/vyra\/review\/[A-Za-z0-9_-]{43}$/)
+      assert.match(r.json.url, /^http:\/\/localhost:3455\/site\/review\/[A-Za-z0-9_-]{43}$/)
       assert.ok(r.json.whatsappHref.startsWith('https://wa.me/?text='))
       assert.ok(decodeURIComponent(r.json.whatsappHref).includes(r.json.url))
       assert.ok(decodeURIComponent(r.json.whatsappHref).includes('Velvet Midi'))
