@@ -85,7 +85,7 @@ after(async () => {
   await prisma.marketingChannel.delete({ where: { id: channelId } })
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username, 'system'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
-  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
   for (const [k, v] of [['GRACE_MARKETING_LIVE', savedEnv.live], ['GRACE_ENV', savedEnv.env], ['GRACE_STOREFRONT_HOSTS', savedEnv.hosts]] as const) {
     if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
@@ -95,7 +95,7 @@ after(async () => {
 beforeEach(async () => {
   process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
   // The suggested defaults: 2 per person in 7 days, quiet 20:00 to 08:00.
-  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 2, messagePerPersonDays: 7, quietHoursEnabled: true, quietHoursStart: 1200, quietHoursEnd: 480 } })
+  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true, messageDailyCap: 10000, messagePerPersonLimit: 2, messagePerPersonDays: 7, quietHoursEnabled: true, quietHoursStart: 1200, quietHoursEnd: 480 } })
 })
 
 describe('ZP-1128: at most N messages to one person in D days, per purpose', () => {
@@ -141,7 +141,7 @@ describe('ZP-1128: at most N messages to one person in D days, per purpose', () 
     assert.strictEqual((await prisma.marketingBroadcast.findUniqueOrThrow({ where: { id: b.id } })).status, 'FAILED')
     assert.strictEqual(failing.sent.length, 1, 'only the person under the limit was tried')
 
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messagePerPersonLimit: 20 } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { messagePerPersonLimit: 20 } })
     const ok = fakeProvider()
     await broadcastAction(prisma, b.id, 'retry', owner, depsFor(ok.connector, NOON))
     assert.deepStrictEqual(ok.sent.map((m) => m.to), [other.phone])
@@ -183,7 +183,7 @@ describe('ZP-1128: quiet hours (Harare time), and a waiting message is checked a
     const x = await person()
     const b = await approved([x.id])
     await broadcastAction(prisma, b.id, 'send', owner, depsFor(fakeProvider().connector, EIGHT_PM))
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: false } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } })
     const p = fakeProvider()
     const r = await continueSending(prisma, b.id, owner, depsFor(p.connector, EIGHT_AM))
     assert.strictEqual(p.sent.length, 0)

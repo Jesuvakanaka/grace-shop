@@ -11,7 +11,7 @@ import type { OpeningHours } from '@/lib/site-settings/schema'
 import type { SocialLink } from '@/components/storefront/types'
 import { FEED_NEW_TAB, FEED_TAB_PARAM, looksLabel, type FeedTab } from './feed'
 import { FEED_GUIDE_PARAM } from './feed-guide'
-import { isAdminBase, SITE_ROUTES, sitePath, type SiteBase } from './paths'
+import { SITE_ROUTES, sitePath, type SiteBase } from './paths'
 import { buildShellModel, formatOpeningHours, VYRA_TAGLINE } from './shell-model'
 import { addressLines, dayInTimeZone, directionsLink, meaningfulText, SHOP_TIME_ZONE } from './visit-model'
 
@@ -114,7 +114,7 @@ export function menuShopRating(summary: RatingSummary | null | undefined): MenuS
  * storefront host, that host's admin host, hidden when none is configured.
  */
 export function menuLoginHref(base: SiteBase, adminHost: string | null | undefined): string | null {
-  if (isAdminBase(base)) return '/'
+  if (base !== '') return '/'
   return adminHost ? `https://${adminHost}/` : null
 }
 

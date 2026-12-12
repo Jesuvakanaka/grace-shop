@@ -27,14 +27,14 @@ describe('quickOnlyAllows', () => {
 describe('the Show only Quick post setting', () => {
   let saved: boolean | null = null
   after(async () => {
-    if (saved !== null) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { quickPostOnly: saved } })
+    if (saved !== null) await prisma.marketingSettings.update({ where: { id: 1 }, data: { quickPostOnly: saved } })
     await prisma.marketingAuditLog.deleteMany({ where: { actor: 'quick-only-test' } })
     await prisma.$disconnect()
   })
   test('is off by default, turns on and off, is audited, and shows in the hub status', async () => {
     const before = await getSettings(prisma)
     saved = before.quickPostOnly
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { quickPostOnly: false } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { quickPostOnly: false } })
     assert.strictEqual((await getHubStatus(prisma, {})).quickPostOnly, false)
 
     let s = await getSettings(prisma)

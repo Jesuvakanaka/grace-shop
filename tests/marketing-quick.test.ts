@@ -206,13 +206,13 @@ describe('database: Quick post on top of the full hub', () => {
   process.env.GRACE_STOREFRONT_HOSTS = 'vyra.example'
   let savedCap: number | null = null
   const setCap = async (cents: number) => {
-    const s = await prisma.marketingSettings.upsert({ where: { shopKey: 'vyra' }, update: {}, create: { } })
+    const s = await prisma.marketingSettings.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } })
     if (savedCap === null) savedCap = s.monthlySpendCapCents
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { monthlySpendCapCents: cents } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: cents } })
   }
   after(async () => {
     if (savedHosts === undefined) delete process.env.GRACE_STOREFRONT_HOSTS; else process.env.GRACE_STOREFRONT_HOSTS = savedHosts
-    if (savedCap !== null) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { monthlySpendCapCents: savedCap } })
+    if (savedCap !== null) await prisma.marketingSettings.update({ where: { id: 1 }, data: { monthlySpendCapCents: savedCap } })
     await prisma.marketingAd.deleteMany({ where: { createdBy: 'zpqp-owner' } })
     await prisma.marketingAudience.deleteMany({ where: { createdBy: 'zpqp-owner' } })
     await prisma.marketingContent.deleteMany({ where: { productId: { in: made } } })

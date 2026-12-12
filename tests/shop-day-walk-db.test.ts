@@ -166,7 +166,7 @@ describe('the real write paths either side of every day boundary', () => {
       add(t, 'expensesPaid', 3)
     }
     for (const d of DAYS) {
-      const pos = await prisma.cashPosition.findFirst({ where: { cashDate: shopDayDate(d) } })
+      const pos = await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate(d) } })
       const got = { cashSales: pos?.cashSales ?? 0, refundsPaid: pos?.refundsPaid ?? 0, debtorPaymentsReceived: pos?.debtorPaymentsReceived ?? 0, expensesPaid: pos?.expensesPaid ?? 0 }
       assert.deepStrictEqual(got, want[d], `till of ${d}`)
       const sum = await getDayClosingSummary(d)

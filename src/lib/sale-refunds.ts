@@ -71,7 +71,7 @@ async function cashOut(tx: Tx, date: Date, amount: number, createdBy: string) {
 
 async function assertDayOpen(tx: Tx, date: Date) {
   // ZP-1125: the closing of the shop day this moment belongs to.
-  const closing = await tx.dayClosing.findFirst({ where: { closingDate: await dayDateOf(tx, date) } })
+  const closing = await tx.dayClosing.findUnique({ where: { closingDate: await dayDateOf(tx, date) } })
   if (closing?.status === 'CLOSED') throw new WebsiteError(409, 'Today is already closed, so no money can be paid out or taken back today.')
 }
 

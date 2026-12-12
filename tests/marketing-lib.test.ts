@@ -220,17 +220,17 @@ describe('tracking', () => {
   })
   test('product link on the storefront host carries ?src=', () => {
     const link = buildTrackedLink({ slug: 'pink-dress', trackingTag: 'mkabc123def456', storefrontHosts: ['vyra.example'], host: 'admin.example' })
-    assert.strictEqual(link, 'https://vyra.example/vyra/p/pink-dress?src=mkabc123def456')
+    assert.strictEqual(link, 'https://vyra.example/p/pink-dress?src=mkabc123def456')
     assert.strictEqual(campaignFromSearch(new URL(link!).search), 'mkabc123def456')
   })
   test('on the admin/UAT host the link goes through /site; no slug links to the home page', () => {
     assert.strictEqual(
       buildTrackedLink({ slug: 'pink-dress', trackingTag: 'mkaaaaaaaaaaaa', storefrontHosts: [], host: 'uat.example' }),
-      'https://uat.example/site/vyra/p/pink-dress?src=mkaaaaaaaaaaaa',
+      'https://uat.example/site/p/pink-dress?src=mkaaaaaaaaaaaa',
     )
     assert.strictEqual(
       buildTrackedLink({ slug: null, trackingTag: 'mkaaaaaaaaaaaa', storefrontHosts: ['vyra.example'], host: null }),
-      'https://vyra.example/vyra?src=mkaaaaaaaaaaaa',
+      'https://vyra.example/?src=mkaaaaaaaaaaaa',
     )
   })
   test('no usable host gives null', () => {

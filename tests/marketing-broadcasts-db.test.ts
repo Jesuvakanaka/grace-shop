@@ -58,7 +58,7 @@ const depsFor = (connector: Connector, extra: Partial<BroadcastDeps> = {}): Broa
 
 async function setLive(on: boolean) {
   process.env.GRACE_MARKETING_LIVE = on ? 'true' : 'false'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: on } })
+  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: on } })
 }
 
 async function approvedBroadcast(ids: number[], o: Record<string, unknown> = {}) {
@@ -91,7 +91,7 @@ after(async () => {
   await prisma.marketingChannel.deleteMany({ where: { id: { in: channelIds } } })
   for (const c of savedChannels) await prisma.marketingChannel.update({ where: { id: c.id }, data: { status: c.status } })
   await prisma.marketingAuditLog.deleteMany({ where: { actor: { in: [owner.username, staff.username, 'system', 'self:unsubscribe'] }, createdAt: { gte: new Date(Date.now() - 3_600_000) } } })
-  if (savedSettings) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: savedSettings })
+  if (savedSettings) await prisma.marketingSettings.update({ where: { id: 1 }, data: savedSettings })
   if (savedEnv.live === undefined) delete process.env.GRACE_MARKETING_LIVE; else process.env.GRACE_MARKETING_LIVE = savedEnv.live
   if (savedEnv.hosts === undefined) delete process.env.GRACE_STOREFRONT_HOSTS; else process.env.GRACE_STOREFRONT_HOSTS = savedEnv.hosts
   await prisma.$disconnect()
@@ -101,7 +101,7 @@ beforeEach(async () => {
   await setLive(true)
   // ZP-1128: these tests are about sending itself, at any hour; the per-person limit and quiet hours have their own
   // tests (marketing-message-limits-db), so here they are set wide open.
-  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
+  await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageDailyCap: 10000, messagePerPersonLimit: 20, quietHoursEnabled: false } })
   await prisma.marketingChannel.updateMany({ where: { id: { in: channelIds } }, data: { status: 'CONNECTED', credentialsEnc: encryptJson(SMS_CREDS) } })
   // each channel row keeps its own credentials shape
   await prisma.marketingChannel.update({ where: { id: channelIds[1] }, data: { credentialsEnc: encryptJson({ apiKey: 'k', senderEmail: 'hello@vyra.example' }) } })
@@ -134,7 +134,7 @@ describe('audience: only a recorded, un-withdrawn opt-in for that exact channel'
 describe('go-live gate: every condition blocks a broadcast with zero requests', () => {
   const blockers: [string, () => Promise<void>, RegExp][] = [
     ['env GRACE_MARKETING_LIVE off', async () => { process.env.GRACE_MARKETING_LIVE = 'false' }, /switched off on this server/],
-    ['live switched off in settings', async () => { await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: false } }) }, /marketing settings/],
+    ['live switched off in settings', async () => { await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } }) }, /marketing settings/],
     ['channel not connected', async () => { await prisma.marketingChannel.update({ where: { id: channelIds[0] }, data: { status: 'NOT_CONNECTED' } }) }, /not connected/],
     ['channel has no credentials', async () => { await prisma.marketingChannel.update({ where: { id: channelIds[0] }, data: { credentialsEnc: null } }) }, /no saved credentials/],
   ]
@@ -183,7 +183,7 @@ describe('go-live gate: every condition blocks a broadcast with zero requests', 
     const b = await approvedBroadcast([a.id, b2.id])
     let requests = 0
     const deps: BroadcastDeps = {
-      baseUrl: 'https://vyra.example', sleep: async () => { await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: false } }) },
+      baseUrl: 'https://vyra.example', sleep: async () => { await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: false } }) },
       fetch: async () => { requests++; return new Response(JSON.stringify({ sid: `SM${requests}`, status: 'queued' }), { status: 201 }) },
       getConnector,
     }
@@ -286,13 +286,13 @@ describe('sending', () => {
     const b = await approvedBroadcast(people.map((c) => c.id))
     const p = fakeProvider('SMS')
     const before = await prisma.marketingBroadcastRecipient.count({ where: { status: 'SENT', sentAt: { gte: new Date(Date.now() - 86_400_000) } } })
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messageDailyCap: before + 1 } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageDailyCap: before + 1 } })
     const r1 = await broadcastAction(prisma, b.id, 'send', owner, depsFor(p.connector))
     assert.strictEqual(p.sent.length, 1)
     assert.match(r1.run?.stoppedBecause ?? '', /daily limit/)
     assert.strictEqual(r1.broadcast.status, 'SENDING')
     assert.ok((await getBroadcastDetail(prisma, b.id)).blockedReasons.some((x) => /daily limit/.test(x)))
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messageDailyCap: 10000 } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageDailyCap: 10000 } })
     const r2 = await continueSending(prisma, b.id, owner, depsFor(p.connector))
     assert.strictEqual(r2.broadcast.status, 'SENT'); assert.strictEqual(p.sent.length, 3)
   })
@@ -435,7 +435,7 @@ describe('ZP-1117 (MM-12): purpose, approval snapshot, restoration and review re
 
   test('MM-12-AC3: approval keeps the people, criteria and cost; people who agree later wait for a new approval', async () => {
     const saved = (await getSettings(prisma)).messageCostCents
-    await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messageCostCents: { SMS: 4 } } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageCostCents: { SMS: 4 } } })
     try {
       const a = await contact({ optIn: ['SMS'] }); const b2 = await contact({ optIn: ['SMS'] }); const late = await contact()
       const b = await approvedBroadcast([a.id, b2.id, late.id])
@@ -453,7 +453,7 @@ describe('ZP-1117 (MM-12): purpose, approval snapshot, restoration and review re
       const audit = await prisma.marketingAuditLog.findFirst({ where: { entity: 'broadcast', entityId: b.id, action: 'broadcast.plan' }, orderBy: { id: 'desc' } })
       assert.strictEqual((audit?.detail as { notApproved: number }).notApproved, 1)
     } finally {
-      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { messageCostCents: saved as object } })
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageCostCents: saved as object } })
     }
   })
 

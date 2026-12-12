@@ -13,7 +13,6 @@
 // Tested in tests/storefront-asked-db.test.ts.
 import type { PrismaClient } from '@prisma/client'
 import { addDays, analyticsDay } from '@/lib/analytics/events'
-import { currentShopKey } from '@/lib/shop-key'
 
 export const ASKED_DAYS = 7
 const ASKED_TYPES = ['whatsapp_enquire', 'restock_request'] as const
@@ -31,20 +30,19 @@ export async function countAskedBySlug(db: Db, now: Date = new Date()): Promise<
   const rows = (await db.$queryRawUnsafe(
     `WITH asked AS (
        SELECT DISTINCT "productId", "visitId" FROM "AnalyticsEvent"
-        WHERE "shopKey" = $3 AND day BETWEEN $1::date AND $2::date AND type IN ('${ASKED_TYPES.join("', '")}') AND "productId" IS NOT NULL
+        WHERE day BETWEEN $1::date AND $2::date AND type IN ('${ASKED_TYPES.join("', '")}') AND "productId" IS NOT NULL
      ), seen AS (
        SELECT DISTINCT "productId", "visitId" FROM "AnalyticsEvent"
-        WHERE "shopKey" = $3 AND day BETWEEN $1::date AND $2::date AND type IN ('${SEEN_TYPES.join("', '")}') AND "productId" IS NOT NULL
+        WHERE day BETWEEN $1::date AND $2::date AND type IN ('${SEEN_TYPES.join("', '")}') AND "productId" IS NOT NULL
      )
      SELECT p.slug AS slug, COUNT(*)::int AS asked
        FROM asked a
        JOIN seen s ON s."productId" = a."productId" AND s."visitId" = a."visitId"
        JOIN "Product" p ON p.id = a."productId"
-      WHERE p.slug IS NOT NULL AND p."shopKey" = $3
+      WHERE p.slug IS NOT NULL
       GROUP BY p.slug`,
     from,
     today,
-    currentShopKey(),
   )) as Array<{ slug: string; asked: number }>
   const out: Record<string, number> = {}
   for (const r of rows) out[r.slug] = r.asked

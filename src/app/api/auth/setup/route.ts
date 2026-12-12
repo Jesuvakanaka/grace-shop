@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { hashPassword, createToken, getJwtSecret } from '@/lib/auth';
 import { isSetupAllowed } from '@/lib/setup-guard';
-import { defaultShopKey } from '@/lib/shop-key';
-import { ensureMemberships } from '@/lib/stores';
 
 // ALLOW_SETUP is read at request time (Cloud Run env), never at build.
 export const dynamic = 'force-dynamic';
@@ -51,9 +49,7 @@ export async function POST(request: Request) {
       },
     });
 
-    // Multi-store: the first person owns the default store and may manage stores.
-    const [first] = await ensureMemberships(user, defaultShopKey());
-    const token = await createToken(user.id, user.username, user.role, first.storeKey);
+    const token = await createToken(user.id, user.username, user.role);
 
     const response = NextResponse.json({
       user: {

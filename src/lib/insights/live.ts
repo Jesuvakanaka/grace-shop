@@ -13,7 +13,6 @@
 // requests for the same day share one query.
 import type { PrismaClient } from '@prisma/client'
 import { ROLLUP_SELECTS as S, VISIT_ROWS_SELECT } from '@/lib/analytics/rollup'
-import { currentShopKey } from '@/lib/shop-key'
 
 export type VisitsSums = {
   visits: number
@@ -89,7 +88,7 @@ export type LiveDay = {
 
 const rows = (select: string) => `(SELECT COALESCE(json_agg(s), '[]'::json) FROM (${select}) AS s)`
 
-/** One read-only statement for one day ($1) of one store ($2). */
+/** One read-only statement for one day ($1). */
 export const LIVE_DAY_SQL = `
 WITH analytics_rollup_visit AS MATERIALIZED (${VISIT_ROWS_SELECT})
 SELECT json_build_object(
@@ -112,11 +111,11 @@ const LIVE_CACHE_MAX = 4
 
 type Db = Pick<PrismaClient, '$transaction' | '$executeRawUnsafe' | '$queryRawUnsafe'>
 
-async function queryLiveDay(db: Db, day: string, shop: string): Promise<LiveDay> {
+async function queryLiveDay(db: Db, day: string): Promise<LiveDay> {
   const [, , result] = await db.$transaction([
     db.$executeRawUnsafe(`SET TRANSACTION READ ONLY`),
     db.$executeRawUnsafe(`SET LOCAL statement_timeout = '${LIVE_STATEMENT_TIMEOUT}'`),
-    db.$queryRawUnsafe(LIVE_DAY_SQL, day, shop),
+    db.$queryRawUnsafe(LIVE_DAY_SQL, day),
   ])
   const data = (result as Array<{ data: Omit<LiveDay, 'day'> }>)[0].data
   return { day, ...data }
@@ -125,15 +124,14 @@ async function queryLiveDay(db: Db, day: string, shop: string): Promise<LiveDay>
 const cache = new Map<string, { at: number; promise: Promise<LiveDay> }>()
 
 /** The live rows of one day: cached 60 s per day, one query in flight per day. */
-export function liveDay(db: Db, day: string, nowMs: number = Date.now(), shop: string = currentShopKey()): Promise<LiveDay> {
-  const key = `${shop}:${day}`
-  const hit = cache.get(key)
+export function liveDay(db: Db, day: string, nowMs: number = Date.now()): Promise<LiveDay> {
+  const hit = cache.get(day)
   if (hit && nowMs - hit.at < LIVE_CACHE_MS) return hit.promise
-  const promise = queryLiveDay(db, day, shop)
-  cache.set(key, { at: nowMs, promise })
+  const promise = queryLiveDay(db, day)
+  cache.set(day, { at: nowMs, promise })
   // A failure is not cached: the next request tries again.
   promise.catch(() => {
-    if (cache.get(key)?.promise === promise) cache.delete(key)
+    if (cache.get(day)?.promise === promise) cache.delete(day)
   })
   while (cache.size > LIVE_CACHE_MAX) cache.delete(cache.keys().next().value as string)
   return promise

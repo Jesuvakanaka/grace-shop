@@ -51,7 +51,7 @@ describe('canonical URL (shared absoluteSiteUrl rule)', () => {
   test('the piece URL uses the same helper', () => {
     assert.strictEqual(
       productAbsoluteUrl({ slug: 'lime-dress', storefrontHosts: HOSTS, host: 'evil.example' }),
-      'https://vyra.example/vyra/p/lime-dress',
+      'https://vyra.example/p/lime-dress',
     )
     assert.strictEqual(productAbsoluteUrl({ slug: 'lime-dress', storefrontHosts: [], host: 'evil.example:70000' }), null)
   })

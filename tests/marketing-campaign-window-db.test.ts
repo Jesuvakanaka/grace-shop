@@ -80,7 +80,7 @@ const statusOf = async (id: number) => (await prisma.marketingPost.findUniqueOrT
 before(async () => {
   saved = { liveEnabled: (await getSettings(prisma)).liveEnabled }
   process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
-  await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { liveEnabled: true } })
+  await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
   const ch = await prisma.marketingChannel.create({
     data: { kind: 'FACEBOOK_PAGE', name: 'ZP1124 Page', status: 'CONNECTED', externalId: PAGE, credentialsEnc: encryptJson({ accessToken: 'EAAB-zp1124-token' }), connectedBy: owner.username, connectedAt: new Date() },
   })
@@ -97,7 +97,7 @@ after(async () => {
   await prisma.marketingAuditLog.deleteMany({
     where: { OR: [{ actor: owner.username }, { entity: 'post', entityId: { in: postIds } }, { entity: 'campaign', entityId: { in: campaignIds } }, { entity: 'channel', entityId: channelId }] },
   })
-  if (saved) await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: saved })
+  if (saved) await prisma.marketingSettings.update({ where: { id: 1 }, data: saved })
   if (savedEnv === undefined) delete process.env.GRACE_MARKETING_LIVE
   else process.env.GRACE_MARKETING_LIVE = savedEnv
   await prisma.$disconnect()

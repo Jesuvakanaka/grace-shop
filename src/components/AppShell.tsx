@@ -7,23 +7,14 @@ import { MoreSheet } from '@/components/MoreSheet';
 import { QuickActionSheet } from '@/components/QuickActionSheet';
 import { LoginPage } from '@/components/LoginPage';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
-import { CATALOG_HOME, isCatalogPage } from '@/lib/store-features';
+import { useState } from 'react';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
-  const pathname = usePathname();
-  const router = useRouter();
-  // A catalogue-only store has no dashboard or money pages: send them to Products (src/lib/store-features.ts).
-  const offCatalog = Boolean(user?.store?.catalogOnly) && !isCatalogPage(pathname ?? '/');
-  useEffect(() => {
-    if (offCatalog) router.replace(CATALOG_HOME);
-  }, [offCatalog, router]);
 
-  if (loading || offCatalog) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-brand-cream">
         <LoadingSpinner size="lg" />

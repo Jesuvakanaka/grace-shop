@@ -103,7 +103,7 @@ describe('distinct-visit rollup columns for the ranking (ZP-506 review)', () => 
   })
 
   test('each visit counts once per piece and day; numerators only from visits that saw the look', async () => {
-    const row = await prisma.analyticsDailyPiece.findUniqueOrThrow({ where: { shopKey_day_productId: { shopKey: 'vyra', day: dayToDate(D), productId: PID } } })
+    const row = await prisma.analyticsDailyPiece.findUniqueOrThrow({ where: { day_productId: { day: dayToDate(D), productId: PID } } })
     assert.strictEqual(row.viewers, 3)
     assert.strictEqual(row.dwellVisits, 2)
     assert.strictEqual(row.dwellVisitSeconds, 60 + 10, 'v1 capped at 60 s')

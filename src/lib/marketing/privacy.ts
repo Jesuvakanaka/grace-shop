@@ -94,7 +94,7 @@ const monthsAgo = (now: Date, months: number) => { const d = new Date(now); d.se
  * activity log are never touched, and the activity row holds counts only.
  */
 export async function applyRetention(db: Db, now: Date = new Date(), actor = 'system'): Promise<RetentionResult> {
-  const s = await db.marketingSettings.findUnique({ where: { shopKey: currentShopKey() }, select: { retentionEnabled: true, enquiryRetentionMonths: true, sendErrorRetentionMonths: true } })
+  const s = await db.marketingSettings.findUnique({ where: { id: 1 }, select: { retentionEnabled: true, enquiryRetentionMonths: true, sendErrorRetentionMonths: true } })
   if (!s?.retentionEnabled) return { enabled: false, enquiries: 0, sendErrors: 0 }
   const old = await db.marketingEnquiry.findMany({
     where: {

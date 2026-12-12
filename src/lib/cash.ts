@@ -28,7 +28,7 @@ export async function updateCashPosition(day: string, field: string, amount: num
 }
 
 export async function recalculateCashPosition(day: string) {
-  const pos = await prisma.cashPosition.findFirst({ where: { cashDate: shopDayDate(day) } })
+  const pos = await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate(day) } })
   if (!pos) throw new Error('Cash position not found')
 
   // ZP-1118: cash refunds paid out that day leave the till too.

@@ -174,19 +174,19 @@ describe('ZP-1120 MM-15-AC5: erase a person', () => {
 
 describe('ZP-1120 MM-15-AC5: retention', () => {
   test('off by default: does nothing and writes nothing', async () => {
-    const s = await prisma.marketingSettings.findUniqueOrThrow({ where: { shopKey: 'vyra' } })
+    const s = await prisma.marketingSettings.findUniqueOrThrow({ where: { id: 1 } })
     try {
-      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { retentionEnabled: false } })
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { retentionEnabled: false } })
       const rows = await prisma.marketingAuditLog.count({ where: { action: 'privacy.retention' } })
       assert.deepStrictEqual(await applyRetention(prisma, new Date('2040-01-01'), 'zp1120priv-system'), { enabled: false, enquiries: 0, sendErrors: 0 })
       assert.strictEqual(await prisma.marketingAuditLog.count({ where: { action: 'privacy.retention' } }), rows)
     } finally {
-      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { retentionEnabled: s.retentionEnabled } })
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { retentionEnabled: s.retentionEnabled } })
     }
   })
 
   test('when on: closed enquiries past the period lose personal details; open and recent ones keep them; counts only are logged', async () => {
-    const s = await prisma.marketingSettings.findUniqueOrThrow({ where: { shopKey: 'vyra' } })
+    const s = await prisma.marketingSettings.findUniqueOrThrow({ where: { id: 1 } })
     const mk = async (status: string, msg: string) => {
       const e = await prisma.marketingEnquiry.create({ data: { customerName: 'ZP1120PRIV Old', customerPhone: '+263770000001', channelKind: 'WHATSAPP', message: msg, status, createdBy: ACTOR } })
       made.enquiries.push(e.id)
@@ -202,7 +202,7 @@ describe('ZP-1120 MM-15-AC5: retention', () => {
     await prisma.marketingBroadcastRecipient.create({ data: { broadcastId: b.id, contactId: c.id, status: 'FAILED', error: 'ZP1120PRIV +263770000002 unreachable' } })
     await prisma.$executeRawUnsafe(`UPDATE "MarketingBroadcastRecipient" SET "updatedAt" = now() - interval '2 years' WHERE "broadcastId" = $1`, b.id)
     try {
-      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { retentionEnabled: true, enquiryRetentionMonths: 24, sendErrorRetentionMonths: 12 } })
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { retentionEnabled: true, enquiryRetentionMonths: 24, sendErrorRetentionMonths: 12 } })
       const r = await applyRetention(prisma, new Date(), 'zp1120priv-system')
       assert.ok(r.enabled && r.enquiries >= 1 && r.sendErrors >= 1, JSON.stringify(r))
       const get = (id: number) => prisma.marketingEnquiry.findUniqueOrThrow({ where: { id } })
@@ -221,7 +221,7 @@ describe('ZP-1120 MM-15-AC5: retention', () => {
       assert.strictEqual(mine, 0)
       if (again.enquiries + again.sendErrors === 0) assert.strictEqual(await prisma.marketingAuditLog.count({ where: { action: 'privacy.retention', actor: 'zp1120priv-system' } }), rows)
     } finally {
-      await prisma.marketingSettings.update({ where: { shopKey: 'vyra' }, data: { retentionEnabled: s.retentionEnabled, enquiryRetentionMonths: s.enquiryRetentionMonths, sendErrorRetentionMonths: s.sendErrorRetentionMonths } })
+      await prisma.marketingSettings.update({ where: { id: 1 }, data: { retentionEnabled: s.retentionEnabled, enquiryRetentionMonths: s.enquiryRetentionMonths, sendErrorRetentionMonths: s.sendErrorRetentionMonths } })
     }
   })
 })

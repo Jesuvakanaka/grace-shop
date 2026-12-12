@@ -20,7 +20,7 @@ import { withLandingItem } from "@/lib/storefront/product-landing";
 import { decideProductRoute, previewTokenFrom, productAbsoluteUrl } from "@/lib/storefront/product-route";
 import { getShellData } from "@/lib/storefront/shell";
 import { VYRA_TAGLINE } from "@/lib/storefront/shell-model";
-import { getRequestStore, getSiteBase } from "@/lib/storefront/site-base";
+import { getSiteBase } from "@/lib/storefront/site-base";
 import { verifyPreviewTokenFor } from "@/lib/website/preview-token";
 
 // ZP-490 / ZP-512: /p/<slug> (served at /site/p/<slug> on the admin/UAT host).
@@ -66,8 +66,8 @@ async function read(props: Props) {
 }
 
 async function absoluteUrl(slug: string): Promise<string | null> {
-  const [h, store] = await Promise.all([headers(), getRequestStore()]);
-  return productAbsoluteUrl({ slug, storefrontHosts: hostRoutingConfigFromEnv().storefrontHosts, host: h.get("host"), store: store ?? undefined });
+  const h = await headers();
+  return productAbsoluteUrl({ slug, storefrontHosts: hostRoutingConfigFromEnv().storefrontHosts, host: h.get("host") });
 }
 
 function describe(name: string, description: string | null): string {

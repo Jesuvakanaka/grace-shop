@@ -6,7 +6,6 @@
 import prisma from '@/lib/db'
 import { getVideoStorage } from '@/lib/storage/videos'
 import { serveVideoAsset } from '@/lib/website/video-delivery'
-import { serveFromStores } from '@/lib/storefront/media-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,8 +13,7 @@ type Ctx = { params: Promise<{ key: string }> }
 
 async function serve(request: Request, { params }: Ctx, method: 'GET' | 'HEAD') {
   const { key } = await params
-  // Multi-store: from whichever live store the video belongs to (src/lib/storefront/media-store.ts).
-  return serveFromStores(() => serveVideoAsset(key, request, { visibility: 'public', db: prisma, storage: getVideoStorage(), method }))
+  return serveVideoAsset(key, request, { visibility: 'public', db: prisma, storage: getVideoStorage(), method })
 }
 
 export async function GET(request: Request, ctx: Ctx) {
