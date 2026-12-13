@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { ShopToday } from '@/components/ShopToday';
 import { useAuth } from '@/components/AuthProvider';
+import { useLatestRecord } from '@/components/useLatestRecord';
+import { errorMessage, requestJson } from '@/lib/latest-request';
+import { asRecord, formatUsd, type ClosingDayRecord } from '@/lib/day-records';
+
+const LOAD_FAILED = 'Failed to fetch day closing status';
+const loadClosing = (day: string, signal: AbortSignal) =>
+  requestJson<ClosingDayRecord>(`/api/closing?date=${day}`, { signal, fallback: LOAD_FAILED, parse: asRecord<ClosingDayRecord>(LOAD_FAILED) });
 
 export default function DayClosingPage() {
   const { isOwner } = useAuth();
   // ZP-1125: starts on the server's shop day, not the browser's date.
   const [date, setDate, shop] = useShopDate();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [message, setMessage] = useState('');
 
   // Form fields
@@ -20,55 +25,50 @@ export default function DayClosingPage() {
   const [stockNotes, setStockNotes] = useState('');
   const [signOffName, setSignOffName] = useState('');
   const [closingNotes, setClosingNotes] = useState('');
-
-  useEffect(() => {
-    if (date) fetchClosingData();
-  }, [date]);
-
-  const fetchClosingData = async () => {
-    setLoading(true);
-    setData(null);
-    setError('');
-    setMessage('');
-    try {
-      const res = await fetch(`/api/closing?date=${date}`);
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || 'Failed to fetch day closing status');
-      setData(d);
-      setActualCountedCash(String(d.actualCountedCash ?? ''));
-      setStockNotes(d.stockNotes || '');
-      setSignOffName(d.signOffName || '');
-      setClosingNotes(d.closingNotes || '');
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  const fillForm = (d: ClosingDayRecord | null) => {
+    setActualCountedCash(d?.actualCountedCash == null ? '' : String(d.actualCountedCash));
+    setStockNotes(d?.stockNotes || '');
+    setSignOffName(d?.signOffName || '');
+    setClosingNotes(d?.closingNotes || '');
   };
 
+  // ZP-1153: only the record of the day selected now is shown, saved or signed off. A slow answer for an earlier
+  // day is dropped, and a failed day clears the form instead of leaving the previous day's count in it.
+  const closing = useLatestRecord<ClosingDayRecord>(date || null, loadClosing, LOAD_FAILED, {
+    onLoad: (d) => { fillForm(d); setActionError(''); setMessage(''); },
+    onFail: () => { fillForm(null); setMessage(''); },
+  });
+  const data = closing.record;
+  const loading = closing.loading;
+  const error = closing.error || actionError;
+  /** The day the loaded record belongs to: the selected day once its record is in, otherwise none. */
+  const loadedDay = data ? date : null;
+  const fetchClosingData = () => { setActionError(''); setMessage(''); closing.reload(); };
+  const draftBody = (day: string) => JSON.stringify({
+    dateStr: day,
+    reviewed: data?.reviewed,
+    actualCountedCash: actualCountedCash.trim() ? Number(actualCountedCash) : null,
+    stockNotes,
+    signOffName,
+    closingNotes
+  });
+
   const handleSaveDraft = async () => {
-    setError('');
+    if (!loadedDay) return;
+    setActionError('');
     setMessage('');
     setSaving(true);
     try {
-      const res = await fetch('/api/closing', {
+      const d = await requestJson<ClosingDayRecord>('/api/closing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dateStr: date,
-          reviewed: data?.reviewed,
-          actualCountedCash: actualCountedCash.trim() ? Number(actualCountedCash) : null,
-          stockNotes,
-          signOffName,
-          closingNotes
-        })
+        body: draftBody(loadedDay),
+        fallback: 'Failed to save closing draft',
       });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || 'Failed to save closing draft');
-      setData(d);
+      closing.replace(loadedDay, d);
       setMessage('Closing draft saved successfully!');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setActionError(errorMessage(err, 'Failed to save closing draft'));
     } finally {
       setSaving(false);
     }
@@ -76,18 +76,19 @@ export default function DayClosingPage() {
 
   const handleFinalize = async () => {
     if (!isOwner) {
-      setError('Only owners can finalize the day closing.');
+      setActionError('Only owners can finalize the day closing.');
       return;
     }
+    if (!loadedDay) return;
     if (!actualCountedCash.trim() || !Number.isFinite(Number(actualCountedCash)) || Number(actualCountedCash) < 0) {
-      setError('Enter the cash counted, including zero for an empty till.');
+      setActionError('Enter the cash counted, including zero for an empty till.');
       return;
     }
     if (!signOffName.trim()) {
-      setError('Manager sign-off name is required to finalize.');
+      setActionError('Manager sign-off name is required to finalize.');
       return;
     }
-    setError('');
+    setActionError('');
     setMessage('');
     setSaving(true);
     try {
@@ -95,18 +96,11 @@ export default function DayClosingPage() {
       const draftRes = await fetch('/api/closing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dateStr: date,
-          reviewed: data?.reviewed,
-          actualCountedCash: actualCountedCash.trim() ? Number(actualCountedCash) : null,
-          stockNotes,
-          signOffName,
-          closingNotes
-        })
+        body: draftBody(loadedDay)
       });
       const draftData = await draftRes.json();
       if (draftRes.status === 409) {
-        await fetchClosingData();
+        fetchClosingData();
         throw new Error('Figures changed. Review the refreshed day and count again.');
       }
       if (!draftRes.ok) throw new Error(draftData.error || 'Failed to save closing state');
@@ -123,30 +117,54 @@ export default function DayClosingPage() {
       });
       const closeData = await closeRes.json();
       if (closeRes.status === 409) {
-        await fetchClosingData();
+        fetchClosingData();
         throw new Error('Closing changed. Review the refreshed figures before signing.');
       }
       if (!closeRes.ok) throw new Error(closeData.error || 'Failed to finalize closing');
 
-      setData(closeData);
+      closing.replace(loadedDay, closeData);
       setMessage('Day closing locked and finalized!');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setActionError(errorMessage(err, 'Failed to finalize closing'));
     } finally {
       setSaving(false);
     }
   };
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+  const formatCurrency = formatUsd;
+
+  // The day picker stays on screen while a day loads or after it failed, so the owner can always move to another day.
+  const dayPicker = (
+    <>
+        <ShopToday shop={shop} className="mb-2" />
+        <label className="label mb-1" htmlFor="closing-date">Select Operations Date</label>
+        <input 
+          id="closing-date"
+          data-testid="closing-date"
+          type="date" 
+          className="input w-full max-w-xs" 
+          value={date} 
+          onChange={e => setDate(e.target.value)} 
+          disabled={saving}
+        />
+    </>
+  );
 
   if (!loading && !data && error) {
-    return <div className="p-6" role="alert">{error} <button className="btn" onClick={fetchClosingData}>Retry</button></div>;
+    return (
+      <div className="p-6 space-y-6">
+        <h1 className="text-2xl font-bold">End-of-Day Closing Ledger</h1>
+        <div className="mb-4">{dayPicker}</div>
+        <div role="alert">{error} <button className="btn" onClick={fetchClosingData}>Retry</button></div>
+      </div>
+    );
   }
 
   if (loading) {
     return (
       <div className="p-6 space-y-6">
         <h1 className="text-2xl font-bold">End-of-Day Closing Ledger</h1>
+        <div className="mb-4">{dayPicker}</div>
         <div className="text-center text-slate-500">Loading closing ledger...</div>
       </div>
     );
@@ -168,17 +186,7 @@ export default function DayClosingPage() {
       </div>
 
       <div className="mb-4">
-        <ShopToday shop={shop} className="mb-2" />
-        <label className="label mb-1" htmlFor="closing-date">Select Operations Date</label>
-        <input 
-          id="closing-date"
-          data-testid="closing-date"
-          type="date" 
-          className="input w-full max-w-xs" 
-          value={date} 
-          onChange={e => setDate(e.target.value)} 
-          disabled={saving}
-        />
+        {dayPicker}
         {data?.dayNote && (
           <p className="mt-2 p-3 max-w-xl rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-sm" data-testid="closing-day-note">{data.dayNote}</p>
         )}
@@ -325,7 +333,7 @@ export default function DayClosingPage() {
                 <button
                   type="button"
                   onClick={handleSaveDraft}
-                  disabled={saving}
+                  disabled={saving || !loadedDay}
                   className="btn btn-secondary flex-1"
                   data-testid="closing-save-draft"
                 >
@@ -335,7 +343,7 @@ export default function DayClosingPage() {
                   <button
                     type="button"
                     onClick={handleFinalize}
-                    disabled={saving || !signOffName.trim() || !actualCountedCash.trim()}
+                    disabled={saving || !loadedDay || !signOffName.trim() || !actualCountedCash.trim()}
                     className="btn btn-danger flex-1"
                     data-testid="closing-close-button"
                   >

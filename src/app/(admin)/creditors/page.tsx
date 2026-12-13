@@ -1,17 +1,23 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { MoneyNav } from '@/components/MoneyNav';
+import { errorMessage, requestJson } from '@/lib/latest-request';
+import { useLatestRecord } from '@/components/useLatestRecord';
+import { formatUsd } from '@/lib/day-records';
+import { asList, type CreditorAccount } from '@/lib/report-records';
+
+const LOAD_FAILED = 'Creditors unavailable. Check the connection and try again.';
+const loadAccounts = (_key: string, signal: AbortSignal) =>
+  requestJson<CreditorAccount[]>('/api/creditors', { signal, fallback: LOAD_FAILED, parse: asList<CreditorAccount>(LOAD_FAILED) });
 
 export default function CreditorsPage() {
   const { isOwner } = useAuth();
-  const [creditors, setCreditors] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedCreditor, setSelectedCreditor] = useState<any | null>(null);
+  const [selectedCreditor, setSelectedCreditor] = useState<CreditorAccount | null>(null);
 
   // Add Creditor Form state
   const [newCreditorName, setNewCreditorName] = useState('');
@@ -29,21 +35,11 @@ export default function CreditorsPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  useEffect(() => {
-    fetchCreditors();
-  }, []);
-
-  const fetchCreditors = async () => {
-    try {
-      const res = await fetch('/api/creditors');
-      const data = await res.json();
-      if (res.ok) setCreditors(data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // ZP-1155: one typed request for the list. A failed load says so instead of showing an empty list.
+  const accounts = useLatestRecord<CreditorAccount[]>('creditors', loadAccounts, LOAD_FAILED);
+  const creditors = accounts.record ?? [];
+  const loading = accounts.loading;
+  const fetchCreditors = accounts.refresh;
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,8 +74,8 @@ export default function CreditorsPage() {
       setNewDescription('');
       setNewNotes('');
       fetchCreditors();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Something went wrong. Try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -111,14 +107,26 @@ export default function CreditorsPage() {
       setMessage('Supplier payment recorded successfully!');
       setSelectedCreditor(null);
       fetchCreditors();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Something went wrong. Try again.'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+  const formatCurrency = formatUsd;
+
+  if (!loading && accounts.error) {
+    return (
+      <div className="p-4 lg:p-6 space-y-4 max-w-4xl mx-auto">
+        <h1 className="text-xl lg:text-2xl font-bold text-slate-900">Creditors Registry</h1>
+        <MoneyNav />
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-xl">
+          {accounts.error} <button type="button" className="btn btn-sm" onClick={accounts.reload}>Retry</button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -150,7 +158,7 @@ export default function CreditorsPage() {
       <div className="card table-container">
         {/* Mobile card list */}
         <div className="md:hidden space-y-2 p-2">
-          {creditors.map((c: any) => (
+          {creditors.map((c) => (
             <div key={c.id} className="list-row flex-col items-stretch gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -197,7 +205,7 @@ export default function CreditorsPage() {
             </tr>
           </thead>
           <tbody>
-            {creditors.map((c: any) => (
+            {creditors.map((c) => (
               <tr key={c.id} className="border-t border-slate-200" data-testid="creditor-row" data-creditor-name={c.creditorName}>
                 <td className="p-2 text-slate-900 font-medium">{c.creditorName}</td>
                 <td className="p-2 text-slate-700">{c.description || 'N/A'}</td>

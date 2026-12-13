@@ -1,35 +1,31 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { MoneyNav } from '@/components/MoneyNav';
+import { errorMessage, requestJson } from '@/lib/latest-request';
+import { useLatestRecord } from '@/components/useLatestRecord';
+import { formatUsd } from '@/lib/day-records';
+import { asList, type DebtorAccount } from '@/lib/report-records';
+
+const LOAD_FAILED = 'Debtors unavailable. Check the connection and try again.';
+const loadAccounts = (_key: string, signal: AbortSignal) =>
+  requestJson<DebtorAccount[]>('/api/debtors', { signal, fallback: LOAD_FAILED, parse: asList<DebtorAccount>(LOAD_FAILED) });
 
 export default function DebtorsPage() {
-  const [debtors, setDebtors] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedDebtor, setSelectedDebtor] = useState<any | null>(null);
+  const [selectedDebtor, setSelectedDebtor] = useState<DebtorAccount | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  useEffect(() => {
-    fetchDebtors();
-  }, []);
+  // ZP-1155: one typed request for the list. A failed load says so instead of showing an empty list.
+  const accounts = useLatestRecord<DebtorAccount[]>('debtors', loadAccounts, LOAD_FAILED);
+  const debtors = accounts.record ?? [];
+  const loading = accounts.loading;
+  const fetchDebtors = accounts.refresh;
 
-  const fetchDebtors = async () => {
-    try {
-      const res = await fetch('/api/debtors');
-      const data = await res.json();
-      if (res.ok) setDebtors(data || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleOpenPaymentModal = (debtor: any) => {
+  const handleOpenPaymentModal = (debtor: DebtorAccount) => {
     setSelectedDebtor(debtor);
     setPaymentAmount('');
     setNotes('');
@@ -62,14 +58,26 @@ export default function DebtorsPage() {
       setMessage('Payment recorded successfully!');
       setSelectedDebtor(null);
       fetchDebtors();
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Something went wrong. Try again.'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+  const formatCurrency = formatUsd;
+
+  if (!loading && accounts.error) {
+    return (
+      <div className="p-4 lg:p-6 space-y-4 max-w-4xl mx-auto">
+        <h1 className="text-xl lg:text-2xl font-bold text-slate-900">Debtors Directory</h1>
+        <MoneyNav />
+        <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-xl">
+          {accounts.error} <button type="button" className="btn btn-sm" onClick={accounts.reload}>Retry</button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -90,7 +98,7 @@ export default function DebtorsPage() {
       <div className="card table-container">
         {/* Mobile card list */}
         <div className="md:hidden space-y-2 p-2">
-          {debtors.map((d: any) => (
+          {debtors.map((d) => (
             <div key={d.id} className="list-row flex-col items-stretch gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -135,7 +143,7 @@ export default function DebtorsPage() {
             </tr>
           </thead>
           <tbody>
-            {debtors.map((d: any) => (
+            {debtors.map((d) => (
               <tr key={d.id} className="border-t border-slate-200" data-testid="debtor-row" data-customer-name={d.customerName}>
                 <td className="p-2 text-slate-900 font-medium">#{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</td>
                 <td className="p-2 text-slate-500">{d.customerPhone || 'N/A'}</td>
