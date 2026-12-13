@@ -44,6 +44,21 @@ test('the feed shows the published pieces with a real link to each', async ({ pa
   await expectSoundPage(page, problems)
 })
 
+test('on a computer the arrow keys move between looks', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'keyboard navigation is for computers')
+  const { problems } = await open(page, '')
+  const first = await page.locator('[id^="look-"]').first().getAttribute('id')
+  // A first visit opens the "How to use VYRA" guide; close it, which hands the keys back to the feed.
+  await page.getByRole('button', { name: /got it/i }).click()
+  await page.keyboard.press('ArrowDown')
+  // The current look goes into the address (#look-<slug>), a moment after the feed settles.
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#look-/)
+  expect(await page.evaluate(() => window.location.hash)).not.toBe(`#${first}`)
+  await page.keyboard.press('Home')
+  await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('')
+  expect(problems).toEqual([])
+})
+
 test("a piece's address opens it with its own title and details", async ({ page }) => {
   const { response, problems } = await open(page, '/p/smoke-piece-1')
   expect(response?.status()).toBe(200)
