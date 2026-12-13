@@ -10,7 +10,7 @@ import { readTargeting } from './audiences'
 import { changesOf, takeReason, writeAudit, type Db } from './audit'
 import { checkAdCap, monthDateBounds } from './budget'
 import { campaignBlockReason } from './campaign-window'
-import { assertContentProductMarketable } from './catalogue'
+import { assertContentProductMarketable, assertContentWordsTrue } from './catalogue'
 import { assertCanGoLive } from './flags'
 import {
   activateAd, createPausedAd, fetchAdInsights, pauseAd, updateAdSchedule,
@@ -380,8 +380,11 @@ export async function assertAdCampaignAllows(db: Db, ad: { campaignId: number | 
  * ZP-1106 (MM-01-AC4, AT-06): an ad for a withdrawn or sold-out piece is not created or started on the platform.
  * Checked before any request, like the campaign dates.
  */
-export async function assertAdProductMarketable(db: Db, ad: { contentId: number | null }): Promise<void> {
-  if (ad.contentId) await assertContentProductMarketable(db, ad.contentId)
+export async function assertAdProductMarketable(db: Db, ad: { contentId: number | null; headline?: string; primaryText?: string; description?: string | null }): Promise<void> {
+  if (!ad.contentId) return
+  await assertContentProductMarketable(db, ad.contentId)
+  // ZP-1163: the ad's words still match the product (its price, and not "in stock" for a piece now on pre-order).
+  await assertContentWordsTrue(db, ad.contentId, [ad.headline ?? '', ad.primaryText ?? '', ad.description ?? ''].join('\n'))
 }
 
 async function createOnPlatform(db: Db, id: number, actor: Actor, deps: AdDeps, now: Date): Promise<AdDto> {

@@ -62,8 +62,10 @@ export const smsTwilioConnector: Connector = {
       const extra = typeof b?.message === 'string' ? ` (Twilio says: ${b.message.slice(0, 200)})` : ''
       if (code === 21610) return { ok: false, retryable: false, code, optedOut: true, error: `This person replied STOP, so Twilio will not text them.${extra}` }
       if (res.status === 401) return { ok: false, retryable: false, code: 401, error: `Twilio no longer accepts the saved account and token: connect the channel again.${extra}` }
-      if (res.status === 429 || res.status >= 500) return { ok: false, retryable: true, code, error: `Twilio is busy or limiting messages right now.${extra}` }
-      if (res.ok) return { ok: false, retryable: false, error: 'Twilio did not say whether the text was sent. Check before trying again.' }
+      if (res.status === 429) return { ok: false, retryable: true, code, error: `Twilio is busy or limiting messages right now.${extra}` }
+      // ZP-1161: a server error or an answer without the message ID may come after Twilio took the text.
+      if (res.status >= 500) return { ok: false, retryable: true, uncertain: true, code, error: `Twilio had a problem and did not answer clearly.${extra}` }
+      if (res.ok) return { ok: false, retryable: false, uncertain: true, error: 'Twilio did not say whether the text was sent. Check before trying again.' }
       return { ok: false, retryable: false, code, error: `Twilio did not accept the text.${extra}` }
     } catch (e) {
       return networkFailure('Twilio', e)

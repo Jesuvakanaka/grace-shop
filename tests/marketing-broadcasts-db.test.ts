@@ -6,7 +6,7 @@ import assert from 'node:assert'
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'zp1200-test-secret-0123456789abcdef0123'
 
 import prisma from '../src/lib/db'
-import { broadcastAction, computeAudience, continueSending, createBroadcast, getBroadcastDetail, runDueBroadcasts, updateBroadcast, type BroadcastDeps } from '../src/lib/marketing/broadcasts'
+import { broadcastAction, computeAudience, continueSending, createBroadcast, getBroadcastDetail, harareDayStart, runDueBroadcasts, updateBroadcast, type BroadcastDeps } from '../src/lib/marketing/broadcasts'
 import { createContact, recordConsent } from '../src/lib/marketing/contacts'
 import { getConnector } from '../src/lib/marketing/connectors'
 import type { Connector, ConnectorMessage, SendResult } from '../src/lib/marketing/connectors/types'
@@ -562,5 +562,55 @@ describe('the runner', () => {
     assert.ok(ok.started.includes(due.id)); assert.ok(!ok.started.includes(later.id))
     assert.strictEqual(p.sent.length, 1)
     assert.strictEqual((await db(later.id)).status, 'APPROVED')
+  })
+})
+
+describe('ZP-1161: a message whose outcome is unclear is never sent again by Retry', () => {
+  for (const [why, reply] of [
+    ['a server error', async () => new Response(JSON.stringify({ message: 'internal' }), { status: 500 })],
+    ['a broken connection', async () => { throw new Error('socket hang up') }],
+    ['a success answer with no message ID', async () => new Response('{}', { status: 200 })],
+  ] as const) {
+    test(why, async () => {
+      const c = await contact({ optIn: ['SMS'] })
+      const b = await approvedBroadcast([c.id])
+      let requests = 0
+      const sms = getConnector('SMS')!
+      const first = await broadcastAction(prisma, b.id, 'send', owner, { ...depsFor(sms), fetch: (async () => { requests++; return (reply as () => Promise<Response>)() }) as BroadcastDeps['fetch'] })
+      assert.strictEqual(first.broadcast.status, 'FAILED')
+      const [row] = await recipients(b.id)
+      assert.strictEqual(row.status, 'FAILED'); assert.match(row.error ?? '', /^Not sure whether this was sent/)
+      await broadcastAction(prisma, b.id, 'retry', owner, { ...depsFor(sms), fetch: (async () => { requests++; return new Response(JSON.stringify({ sid: 'SM1' }), { status: 201 }) }) as BroadcastDeps['fetch'] })
+      assert.strictEqual(requests, 1, 'the person was not sent the message a second time')
+      assert.strictEqual((await recipients(b.id))[0].status, 'FAILED')
+    })
+  }
+
+  test('a clear refusal (busy) is still retried', async () => {
+    const c = await contact({ optIn: ['SMS'] })
+    const b = await approvedBroadcast([c.id])
+    const sms = getConnector('SMS')!
+    await broadcastAction(prisma, b.id, 'send', owner, { ...depsFor(sms), fetch: (async () => new Response(JSON.stringify({ code: 20429 }), { status: 429 })) as BroadcastDeps['fetch'] })
+    assert.doesNotMatch((await recipients(b.id))[0].error ?? '', /^Not sure/)
+    const r = await broadcastAction(prisma, b.id, 'retry', owner, { ...depsFor(sms), fetch: (async () => new Response(JSON.stringify({ sid: 'SM2' }), { status: 201 })) as BroadcastDeps['fetch'] })
+    assert.strictEqual(r.run?.sent, 1)
+  })
+})
+
+describe('ZP-1162: the daily limit holds when sends run at the same time', () => {
+  test('with 3 messages left today, two messages started together send 3 in all', async () => {
+    const sentToday = await prisma.marketingBroadcastRecipient.count({ where: { status: 'SENT', sentAt: { gte: harareDayStart(new Date()) } } })
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { messageDailyCap: sentToday + 3 } })
+    const people: number[] = []
+    for (let i = 0; i < 6; i++) people.push((await contact({ optIn: ['SMS'] })).id)
+    const one = await approvedBroadcast(people.slice(0, 3))
+    const two = await approvedBroadcast(people.slice(3))
+    const slow = fakeProvider('SMS', async (_m, n) => { await new Promise((r) => setTimeout(r, 25)); return { ok: true, externalId: `cap-${n}` } })
+    const [a, b] = await Promise.all([broadcastAction(prisma, one.id, 'send', owner, depsFor(slow.connector)), broadcastAction(prisma, two.id, 'send', owner, depsFor(slow.connector))])
+    assert.strictEqual(slow.sent.length, 3)
+    assert.strictEqual((a.run?.sent ?? 0) + (b.run?.sent ?? 0), 3)
+    assert.ok([a.run?.stoppedBecause, b.run?.stoppedBecause].some((s) => /daily limit/.test(s ?? '')))
+    const waiting = await prisma.marketingBroadcastRecipient.count({ where: { broadcastId: { in: [one.id, two.id] }, status: 'PENDING' } })
+    assert.strictEqual(waiting, 3, 'the rest wait for tomorrow; nobody is marked sent or failed')
   })
 })

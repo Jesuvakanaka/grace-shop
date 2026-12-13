@@ -59,7 +59,11 @@ export interface ConnectorMessage {
 
 export type SendResult =
   | { ok: true; externalId: string }
-  | { ok: false; error: string; retryable: boolean; code?: number; /** The provider says this person has stopped messages (for example Twilio 21610). */ optedOut?: boolean }
+  | {
+    ok: false; error: string; retryable: boolean; code?: number
+    /** The provider says this person has stopped messages (for example Twilio 21610). */ optedOut?: boolean
+    /** ZP-1161: the message may have reached the person (a server error, a broken connection, or no message ID). Never sent again by a retry. */ uncertain?: boolean
+  }
 
 export interface Connector {
   kind: string

@@ -169,3 +169,30 @@ describe('unknown facts never become claims (MM-01-AC2)', () => {
     assert.match(r.failures[0].reason, /delivery policy is not known/)
   })
 })
+
+describe('ZP-1163: approved words checked against the product as it is now', () => {
+  const p = { id: 1, productName: 'Linen dress', published: true, listingType: 'IN_STOCK', currentQuantity: 3, preorderShipFrom: null, preorderShipTo: null, wholesalePriceUsd: 30, wholesaleMinQuantity: 6 }
+  test('the current price passes; an old price is refused with both figures', async () => {
+    const { staleWordsProblems } = await import('../src/lib/marketing/product-truth')
+    assert.deepStrictEqual(staleWordsProblems('Now $55. See it today.', p, 55, {}), [])
+    assert.match(staleWordsProblems('Now $45.', p, 55, {})[0], /\(\$45\) is not the price of "Linen dress" now \(\$55\)/)
+    assert.match(staleWordsProblems('Only US$ 45.00 today', p, 55, {})[0], /not the price/)
+  })
+  test('a hidden price refuses any price', async () => {
+    const { staleWordsProblems } = await import('../src/lib/marketing/product-truth')
+    assert.match(staleWordsProblems('Yours for $55', p, null, {})[0], /does not show a price on the website now/)
+    assert.deepStrictEqual(staleWordsProblems('Ask us for the price', p, null, {}), [])
+  })
+  test('the wholesale price (when it may be said) and amounts in the shop\'s own policy words are allowed', async () => {
+    const { staleWordsProblems } = await import('../src/lib/marketing/product-truth')
+    assert.deepStrictEqual(staleWordsProblems('$55, or $30 each when you buy 6 or more. Free delivery over $100.', p, 55, { salesMode: 'BOTH', delivery: 'Free delivery in Harare on orders over $100.' }), [])
+    assert.match(staleWordsProblems('$55, or $30 each for 6+', p, 55, { salesMode: 'RETAIL' })[0], /\(\$30\)/)
+  })
+  test('"in stock" for a piece now on pre-order is refused; pre-order words pass', async () => {
+    const { staleWordsProblems } = await import('../src/lib/marketing/product-truth')
+    const pre = { ...p, listingType: 'PRE_ORDER', currentQuantity: 0 }
+    assert.match(staleWordsProblems('In stock now at $55', pre, 55, {})[0], /on pre-order now, not in stock/)
+    assert.deepStrictEqual(staleWordsProblems('On pre-order at $55', pre, 55, {}), [])
+    assert.deepStrictEqual(staleWordsProblems('In stock now at $55', p, 55, {}), [])
+  })
+})

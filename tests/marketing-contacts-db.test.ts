@@ -152,15 +152,26 @@ describe('public unsubscribe route', () => {
   const url = (q: string) => `https://vyra.example/api/public/marketing/unsubscribe${q}`
   const sms = async (id: number) => consentSummary((await getContact(prisma, id)).history).SMS
 
-  test('GET with a good token opts out and answers a plain page; again says the same; the history keeps the opt-in', async () => {
+  // ZP-1164: opening the link changes nothing (mail scanners open every link); the button on the page does it.
+  const press = (t: string) => unsub.POST(new Request(url(`?t=${t}`), { method: 'POST', body: new URLSearchParams({ t: decodeURIComponent(t) }), headers: { accept: 'text/html', 'content-type': 'application/x-www-form-urlencoded' } }))
+
+  test('GET with a good token shows one Unsubscribe button and changes nothing; pressing it opts out; again says the same; the history keeps the opt-in', async () => {
     const c = await fresh()
     const t = encodeURIComponent(signUnsubscribeToken(c.id, 'SMS'))
-    const r = await unsub.GET(new Request(url(`?t=${t}`)))
+    for (let i = 0; i < 2; i++) {
+      const r = await unsub.GET(new Request(url(`?t=${t}`)))
+      assert.strictEqual(r.status, 200)
+      assert.match(r.headers.get('content-type') ?? '', /text\/html/)
+      const html = await r.text()
+      assert.match(html, /<form method="post" action="\?t=[^"]+"><input type="hidden" name="t" value="[^"]+"><button type="submit"[^>]*>Unsubscribe<\/button>/)
+      assert.doesNotMatch(html, /You are unsubscribed/)
+    }
+    assert.strictEqual(await sms(c.id), 'OPTED_IN', 'opening the link alone does not unsubscribe')
+    const r = await press(t)
     assert.strictEqual(r.status, 200)
-    assert.match(r.headers.get('content-type') ?? '', /text\/html/)
     assert.match(await r.text(), /You are unsubscribed/)
     assert.strictEqual(await sms(c.id), 'OPTED_OUT')
-    assert.strictEqual((await unsub.GET(new Request(url(`?t=${t}`)))).status, 200)
+    assert.strictEqual((await press(t)).status, 200)
     // One opt-out per purpose (offers and review requests), and no duplicate rows the second time.
     const rows = await prisma.marketingConsent.findMany({ where: { contactId: c.id }, orderBy: { id: 'asc' } })
     assert.deepStrictEqual(rows.map((x) => [x.status, x.purpose]), [['OPTED_IN', 'PROMOTION'], ['OPTED_OUT', 'PROMOTION'], ['OPTED_OUT', 'FEEDBACK']])
@@ -172,8 +183,10 @@ describe('public unsubscribe route', () => {
     const r = await unsub.POST(new Request(url(`?t=${t}`), { method: 'POST', body: 'List-Unsubscribe=One-Click', headers: { 'content-type': 'application/x-www-form-urlencoded' } }))
     assert.strictEqual(r.status, 200); assert.deepStrictEqual(await r.json(), { ok: true, status: 'unsubscribed' })
     assert.strictEqual(await sms(c.id), 'OPTED_OUT')
-    const j = await unsub.GET(new Request(url(`?t=${t}&format=json`)))
+    const j = await unsub.POST(new Request(url(`?t=${t}&format=json`), { method: 'POST' }))
     assert.deepStrictEqual(await j.json(), { ok: true, status: 'already_unsubscribed' })
+    const g = await unsub.GET(new Request(url(`?t=${t}&format=json`)))
+    assert.deepStrictEqual((await g.json()).status, 'confirm')
     const c2 = await fresh()
     const form = new URLSearchParams({ t: signUnsubscribeToken(c2.id, 'SMS') })
     const r2 = await unsub.POST(new Request(url(''), { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } }))
@@ -199,7 +212,9 @@ describe('public unsubscribe route', () => {
     process.env.GRACE_MARKETING_HUB = 'false'
     try {
       const c = await fresh()
-      assert.strictEqual((await unsub.GET(new Request(url(`?t=${encodeURIComponent(signUnsubscribeToken(c.id, 'SMS'))}`)))).status, 200)
+      const t = encodeURIComponent(signUnsubscribeToken(c.id, 'SMS'))
+      assert.strictEqual((await unsub.GET(new Request(url(`?t=${t}`)))).status, 200)
+      assert.strictEqual((await press(t)).status, 200)
       assert.strictEqual(await sms(c.id), 'OPTED_OUT')
     } finally {
       if (saved === undefined) delete process.env.GRACE_MARKETING_HUB; else process.env.GRACE_MARKETING_HUB = saved
