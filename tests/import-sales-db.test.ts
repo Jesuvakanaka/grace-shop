@@ -3,8 +3,8 @@
 // and day closings on 2032-02 dates.
 import { describe, test, after } from 'node:test'
 import assert from 'node:assert'
-import { startOfDay } from 'date-fns'
 import prisma from '../src/lib/db'
+import { shopDayDate } from '../src/lib/shop-day'
 import { confirmImport, importedSaleFields } from '../src/lib/import/importer'
 import { mapSalesRow } from '../src/lib/import/mappers/business-control'
 import { marketingSalesReport } from '../src/lib/marketing/sale-attribution'
@@ -62,10 +62,10 @@ describe('ZP-1126: importing sales rows into the real ledger', () => {
     assert.strictEqual(first.saleDate.toISOString(), at('2032-02-10').toISOString())
     const second = await prisma.sale.findUniqueOrThrow({ where: { externalRef: 'receipt:ZP1126-R1' } })
     assert.strictEqual(second.totalAmount, 25)
-    const pos = await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: startOfDay(at('2032-02-10')) } })
+    const pos = await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: shopDayDate('2032-02-10') } })
     assert.strictEqual(pos.cashSales, 40)
     const r = await marketingSalesReport(prisma, { from: '2032-02-10', to: '2032-02-11' })
-    const till = (await prisma.cashPosition.findMany({ where: { cashDate: { gte: startOfDay(at('2032-02-10')), lte: startOfDay(at('2032-02-11')) } } }))
+    const till = (await prisma.cashPosition.findMany({ where: { cashDate: { gte: shopDayDate('2032-02-10'), lte: shopDayDate('2032-02-11') } } }))
       .reduce((a, p) => a + p.cashSales + p.debtorPaymentsReceived - p.refundsPaid, 0)
     assert.strictEqual(r.allShop.net, 65)
     assert.strictEqual(till, 65)
@@ -76,16 +76,16 @@ describe('ZP-1126: importing sales rows into the real ledger', () => {
     const res = await importRows([{ itemNumber: 'A2', quantity: 1, amount: 25, date: '2032-02-11T10:00:00.000Z', receiptRef: 'ZP1126-R1' }])
     assert.strictEqual(res.importedRows, 0)
     assert.strictEqual(res.skippedRows, 1)
-    const pos = await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: startOfDay(at('2032-02-11')) } })
+    const pos = await prisma.cashPosition.findUniqueOrThrow({ where: { cashDate: shopDayDate('2032-02-11') } })
     assert.strictEqual(pos.cashSales, 25)
   })
 
   test('a row for a closed day is refused with a reason, and that day keeps its figures', async () => {
-    await prisma.dayClosing.create({ data: { closingDate: startOfDay(at('2032-02-15')), status: 'CLOSED' } })
+    await prisma.dayClosing.create({ data: { closingDate: shopDayDate('2032-02-15'), status: 'CLOSED' } })
     const res = await importRows([{ itemNumber: 'A3', quantity: 1, amount: 30, date: '2032-02-15T10:00:00.000Z' }])
     assert.strictEqual(res.importedRows, 0)
     assert.match(res.errors[0], /2032-02-15 is already closed/)
     assert.deepStrictEqual(await salesOf(docIds[2]), [])
-    assert.strictEqual(await prisma.cashPosition.findUnique({ where: { cashDate: startOfDay(at('2032-02-15')) } }), null)
+    assert.strictEqual(await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate('2032-02-15') } }), null)
   })
 })

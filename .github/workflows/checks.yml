@@ -87,6 +87,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # ZP-1151: the shop-day, import, till and report tests again on a machine clock that is not UTC (Dubai, UTC+4),
+      # so a test that builds a day from local midnight fails here instead of on the owner's laptop.
+      - name: Shop-day tests in a non-UTC time zone
+        run: npm run test:tz
+
       # ZP-1125: the Harare shop days check, read only, on its own fresh database with closed days on both sides of S.
       # It prints dates and totals only and fails when a closed day before S would change.
       - name: Harare shop days check (fixture database)
