@@ -230,3 +230,39 @@ describe('MM-01-AC2 and AC5: unknown policies and wholesale terms reach the writ
     assert.match(t?.lines.join('\n') ?? '', /Wholesale: NOT OFFERED/)
   })
 })
+
+describe('ZP-1163: a post whose words no longer match the product does not go out', () => {
+  test('an old price or an "in stock" claim for a piece now on pre-order is refused on every path; the post keeps its status', async () => {
+    process.env.GRACE_MARKETING_LIVE = 'true'; process.env.GRACE_ENV = 'production'
+    await prisma.marketingSettings.update({ where: { id: 1 }, data: { liveEnabled: true } })
+    const p = await newProduct({ sellingPriceUsd: 45 })
+    const content = await createContent(prisma, { title: 'ZPTRUTH stale words', productId: p.id }, owner.username)
+    contentIds.push(content.id)
+    const mk = (text: string, status = 'APPROVED', scheduledFor: Date | null = null) => prisma.marketingPost.create({
+      data: { contentId: content.id, channelKind: 'FACEBOOK_PAGE', channelId, format: 'POST', text, imageKeys: [], trackingTag: generateTrackingTag(), status, approvedBy: owner.username, approvedAt: new Date(), scheduledFor, createdBy: owner.username },
+    })
+    const now = await mk('Our linen dress, now $45.')
+    const later = await mk('Our linen dress, now $45.')
+    const due = await mk('Our linen dress, now $45.', 'SCHEDULED', new Date(Date.now() - 60_000))
+    const sent: string[] = []
+    const connector: Connector = { kind: 'FACEBOOK_PAGE', verify: async () => ({ ok: true, externalId: PAGE, name: 'x' }), publish: async (x) => { sent.push(x.text); return { ok: true, externalId: `fb-${sent.length}`, externalUrl: null } } }
+    const deps: PublishDeps = { fetch: async () => { throw new Error('stub only') }, baseUrl: 'https://vyra.example', getConnector: () => connector }
+
+    await prisma.product.update({ where: { id: p.id }, data: { sellingPriceUsd: 55 } })
+    await rejects(() => publishPost(prisma, now.id, owner, deps), 409, /\(\$45\) is not the price of .* now \(\$55\)/)
+    await rejects(() => transitionPost(prisma, later.id, 'schedule', owner, { scheduledFor: new Date(Date.now() + 3_600_000) }), 409, /not the price/)
+    const r = await runDuePosts(prisma, new Date(), deps)
+    assert.ok(r.blocked.some((b) => b.postId === due.id && /not the price/.test(b.reason)))
+
+    const fixed = await mk('Our linen dress, now $55. In stock now.')
+    assert.strictEqual((await publishPost(prisma, fixed.id, owner, deps)).status, 'PUBLISHED')
+
+    await prisma.product.update({ where: { id: p.id }, data: { listingType: 'PRE_ORDER', currentQuantity: 0 } })
+    const stock = await mk('Our linen dress, $55. In stock now.')
+    await rejects(() => publishPost(prisma, stock.id, owner, deps), 409, /on pre-order now, not in stock/)
+    assert.deepStrictEqual(sent, ['Our linen dress, now $55. In stock now.'])
+    for (const [id, status] of [[now.id, 'APPROVED'], [later.id, 'APPROVED'], [due.id, 'SCHEDULED'], [stock.id, 'APPROVED']] as const) {
+      assert.strictEqual((await prisma.marketingPost.findUniqueOrThrow({ where: { id } })).status, status)
+    }
+  })
+})

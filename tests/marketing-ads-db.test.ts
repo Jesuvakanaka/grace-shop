@@ -563,3 +563,25 @@ describe('product feed from the real public catalogue', () => {
     await prisma.marketingSettings.update({ where: { id: 1 }, data: { productFeedEnabled: false } })
   })
 })
+
+describe('ZP-1163: an ad whose words no longer match the product is not created or started', () => {
+  test('a price that changed after approval: refused before any request; the right price goes ahead', async () => {
+    await setCap(100_000)
+    await live(true)
+    const created = await approved({ primaryText: 'Our pink dress, $12.' })
+    await act(created.id, 'create_on_platform', fakeMeta().deps())
+    const toCreate = await approved({ primaryText: 'Our pink dress, $12.' })
+    try {
+      await prisma.product.update({ where: { id: productId }, data: { sellingPriceUsd: 15 } })
+      const m = fakeMeta()
+      await rejects(() => act(toCreate.id, 'create_on_platform', m.deps()), 409, /\(\$12\) is not the price of .* now \(\$15\)/)
+      await rejects(() => act(created.id, 'start', m.deps()), 409, /not the price/)
+      assert.strictEqual(m.calls.length, 0, 'no request to Meta')
+      assert.strictEqual((await dbAd(toCreate.id)).status, 'APPROVED')
+      assert.strictEqual((await dbAd(created.id)).status, 'PAUSED_ON_PLATFORM')
+    } finally {
+      await prisma.product.update({ where: { id: productId }, data: { sellingPriceUsd: 12 } })
+    }
+    assert.strictEqual((await act(created.id, 'start', fakeMeta().deps())).status, 'ACTIVE')
+  })
+})

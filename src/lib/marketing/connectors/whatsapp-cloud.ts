@@ -79,8 +79,10 @@ export const whatsappCloudConnector: Connector = {
       const msg = typeof b?.error?.message === 'string' ? b.error.message.slice(0, 200) : ''
       const extra = msg ? ` (Meta says: ${msg})` : ''
       if (res.status === 401 || code === 190) return { ok: false, retryable: false, code: 401, error: `WhatsApp no longer accepts the saved token: connect the channel again.${extra}` }
-      if (res.ok) return { ok: false, retryable: false, error: 'WhatsApp did not say whether the message was sent. Check before trying again.' }
-      if (RETRY.has(code) || res.status === 429 || res.status >= 500) return { ok: false, retryable: true, code, error: `WhatsApp is busy or limiting messages right now.${extra}` }
+      // ZP-1161: an answer without the message ID, or a server error, may come after Meta took the message.
+      if (res.ok) return { ok: false, retryable: false, uncertain: true, error: 'WhatsApp did not say whether the message was sent. Check before trying again.' }
+      if (res.status >= 500) return { ok: false, retryable: true, uncertain: true, code, error: `WhatsApp had a problem and did not answer clearly.${extra}` }
+      if (RETRY.has(code) || res.status === 429) return { ok: false, retryable: true, code, error: `WhatsApp is busy or limiting messages right now.${extra}` }
       if (code === 132001 || code === 132000 || code === 132012) return { ok: false, retryable: false, code, error: `WhatsApp does not accept this template (name, language or fields do not match the approved one).${extra}` }
       if (code === 131049) return { ok: false, retryable: false, code, error: `WhatsApp chose not to deliver this marketing message to this person.${extra}` }
       return { ok: false, retryable: false, code, error: `WhatsApp did not accept the message.${extra}` }

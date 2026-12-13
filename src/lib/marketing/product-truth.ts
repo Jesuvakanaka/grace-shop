@@ -164,3 +164,40 @@ export function truthProblems(text: string, facts: TruthFacts, allowed = ''): st
   if (/\{wholesale\}/.test(text) && !facts.wholesale.ok) out.push(`It uses the wholesale price but ${facts.wholesale.reason.charAt(0).toLowerCase()}${facts.wholesale.reason.slice(1)}`)
   return out
 }
+
+/** A money amount in words: "$45", "US$ 1,200.50", "USD 30". Group 1 is the number. */
+export const MONEY = /(?:US\s?\$|USD\s?|\$)\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/gi
+const amountsIn = (text: string): number[] => [...text.matchAll(MONEY)].map((m) => Number(m[1].replace(/,/g, '')))
+
+/**
+ * ZP-1163: what in approved words may have stopped being true since they were written: a price that is not the
+ * product's price now, a price for a piece that no longer shows one, or "in stock" for a piece now on pre-order.
+ * Checked right before a post or ad goes out. Allowed amounts: the retail price the website shows now
+ * (`shownPriceUsd`), the wholesale price when it may be said, and any amount in the shop's own policy words
+ * (a delivery fee, say). One plain sentence per problem; an empty list passes. Pure.
+ */
+export function staleWordsProblems(text: string, p: TruthProduct, shownPriceUsd: number | null, shop: ShopPolicyFacts): string[] {
+  const out: string[] = []
+  const name = nameOf(p)
+  const money = (n: number) => (Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`)
+  const wholesale = wholesaleOffer(p, shop.salesMode)
+  const allowed = [
+    ...(shownPriceUsd === null ? [] : [shownPriceUsd]),
+    ...(wholesale.ok ? [wholesale.priceUsd] : []),
+    ...amountsIn([shop.delivery, shop.returns, shop.ordering].filter(Boolean).join('\n')),
+  ]
+  for (const m of text.matchAll(MONEY)) {
+    const n = Number(m[1].replace(/,/g, ''))
+    if (allowed.some((a) => Math.abs(a - n) < 0.005)) continue
+    out.push(shownPriceUsd === null
+      ? `The words give a price (${m[0].trim()}), but ${name} does not show a price on the website now. Remove the price, then approve the words again.`
+      : `The price in the words (${m[0].trim()}) is not the price of ${name} now (${money(shownPriceUsd)}). Update the words, then approve them again.`)
+    break
+  }
+  if (availabilityOf(p).kind === 'PRE_ORDER') {
+    const m = text.match(IN_STOCK)
+    if (m) out.push(`The words say "${m[0]}", but ${name} is on pre-order now, not in stock. Update the words, then approve them again.`)
+  }
+  return out
+}
+

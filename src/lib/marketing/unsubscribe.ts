@@ -48,6 +48,14 @@ export function unsubscribeUrl(origin: string, contactId: number, channel: Conse
   return `${origin.replace(/\/+$/, '')}/api/public/marketing/unsubscribe?t=${encodeURIComponent(signUnsubscribeToken(contactId, channel))}`
 }
 
+/** ZP-1164: whether a link is good, without changing anything (the page a link opens before the button is pressed). */
+export async function checkUnsubscribeToken(db: Db, token: unknown): Promise<'valid' | 'invalid'> {
+  const t = verifyUnsubscribeToken(token)
+  if (!t) return 'invalid'
+  const contact = await db.marketingContact.findUnique({ where: { id: t.contactId }, select: { id: true } })
+  return contact ? 'valid' : 'invalid'
+}
+
 /** Writes OPTED_OUT (history row) unless the contact is already opted out for that channel. Returns what happened. */
 export async function applyUnsubscribe(db: Db, token: unknown): Promise<'done' | 'already' | 'invalid'> {
   const t = verifyUnsubscribeToken(token)

@@ -242,3 +242,24 @@ describe('every message connector fails closed: each go-live condition blocks wi
     })
   }
 })
+
+describe('ZP-1161: an unclear answer is "uncertain" (it may have reached the person); a clear refusal is not', () => {
+  const cases: { name: string; c: typeof smsTwilioConnector; creds: Record<string, string>; m: ConnectorMessage; busy: () => Response; bad: () => Response }[] = [
+    { name: 'WhatsApp', c: whatsappCloudConnector, creds: { phoneNumberId: '109876543210', accessToken: 'WA-TOKEN-SECRET-9999' }, m: msg({ templateName: 't' }), busy: () => json({ error: { code: 130429 } }, 429), bad: () => json({ error: { code: 131049 } }, 400) },
+    { name: 'Twilio', c: smsTwilioConnector, creds: { accountSid: 'AC' + 'a'.repeat(32), authToken: 'TWILIO-AUTH-SECRET', from: '+12025550123' }, m: msg(), busy: () => json({ code: 20429 }, 429), bad: () => json({ code: 21211 }, 400) },
+    { name: 'Brevo', c: emailBrevoConnector, creds: { apiKey: 'xkeysib-SECRET-KEY', senderEmail: 'hello@vyra.example' }, m: msg({ to: 'a@b.com', unsubscribeUrl: 'https://vyra.example/api/public/marketing/unsubscribe?t=x' }), busy: () => json({ code: 'too_many_requests' }, 429), bad: () => json({ code: 'invalid_parameter' }, 400) },
+  ]
+  for (const k of cases) {
+    test(k.name, async () => {
+      const send = (reply: () => Response) => k.c.send!(k.m, ctx(fake(reply).fn, k.creds))
+      for (const [why, reply] of [['server error', () => json({}, 503)], ['no message ID', () => json({})], ['connection broke', () => { throw new Error('socket hang up') }]] as const) {
+        const r = await send(reply as () => Response)
+        assert.ok(!r.ok && r.uncertain === true, `${k.name} ${why}`)
+      }
+      for (const reply of [k.busy, k.bad]) {
+        const r = await send(reply)
+        assert.ok(!r.ok && !r.uncertain, `${k.name} clear refusal`)
+      }
+    })
+  }
+})
