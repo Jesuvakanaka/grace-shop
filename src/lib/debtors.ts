@@ -1,3 +1,4 @@
+import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
 
@@ -29,6 +30,8 @@ export async function findOrCreateDebtor(customerName: string, phoneNumber?: str
 
 export async function recordDebtorPayment(debtorId: number, amount: number, notes?: string, createdBy?: string, paidAt: Date = new Date()) {
   return prisma.$transaction(async (tx) => {
+    await lockLedger(tx)
+    await requireOpenDay(tx, paidAt)
     const debtor = await tx.debtor.findUnique({ where: { id: debtorId } })
     if (!debtor) throw new Error('Debtor not found')
 

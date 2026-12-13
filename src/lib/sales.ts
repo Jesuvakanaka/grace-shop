@@ -1,3 +1,6 @@
+import { WebsiteError } from './website/http'
+import { cents, validatePayment } from './ledger-validation'
+import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
@@ -48,20 +51,31 @@ export class DuplicateSaleError extends Error {
 
 async function recordSale(data: Parameters<typeof createSale>[0], externalRef: string | null) {
   return prisma.$transaction(async (tx) => {
-    let totalAmount = 0
-
-    for (const item of data.items) {
-      if (item.quantity <= 0) throw new Error('Quantity must be positive')
-      const product = await tx.product.findUnique({ where: { id: item.productId } })
-      if (!product) throw new Error(`Product ${item.productId} not found`)
-      if (product.currentQuantity < item.quantity) {
-        throw new Error(`Insufficient stock for product ${product.itemNumber}`)
-      }
-      totalAmount += item.quantity * item.unitPrice
+    await lockLedger(tx)
+    if (!Number.isFinite(data.saleDate.getTime())) throw new WebsiteError(400, 'Invalid sale date.')
+    await requireOpenDay(tx, data.saleDate)
+    if (externalRef) {
+      const seen = await tx.sale.findUnique({ where: { externalRef }, select: { id: true } })
+      if (seen) throw new DuplicateSaleError(seen.id)
     }
-
-    if (data.paymentType === 'CREDIT' || data.paymentType === 'MIXED') {
-      if (!data.customerName) throw new Error('Customer name required for credit sales')
+    if (!Array.isArray(data.items) || !data.items.length) throw new WebsiteError(400, 'Select a product.')
+    const quantities = new Map<number, number>()
+    let totalCents = 0
+    for (const item of data.items) {
+      if (!Number.isSafeInteger(item?.productId) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+        throw new WebsiteError(400, 'Select a product and enter a positive whole quantity.')
+      }
+      quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity)
+      totalCents += item.quantity * cents(item.unitPrice, 'Unit price')
+    }
+    const payment = validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
+    if (data.paymentType !== 'CASH' && (typeof data.customerName !== 'string' || !data.customerName.trim())) {
+      throw new WebsiteError(400, 'Customer name required for credit sales')
+    }
+    for (const [id, quantity] of quantities) {
+      const product = await tx.product.findUnique({ where: { id } })
+      if (!product) throw new WebsiteError(400, 'Product not found')
+      if (product.currentQuantity < quantity) throw new WebsiteError(409, 'Insufficient stock for product ' + product.itemNumber)
     }
 
     const sale = await tx.sale.create({
@@ -70,9 +84,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
         paymentType: data.paymentType,
         customerName: data.customerName,
         customerPhone: data.customerPhone,
-        totalAmount,
-        cashAmount: data.cashAmount || 0,
-        creditAmount: data.creditAmount || 0,
+        ...payment,
         notes: data.notes,
         createdBy: data.createdBy,
         externalRef,
@@ -81,7 +93,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
             productId: item.productId,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
-            totalAmount: item.quantity * item.unitPrice
+            totalAmount: item.quantity * cents(item.unitPrice, 'Unit price') / 100
           }))
         }
       },
@@ -113,18 +125,18 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       })
     }
 
-    if ((data.paymentType === 'CASH' || data.paymentType === 'MIXED') && (data.cashAmount || 0) > 0) {
+    if (payment.cashAmount > 0) {
       const cashPosition = await ensureCashPosition(tx, data.saleDate, data.createdBy)
       await tx.cashPosition.update({
         where: { id: cashPosition.id },
         data: {
-          cashSales: { increment: data.cashAmount || 0 },
-          expectedClosingCash: { increment: data.cashAmount || 0 }
+          cashSales: { increment: payment.cashAmount },
+          expectedClosingCash: { increment: payment.cashAmount }
         }
       })
     }
 
-    if ((data.paymentType === 'CREDIT' || data.paymentType === 'MIXED') && (data.creditAmount || 0) > 0) {
+    if (payment.creditAmount > 0) {
       let debtor = await tx.debtor.findFirst({
         where: { customerName: data.customerName }
       })
@@ -142,8 +154,8 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
         })
       }
 
-      const newCreditAmount = debtor.totalCreditAmount + (data.creditAmount || 0)
-      const newOutstanding = debtor.outstandingBalance + (data.creditAmount || 0)
+      const newCreditAmount = debtor.totalCreditAmount + payment.creditAmount
+      const newOutstanding = debtor.outstandingBalance + payment.creditAmount
 
       await tx.debtor.update({
         where: { id: debtor.id },
@@ -159,7 +171,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
           debtorId: debtor.id,
           transactionDate: data.saleDate,
           transactionType: 'CREDIT_SALE',
-          amount: data.creditAmount || 0,
+          amount: payment.creditAmount,
           referenceType: 'SALE',
           referenceId: sale.id,
           createdBy: data.createdBy

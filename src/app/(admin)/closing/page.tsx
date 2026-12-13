@@ -16,7 +16,7 @@ export default function DayClosingPage() {
   const [message, setMessage] = useState('');
 
   // Form fields
-  const [actualCountedCash, setActualCountedCash] = useState('0');
+  const [actualCountedCash, setActualCountedCash] = useState('');
   const [stockNotes, setStockNotes] = useState('');
   const [signOffName, setSignOffName] = useState('');
   const [closingNotes, setClosingNotes] = useState('');
@@ -27,6 +27,7 @@ export default function DayClosingPage() {
 
   const fetchClosingData = async () => {
     setLoading(true);
+    setData(null);
     setError('');
     setMessage('');
     try {
@@ -34,7 +35,7 @@ export default function DayClosingPage() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Failed to fetch day closing status');
       setData(d);
-      setActualCountedCash(String(d.actualCountedCash || d.expectedClosingCash || 0));
+      setActualCountedCash(String(d.actualCountedCash ?? ''));
       setStockNotes(d.stockNotes || '');
       setSignOffName(d.signOffName || '');
       setClosingNotes(d.closingNotes || '');
@@ -55,7 +56,8 @@ export default function DayClosingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dateStr: date,
-          actualCountedCash: Number(actualCountedCash),
+          reviewed: data?.reviewed,
+          actualCountedCash: actualCountedCash.trim() ? Number(actualCountedCash) : null,
           stockNotes,
           signOffName,
           closingNotes
@@ -77,7 +79,11 @@ export default function DayClosingPage() {
       setError('Only owners can finalize the day closing.');
       return;
     }
-    if (!signOffName) {
+    if (!actualCountedCash.trim() || !Number.isFinite(Number(actualCountedCash)) || Number(actualCountedCash) < 0) {
+      setError('Enter the cash counted, including zero for an empty till.');
+      return;
+    }
+    if (!signOffName.trim()) {
       setError('Manager sign-off name is required to finalize.');
       return;
     }
@@ -91,13 +97,18 @@ export default function DayClosingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dateStr: date,
-          actualCountedCash: Number(actualCountedCash),
+          reviewed: data?.reviewed,
+          actualCountedCash: actualCountedCash.trim() ? Number(actualCountedCash) : null,
           stockNotes,
           signOffName,
           closingNotes
         })
       });
       const draftData = await draftRes.json();
+      if (draftRes.status === 409) {
+        await fetchClosingData();
+        throw new Error('Figures changed. Review the refreshed day and count again.');
+      }
       if (!draftRes.ok) throw new Error(draftData.error || 'Failed to save closing state');
 
       // 2. Finalize close
@@ -106,10 +117,15 @@ export default function DayClosingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           signOffName,
+          revision: draftData.updatedAt,
           actualCountedCash: Number(actualCountedCash)
         })
       });
       const closeData = await closeRes.json();
+      if (closeRes.status === 409) {
+        await fetchClosingData();
+        throw new Error('Closing changed. Review the refreshed figures before signing.');
+      }
       if (!closeRes.ok) throw new Error(closeData.error || 'Failed to finalize closing');
 
       setData(closeData);
@@ -122,6 +138,10 @@ export default function DayClosingPage() {
   };
 
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+
+  if (!loading && !data && error) {
+    return <div className="p-6" role="alert">{error} <button className="btn" onClick={fetchClosingData}>Retry</button></div>;
+  }
 
   if (loading) {
     return (
@@ -219,7 +239,7 @@ export default function DayClosingPage() {
             <div>
               <span className="text-slate-500 text-sm">Actual Counted Cash</span>
               <div className="text-2xl font-extrabold text-sky-700 font-mono mt-1">
-                {formatCurrency(data?.actualCountedCash)}
+                {data?.actualCountedCash == null ? 'Not counted' : formatCurrency(data?.actualCountedCash)}
               </div>
             </div>
 
@@ -228,7 +248,7 @@ export default function DayClosingPage() {
               <div className={`text-2xl font-extrabold font-mono mt-1 ${
                 (data?.cashVariance || 0) < 0 ? 'text-rose-700' : (data?.cashVariance || 0) > 0 ? 'text-amber-700' : 'text-brand-olive'
               }`} data-testid="closing-variance">
-                {formatCurrency(data?.cashVariance)}
+                {data?.cashVariance == null ? 'Not counted' : formatCurrency(data?.cashVariance)}
               </div>
             </div>
           </div>
@@ -303,7 +323,7 @@ export default function DayClosingPage() {
                   <button
                     type="button"
                     onClick={handleFinalize}
-                    disabled={saving || !signOffName}
+                    disabled={saving || !signOffName.trim() || !actualCountedCash.trim()}
                     className="btn btn-danger flex-1"
                     data-testid="closing-close-button"
                   >

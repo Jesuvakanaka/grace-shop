@@ -18,7 +18,7 @@ export default function CashPositionPage() {
 
   // Form fields
   const [openingCash, setOpeningCash] = useState('0');
-  const [actualCountedCash, setActualCountedCash] = useState('0');
+  const [actualCountedCash, setActualCountedCash] = useState('');
   const [otherCashIn, setOtherCashIn] = useState('0');
   const [notes, setNotes] = useState('');
 
@@ -28,6 +28,7 @@ export default function CashPositionPage() {
 
   const fetchCashData = async () => {
     setLoading(true);
+    setData(null);
     setError('');
     setMessage('');
     try {
@@ -36,7 +37,7 @@ export default function CashPositionPage() {
       if (!res.ok) throw new Error(d.error || 'Failed to fetch cash position');
       setData(d);
       setOpeningCash(String(d.openingCash || 0));
-      setActualCountedCash(String(d.actualCountedCash || 0));
+      setActualCountedCash(String(d.actualCountedCash ?? ''));
       setOtherCashIn(String(d.otherCashIn || 0));
       setNotes(d.notes || '');
     } catch (err: any) {
@@ -59,7 +60,7 @@ export default function CashPositionPage() {
           date,
           fields: {
             openingCash: Number(openingCash),
-            actualCountedCash: Number(actualCountedCash),
+            ...(actualCountedCash.trim() ? { actualCountedCash: Number(actualCountedCash) } : {}),
             otherCashIn: Number(otherCashIn),
             notes: notes
           }
@@ -77,6 +78,10 @@ export default function CashPositionPage() {
   };
 
   const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+
+  if (!loading && !data && error) {
+    return <div className="p-6" role="alert">{error} <button className="btn" onClick={fetchCashData}>Retry</button></div>;
+  }
 
   if (loading) {
     return (
@@ -157,7 +162,7 @@ export default function CashPositionPage() {
             <div>
               <span className="text-slate-500 text-sm">Actual Counted Cash</span>
               <div className="text-3xl font-extrabold text-blue-600 font-mono mt-1" data-testid="cash-actual-counted">
-                {formatCurrency(data?.actualCountedCash)}
+                {data?.actualCountedCash == null ? 'Not counted' : formatCurrency(data?.actualCountedCash)}
               </div>
             </div>
 
@@ -166,7 +171,7 @@ export default function CashPositionPage() {
               <div className={`text-3xl font-extrabold font-mono mt-1 ${
                 (data?.variance || 0) < 0 ? 'text-rose-600' : (data?.variance || 0) > 0 ? 'text-amber-700' : 'text-brand-olive'
               }`} data-testid="cash-variance">
-                {formatCurrency(data?.variance)}
+                {data?.variance == null ? 'Not counted' : formatCurrency(data?.variance)}
               </div>
             </div>
           </div>

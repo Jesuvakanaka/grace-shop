@@ -1,7 +1,8 @@
+import { validatePayment } from '@/lib/ledger-validation'
+import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import { prisma } from '@/lib/db';
 import { receiptKey } from '@/lib/sales';
 import { ensureCashPosition } from '@/lib/cash-position';
-import { dayDateOf, dayOf } from '@/lib/shop-day-db';
 import { importedInstant } from '@/lib/shop-day';
 import { closedDayExpenseMessage, closedDayOf } from '@/lib/expenses';
 import { parseWorkbook, parseSheet, getSheetNames } from './parser';
@@ -142,6 +143,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
   let errors: string[] = [];
 
   await prisma.$transaction(async (tx) => {
+    await lockLedger(tx)
     for (const row of document.rows) {
       if (row.status === 'ERROR') {
         skippedRows++;
@@ -237,24 +239,22 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             }
             // ZP-1126: the sales mapper stores `amount` and `date`; rows saved before then may hold the sale's own names.
             const sale = importedSaleFields(mapped);
-            if (sale.cashAmount > 0) {
-              // ZP-1125: the closing of the shop day the sale belongs to.
-              const closing = await tx.dayClosing.findUnique({ where: { closingDate: await dayDateOf(tx, sale.saleDate) } });
-              if (closing?.status === 'CLOSED') throw new Error(`${await dayOf(tx, sale.saleDate)} is already closed, so its cash cannot change. Reopen the day or record the sale by hand.`);
-            }
+            const payment = validatePayment(sale.paymentType, sale.totalAmount, sale.cashAmount, sale.creditAmount);
+            await requireOpenDay(tx, sale.saleDate);
             await tx.sale.create({
               data: {
                 externalRef,
                 ...sale,
+                ...payment,
                 customerName: mapped.customerName,
                 customerPhone: mapped.customerPhone,
                 notes: mapped.notes
               }
             });
             // The cash part goes into that day's till, as a sale typed in the daily log does.
-            if (sale.cashAmount > 0) {
+            if (payment.cashAmount > 0) {
               const pos = await ensureCashPosition(tx, sale.saleDate);
-              await tx.cashPosition.update({ where: { id: pos.id }, data: { cashSales: { increment: sale.cashAmount }, expectedClosingCash: { increment: sale.cashAmount } } });
+              await tx.cashPosition.update({ where: { id: pos.id }, data: { cashSales: { increment: payment.cashAmount }, expectedClosingCash: { increment: payment.cashAmount } } });
             }
           } else if (row.detectedRecordType === 'EXPENSE') {
             // ZP-1127: the expenses mapper writes `date`; older stored rows may hold `expenseDate`.

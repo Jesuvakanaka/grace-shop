@@ -1,7 +1,8 @@
+import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { authorize } from '@/lib/api-auth';
-import { getDayClosing, getDayClosingSummary, createOrUpdateDayClosing, dayFacts } from '@/lib/closing';
+import { getDayClosing, getDayClosingSummary, createOrUpdateDayClosing, dayFacts, reviewKey } from '@/lib/closing';
 import { isShopDay } from '@/lib/shop-day';
 import { shopToday } from '@/lib/shop-day-db';
 
@@ -18,17 +19,17 @@ export async function GET(request: Request) {
     const day = dateStr || await shopToday(prisma);
     const facts = await dayFacts(day);
     
-    // Attempt to get existing closing record
-    let closing = await getDayClosing(day);
-    
-    // If not closed/created yet, generate summary data for presentation
-    if (!closing) {
-      const summary = await getDayClosingSummary(day);
-      return NextResponse.json({ ...summary, status: 'DRAFT', ...facts });
-    }
-    
-    return NextResponse.json({ ...closing, ...facts });
+    const closing = await getDayClosing(day);
+    if (closing?.status === 'CLOSED') return NextResponse.json({ ...closing, ...facts });
+    const summary = await getDayClosingSummary(day);
+    const count = closing ? closing.actualCountedCash : summary.actualCountedCash;
+    return NextResponse.json({
+      ...closing, ...summary, ...facts, status: 'DRAFT', reviewed: reviewKey(summary),
+      actualCountedCash: count,
+      cashVariance: count === null ? null : Math.round((count - summary.expectedClosingCash) * 100) / 100,
+    });
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
@@ -45,15 +46,17 @@ export async function POST(request: Request) {
     const day: string = dateStr || await shopToday(prisma);
     
     const closing = await createOrUpdateDayClosing(day, {
-      actualCountedCash: actualCountedCash !== undefined ? Number(actualCountedCash) : undefined,
+      actualCountedCash,
+      reviewed: body.reviewed,
       stockNotes,
       signOffName,
       closingNotes,
       createdBy: session.username
     });
     
-    return NextResponse.json(closing);
+    return NextResponse.json({ ...closing, reviewed: reviewKey(closing) });
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }

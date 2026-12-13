@@ -1,3 +1,4 @@
+import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import { createSale, DuplicateSaleError, getSales } from '@/lib/sales';
 import { authorize } from '@/lib/api-auth';
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
     const sales = await getSales(date);
     return NextResponse.json(sales);
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
@@ -49,6 +51,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(newSale, { status: 201 });
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     if (error instanceof DuplicateSaleError) return NextResponse.json({ error: error.message, saleId: error.saleId }, { status: 409 });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
