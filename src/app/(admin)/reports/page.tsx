@@ -4,8 +4,28 @@ import { saleTotals, type ReportSale } from '@/lib/report-totals';
 import React, { useState, useEffect } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { formatShopDay } from '@/lib/shop-day';
+import { useLatestRecord } from '@/components/useLatestRecord';
+import { requestJson } from '@/lib/latest-request';
 
 type ReportType = 'products' | 'sales' | 'expenses' | 'cash' | 'debtors' | 'creditors' | 'closing' | 'ledger';
+
+/** Load one report. `key` is JSON [report, day] or [report, productId] or [report], as built by the page. */
+async function loadReport(key: string, signal: AbortSignal): Promise<any> {
+  const [type, arg] = JSON.parse(key) as [ReportType, string?];
+  const url = {
+    products: '/api/products',
+    sales: `/api/sales?date=${arg}`,
+    expenses: `/api/expenses?date=${arg}`,
+    cash: `/api/cash?date=${arg}`,
+    debtors: '/api/debtors',
+    creditors: '/api/creditors',
+    closing: `/api/closing?date=${arg}`,
+    ledger: `/api/stock-movements?productId=${arg}`,
+  }[type];
+  const data = await requestJson<unknown>(url, { signal, fallback: 'Failed to fetch report data' });
+  if (type === 'sales' && !Array.isArray(data)) throw new Error('Sales report unavailable');
+  return data;
+}
 
 export default function ReportsHubPage() {
   const [activeReport, setActiveReport] = useState<ReportType>('products');
@@ -14,12 +34,16 @@ export default function ReportsHubPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [selectedProductId, setSelectedProductId] = useState('');
   
-  // Report data states
-  const key = JSON.stringify([activeReport, date, selectedProductId]);
-  const [result, setResult] = useState<{ key: string; data: any } | null>(null);
-  const reportData = result?.key === key ? result.data : null;
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // ZP-1153: the report shown and printed is always the one for the active report, day and product. A slow answer
+  // for an earlier choice is dropped. Reports that do not depend on the day or product leave them out of the key.
+  const DATED: ReportType[] = ['sales', 'expenses', 'cash', 'closing'];
+  const key = !date ? null
+    : activeReport === 'ledger' ? (selectedProductId ? JSON.stringify([activeReport, selectedProductId]) : null)
+    : JSON.stringify(DATED.includes(activeReport) ? [activeReport, date] : [activeReport]);
+  const report = useLatestRecord<any>(key, loadReport, 'Failed to fetch report data');
+  const reportData = report.record;
+  const loading = report.loading;
+  const error = report.error;
 
   // Fetch product list for select options
   useEffect(() => {
@@ -35,49 +59,6 @@ export default function ReportsHubPage() {
       .catch(console.error);
   }, []);
 
-  // Fetch active report data when parameters change
-  useEffect(() => {
-    const controller = new AbortController();
-    if (date) fetchReportData(controller.signal);
-    return () => controller.abort();
-  }, [activeReport, date, selectedProductId]);
-
-  const fetchReportData = async (signal: AbortSignal) => {
-    setLoading(true);
-    setError('');
-    setResult(null);
-    try {
-      let url = '';
-      if (activeReport === 'products') {
-        url = '/api/products';
-      } else if (activeReport === 'sales') {
-        url = `/api/sales?date=${date}`;
-      } else if (activeReport === 'expenses') {
-        url = `/api/expenses?date=${date}`;
-      } else if (activeReport === 'cash') {
-        url = `/api/cash?date=${date}`;
-      } else if (activeReport === 'debtors') {
-        url = '/api/debtors';
-      } else if (activeReport === 'creditors') {
-        url = '/api/creditors';
-      } else if (activeReport === 'closing') {
-        url = `/api/closing?date=${date}`;
-      } else if (activeReport === 'ledger') {
-        if (!selectedProductId) return;
-        url = `/api/stock-movements?productId=${selectedProductId}`;
-      }
-
-      const res = await fetch(url, { signal });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to fetch report data');
-      if (activeReport === 'sales' && !Array.isArray(data)) throw new Error('Sales report unavailable');
-      if (!signal.aborted) setResult({ key, data });
-    } catch (err: any) {
-      if (!signal.aborted) setError(err.message);
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  };
 
   const handlePrint = () => {
     window.print();
