@@ -1,3 +1,4 @@
+import { cashBreakdown } from '@/lib/cash-breakdown';
 import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
     // ZP-1125: a shop day (YYYY-MM-DD). Without one: today on the server's shop day, never the browser's.
     if (dateStr && !isShopDay(dateStr)) return NextResponse.json({ error: NOT_A_DAY }, { status: 400 });
     const day = dateStr || await shopToday(prisma);
-    const facts = await dayFacts(day);
+    const facts = { ...await dayFacts(day), ...await cashBreakdown(day) };
     
     const closing = await getDayClosing(day);
     if (closing?.status === 'CLOSED') return NextResponse.json({ ...closing, ...facts });
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
       createdBy: session.username
     });
     
-    return NextResponse.json({ ...closing, reviewed: reviewKey(closing) });
+    return NextResponse.json({ ...closing, ...await cashBreakdown(day), reviewed: reviewKey(closing) });
   } catch (error: any) {
     if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { saleTotals, type ReportSale } from '@/lib/report-totals';
 import React, { useState, useEffect } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { formatShopDay } from '@/lib/shop-day';
@@ -14,7 +15,9 @@ export default function ReportsHubPage() {
   const [selectedProductId, setSelectedProductId] = useState('');
   
   // Report data states
-  const [reportData, setReportData] = useState<any>(null);
+  const key = JSON.stringify([activeReport, date, selectedProductId]);
+  const [result, setResult] = useState<{ key: string; data: any } | null>(null);
+  const reportData = result?.key === key ? result.data : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -34,13 +37,15 @@ export default function ReportsHubPage() {
 
   // Fetch active report data when parameters change
   useEffect(() => {
-    if (date) fetchReportData();
+    const controller = new AbortController();
+    if (date) fetchReportData(controller.signal);
+    return () => controller.abort();
   }, [activeReport, date, selectedProductId]);
 
-  const fetchReportData = async () => {
+  const fetchReportData = async (signal: AbortSignal) => {
     setLoading(true);
     setError('');
-    setReportData(null);
+    setResult(null);
     try {
       let url = '';
       if (activeReport === 'products') {
@@ -62,14 +67,15 @@ export default function ReportsHubPage() {
         url = `/api/stock-movements?productId=${selectedProductId}`;
       }
 
-      const res = await fetch(url);
+      const res = await fetch(url, { signal });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to fetch report data');
-      setReportData(data);
+      if (activeReport === 'sales' && !Array.isArray(data)) throw new Error('Sales report unavailable');
+      if (!signal.aborted) setResult({ key, data });
     } catch (err: any) {
-      setError(err.message);
+      if (!signal.aborted) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   };
 
@@ -210,6 +216,11 @@ export default function ReportsHubPage() {
 
             {activeReport === 'sales' && (
               <div className="overflow-x-auto print:overflow-visible">
+              <p className="text-sm mb-3">Sales on this day, adjusted for refunds to date. Voided refunds are shown for history only.</p>
+              <div className="flex flex-wrap gap-4 font-semibold mb-4">
+                {Object.entries(saleTotals(reportData)).map(([key, amount]) =>
+                  <span key={key} className="capitalize">{key} {formatCurrency(amount)}</span>)}
+              </div>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">
@@ -221,17 +232,23 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((s: any) => (
+                  {(Array.isArray(reportData) ? reportData : []).map((s: ReportSale) => (
                     <tr key={s.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 text-slate-500 print:text-black">{new Date(s.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
                       <td className="p-2 font-medium">{s.customerName || 'Walk-in'}</td>
                       <td className="p-2 text-xs">
-                        {s.items?.map((i: any) => (
+                        {s.items?.map((i) => (
                           <div key={i.id}>• {i.product?.productName} x{i.quantity} ({formatCurrency(i.unitPrice)})</div>
                         ))}
                       </td>
-                      <td className="p-2 text-center text-xs font-bold">{s.paymentType}</td>
-                      <td className="p-2 text-right font-bold font-mono">{formatCurrency(s.totalAmount)}</td>
+                      <td className="p-2 text-center text-xs font-bold">{s.paymentType}{s.status === 'CANCELLED' && <strong> · CANCELLED</strong>}</td>
+                      <td className="p-2 text-right font-bold font-mono">{s.status === 'CANCELLED' ? <s>{formatCurrency(s.totalAmount)}</s> : <>
+                        <div>Gross {formatCurrency(s.totalAmount)}</div>
+                        {s.refunds.length > 0 && <>
+                          {s.refunds.map((r, index) => <div key={index}>{r.method} {r.voidedAt ? 'refund voided' : 'refund'} {formatCurrency(r.amount)}</div>)}
+                          <div>Net {formatCurrency(saleTotals([s]).net)}</div>
+                        </>}
+                      </>}</td>
                     </tr>
                   ))}
                   {(!Array.isArray(reportData) || !reportData.length) && (
@@ -302,18 +319,20 @@ export default function ReportsHubPage() {
                   <span>(-) Creditor Payments:</span>
                   <span className="font-mono font-bold">-{formatCurrency(reportData.creditorPaymentsMade)}</span>
                 </div>
-                <div className="flex justify-between border-b-2 border-slate-200 print:border-black py-3 text-lg font-bold">
+                <div className="flex justify-between"><span>Cash refunds paid</span><span className="font-mono">−{formatCurrency(reportData.refundOut)}</span></div>
+                  <div className="flex justify-between"><span>Refunds voided</span><span className="font-mono">+{formatCurrency(reportData.refundRestored)}</span></div>
+                  <div className="flex justify-between border-b-2 border-slate-200 print:border-black py-3 text-lg font-bold">
                   <span>Expected Closing Cash:</span>
                   <span className="font-mono">{formatCurrency(reportData.expectedClosingCash)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2">
                   <span>Actual Counted Cash:</span>
-                  <span className="font-mono font-bold">{formatCurrency(reportData.actualCountedCash)}</span>
+                  <span className="font-mono font-bold">{reportData.actualCountedCash == null ? 'Not counted' : formatCurrency(reportData.actualCountedCash)}</span>
                 </div>
                 <div className="flex justify-between py-2 text-lg font-bold">
                   <span>Variance:</span>
                   <span className={`font-mono ${reportData.variance < 0 ? 'text-rose-700' : 'text-brand-olive'} print:text-black`}>
-                    {formatCurrency(reportData.variance)}
+                    {reportData.variance == null ? 'Not counted' : formatCurrency(reportData.variance)}
                   </span>
                 </div>
               </div>
@@ -392,17 +411,25 @@ export default function ReportsHubPage() {
                     <span>Manager Sign-off Name:</span>
                     <span className="font-bold">{reportData.signOffName || 'Pending'}</span>
                   </div>
+                  <div className="flex justify-between"><span>Opening cash</span><span className="font-mono">{formatCurrency(reportData.openingCash)}</span></div>
+                  <div className="flex justify-between"><span>Cash sales</span><span className="font-mono">+{formatCurrency(reportData.totalCashSales)}</span></div>
+                  <div className="flex justify-between"><span>Debtor payments</span><span className="font-mono">+{formatCurrency(reportData.debtorPaymentsReceived)}</span></div>
+                  <div className="flex justify-between"><span>Other cash in</span><span className="font-mono">+{formatCurrency(reportData.otherCashIn)}</span></div>
+                  <div className="flex justify-between"><span>Cash expenses</span><span className="font-mono">−{formatCurrency(reportData.cashExpenses)}</span></div>
+                  <div className="flex justify-between"><span>Creditor payments</span><span className="font-mono">−{formatCurrency(reportData.creditorPaymentsMade)}</span></div>
+                  <div className="flex justify-between"><span>Cash refunds paid</span><span className="font-mono">−{formatCurrency(reportData.refundOut)}</span></div>
+                  <div className="flex justify-between"><span>Refunds voided</span><span className="font-mono">+{formatCurrency(reportData.refundRestored)}</span></div>
                   <div className="flex justify-between border-b border-slate-200 print:border-black pb-2 text-sm">
                     <span>Expected Closing Cash:</span>
                     <span className="font-mono font-bold">{formatCurrency(reportData.expectedClosingCash)}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 print:border-black pb-2 text-sm">
                     <span>Counted Count:</span>
-                    <span className="font-mono font-bold">{formatCurrency(reportData.actualCountedCash)}</span>
+                    <span className="font-mono font-bold">{reportData.actualCountedCash == null ? 'Not counted' : formatCurrency(reportData.actualCountedCash)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>Cash Variance:</span>
-                    <span className="font-mono font-bold">{formatCurrency(reportData.cashVariance)}</span>
+                    <span className="font-mono font-bold">{reportData.cashVariance == null ? 'Not counted' : formatCurrency(reportData.cashVariance)}</span>
                   </div>
                 </div>
 

@@ -31,6 +31,7 @@ test.describe('Daily Log - Credit Sale and Debtor', () => {
     await page.getByTestId('sale-product-select').selectOption(productValue);
     await page.getByTestId('sale-quantity-input').fill('3');
     await page.getByTestId('sale-payment-type').selectOption('CREDIT');
+    await page.locator('#credit-account').selectOption('new');
     await page.getByTestId('sale-submit').click();
     await expect(page.getByTestId('sale-customer-name')).toBeVisible();
     await expect(page.getByTestId('sale-customer-name')).toBeFocused();

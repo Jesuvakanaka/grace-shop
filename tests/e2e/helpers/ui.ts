@@ -147,6 +147,7 @@ export async function createCreditSale(page: Page, quantity: number, customer = 
   await page.getByTestId('sale-product-select').selectOption(productValue);
   await page.getByTestId('sale-quantity-input').fill(String(quantity));
   await page.getByTestId('sale-payment-type').selectOption('CREDIT');
+  await page.locator('#credit-account').selectOption('new');
   await page.getByTestId('sale-customer-name').fill(customer);
   await page.getByTestId('sale-submit').click();
   await expect(page.getByText('Sale recorded successfully!')).toBeVisible({ timeout: 20000 });

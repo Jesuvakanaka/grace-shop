@@ -94,7 +94,7 @@ export default function DebtorsPage() {
             <div key={d.id} className="list-row flex-col items-stretch gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium text-slate-900">{d.customerName}</p>
+                  <p className="font-medium text-slate-900">#{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</p>
                   <p className="text-sm text-slate-500">{d.customerPhone || 'No phone'}</p>
                 </div>
                 <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase shrink-0 ${
@@ -137,7 +137,7 @@ export default function DebtorsPage() {
           <tbody>
             {debtors.map((d: any) => (
               <tr key={d.id} className="border-t border-slate-200" data-testid="debtor-row" data-customer-name={d.customerName}>
-                <td className="p-2 text-slate-900 font-medium">{d.customerName}</td>
+                <td className="p-2 text-slate-900 font-medium">#{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</td>
                 <td className="p-2 text-slate-500">{d.customerPhone || 'N/A'}</td>
                 <td className="p-2 text-right text-amber-700 font-bold font-mono" data-testid="debtor-row-balance">
                   {formatCurrency(d.outstandingBalance)}
@@ -177,7 +177,7 @@ export default function DebtorsPage() {
           <div className="card p-6 w-full max-w-md">
             <h2 className="text-xl font-bold mb-2">Record Payment</h2>
             <p className="text-sm text-slate-400 mb-4">
-              Recording payment for customer <strong className="text-slate-900">{selectedDebtor.customerName}</strong>. Outstanding balance: <strong className="text-slate-900">{formatCurrency(selectedDebtor.outstandingBalance)}</strong>.
+              Recording payment for customer <strong className="text-slate-900">#{selectedDebtor.id} · {selectedDebtor.customerName}</strong>. Outstanding balance: <strong className="text-slate-900">{formatCurrency(selectedDebtor.outstandingBalance)}</strong>.
             </p>
             
             {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</div>}

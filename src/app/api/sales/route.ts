@@ -41,6 +41,8 @@ export async function POST(request: Request) {
       saleDate: saleDate ? new Date(saleDate) : new Date(),
       paymentType,
       items,
+      debtorId: body.debtorId,
+      newDebtor: body.newDebtor,
       customerName,
       customerPhone,
       cashAmount,

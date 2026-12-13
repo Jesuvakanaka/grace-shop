@@ -22,6 +22,7 @@ export default function DailyLogPage() {
   const [saleProductId, setSaleProductId] = useState('');
   const [saleQuantity, setSaleQuantity] = useState('1');
   const [salePaymentType, setSalePaymentType] = useState('CASH');
+  const [account, setAccount] = useState('');
   const [saleCustomerName, setSaleCustomerName] = useState('');
   const [saleCustomerPhone, setSaleCustomerPhone] = useState('');
   const [saleNotes, setSaleNotes] = useState('');
@@ -87,6 +88,7 @@ export default function DailyLogPage() {
       const payload = {
         saleDate: new Date(),
         paymentType: salePaymentType,
+        ...(isCredit && (account === 'new' ? { newDebtor: true } : { debtorId: Number(account) })),
         customerName: isCredit ? saleCustomerName : (saleCustomerName || null),
         customerPhone: saleCustomerPhone || null,
         cashAmount: isCredit ? 0 : totalAmount,
@@ -113,6 +115,7 @@ export default function DailyLogPage() {
       setMessage('Sale recorded successfully!');
       setSaleProductId('');
       setSaleQuantity('1');
+      setAccount('');
       setSaleCustomerName('');
       setSaleCustomerPhone('');
       setSaleNotes('');
@@ -310,6 +313,14 @@ export default function DailyLogPage() {
 
             {salePaymentType === 'CREDIT' && (
               <div className="space-y-4 border-l-2 border-amber-500 pl-4">
+                <label className="label" htmlFor="credit-account">Credit account</label>
+                <select className="input w-full" id="credit-account" required value={account}
+                  onChange={e => setAccount(e.target.value)}>
+                  <option value="">Choose customer</option>
+                  <option value="new">Create a new account</option>
+                  {debtors.map(d => <option key={d.id} value={d.id}>#{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'} · Owes ${Number(d.outstandingBalance).toFixed(2)}</option>)}
+                </select>
+                {account === 'new' && <>
                 <div>
                   <label htmlFor="sale-customer-name" className="label">Customer Name</label>
                   <input id="sale-customer-name" 
@@ -332,6 +343,7 @@ export default function DailyLogPage() {
                     placeholder="e.g. 1234567890"
                   />
                 </div>
+                </>}
               </div>
             )}
 
@@ -449,7 +461,7 @@ export default function DailyLogPage() {
                 <option value="">-- Choose Debtor Customer --</option>
                 {debtors.map(d => (
                   <option key={d.id} value={d.id}>
-                    {d.customerName} (Owed: ${Number(d.outstandingBalance).toFixed(2)})
+                    #{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'} (Owed: ${Number(d.outstandingBalance).toFixed(2)})
                   </option>
                 ))}
               </select>
@@ -494,7 +506,7 @@ export default function DailyLogPage() {
                 <option value="">-- Choose Supplier Creditor --</option>
                 {creditors.map(c => (
                   <option key={c.id} value={c.id}>
-                    {c.creditorName} (Owed: ${Number(c.outstandingBalance).toFixed(2)})
+                    #{c.id} · {c.creditorName} (Owed: ${Number(c.outstandingBalance).toFixed(2)})
                   </option>
                 ))}
               </select>

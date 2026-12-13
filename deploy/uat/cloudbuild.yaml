@@ -1,0 +1,26 @@
+# ZP-556. Protected uat branch, existing Grace Shop UAT resources only.
+timeout: 2700s
+options:
+  logging: CLOUD_LOGGING_ONLY
+steps:
+  - id: verify-source
+    name: bash:5
+    entrypoint: bash
+    args:
+      - -ec
+      - |
+        [[ "$PROJECT_ID" == project-f4cd7300-6eb7-46cc-be3 && "$BRANCH_NAME" == uat && "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]
+  - id: isolated-postgres-tests
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args: [deploy/uat/test.sh]
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: [build, -t, 'africa-south1-docker.pkg.dev/$PROJECT_ID/grace-shop-uat-docker/grace-shop:$COMMIT_SHA', .]
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: [push, 'africa-south1-docker.pkg.dev/$PROJECT_ID/grace-shop-uat-docker/grace-shop:$COMMIT_SHA']
+  - id: deploy-verified-revision
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args: [deploy/uat/release.sh, '$PROJECT_ID', '$COMMIT_SHA', '$BUILD_ID']
