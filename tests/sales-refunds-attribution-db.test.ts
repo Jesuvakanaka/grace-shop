@@ -201,7 +201,8 @@ describe('MM-13-AC5: refunds, unpaid orders and corrections', () => {
 
   test('an unpaid order can be cancelled: stock back, nothing owed, counted nowhere, row kept', async () => {
     const p = productIds[2]
-    ids.D = await sale({ saleDate: at('2031-03-11'), paymentType: 'CREDIT', customerName: CUSTOMER, items: [{ productId: p, quantity: 2, unitPrice: 15 }], creditAmount: 30 })
+    const account = await prisma.debtor.findFirstOrThrow({ where: { customerName: CUSTOMER } })
+    ids.D = await sale({ debtorId: account.id, saleDate: at('2031-03-11'), paymentType: 'CREDIT', customerName: CUSTOMER, items: [{ productId: p, quantity: 2, unitPrice: 15 }], creditAmount: 30 })
     await linkSale(prisma, ids.D, { source: 'CUSTOMER_REPORTED', campaignId: ids.Y, evidence: 'Saw the Y flyer' }, OWNER)
     const owed = (await prisma.debtor.findFirstOrThrow({ where: { customerName: CUSTOMER } })).outstandingBalance
     const q = await qty(p)

@@ -145,6 +145,14 @@ export default function CashPositionPage() {
               <div className="text-xl font-bold font-mono mt-1 text-rose-600">-{formatCurrency(data?.expensesPaid)}</div>
             </div>
 
+            <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
+              <span className="text-slate-600 text-xs">Cash refunds paid</span>
+              <div className="text-lg font-bold font-mono mt-1">−{formatCurrency(data?.refundOut)}</div>
+            </div>
+            <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
+              <span className="text-slate-600 text-xs">Refunds voided</span>
+              <div className="text-lg font-bold font-mono mt-1">+{formatCurrency(data?.refundRestored)}</div>
+            </div>
             <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Creditor Payments Made (USD)</span>
               <div className="text-xl font-bold font-mono mt-1 text-rose-600">-{formatCurrency(data?.creditorPaymentsMade)}</div>

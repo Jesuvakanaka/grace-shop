@@ -19,3 +19,17 @@ export function validatePayment(type: string, total: number, cash = 0, credit = 
   }
   return { cashAmount: paid / 100, creditAmount: owed / 100, totalAmount: expected / 100 }
 }
+
+/** Called under the ledger lock with the current persisted balance. */
+export function settlement(account: { outstandingBalance: number; totalPaid: number }, amount: number) {
+  const payment = cents(amount, 'Payment')
+  const balance = Math.round(account.outstandingBalance * 100)
+  if (!payment) throw new WebsiteError(400, 'Enter a positive payment.')
+  if (balance <= 0) throw new WebsiteError(409, 'This account is settled. Refresh the balance.')
+  if (payment > balance) throw new WebsiteError(409, `Only $${(balance / 100).toFixed(2)} remains outstanding. Enter that amount or less.`)
+  return {
+    totalPaid: (Math.round(account.totalPaid * 100) + payment) / 100,
+    outstandingBalance: (balance - payment) / 100,
+    status: payment === balance ? 'PAID' : 'PART_PAID',
+  }
+}

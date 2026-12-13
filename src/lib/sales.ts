@@ -1,3 +1,4 @@
+import { resolveDebtor } from './debtors'
 import { WebsiteError } from './website/http'
 import { cents, validatePayment } from './ledger-validation'
 import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
@@ -9,6 +10,8 @@ import { dayRange, shopToday } from '@/lib/shop-day-db'
 export async function createSale(data: {
   saleDate: Date
   paymentType: string
+  debtorId?: number
+  newDebtor?: boolean
   customerName?: string
   customerPhone?: string
   items: { productId: number, quantity: number, unitPrice: number }[]
@@ -69,21 +72,19 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       totalCents += item.quantity * cents(item.unitPrice, 'Unit price')
     }
     const payment = validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
-    if (data.paymentType !== 'CASH' && (typeof data.customerName !== 'string' || !data.customerName.trim())) {
-      throw new WebsiteError(400, 'Customer name required for credit sales')
-    }
     for (const [id, quantity] of quantities) {
       const product = await tx.product.findUnique({ where: { id } })
       if (!product) throw new WebsiteError(400, 'Product not found')
       if (product.currentQuantity < quantity) throw new WebsiteError(409, 'Insufficient stock for product ' + product.itemNumber)
     }
 
+    const debtor = data.paymentType === 'CASH' ? null : await resolveDebtor(tx, data)
     const sale = await tx.sale.create({
       data: {
         saleDate: data.saleDate,
         paymentType: data.paymentType,
-        customerName: data.customerName,
-        customerPhone: data.customerPhone,
+        customerName: debtor ? debtor.customerName : data.customerName,
+        customerPhone: debtor ? debtor.phoneNumber : data.customerPhone,
         ...payment,
         notes: data.notes,
         createdBy: data.createdBy,
@@ -136,24 +137,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       })
     }
 
-    if (payment.creditAmount > 0) {
-      let debtor = await tx.debtor.findFirst({
-        where: { customerName: data.customerName }
-      })
-      if (!debtor) {
-        debtor = await tx.debtor.create({
-          data: {
-            customerName: data.customerName!,
-            phoneNumber: data.customerPhone,
-            totalCreditAmount: 0,
-            totalPaid: 0,
-            outstandingBalance: 0,
-            status: 'OPEN',
-            createdBy: data.createdBy
-          }
-        })
-      }
-
+    if (debtor && payment.creditAmount > 0) {
       const newCreditAmount = debtor.totalCreditAmount + payment.creditAmount
       const newOutstanding = debtor.outstandingBalance + payment.creditAmount
 

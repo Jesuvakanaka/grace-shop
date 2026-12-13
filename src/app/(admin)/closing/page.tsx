@@ -208,8 +208,8 @@ export default function DayClosingPage() {
             </div>
             
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
-              <span className="text-slate-500 text-xs">Expenses Paid</span>
-              <div className="text-lg font-bold font-mono text-rose-700 mt-1">-{formatCurrency(data?.totalExpenses)}</div>
+              <span className="text-slate-500 text-xs">Cash expenses</span>
+              <div className="text-lg font-bold font-mono text-rose-700 mt-1">-{formatCurrency(data?.cashExpenses)}</div>
             </div>
 
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
@@ -217,7 +217,19 @@ export default function DayClosingPage() {
               <div className="text-lg font-bold font-mono text-brand-olive-700 mt-1">+{formatCurrency(data?.debtorPaymentsReceived)}</div>
             </div>
 
+             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
+              <span className="text-slate-600 text-xs">Cash refunds paid</span>
+              <div className="text-lg font-bold font-mono mt-1">−{formatCurrency(data?.refundOut)}</div>
+            </div>
             <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
+              <span className="text-slate-600 text-xs">Refunds voided</span>
+              <div className="text-lg font-bold font-mono mt-1">+{formatCurrency(data?.refundRestored)}</div>
+            </div>
+            <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
+              <span className="text-slate-600 text-xs">Other cash in</span>
+              <div className="text-lg font-bold font-mono mt-1">+{formatCurrency(data?.otherCashIn)}</div>
+            </div>
+           <div className="p-3 bg-brand-cream-100 rounded-lg border border-slate-200">
               <span className="text-slate-500 text-xs">Creditors Paid</span>
               <div className="text-lg font-bold font-mono text-rose-700 mt-1">-{formatCurrency(data?.creditorPaymentsMade)}</div>
             </div>
