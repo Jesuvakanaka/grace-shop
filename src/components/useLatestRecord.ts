@@ -13,8 +13,10 @@ export interface LatestRecord<T> {
   loading: boolean;
   /** Why the record for `key` failed to load, or ''. */
   error: string;
-  /** Load the record for `key` again. */
+  /** Load the record for `key` again, showing the loading state. */
   reload: () => void;
+  /** Load the record for `key` again in the background: the current record stays on screen until the new one is in. */
+  refresh: () => void;
   /** Replace the record for `key` (with what a save returned). Ignored once the selection moved on. */
   replace: (forKey: string, next: T) => void;
 }
@@ -71,6 +73,7 @@ export function useLatestRecord<T>(
     setState((s) => ({ ...s, record: null, loading: true, error: '' }));
     setAttempt((n) => n + 1);
   }, []);
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   const replace = useCallback((forKey: string, next: T) => {
     setState((s) => (s.key === forKey && forKey === key ? { ...s, record: next, error: '' } : s));
   }, [key]);
@@ -81,6 +84,7 @@ export function useLatestRecord<T>(
     loading: key !== null && (!current || state.loading),
     error: current ? state.error : '',
     reload,
+    refresh,
     replace,
   };
 }
