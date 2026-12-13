@@ -1,6 +1,8 @@
 import prisma from '@/lib/db'
 import { ensureCashPositionForDay } from '@/lib/cash-position'
-import { shopDayDate } from '@/lib/shop-day'
+import { lockLedger, requireOpenDay } from './ledger-write'
+import { cents } from './ledger-validation'
+import { WebsiteError } from './website/http'
 import { shopToday } from '@/lib/shop-day-db'
 
 /** The cash position of shop day `day` (YYYY-MM-DD), created if needed. */
@@ -14,40 +16,38 @@ export async function getOrCreateCashPosition(day: string) {
  */
 export const EDITABLE_CASH_FIELDS = ['openingCash', 'otherCashIn', 'actualCountedCash'] as const
 
-export async function updateCashPosition(day: string, field: string, amount: number) {
-  if (!(EDITABLE_CASH_FIELDS as readonly string[]).includes(field)) throw new Error(`${field} cannot be edited here: it comes from its own records.`)
-  const pos = await getOrCreateCashPosition(day)
-  const data: any = { [field]: amount }
-  
-  await prisma.cashPosition.update({
-    where: { id: pos.id },
-    data
+export async function updateCashFields(day: string, fields: Record<string, unknown>) {
+  const changes: Partial<Record<typeof EDITABLE_CASH_FIELDS[number], number>> & { notes?: string } = {}
+  for (const [key, value] of Object.entries(fields)) {
+    if (key === 'notes' && typeof value === 'string') {
+      changes.notes = value
+    } else if (EDITABLE_CASH_FIELDS.some(field => field === key)) {
+      changes[key as typeof EDITABLE_CASH_FIELDS[number]] = cents(value, key) / 100
+    } else {
+      throw new WebsiteError(400, `${key} cannot be edited here: it comes from its own records.`)
+    }
+  }
+  return prisma.$transaction(async tx => {
+    await lockLedger(tx)
+    await requireOpenDay(tx, day)
+    const pos = { ...await ensureCashPositionForDay(tx, day), ...changes }
+    const expectedClosingCash = pos.openingCash + pos.cashSales + pos.debtorPaymentsReceived
+      + pos.otherCashIn - pos.expensesPaid - pos.creditorPaymentsMade - pos.refundsPaid
+    const variance = pos.actualCountedCash === null ? null : Math.round((pos.actualCountedCash - expectedClosingCash) * 100) / 100
+    return tx.cashPosition.update({ where: { id: pos.id }, data: { ...changes, expectedClosingCash, variance } })
   })
-  
-  return recalculateCashPosition(day)
+}
+
+export async function updateCashPosition(day: string, field: string, amount: number) {
+  return updateCashFields(day, { [field]: amount })
 }
 
 export async function recalculateCashPosition(day: string) {
-  const pos = await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate(day) } })
-  if (!pos) throw new Error('Cash position not found')
-
-  // ZP-1118: cash refunds paid out that day leave the till too.
-  const expectedClosingCash = pos.openingCash + pos.cashSales + pos.debtorPaymentsReceived + pos.otherCashIn - pos.expensesPaid - pos.creditorPaymentsMade - pos.refundsPaid
-  const variance = pos.actualCountedCash !== null ? pos.actualCountedCash - expectedClosingCash : null
-
-  return prisma.cashPosition.update({
-    where: { id: pos.id },
-    data: { expectedClosingCash, variance }
-  })
+  return updateCashFields(day, {})
 }
 
 export async function setActualCash(day: string, amount: number) {
-  const pos = await getOrCreateCashPosition(day)
-  await prisma.cashPosition.update({
-    where: { id: pos.id },
-    data: { actualCountedCash: amount }
-  })
-  return recalculateCashPosition(day)
+  return updateCashPosition(day, 'actualCountedCash', amount)
 }
 
 /** Today's cash position: today is the server's shop day (ZP-1125), never the browser's. */

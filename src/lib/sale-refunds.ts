@@ -1,3 +1,4 @@
+import { lockLedger, requireOpenDay } from './ledger-write'
 // ZP-1118 (MM-13-AC5): refunds and cancellations on the existing sales ledger. Server only.
 // - A refund is its own row on its own date, never an edit of the sale. CASH pays money back from the till that day;
 //   CREDIT takes it off what the customer owes. Pieces given back return to stock.
@@ -9,7 +10,6 @@
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
-import { dayDateOf } from '@/lib/shop-day-db'
 import { WebsiteError } from '@/lib/website/http'
 import { DEBT_TX, loadLedger, type Db } from './sale-ledger-db'
 import { fromCents, saleMoney, toCents, type SaleMoney } from './sales-ledger'
@@ -69,11 +69,6 @@ async function cashOut(tx: Tx, date: Date, amount: number, createdBy: string) {
   await tx.cashPosition.update({ where: { id: pos.id }, data: { refundsPaid: { increment: amount }, expectedClosingCash: { decrement: amount } } })
 }
 
-async function assertDayOpen(tx: Tx, date: Date) {
-  // ZP-1125: the closing of the shop day this moment belongs to.
-  const closing = await tx.dayClosing.findUnique({ where: { closingDate: await dayDateOf(tx, date) } })
-  if (closing?.status === 'CLOSED') throw new WebsiteError(409, 'Today is already closed, so no money can be paid out or taken back today.')
-}
 
 export interface RefundInput {
   amount: number
@@ -132,9 +127,10 @@ export async function recordRefund(db: Db, saleId: number, body: unknown, actor:
 
 async function refundInTx(db: Db, saleId: number, input: RefundInput, actor: string, now: Date) {
   return inTx(db, async (tx) => {
+    await lockLedger(tx)
     const sale = await lockSale(tx, saleId)
     if (sale.status === 'CANCELLED') throw new WebsiteError(409, 'This sale was cancelled, so there is nothing to refund.')
-    if (input.method === 'CASH') await assertDayOpen(tx, now)
+    await requireOpenDay(tx, now)
     const money = await moneyOfSale(tx, saleId)
     const cents = toCents(input.amount)
     if (input.method === 'CASH' && cents > money.collectedCents - money.cashRefundedCents) {
@@ -171,10 +167,11 @@ export async function voidRefund(db: Db, refundId: number, reasonIn: unknown, ac
   const first = await db.saleRefund.findUnique({ where: { id: refundId } })
   if (!first) throw new WebsiteError(404, 'Refund not found')
   return inTx(db, async (tx) => {
+    await lockLedger(tx)
     await lockSale(tx, first.saleId)
     const r = await tx.saleRefund.findUniqueOrThrow({ where: { id: refundId } })
     if (r.voidedAt) throw new WebsiteError(409, 'This refund was already corrected.')
-    if (r.method === 'CASH') await assertDayOpen(tx, now)
+    await requireOpenDay(tx, now)
     if (r.method === 'CREDIT') {
       // Owing the amount again must still make sense: the sale is not cancelled.
       const debtor = await debtorOf(tx, r.saleId)
@@ -198,7 +195,10 @@ export async function cancelSale(db: Db, saleId: number, reasonIn: unknown, acto
   const reason = typeof reasonIn === 'string' ? reasonIn.trim() : ''
   if (!reason || reason.length > 300) throw new WebsiteError(400, 'Say why the sale is cancelled (up to 300 characters).', { field: 'reason' })
   return inTx(db, async (tx) => {
+    await lockLedger(tx)
     const sale = await lockSale(tx, saleId)
+    await requireOpenDay(tx, sale.saleDate)
+    await requireOpenDay(tx, now)
     if (sale.status === 'CANCELLED') throw new WebsiteError(409, 'This sale is already cancelled.')
     const money = await moneyOfSale(tx, saleId)
     if (money.collectedCents > 0) throw new WebsiteError(409, 'Money was already collected for this sale. Record a refund instead of cancelling it.')

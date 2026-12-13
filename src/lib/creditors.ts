@@ -1,3 +1,4 @@
+import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
 
@@ -37,6 +38,9 @@ export async function createCreditor(data: {
 
 export async function recordCreditorPayment(creditorId: number, amount: number, notes?: string, createdBy?: string) {
   return prisma.$transaction(async (tx) => {
+    await lockLedger(tx)
+    const paidAt = new Date()
+    await requireOpenDay(tx, paidAt)
     const creditor = await tx.creditor.findUnique({ where: { id: creditorId } })
     if (!creditor) throw new Error('Creditor not found')
 
@@ -54,7 +58,7 @@ export async function recordCreditorPayment(creditorId: number, amount: number, 
     await tx.creditorTransaction.create({
       data: {
         creditorId,
-        transactionDate: new Date(),
+        transactionDate: paidAt,
         transactionType: 'PAYMENT',
         amount,
         notes,
@@ -62,7 +66,7 @@ export async function recordCreditorPayment(creditorId: number, amount: number, 
       }
     })
 
-    const cashPos = await ensureCashPosition(tx, new Date())
+    const cashPos = await ensureCashPosition(tx, paidAt)
     await tx.cashPosition.update({
       where: { id: cashPos.id },
       data: {

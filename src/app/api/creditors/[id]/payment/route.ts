@@ -1,3 +1,4 @@
+import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import { recordCreditorPayment } from '@/lib/creditors';
 import { authorize } from '@/lib/api-auth';
@@ -24,6 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     
     return NextResponse.json(transaction);
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }

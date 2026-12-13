@@ -1,3 +1,4 @@
+import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import { recordDebtorPayment } from '@/lib/debtors';
 import { authorize } from '@/lib/api-auth';
@@ -18,6 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const payment = await recordDebtorPayment(Number(id), amount, notes, session.username);
     return NextResponse.json(payment, { status: 201 });
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

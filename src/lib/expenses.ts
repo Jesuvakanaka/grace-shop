@@ -1,3 +1,4 @@
+import { lockLedger } from '@/lib/ledger-write'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
@@ -46,6 +47,7 @@ export async function createExpense(data: {
   if (!data.description) throw new Error('Description is required')
 
   return prisma.$transaction(async (tx) => {
+    await lockLedger(tx)
     // A closed day's figures are final: no expense may be added to it, cash or not.
     const closed = await closedDayOf(tx, data.expenseDate)
     if (closed) throw new ClosedDayError(closed, closedDayExpenseMessage(closed, closed === (await shopToday(tx)) ? 'today' : 'other'))
