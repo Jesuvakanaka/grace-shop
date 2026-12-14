@@ -34,7 +34,7 @@ type Edits = {
 };
 
 const DESCRIPTION_MAX = 2000;
-const SLOTS = ['Standing', 'Playful', 'Seated'];
+const SLOTS = ['Full look', 'Lifestyle', 'Another angle'];
 
 async function send(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
