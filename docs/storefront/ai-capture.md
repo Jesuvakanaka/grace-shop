@@ -36,7 +36,7 @@ stay on the draft as the AI's input and are never published.
   - `listingType ListingType @default(IN_STOCK)`
   - `referenceKeys String[]` storage keys of the owner's garment photos (`products/<hash>.webp`)
   - `ownKeys String[]` finished photos uploaded in OWN mode
-  - `generatedKeys String[]` AI photos, index = slot (0 standing, 1 playful, 2 seated); `''` = not made yet
+  - `generatedKeys String[]` AI photos, index = slot (0 full look, 1 lifestyle, 2 another angle; scene and poses per draft, see `pickLook`); `''` = not made yet
   - `unitCostRmb Float?`, `sellingPriceUsd Float?`, `quantity Int @default(1)`
   - `shipFrom DateTime? @db.Date`, `shipTo DateTime? @db.Date`
   - `audience String?` free hint: "women", "men", "girls", "boys", "unisex"

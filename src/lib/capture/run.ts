@@ -107,6 +107,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
         references,
         prompt: buildPhotoPrompt({
           slot: step.slot,
+          seed: row.id,
           audience: row.audience,
           notes: row.notes,
           details: listing.details,
