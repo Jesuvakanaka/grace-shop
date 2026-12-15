@@ -37,7 +37,24 @@ model ExchangeRate {
 
 // ─── Products & Stock ──────────────────────────────────────────────────────────
 
+// Single-shop POS. A null price inherits the current catalogue price.
+model ProductVariant {
+  id              Int      @id @default(autoincrement())
+  productId       Int
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku             String   @unique
+  labelCode       String   @unique
+  colour          String?
+  size            String?
+  isDefault       Boolean  @default(false)
+  sellingPriceUsd Decimal? @db.Decimal(14, 2)
+  quantity        Int      @default(0)
+
+  @@index([productId])
+}
+
 model Product {
+  variants             ProductVariant[]
   id                   Int      @id @default(autoincrement())
   itemNumber           String   @unique
   productName          String
@@ -76,8 +93,8 @@ model Product {
   priceDisplay        PriceDisplay @default(ASK_FOR_PRICE)
   featured            Boolean      @default(false)
   sortOrder           Int          @default(0)
-  colours             String? // free text until real variants exist
-  sizes               String? // free text until real variants exist
+  colours             String? // catalogue copy, never parsed for stock
+  sizes               String? // catalogue copy, never parsed for stock
   // ZP-513 details card: size & fit, fabric & care (public), and an optional
   // size chart: JSON rows { size, bust, waist, hips } (validated on save).
   fitNote             String?
