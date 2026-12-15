@@ -356,7 +356,50 @@ model StockMovement {
 
 // ─── Sales ─────────────────────────────────────────────────────────────────────
 
+enum PaymentChannel {
+  CASH
+  BANK
+  ECOCASH
+  CARD_CLEARING
+  CREDIT
+}
+
+enum AllocationState {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+// One shop per deployment. An account identifies a particular merchant facility.
+model PaymentAccount {
+  id       Int            @id @default(autoincrement())
+  code     String         @unique
+  channel  PaymentChannel
+  currency String         @default("USD")
+  payments SalePayment[]
+
+  @@unique([id, currency])
+}
+
+model SalePayment {
+  id                Int             @id @default(autoincrement())
+  saleId            Int
+  sale              Sale            @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  accountId         Int
+  account           PaymentAccount  @relation(fields: [accountId, currency], references: [id, currency], onDelete: Restrict, onUpdate: Restrict)
+  currency          String
+  amountCents       Int
+  state             AllocationState @default(PENDING)
+  requestKey        String          @unique
+  providerReference String?
+  createdAt         DateTime        @default(now())
+
+  @@unique([accountId, providerReference])
+  @@index([saleId])
+}
+
 model Sale {
+  payments      SalePayment[]
   id            Int       @id @default(autoincrement())
   saleDate      DateTime
   paymentType   String // CASH, CREDIT, MIXED
