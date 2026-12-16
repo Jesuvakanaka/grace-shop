@@ -35,8 +35,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const image = checkImageUrl(body.imageUrl);
     if (!image.ok) return NextResponse.json({ error: image.error }, { status: 400 });
     const updated = image.value === undefined
-      ? await updateProduct(Number(id), { ...body, ...wholesale.data })
-      : await updateProductAndGallery(Number(id), { ...body, ...wholesale.data });
+      ? await updateProduct(Number(id), { ...body, ...wholesale.data }, auth.session)
+      : await updateProductAndGallery(Number(id), { ...body, ...wholesale.data }, auth.session);
     // ZP-483: price, picture or name may be on the public site.
     revalidateStorefront({ productSlugs: [updated.slug] });
     return NextResponse.json(updated);

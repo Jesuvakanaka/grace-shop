@@ -12,7 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const id = Number((await params).id)
     if (!Number.isInteger(id) || id <= 0) throw new WebsiteError(404, 'Sale not found')
-    const out = await recordRefund(prisma, id, await readJson(request), auth.session.username)
+    const out = await recordRefund(prisma, id, await readJson(request), auth.session.username, new Date(), auth.session)
     return NextResponse.json(out, { status: out.duplicate ? 200 : 201 })
   } catch (error) {
     return errorResponse(error, 'record refund')

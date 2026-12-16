@@ -1,3 +1,5 @@
+import type { Session } from '@/lib/auth'
+import { recordOwnerChange } from '@/lib/pos/audit'
 import prisma from '@/lib/db'
 import { lockLedger, requireOpenDay } from './ledger-write'
 import { cents } from './ledger-validation'
@@ -107,7 +109,7 @@ export async function createOrUpdateDayClosing(day: string, data: {
   })
 }
 
-export async function closeDayClosing(id: number, signOffName: string, actualCountedCash: number, closedBy?: string, revision?: string) {
+export async function closeDayClosing(id: number, signOffName: string, actualCountedCash: number, closedBy?: string, revision?: string, session?: Session) {
   const counted = cents(actualCountedCash, 'Cash count')
   if (typeof signOffName !== 'string' || !signOffName.trim()) throw new WebsiteError(400, 'Enter a sign-off name.')
   return prisma.$transaction(async tx => {
@@ -123,6 +125,8 @@ export async function closeDayClosing(id: number, signOffName: string, actualCou
     checkReview(summary, reviewKey(closing))
     const cashVariance = (counted - Math.round(summary.expectedClosingCash * 100)) / 100
     await tx.cashPosition.update({ where: { id: pos.id }, data: { actualCountedCash, variance: cashVariance } })
+    await recordOwnerChange(tx, session, { action: 'TILL_CLOSED', reference: 'Closing #' + id,
+      reason: 'End of day sign-off', before: { status: closing.status }, after: { status: 'CLOSED', cashVariance } })
     return tx.dayClosing.update({
       where: { id },
       data: { ...summary, signOffName: signOffName.trim(), actualCountedCash, cashVariance, status: 'CLOSED', closedBy }

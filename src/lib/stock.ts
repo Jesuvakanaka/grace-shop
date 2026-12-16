@@ -1,3 +1,5 @@
+import type { Session } from '@/lib/auth'
+import { recordOwnerChange } from '@/lib/pos/audit'
 import { lockLedger } from '@/lib/ledger-write'
 import prisma from '@/lib/db'
 import { daysRange } from '@/lib/shop-day-db'
@@ -12,7 +14,7 @@ export async function createStockMovement(data: {
   referenceId?: number
   createdBy?: string
   targetQuantity?: number
-}) {
+}, session?: Session) {
   return prisma.$transaction(async (tx) => {
     await lockLedger(tx)
     const product = await tx.product.findUnique({
@@ -45,13 +47,17 @@ export async function createStockMovement(data: {
       data: { currentQuantity: closingBalance }
     })
 
+    if (data.movementType === 'ADJUSTMENT') {
+      await recordOwnerChange(tx, session, { action: 'STOCK_ADJUSTED', reference: 'Product #' + product.id,
+        reason: 'Manual stock adjustment', before: { quantity: openingBalance }, after: { quantity: closingBalance } })
+    }
     return movement
   })
 }
 
 /** A product's stock movements, optionally from shop day `fromDay` to shop day `toDay` (YYYY-MM-DD, inclusive; ZP-1125). */
 export async function getStockMovements(productId: number, fromDay?: string, toDay?: string) {
-  const where: any = { productId }
+  const where: { productId: number; movementDate?: { gte?: Date; lt?: Date } } = { productId }
   if (fromDay || toDay) {
     const r = await daysRange(prisma, fromDay ?? toDay!, toDay ?? fromDay!)
     where.movementDate = {}
@@ -68,9 +74,9 @@ export async function getStockLedger(productId: number, fromDay?: string, toDay?
   return getStockMovements(productId, fromDay, toDay)
 }
 
-export async function adjustStock(productId: number, newQuantity: number, notes: string, createdBy?: string) {
+export async function adjustStock(productId: number, newQuantity: number, notes: string, createdBy?: string, session?: Session) {
   return createStockMovement({
     productId, movementDate: new Date(), movementType: 'ADJUSTMENT',
     quantity: 0, targetQuantity: newQuantity, notes, createdBy
-  })
+  }, session)
 }

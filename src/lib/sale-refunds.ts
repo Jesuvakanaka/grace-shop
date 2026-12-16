@@ -1,3 +1,5 @@
+import type { Session } from '@/lib/auth'
+import { recordOwnerChange } from '@/lib/pos/audit'
 import { lockLedger, requireOpenDay } from './ledger-write'
 // ZP-1118 (MM-13-AC5): refunds and cancellations on the existing sales ledger. Server only.
 // - A refund is its own row on its own date, never an edit of the sale. CASH pays money back from the till that day;
@@ -104,7 +106,7 @@ export function parseRefund(body: unknown): RefundInput {
  * Record a refund dated now. A retried request with the same requestKey returns the first refund and changes nothing.
  * CASH: at most what was collected and not yet refunded. CREDIT: at most what the customer still owes for the sale.
  */
-export async function recordRefund(db: Db, saleId: number, body: unknown, actor: string, now = new Date()) {
+export async function recordRefund(db: Db, saleId: number, body: unknown, actor: string, now = new Date(), session?: Session) {
   const input = parseRefund(body)
   if (input.requestKey) {
     const seen = await db.saleRefund.findUnique({ where: { requestKey: input.requestKey } })
@@ -114,7 +116,7 @@ export async function recordRefund(db: Db, saleId: number, body: unknown, actor:
     }
   }
   try {
-    return await refundInTx(db, saleId, input, actor, now)
+    return await refundInTx(db, saleId, input, actor, now, session)
   } catch (e) {
     // Two identical retries at once: the second loses on the unique key and gets the first refund.
     if (input.requestKey && isUniqueViolation(e)) {
@@ -125,7 +127,7 @@ export async function recordRefund(db: Db, saleId: number, body: unknown, actor:
   }
 }
 
-async function refundInTx(db: Db, saleId: number, input: RefundInput, actor: string, now: Date) {
+async function refundInTx(db: Db, saleId: number, input: RefundInput, actor: string, now: Date, session?: Session) {
   return inTx(db, async (tx) => {
     await lockLedger(tx)
     const sale = await lockSale(tx, saleId)
@@ -156,6 +158,8 @@ async function refundInTx(db: Db, saleId: number, input: RefundInput, actor: str
       await changeDebt(tx, debtor.id, -input.amount)
       await tx.debtorTransaction.create({ data: { debtorId: debtor.id, transactionDate: now, transactionType: DEBT_TX.REFUND, amount: input.amount, referenceType: 'SALE', referenceId: saleId, notes: `Refund ${refund.id}: ${input.reason}`.slice(0, 300), createdBy: actor } })
     }
+    await recordOwnerChange(tx, session, { action: 'REFUND', reference: 'Sale #' + saleId,
+      reason: 'Refund issued', before: {}, after: { refundId: refund.id, amount: refund.amount, method: refund.method } })
     return { refund, duplicate: false }
   })
 }
