@@ -1,3 +1,5 @@
+import { connection } from 'next/server';
+import { posEnabled } from '@/lib/pos/access';
 import { AuthProvider } from "@/components/AuthProvider";
 import { ToastProvider } from "@/components/Toast";
 import { AppShell } from "@/components/AppShell";
@@ -6,15 +8,16 @@ import { AppShell } from "@/components/AppShell";
 // session check, login screen and admin chrome. The route group adds no URL
 // segment, so admin URLs are unchanged. The storefront (src/app/site/**) sits
 // outside this group and never loads these providers.
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await connection();
   return (
     <ToastProvider>
       <AuthProvider>
-        <AppShell>{children}</AppShell>
+        <AppShell pilot={posEnabled()}>{children}</AppShell>
       </AuthProvider>
     </ToastProvider>
   );

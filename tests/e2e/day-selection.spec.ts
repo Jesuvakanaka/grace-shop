@@ -1,3 +1,4 @@
+import { setReportOwnerCookie } from './helpers/report-owner'
 // ZP-1153: a slow answer for an earlier selection never shows, prints or saves under the newer one.
 // Simulated API responses only (no database): Monday's answer is held until Tuesday's has been shown.
 import { test, expect, type Page, type Route } from '@playwright/test'
@@ -119,6 +120,7 @@ test('Reports: a fast report-type change and a fast ledger product change show t
       if (path === '/api/stock-movements' && url.searchParams.get('productId') === '1') await alphaLedger.opened
     },
   })
+  await setReportOwnerCookie(page)
   await page.goto('/reports')
   await expect(page.getByTestId('print-report-button')).toBeEnabled()
 

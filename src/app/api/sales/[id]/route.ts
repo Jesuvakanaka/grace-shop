@@ -1,3 +1,4 @@
+import { staffSale } from '@/lib/pos/products';
 import { NextResponse } from 'next/server';
 import { saleWithMoney } from '@/lib/sale-refunds';
 import prisma from '@/lib/db';
@@ -12,8 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const n = Number(id);
     const sale = Number.isInteger(n) && n > 0 ? await saleWithMoney(prisma, n) : null;
     if (!sale) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json(sale);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(auth.session.role === 'OWNER' ? sale : staffSale(sale), { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load sales' }, { status: 500 });
   }
 }

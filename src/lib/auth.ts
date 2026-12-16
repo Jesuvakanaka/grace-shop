@@ -71,7 +71,7 @@ export async function verifyToken(token: string): Promise<{ userId: number; user
   }
 }
 
-export async function getSession(request: Request) {
+export async function getSession(request: Pick<Request, 'headers'>) {
   const cookie = request.headers.get('cookie')
   if (!cookie) return null
   const tokenMatch = cookie.match(/(?:^|;) *auth-token=([^;]*)/)

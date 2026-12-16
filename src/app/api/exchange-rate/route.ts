@@ -3,7 +3,7 @@ import { authorize, OWNER_ONLY } from '@/lib/api-auth';
 import { getActiveExchangeRate, getAllExchangeRates, createExchangeRate } from '@/lib/exchange-rate';
 
 export async function GET(request: Request) {
-  const auth = await authorize(request);
+  const auth = await authorize(request, OWNER_ONLY);
   if (!auth.ok) return auth.response;
   try {
     const rates = await getAllExchangeRates();
@@ -18,8 +18,8 @@ export async function GET(request: Request) {
       activeRate: mappedRates[0] || null,
       history: mappedRates
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       createdAt: dbRate.createdAt,
       createdBy: dbRate.createdBy
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

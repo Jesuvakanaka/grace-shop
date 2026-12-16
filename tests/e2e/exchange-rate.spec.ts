@@ -21,7 +21,8 @@ test.describe('Exchange Rate Settings', () => {
     await logout(page);
     await loginAs(page, 'staff');
     await page.goto('/settings/exchange-rate');
-    await expect(page.getByTestId('exchange-rate-input')).toBeDisabled();
+    await expect(page.getByTestId('exchange-rate-input')).toHaveCount(0);
+    expect((await page.request.get('/api/exchange-rate')).status()).toBe(403);
     await expect(page.getByTestId('exchange-rate-save')).toHaveCount(0);
   });
 });
