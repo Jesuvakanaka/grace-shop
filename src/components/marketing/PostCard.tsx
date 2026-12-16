@@ -11,6 +11,7 @@ import { imageUrlForKey, isValidImageKey } from '@/lib/storage/keys';
 import { mk, type Post } from './api';
 import { AiTag } from './ai';
 import { PhotoTicker, StatusPill } from './parts';
+import { LiveMessage } from '@/components/LiveMessage';
 
 const btnClass = (tone: ActionButton['tone']) => (tone === 'primary' ? 'btn btn-primary' : tone === 'danger' ? 'btn btn-danger' : 'btn btn-secondary');
 
@@ -133,7 +134,7 @@ export function PostCard({
           data-testid={`post-text-${post.id}`}
         />
         <p className={`mt-1 text-xs ${count.over ? 'text-rose-700 font-medium' : count.near ? 'text-amber-700' : 'text-slate-500'}`} data-testid={`post-count-${post.id}`}>
-          {count.count} of {count.max} characters{count.over ? ` (${-count.left} too many)` : ''}
+          {count.count} of {count.max} characters{count.over ? ` (${-count.left} too many)` : count.near ? ` (${count.left} left)` : ''}
         </p>
       </div>
 
@@ -220,7 +221,7 @@ export function PostCard({
         </div>
       ) : null}
 
-      {error ? <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert" data-testid={`post-error-${post.id}`}>{error}</p> : null}
+      <LiveMessage tone="error" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" data-testid={`post-error-${post.id}`}>{error}</LiveMessage>
       {dirty && editable ? <p className="text-xs text-slate-500">Save your changes to see the buttons.</p> : null}
 
       {actions.length > 0 || (onRewrite && canRewrite(post.status) && !dirty) ? (

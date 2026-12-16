@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { mk } from '@/components/marketing/api';
 import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
 import { BROADCAST_STATUS_CLASSES, BROADCAST_STATUS_LABELS, MESSAGE_CHANNEL_LABELS, broadcastButtons, progressLine, type BroadcastButton } from '@/lib/marketing/messages-ui';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Broadcast { id: number; name: string; channelKind: string; subject: string | null; text: string; templateName: string | null; status: string; purpose: string; approvedBy: string | null; approvedAt: string | null; plannedCount: number; sentCount: number; failedCount: number; skippedCount: number; error: string | null; consentChannel: string; revision: number }
 interface Detail {
@@ -85,7 +86,7 @@ export default function MessagePage() {
     <div className="space-y-6">
       <p><Link href="/marketing/messages" className="tap text-sm text-brand-olive-700 underline">All messages</Link></p>
       <ErrorNote message={error} />
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="message-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" data-testid="message-note">{note}</LiveMessage>
 
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">

@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast';
 import { ReviewLinkCreator } from '@/components/ReviewLinkCreator';
 import { REVIEW_NOTE_MAX, REVIEW_REPLY_MAX, type ReviewStatus } from '@/lib/reviews/rules';
 import { PENDING_REVIEWS_EVENT } from '@/components/usePendingReviews';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface OwnerReview {
   id: number;
@@ -243,7 +244,7 @@ export default function WebsiteReviewsPage() {
         ))}
       </div>
 
-      {error ? <p className="text-rose-700">{error}</p> : null}
+      <LiveMessage tone="error" className="text-rose-700">{error}</LiveMessage>
       {loading ? (
         <p className="text-slate-500">Loading...</p>
       ) : reviews.length === 0 ? (

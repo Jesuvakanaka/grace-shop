@@ -29,6 +29,7 @@ export function MoneyNav() {
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-500 hover:text-slate-700'
             }`}
+            aria-current={active ? 'page' : undefined}
             data-testid={`money-nav-${seg.href.slice(1)}`}
           >
             {seg.label}

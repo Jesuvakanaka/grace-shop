@@ -8,6 +8,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
 import { ProductPicture } from '@/components/ProductPicture';
 import type { CaptureDraftDto } from '@/lib/capture/drafts';
+import { LiveMessage } from '@/components/LiveMessage';
 
 const REFERENCE_MAX = 3;
 const OWN_MAX = 6;
@@ -565,17 +566,15 @@ export default function CapturePage() {
           <textarea id="capture-notes" className="input w-full" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. girls 4-8 years, pink" />
         </div>
 
-        {formError && <p className="text-sm text-rose-700" role="alert" data-testid="capture-form-error">{formError}</p>}
+        <LiveMessage tone="error" className="text-sm text-rose-700" data-testid="capture-form-error">{formError}</LiveMessage>
         <button className="btn btn-primary w-full min-h-14 text-lg" disabled={submitting} data-testid="capture-submit">
           {submitting ? 'Saving...' : 'Save piece'}
         </button>
       </form>
 
-      {unfinished && (
-        <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" role="status" data-testid="capture-banner">
-          Keep this page open while photos are made (about 1 minute per piece).
-        </div>
-      )}
+      <LiveMessage tone="done" className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" data-testid="capture-banner">
+        {unfinished ? 'Keep this page open while photos are made (about 1 minute per piece).' : null}
+      </LiveMessage>
 
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-semibold">Queue</h2>

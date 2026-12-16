@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Card, ErrorNote } from '@/components/marketing/parts';
 import { mk } from '@/components/marketing/api';
 import { FollowUpLine, type FollowUpItem } from '@/components/marketing/follow-ups';
+import { LiveMessage } from '@/components/LiveMessage';
 
 const VIEWS = [['due', 'Due'], ['later', 'Later'], ['done', 'Done']] as const;
 interface ContactHit { id: number; name: string | null }
@@ -80,7 +81,7 @@ export default function FollowUpsPage() {
         <p className="text-sm text-slate-600">Reminders to get in touch yourself. Nothing here sends a message.</p>
       </div>
       <ErrorNote message={error} />
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-2 text-sm text-brand-olive-700" role="status" data-testid="followup-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-2 text-sm text-brand-olive-700" data-testid="followup-note">{note}</LiveMessage>
 
       <div className="flex gap-2" role="group" aria-label="Show">
         {VIEWS.map(([v, l]) => (
@@ -114,7 +115,7 @@ export default function FollowUpsPage() {
             </div>
             <div><label className="label" htmlFor="fu-due">When</label><input id="fu-due" className="input" type="date" value={add.dueAt} onChange={(e) => setAdd({ ...add, dueAt: e.target.value })} data-testid="followup-due" /></div>
             <div><label className="label" htmlFor="fu-note">Short note (optional)</label><input id="fu-note" className="input" maxLength={200} value={add.note} onChange={(e) => setAdd({ ...add, note: e.target.value })} data-testid="followup-text" /></div>
-            {addErr ? <p className="sm:col-span-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert" data-testid="followup-add-error">{addErr}</p> : null}
+            <LiveMessage tone="error" className="sm:col-span-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="followup-add-error">{addErr}</LiveMessage>
             <div className="sm:col-span-2"><button type="submit" className="btn btn-primary" data-testid="followup-add-save">Add follow-up</button></div>
           </form>
         </details>
@@ -127,7 +128,7 @@ export default function FollowUpsPage() {
             <p className="text-xs text-slate-600">When a sale links to a contact, a reminder to check in with them appears here. Suggested: on, 7 days after the sale. Only recent sales are used, so turning it on does not fill the list with old ones.</p>
             <label className="flex items-center gap-3 min-h-12"><input type="checkbox" className="h-6 w-6" checked={st.on} onChange={(e) => setSt({ ...st, on: e.target.checked })} data-testid="followup-setting-on" /><span>Remind me to check in after a sale</span></label>
             <div><label className="label" htmlFor="fu-days">Days after the sale</label><input id="fu-days" className="input max-w-32" type="number" min={1} max={60} value={st.days} disabled={!st.on} onChange={(e) => setSt({ ...st, days: e.target.value })} data-testid="followup-setting-days" /></div>
-            {stErr ? <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{stErr}</p> : null}
+            <LiveMessage tone="error" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{stErr}</LiveMessage>
             <button type="button" className="btn btn-secondary" onClick={saveSetting} data-testid="followup-setting-save">Save</button>
           </div>
         </details>

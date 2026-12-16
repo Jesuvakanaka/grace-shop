@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export default function StockLedgerPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -79,7 +80,7 @@ export default function StockLedgerPage() {
         </select>
       </div>
 
-      {error && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm max-w-xl">{error}</div>}
+      <LiveMessage tone="error" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm max-w-xl">{error}</LiveMessage>
 
       <div className="card table-container">
         {loadingMovements ? (

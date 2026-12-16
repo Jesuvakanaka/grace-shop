@@ -6,6 +6,7 @@
 // "Processing". The preview plays from the signed-in route, so it works
 // before the product is published.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LiveMessage } from '@/components/LiveMessage';
 import {
   VIDEO_ACCEPT_LABEL,
   VIDEO_INPUT_ACCEPT,
@@ -193,9 +194,7 @@ export function WebsiteVideo({ productId }: { productId: number }) {
           Processing the video… this can take up to a minute.
         </p>
       )}
-      {error && (
-        <p className="text-sm text-rose-700 mt-2" role="alert" data-testid="website-video-error">{error}</p>
-      )}
+      <LiveMessage tone="error" className="text-sm text-rose-700 mt-2" data-testid="website-video-error">{error}</LiveMessage>
       {!error && video?.status === 'FAILED' && video.error && phase.kind === 'idle' && (
         <p className="text-sm text-rose-700 mt-2" data-testid="website-video-failed">{video.error}</p>
       )}

@@ -25,6 +25,7 @@ import { buildWhatsAppLink } from '@/lib/site-settings/whatsapp';
 import { changedSettings } from '@/lib/site-settings/diff';
 import { sizeChartFromText, sizeChartToText } from '@/lib/storefront-model/size-chart';
 import { imageUrlForKey, isValidImageKey, PRODUCT_IMAGE_PREFIX, IMAGE_URL_PREFIX } from '@/lib/storage/keys';
+import { LiveMessage } from '@/components/LiveMessage';
 
 type DayForm = { closed: boolean; open: string; close: string };
 type ImageField = 'aboutImageKey' | 'heroImageKeyDesktop' | 'heroImageKeyMobile' | 'seoShareImageKey';
@@ -122,11 +123,7 @@ function Field({
       </label>
       {children}
       {hint && !error && <span className="text-xs text-slate-500">{hint}</span>}
-      {error && (
-        <span className="text-xs text-rose-700" role="alert" data-testid={`error-${name}`}>
-          {error}
-        </span>
-      )}
+      <LiveMessage tone="error" className="text-xs text-rose-700" data-testid={`error-${name}`}>{error}</LiveMessage>
     </div>
   );
 }
@@ -392,11 +389,7 @@ export default function WebsiteSettingsPage() {
                     </div>
                   )}
                 </div>
-                {err && (
-                  <p className="text-xs text-rose-700 mt-1" role="alert" data-testid={`error-hours-${d}`}>
-                    {err}
-                  </p>
-                )}
+                <LiveMessage tone="error" className="text-xs text-rose-700 mt-1" data-testid={`error-hours-${d}`}>{err}</LiveMessage>
               </div>
             );
           })}

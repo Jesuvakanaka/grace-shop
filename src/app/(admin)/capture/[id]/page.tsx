@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SharePhotos } from '@/components/SharePhotos';
 import type { CaptureDraftDto } from '@/lib/capture/drafts';
+import { LiveMessage } from '@/components/LiveMessage';
 
 type Draft = Omit<CaptureDraftDto, 'createdAt' | 'updatedAt'>;
 type ApiError = { error?: string; field?: string };
@@ -292,7 +293,7 @@ export default function CaptureReviewPage() {
           </button>
         </div>
       )}
-      {loadError && <p className="text-sm text-rose-700">{loadError}</p>}
+      <LiveMessage tone="error" className="text-sm text-rose-700">{loadError}</LiveMessage>
       {draft.status === 'REJECTED' && <div className="card p-4 text-slate-600">This draft was rejected.</div>}
 
       <section className="space-y-3">

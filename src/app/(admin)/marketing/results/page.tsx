@@ -6,6 +6,7 @@ import { Card, ErrorNote, Loading } from '@/components/marketing/parts';
 import { TruthPanel } from '@/components/marketing/TruthPanel';
 import { getChannel } from '@/lib/marketing/channels';
 import { defaultRange, enquiryRate, REC_STATUS_LABELS, usd } from '@/lib/marketing/ui';
+import { LiveMessage } from '@/components/LiveMessage';
 
 interface Row { key: string; label: string; posts: number; ads: number; impressions: number; reach: number; clicks: number; visits: number; enquiries: number; spendCents: number; reportedDays: number }
 interface Report {
@@ -118,7 +119,7 @@ export default function ResultsPage() {
   return (
     <div className="space-y-6">
       <ErrorNote message={error} />
-      {note ? <p className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" role="status" data-testid="results-note">{note}</p> : null}
+      <LiveMessage tone="done" className="rounded-lg border border-brand-olive-200 bg-brand-olive-50 px-4 py-3 text-sm text-brand-olive-700" data-testid="results-note">{note}</LiveMessage>
 
       <Card>
         <div className="flex flex-wrap items-end gap-3">

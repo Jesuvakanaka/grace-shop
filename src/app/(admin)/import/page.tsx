@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { FileUpload } from '@/components/FileUpload';
 import { ImportPreview, ImportPreviewRow } from '@/components/ImportPreview';
 import { useRouter } from 'next/navigation';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export default function ImportPage() {
   const router = useRouter();
@@ -111,8 +112,8 @@ export default function ImportPage() {
         </button>
       </div>
 
-      {error && <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</div>}
-      {success && <div className="p-4 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm mb-4">{success}</div>}
+      <LiveMessage tone="error" className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</LiveMessage>
+      <LiveMessage tone="done" className="p-4 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm mb-4">{success}</LiveMessage>
 
       <div className="card p-6">
         {!previewRows ? (

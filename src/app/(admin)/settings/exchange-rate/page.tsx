@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/components/AuthProvider';
+import { LiveMessage } from '@/components/LiveMessage';
 
 export default function ExchangeRatePage() {
   const { isOwner } = useAuth();
@@ -75,8 +76,8 @@ export default function ExchangeRatePage() {
       <div className="card max-w-md p-6">
         <h2 className="text-xl font-semibold mb-4 text-slate-900">Set Current Exchange Rate (USD to RMB)</h2>
         
-        {error && <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</div>}
-        {message && <div className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm mb-4">{message}</div>}
+        <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</LiveMessage>
+        <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm mb-4">{message}</LiveMessage>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>

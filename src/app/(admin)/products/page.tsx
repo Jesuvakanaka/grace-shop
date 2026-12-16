@@ -8,6 +8,7 @@ import { describeMissing, WEBSITE_STATUS_LABEL, type WebsiteStatus } from '@/lib
 import type { PublishMissing } from '@/lib/storefront-model';
 import { WebsiteSection } from './WebsiteSection';
 import { ProductCapture } from './ProductCapture';
+import { LiveMessage } from '@/components/LiveMessage';
 
 // ZP-483: website status per product (owner only), from GET /api/website/products.
 interface WebsiteInfo {
@@ -551,12 +552,12 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {isOwner && bulkOutcome && (
-        <div
-          className={`p-3 mb-4 rounded-lg text-sm border ${bulkOutcome.failures.length ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-brand-olive-50 border-brand-olive-200 text-brand-olive-700'}`}
-          data-testid="bulk-outcome"
-          role="status"
-        >
+      <LiveMessage
+        tone="done"
+        className={`p-3 mb-4 rounded-lg text-sm border ${bulkOutcome?.failures.length ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-brand-olive-50 border-brand-olive-200 text-brand-olive-700'}`}
+        data-testid="bulk-outcome"
+      >
+        {isOwner && bulkOutcome ? (<>
           <div className="flex justify-between gap-2">
             <p className="font-medium">{bulkOutcome.message}</p>
             <button className="text-xs link-btn" onClick={() => setBulkOutcome(null)}>Dismiss</button>
@@ -566,8 +567,8 @@ export default function ProductsPage() {
               {bulkOutcome.failures.map(f => <li key={f.label}><strong>{f.label}</strong>: {f.reason}</li>)}
             </ul>
           )}
-        </div>
-      )}
+        </>) : null}
+      </LiveMessage>
 
       {loading ? (
         <div className="p-8 text-center text-slate-500">Loading...</div>
@@ -752,11 +753,7 @@ export default function ProductsPage() {
               {editingProduct ? 'Edit Product' : 'Add Product'}
             </h2>
             
-            {error && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">
-                {error}
-              </div>
-            )}
+            <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</LiveMessage>
             
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Image Upload */}
