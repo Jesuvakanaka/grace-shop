@@ -31,6 +31,7 @@
     "marketing:restore-drill": "tsx scripts/marketing-restore-drill.ts",
     "marketing:demo-check": "tsx scripts/marketing-demo-check.ts",
     "harare:check": "tsx scripts/harare-check.ts",
+    "pos:check": "tsx scripts/pos-check.ts",
     "harare:fixture": "tsx scripts/harare-check-fixture.ts",
     "smoke:fixture": "tsx scripts/storefront-smoke-fixture.ts",
     "reviews:cleanup": "tsx scripts/reviews-cleanup.ts",
