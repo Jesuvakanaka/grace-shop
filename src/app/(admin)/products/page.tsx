@@ -468,7 +468,7 @@ export default function ProductsPage() {
   };
 
   // Owners also get the select checkbox, Website and Actions columns.
-  const desktopColumnCount = isOwner ? 14 : 11;
+  const desktopColumnCount = isOwner ? 14 : 9;
 
   return (
     <div className="p-6">
@@ -653,8 +653,8 @@ export default function ProductsPage() {
                 <th className="text-left p-2 w-16">Image</th>
                 <th className="text-left p-2">Item #</th>
                 <th className="text-left p-2">Product Name</th>
-                <th className="text-right p-2">Unit Cost (RMB)</th>
-                <th className="text-right p-2">Unit Cost (USD)</th>
+                {isOwner && <th className="text-right p-2">Unit Cost (RMB)</th>}
+                {isOwner && <th className="text-right p-2">Unit Cost (USD)</th>}
                 <th className="text-right p-2">Selling (RMB)</th>
                 <th className="text-right p-2">Selling (USD)</th>
                 <th className="text-right p-2">Wholesale (USD)</th>
@@ -693,8 +693,8 @@ export default function ProductsPage() {
                     {p.productName}
                     {needsDetailsBadge(p) && <div className="mt-1">{needsDetailsBadge(p)}</div>}
                   </td>
-                  <td className="text-right p-2">{p.unitCostRmb}</td>
-                  <td className="text-right p-2">{formatCurrency(p.unitCostUsd)}</td>
+                  {isOwner && <td className="text-right p-2">{p.unitCostRmb}</td>}
+                  {isOwner && <td className="text-right p-2">{formatCurrency(p.unitCostUsd)}</td>}
                   <td className="text-right p-2" data-testid="product-selling-price-rmb">{p.sellingPriceRmb}</td>
                   <td className="text-right p-2" data-testid="product-selling-price-usd">{formatCurrency(p.sellingPriceUsd)}</td>
                   <td className="text-right p-2" data-testid="product-wholesale-price-usd">{formatWholesale(p.wholesalePriceUsd)}</td>

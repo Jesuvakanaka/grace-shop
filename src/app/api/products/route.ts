@@ -1,3 +1,4 @@
+import { staffProduct } from '@/lib/pos/products';
 import { NextResponse } from 'next/server';
 import { getAllProducts, createProduct } from '@/lib/products';
 import { authorize, OWNER_ONLY } from '@/lib/api-auth';
@@ -9,9 +10,9 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.response;
   try {
     const products = await getAllProducts();
-    return NextResponse.json(products);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(auth.session.role === 'OWNER' ? products : products.map(staffProduct), { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load products' }, { status: 500 });
   }
 }
 
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
     const newProduct = image.value ? await attachPictureToNewProduct(created.id, image.value) : created;
 
     return NextResponse.json(newProduct, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }

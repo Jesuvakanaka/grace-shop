@@ -161,14 +161,14 @@ const cases: Case[] = [
   { method: 'GET', path: `/api/creditors/${MISSING_ID}`, handler: h(creditorById.GET), policy: 'SESSION', params: { id: MISSING_ID } },
   { method: 'POST', path: `/api/creditors/${MISSING_ID}/payment`, handler: h(creditorPayment.POST), policy: 'SESSION', params: { id: MISSING_ID } },
 
-  { method: 'GET', path: '/api/dashboard', handler: h(dashboard.GET), policy: 'SESSION' },
+  { method: 'GET', path: '/api/dashboard', handler: h(dashboard.GET), policy: 'OWNER' },
 
   { method: 'GET', path: '/api/debtors', handler: h(debtors.GET), policy: 'SESSION' },
   { method: 'POST', path: '/api/debtors', handler: h(debtors.POST), policy: 'SESSION' },
   { method: 'GET', path: `/api/debtors/${MISSING_ID}`, handler: h(debtorById.GET), policy: 'SESSION', params: { id: MISSING_ID } },
   { method: 'POST', path: `/api/debtors/${MISSING_ID}/payment`, handler: h(debtorPayment.POST), policy: 'SESSION', params: { id: MISSING_ID } },
 
-  { method: 'GET', path: '/api/exchange-rate', handler: h(exchangeRate.GET), policy: 'SESSION' },
+  { method: 'GET', path: '/api/exchange-rate', handler: h(exchangeRate.GET), policy: 'OWNER' },
   { method: 'POST', path: '/api/exchange-rate', handler: h(exchangeRate.POST), policy: 'OWNER' },
 
   { method: 'GET', path: '/api/expenses/categories', handler: h(expenseCategories.GET), policy: 'SESSION' },

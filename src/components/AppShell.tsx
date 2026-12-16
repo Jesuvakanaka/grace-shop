@@ -9,7 +9,7 @@ import { LoginPage } from '@/components/LoginPage';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { useState } from 'react';
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, pilot }: { children: React.ReactNode; pilot: boolean }) {
   const { user, loading } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="admin-shell flex min-h-screen bg-brand-cream">
-      <Sidebar />
+      <Sidebar pilot={pilot} />
 
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Mobile top bar */}
@@ -56,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       </div>
 
-      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <MoreSheet pilot={pilot} open={moreOpen} onClose={() => setMoreOpen(false)} />
       <QuickActionSheet open={actionOpen} onClose={() => setActionOpen(false)} />
     </div>
   );

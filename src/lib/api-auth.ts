@@ -19,7 +19,7 @@ export type AuthResult =
  *   if (!auth.ok) return auth.response;
  *   const { session } = auth;
  */
-export async function authorize(request: Request, roles: readonly Role[] = ANY_ROLE): Promise<AuthResult> {
+export async function authorize(request: Pick<Request, 'headers'>, roles: readonly Role[] = ANY_ROLE): Promise<AuthResult> {
   let raw;
   try {
     raw = await getSession(request);

@@ -1,3 +1,4 @@
+import { staffProduct } from '@/lib/pos/products';
 import { NextResponse } from 'next/server';
 import { getProductById, updateProduct } from '@/lib/products';
 import { authorize, OWNER_ONLY } from '@/lib/api-auth';
@@ -15,9 +16,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const product = await getProductById(Number(id));
     if (!product) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json(product);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json(auth.session.role === 'OWNER' ? product : staffProduct(product), { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load products' }, { status: 500 });
   }
 }
 
@@ -39,9 +40,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     // ZP-483: price, picture or name may be on the public site.
     revalidateStorefront({ productSlugs: [updated.slug] });
     return NextResponse.json(updated);
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof ProductImageError) return NextResponse.json({ error: error.message }, { status: 400 });
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
 
@@ -53,7 +54,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const deleted = await prisma.product.delete({ where: { id: Number(id) } });
     revalidateStorefront({ productSlugs: [deleted.slug] });
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }

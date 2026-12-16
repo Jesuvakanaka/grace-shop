@@ -1,3 +1,4 @@
+import { setReportOwnerCookie } from './helpers/report-owner'
 // ZP-1155: the four Daily Log forms after the split, and report switching, with simulated API responses (no
 // database). Checks what each form sends, that a refused entry keeps what was typed, and that the selectors the
 // other e2e tests use still work.
@@ -108,6 +109,7 @@ test('a refused entry keeps what was typed, and a tab switch does not lose it', 
 
 test('report switching shows each typed report', async ({ page }) => {
   await mockApi(page, [])
+  await setReportOwnerCookie(page)
   await page.goto('/reports')
   await expect(page.getByText('Dress').first()).toBeVisible()
   await page.getByTestId('report-tab-expenses').click()
@@ -131,6 +133,7 @@ test('report switching shows each typed report', async ({ page }) => {
 test('a report whose answer is the wrong shape says so instead of showing an empty table', async ({ page }) => {
   await mockApi(page, [])
   await page.route('**/api/debtors', (route) => route.fulfill({ json: { unexpected: true } }))
+  await setReportOwnerCookie(page)
   await page.goto('/reports')
   await page.getByTestId('report-tab-debtors').click()
   await expect(page.getByText('Debtors report unavailable')).toBeVisible()

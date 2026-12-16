@@ -237,7 +237,7 @@ describe('states are not told by colour alone', () => {
     assert.equal(varianceWords(2.5), 'Over: more cash than expected')
     assert.equal(varianceWords(0.001), 'Matches the expected cash')
     assert.equal(varianceWords(null), null)
-    for (const p of ['cash/page.tsx', 'closing/page.tsx', 'reports/page.tsx']) assert.match(read(path.join(ROOT, 'src/app/(admin)', p)), /varianceWords\(/, p)
+    for (const p of ['cash/page.tsx', 'closing/page.tsx', 'reports/Screen.tsx']) assert.match(read(path.join(ROOT, 'src/app/(admin)', p)), /varianceWords\(/, p)
   })
   test('the chosen Quick post piece, line and audience carry a tick, not only a coloured border', () => {
     const quick = read(path.join(ROOT, 'src/app/(admin)/marketing/quick/page.tsx'))

@@ -1,3 +1,4 @@
+import { setReportOwnerCookie } from './helpers/report-owner'
 import { test, expect } from '@playwright/test'
 
 for (const width of [390, 1280]) {
@@ -50,6 +51,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByTestId('sale-customer-name')).toHaveCount(0)
     await page.locator('#credit-account').selectOption('new')
     await expect(page.getByTestId('sale-customer-name')).toBeVisible()
+    await setReportOwnerCookie(page)
     await page.goto('/reports')
     for (const report of ['sales', 'cash', 'closing']) {
       await page.getByTestId('report-tab-' + report).click()

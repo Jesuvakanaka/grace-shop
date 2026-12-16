@@ -37,7 +37,24 @@ model ExchangeRate {
 
 // ─── Products & Stock ──────────────────────────────────────────────────────────
 
+// Single-shop POS. A null price inherits the current catalogue price.
+model ProductVariant {
+  id              Int      @id @default(autoincrement())
+  productId       Int
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku             String   @unique
+  labelCode       String   @unique
+  colour          String?
+  size            String?
+  isDefault       Boolean  @default(false)
+  sellingPriceUsd Decimal? @db.Decimal(14, 2)
+  quantity        Int      @default(0)
+
+  @@index([productId])
+}
+
 model Product {
+  variants             ProductVariant[]
   id                   Int      @id @default(autoincrement())
   itemNumber           String   @unique
   productName          String
@@ -76,8 +93,8 @@ model Product {
   priceDisplay        PriceDisplay @default(ASK_FOR_PRICE)
   featured            Boolean      @default(false)
   sortOrder           Int          @default(0)
-  colours             String? // free text until real variants exist
-  sizes               String? // free text until real variants exist
+  colours             String? // catalogue copy, never parsed for stock
+  sizes               String? // catalogue copy, never parsed for stock
   // ZP-513 details card: size & fit, fabric & care (public), and an optional
   // size chart: JSON rows { size, bust, waist, hips } (validated on save).
   fitNote             String?
@@ -356,7 +373,50 @@ model StockMovement {
 
 // ─── Sales ─────────────────────────────────────────────────────────────────────
 
+enum PaymentChannel {
+  CASH
+  BANK
+  ECOCASH
+  CARD_CLEARING
+  CREDIT
+}
+
+enum AllocationState {
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+// One shop per deployment. An account identifies a particular merchant facility.
+model PaymentAccount {
+  id       Int            @id @default(autoincrement())
+  code     String         @unique
+  channel  PaymentChannel
+  currency String         @default("USD")
+  payments SalePayment[]
+
+  @@unique([id, currency])
+}
+
+model SalePayment {
+  id                Int             @id @default(autoincrement())
+  saleId            Int
+  sale              Sale            @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  accountId         Int
+  account           PaymentAccount  @relation(fields: [accountId, currency], references: [id, currency], onDelete: Restrict, onUpdate: Restrict)
+  currency          String
+  amountCents       Int
+  state             AllocationState @default(PENDING)
+  requestKey        String          @unique
+  providerReference String?
+  createdAt         DateTime        @default(now())
+
+  @@unique([accountId, providerReference])
+  @@index([saleId])
+}
+
 model Sale {
+  payments      SalePayment[]
   id            Int       @id @default(autoincrement())
   saleDate      DateTime
   paymentType   String // CASH, CREDIT, MIXED

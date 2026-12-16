@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { loadDashboard, type DashboardState } from '@/lib/dashboard-response';
 import { useAuth } from '@/components/AuthProvider';
+import Link from 'next/link';
 import Image from 'next/image';
 import { HeroCard } from '@/components/ui/HeroCard';
 import { StatTile } from '@/components/ui/StatTile';
@@ -9,6 +10,18 @@ import { QuantityPill } from '@/components/ui/QuantityPill';
 import { formatShopDay } from '@/lib/shop-day';
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  if (user?.role !== 'OWNER') return (
+    <section className="mx-auto max-w-xl p-6 space-y-4">
+      <h1 className="text-2xl font-semibold">Shop counter</h1>
+      <Link className="block min-h-11 rounded-lg bg-slate-900 p-4 text-white" href="/daily-log">Open Daily Log</Link>
+      <Link className="block min-h-11 rounded-lg border bg-white p-4" href="/products">Check products and stock</Link>
+    </section>
+  );
+  return <OwnerDashboard />;
+}
+
+function OwnerDashboard() {
   const { user } = useAuth();
   const [state, setState] = useState<DashboardState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);

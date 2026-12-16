@@ -47,6 +47,7 @@ export const ADMIN_PAGE_SECTIONS: readonly string[] = [
   'import',
   'insights',
   'marketing',
+  'pos',
   'products',
   'reports',
   'sales',

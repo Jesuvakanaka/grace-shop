@@ -10,6 +10,7 @@ import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
 
 const navItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean }[] = [
   { label: 'Dashboard', href: '/', icon: '📊', testId: 'sidebar-dashboard' },
+  { label: 'Point of sale', href: '/pos', icon: '🧾', testId: 'sidebar-pos' },
   { label: 'Daily Log', href: '/daily-log', icon: '📋', testId: 'sidebar-daily-log' },
   { label: 'Products', href: '/products', icon: '📦', testId: 'sidebar-products' },
   // ZP-1100: photograph a piece, AI writes the listing.
@@ -22,7 +23,7 @@ const navItems: { label: string; href: string; icon: string; testId: string; own
   { label: 'Stock Ledger', href: '/stock-ledger', icon: '📒', testId: 'sidebar-stock-ledger' },
   { label: 'Day Closing', href: '/closing', icon: '🔒', testId: 'sidebar-closing' },
   { label: 'Import Data', href: '/import', icon: '📥', testId: 'sidebar-import', ownerOnly: true },
-  { label: 'Reports', href: '/reports', icon: '📊', testId: 'sidebar-reports' },
+  { label: 'Reports', href: '/reports', ownerOnly: true, icon: '📊', testId: 'sidebar-reports' },
   // ZP-483: the VYRA website tools (Categories, with a link to Site settings from ZP-486).
   { label: 'Website', href: '/website', icon: '🌐', testId: 'sidebar-website', ownerOnly: true },
   // ZP-505: website analytics.
@@ -34,15 +35,16 @@ const navItems: { label: string; href: string; icon: string; testId: string; own
 ];
 
 interface SidebarProps {
+  pilot: boolean;
   onNavigate?: () => void;
 }
 
-export function Sidebar({ onNavigate }: SidebarProps) {
+export function Sidebar({ pilot, onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
   const marketingOn = useMarketingEnabled();
-  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
+  const visibleNavItems = navItems.filter((item) => (pilot || item.href !== '/pos') && !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
