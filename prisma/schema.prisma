@@ -1836,3 +1836,22 @@ model MarketingFollowUp {
   @@index([shopKey, status, dueAt])
   @@index([contactId])
 }
+
+model PosAuditEvent {
+  id         Int      @id @default(autoincrement())
+  shopKey    String
+  occurredAt DateTime @default(now())
+  actorId    Int
+  actor      String
+  role       String
+  action     String
+  reference  String
+  reason     String
+  before     Json
+  after      Json
+  requestId  Int?     @unique
+  request    PosAuditEvent? @relation("Decision", fields: [requestId], references: [id], onDelete: Restrict)
+  decision   PosAuditEvent? @relation("Decision")
+
+  @@index([shopKey, id])
+}

@@ -1,15 +1,16 @@
 'use client'
 
+import Discount from './Discount'
 import { useState } from 'react'
 import { formatUsd } from '@/lib/day-records'
 
-type Item = { productName: string; itemNumber: string; sellingPriceUsd: number; currentQuantity: number }
+type Item = { id: number; productName: string; itemNumber: string; sellingPriceUsd: number; currentQuantity: number }
 
-export default function Lookup() {
+export default function Lookup({ staff }: { staff: boolean }) {
   const [item, setItem] = useState<Item | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  return <form className="space-y-4" onSubmit={async event => {
+  return <><form className="space-y-4" onSubmit={async event => {
     event.preventDefault()
     if (busy) return
     const code = String(new FormData(event.currentTarget).get('item')).trim()
@@ -39,4 +40,6 @@ export default function Lookup() {
       </div>}
     </div>
   </form>
+  {staff && item && <Discount productId={item.id} />}
+  </>
 }

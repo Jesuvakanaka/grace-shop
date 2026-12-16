@@ -23,12 +23,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       signOffName,
       actualCountedCash,
       session.username,
-      body.revision
+      body.revision, session
     );
     
     return NextResponse.json({ ...closing, ...await cashBreakdown(storedShopDay(closing.closingDate)) });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }

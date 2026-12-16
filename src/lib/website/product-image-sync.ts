@@ -1,3 +1,4 @@
+import type { Session } from '@/lib/auth'
 // Gallery sync for the admin product routes (ZP-483). Server only.
 //
 // src/app/api/products/** still edit the admin's single picture
@@ -7,7 +8,7 @@
 import prisma from '@/lib/db'
 import { imageKeyFromImageUrl } from '@/lib/storefront-model'
 import { syncGalleryFromImageUrl } from '@/lib/storefront-model/db'
-import { pickProductUpdateFields, type ProductUpdateData } from '@/lib/products'
+import { editProduct, type ProductUpdateData } from '@/lib/products'
 
 export const IMAGE_URL_ERROR = 'Only pictures uploaded here can be used.'
 
@@ -32,7 +33,7 @@ export class ProductImageError extends Error {}
  * checkImageUrl. Clearing the picture (null / "") of a published product
  * whose gallery would become empty is refused (same rule as the Website API).
  */
-export async function updateProductAndGallery(id: number, data: ProductUpdateData & Record<string, unknown>) {
+export async function updateProductAndGallery(id: number, data: ProductUpdateData & Record<string, unknown>, session?: Session) {
   return prisma.$transaction(async (tx) => {
     if (data.imageUrl === null || data.imageUrl === '') {
       // Lock the row so a concurrent publish cannot slip in between the check and the delete.
@@ -44,7 +45,7 @@ export async function updateProductAndGallery(id: number, data: ProductUpdateDat
         if (images.length > 0 && remaining === 0) throw new ProductImageError(LAST_PHOTO_ERROR)
       }
     }
-    await tx.product.update({ where: { id }, data: pickProductUpdateFields(data) })
+    await editProduct(tx, id, data, session)
     const sync = await syncGalleryFromImageUrl(tx, id, data.imageUrl as string | null | undefined)
     if (!sync.ok) throw new Error(sync.error)
     return tx.product.findUniqueOrThrow({ where: { id } })

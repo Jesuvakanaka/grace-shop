@@ -1,3 +1,7 @@
+import type { Prisma } from '@prisma/client'
+import { posEnabled } from './pos/access'
+import type { Session } from '@/lib/auth'
+import { recordOwnerChange } from '@/lib/pos/audit'
 import prisma from '@/lib/db'
 
 export async function getAllProducts() {
@@ -114,7 +118,23 @@ export function pickProductUpdateFields(data: Record<string, unknown>): ProductU
   return picked as ProductUpdateData
 }
 
-export async function updateProduct(id: number, data: ProductUpdateData) {
+
+export async function editProduct(tx: Prisma.TransactionClient, id: number, data: ProductUpdateData, session?: Session) {
+  const select = { sellingPriceUsd: true, sellingPriceRmb: true, wholesalePriceUsd: true, wholesaleMinQuantity: true }
+  if (!posEnabled()) return tx.product.update({ where: { id }, data: pickProductUpdateFields(data) })
+  await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${id} FOR UPDATE`
+  const before = await tx.product.findUniqueOrThrow({ where: { id }, select })
+  const product = await tx.product.update({ where: { id }, data: pickProductUpdateFields(data) })
+  const after = await tx.product.findUniqueOrThrow({ where: { id }, select })
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    await recordOwnerChange(tx, session, { action: 'PRICE_CHANGED', reference: 'Product #' + id,
+      reason: 'Catalogue price edit', before, after })
+  }
+  return product
+}
+
+export async function updateProduct(id: number, data: ProductUpdateData, session?: Session) {
+  if (posEnabled()) return prisma.$transaction(tx => editProduct(tx, id, data, session))
   return prisma.product.update({
     where: { id },
     data: pickProductUpdateFields(data)

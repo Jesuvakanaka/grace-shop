@@ -18,11 +18,11 @@ export async function POST(request: Request) {
       Number(productId),
       Number(newQuantity),
       notes || 'Manual stock adjustment',
-      session.username
+      session.username, session
     );
     
     return NextResponse.json(movement);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Internal Server Error' }, { status: 500 });
   }
 }
