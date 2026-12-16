@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { loadDashboard, type DashboardState } from '@/lib/dashboard-response';
 import { useAuth } from '@/components/AuthProvider';
 import Image from 'next/image';
 import { HeroCard } from '@/components/ui/HeroCard';
@@ -9,22 +10,31 @@ import { formatShopDay } from '@/lib/shop-day';
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<DashboardState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    fetch('/api/dashboard')
-      .then((res) => res.json())
-      .then((d) => {
-        setData(d);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+    let current = true;
+    loadDashboard(() => fetch('/api/dashboard', { cache: 'no-store' })).then(result => { if (current) setState(result); });
+    return () => { current = false; };
+  }, [attempt]);
 
+  if (state.status === 'loading') return <div className="p-8" role="status">Loading dashboard…</div>;
+  if (state.status !== 'ready') return (
+    <div className="p-6 space-y-4" role="alert">
+      <h1 className="text-xl font-bold">Dashboard unavailable</h1>
+      {state.status === 'expired' ? <>
+        <p>Your session expired. Sign in again to see the latest figures.</p>
+        <button className="btn btn-primary" onClick={() => window.location.reload()}>Sign in again</button>
+      </> : <>
+        <p>We couldn’t load sales or stock figures. Check your connection and try again.</p>
+        <button className="btn btn-primary" onClick={() => { setState({ status: 'loading' }); setAttempt(a => a + 1); }}>Retry</button>
+      </>}
+    </div>
+  );
+  const safeData = state.data;
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
-  const safeData = data || {};
   const greeting = () => {
     const h = new Date().getHours();
     if (h < 12) return 'Good morning';
@@ -50,12 +60,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {loading ? (
-        <div className="p-8 text-center">
-          <div className="animate-spin inline-block w-8 h-8 border-4 border-brand-olive-200 border-t-brand-olive rounded-full" role="status" />
-        </div>
-      ) : (
-        <>
           <HeroCard
             label="Expected cash (tracker)"
             value={formatCurrency(safeData.expectedCash)}
@@ -117,7 +121,7 @@ export default function Dashboard() {
 
             {safeData.lowStockItems?.length ? (
               <div className="space-y-2">
-                {safeData.lowStockItems.map((item: any) => (
+                {safeData.lowStockItems.map((item) => (
                   <div key={item.id} className="list-row">
                     {item.imageUrl ? (
                       <Image
@@ -160,7 +164,7 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {safeData.lowStockItems?.map((item: any) => (
+                  {safeData.lowStockItems?.map((item) => (
                     <tr key={item.id}>
                       <td>{item.itemNumber}</td>
                       <td>{item.productName}</td>
@@ -171,8 +175,7 @@ export default function Dashboard() {
               </table>
             </div>
           </div>
-        </>
-      )}
+
     </div>
   );
 }

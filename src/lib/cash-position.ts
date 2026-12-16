@@ -28,14 +28,19 @@ export async function ensureCashPositionForDay(db: Db, day: string, createdBy?: 
   const existing = await db.cashPosition.findUnique({ where: { cashDate } })
   if (existing) return existing
 
-  const prev = await db.cashPosition.findFirst({
-    where: { cashDate: { lt: cashDate } },
-    orderBy: { cashDate: 'desc' }
-  })
-  const openingCash = prev?.actualCountedCash ?? prev?.expectedClosingCash ?? 0
+  const openingCash = await openingForDay(db, cashDate)
   await db.cashPosition.createMany({
     data: [{ cashDate, openingCash, expectedClosingCash: openingCash, createdBy }],
     skipDuplicates: true
   })
   return db.cashPosition.findUniqueOrThrow({ where: { cashDate } })
+}
+
+// A read-only preview must carry forward the same opening as the first posting.
+export async function openingForDay(db: Db, cashDate: Date) {
+  const prev = await db.cashPosition.findFirst({
+    where: { cashDate: { lt: cashDate } },
+    orderBy: { cashDate: 'desc' },
+  })
+  return prev?.actualCountedCash ?? prev?.expectedClosingCash ?? 0
 }

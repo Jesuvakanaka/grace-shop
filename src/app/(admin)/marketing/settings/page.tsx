@@ -11,7 +11,7 @@ import { Card, ErrorNote, Loading, useHubStatus } from '@/components/marketing/p
 import { SHOP_NAME, shopLine } from '@/lib/marketing/ai/shop';
 import { centsToUsd, usdToCents } from '@/lib/marketing/ui';
 
-interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null; retentionEnabled: boolean; enquiryRetentionMonths: number; sendErrorRetentionMonths: number; revision: number }
+interface Settings { liveEnabled: boolean; monthlySpendCapCents: number; metaPixelId: string | null; productFeedEnabled: boolean; weeklyPostTarget: number; brandVoice: string | null; shopDescription: string | null; policyDelivery: string | null; policyReturns: string | null; policyOrdering: string | null; retentionEnabled: boolean; enquiryRetentionMonths: number; sendErrorRetentionMonths: number; quickPostOnly: boolean; revision: number }
 
 export default function SettingsPage() {
   const toast = useToast();
@@ -97,6 +97,16 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <ErrorNote message={error} />
+      <Card className="space-y-3" data-testid="quick-only-card">
+        <h2 className="font-serif text-xl font-semibold">Show only Quick post</h2>
+        <p className="text-sm text-slate-600">
+          When this is on, Marketing shows only Quick post and the screens it uses: Approvals, Ads, Channels and these Settings. The other screens are hidden, not deleted, and come back as they were when you turn this off.
+        </p>
+        <label className="flex items-center gap-3 min-h-12">
+          <input type="checkbox" className="h-6 w-6" checked={s.quickPostOnly} disabled={busy} onChange={() => void put({ quickPostOnly: !s.quickPostOnly }, s.quickPostOnly ? 'All Marketing screens are back.' : 'Marketing now shows only Quick post.')} data-testid="quick-only-toggle" />
+          <span className="font-medium">Show only Quick post is {s.quickPostOnly ? 'ON' : 'OFF'}</span>
+        </label>
+      </Card>
       <BusinessTruth key={version} onSaved={(revision) => { reload(); setS((p) => (p ? { ...p, revision } : p)); }} />
       <Card className="space-y-3">
         <h2 className="font-serif text-xl font-semibold">Live posting</h2>

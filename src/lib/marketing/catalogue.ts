@@ -3,7 +3,8 @@
 import { WebsiteError } from '@/lib/website/http'
 import type { Db } from './audit'
 import { getSettings } from './settings'
-import { availabilityOf, productBlockReason, truthFacts, truthLines, wholesaleOffer, wholesaleText, type Availability, type TruthFacts, type TruthProduct } from './product-truth'
+import { availabilityOf, productBlockReason, staleWordsProblems, truthFacts, truthLines, wholesaleOffer, wholesaleText, type Availability, type TruthFacts, type TruthProduct } from './product-truth'
+import { publicPriceUsd, type PriceDisplayValue } from '@/lib/storefront-model/rules'
 
 const TRUTH_SELECT = {
   id: true, productName: true, publicName: true, published: true, listingType: true, currentQuantity: true,
@@ -95,6 +96,27 @@ export async function contentProductBlockReason(db: Db, contentId: number): Prom
 /** 409 when the content's product may not go out now (withdrawn, sold out). Checked before every dispatch. */
 export async function assertContentProductMarketable(db: Db, contentId: number): Promise<void> {
   const reason = await contentProductBlockReason(db, contentId)
+  if (reason) throw new WebsiteError(409, reason, { blocked: 'product' })
+}
+
+/**
+ * ZP-1163: why these approved words may not go out now because the product changed after they were written (its price,
+ * or it moved to pre-order), or null. Only content about a product is checked. Run right before a post or ad goes out.
+ */
+export async function contentWordsBlockReason(db: Db, contentId: number | null, words: string): Promise<string | null> {
+  if (!contentId) return null
+  const c = await db.marketingContent.findUnique({ where: { id: contentId }, select: { productId: true } })
+  if (!c?.productId) return null
+  const p = await db.product.findUnique({ where: { id: c.productId }, select: { ...TRUTH_SELECT, sellingPriceUsd: true, priceDisplay: true } })
+  if (!p) return null // a missing product is refused by assertContentProductMarketable
+  const s = await getSettings(db)
+  const shop = { delivery: s.policyDelivery, returns: s.policyReturns, ordering: s.policyOrdering, salesMode: s.salesMode }
+  return staleWordsProblems(words, p, publicPriceUsd({ priceDisplay: p.priceDisplay as PriceDisplayValue, sellingPriceUsd: p.sellingPriceUsd }), shop)[0] ?? null
+}
+
+/** 409 with the plain reason when the words no longer match the product (ZP-1163). */
+export async function assertContentWordsTrue(db: Db, contentId: number | null, words: string): Promise<void> {
+  const reason = await contentWordsBlockReason(db, contentId, words)
   if (reason) throw new WebsiteError(409, reason, { blocked: 'product' })
 }
 

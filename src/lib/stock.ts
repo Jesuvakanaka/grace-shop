@@ -1,3 +1,4 @@
+import { lockLedger } from '@/lib/ledger-write'
 import prisma from '@/lib/db'
 import { daysRange } from '@/lib/shop-day-db'
 
@@ -10,22 +11,26 @@ export async function createStockMovement(data: {
   referenceType?: string
   referenceId?: number
   createdBy?: string
+  targetQuantity?: number
 }) {
   return prisma.$transaction(async (tx) => {
+    await lockLedger(tx)
     const product = await tx.product.findUnique({
       where: { id: data.productId }
     })
     if (!product) throw new Error('Product not found')
 
     const openingBalance = product.currentQuantity
-    const closingBalance = openingBalance + data.quantity
+    const closingBalance = data.targetQuantity ?? openingBalance + data.quantity
+    if (!Number.isSafeInteger(closingBalance) || closingBalance < 0) throw new Error('Invalid stock quantity')
+    if (data.targetQuantity === openingBalance) return null
 
     const movement = await tx.stockMovement.create({
       data: {
         productId: data.productId,
         movementDate: data.movementDate,
         movementType: data.movementType,
-        quantity: data.quantity,
+        quantity: closingBalance - openingBalance,
         openingBalance,
         closingBalance,
         notes: data.notes,
@@ -64,18 +69,8 @@ export async function getStockLedger(productId: number, fromDay?: string, toDay?
 }
 
 export async function adjustStock(productId: number, newQuantity: number, notes: string, createdBy?: string) {
-  const product = await prisma.product.findUnique({ where: { id: productId } })
-  if (!product) throw new Error('Product not found')
-  
-  const diff = newQuantity - product.currentQuantity
-  if (diff === 0) return null
-
   return createStockMovement({
-    productId,
-    movementDate: new Date(),
-    movementType: 'ADJUSTMENT',
-    quantity: diff,
-    notes,
-    createdBy
+    productId, movementDate: new Date(), movementType: 'ADJUSTMENT',
+    quantity: 0, targetQuantity: newQuantity, notes, createdBy
   })
 }

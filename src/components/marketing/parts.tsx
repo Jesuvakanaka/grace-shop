@@ -1,15 +1,18 @@
 'use client';
 // ZP-1200: shared pieces of the Marketing screens.
+import { LiveMessage } from '@/components/LiveMessage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { STATUS_CLASSES, STATUS_LABELS } from '@/lib/marketing/ui';
+import { QUICK_ONLY_TABS } from '@/lib/marketing/quick-only';
 import { imageUrlForKey, isValidImageKey } from '@/lib/storage/keys';
 import { mk, type PickerProduct } from './api';
-import { LiveMessage } from '@/components/LiveMessage';
 
 export interface HubStatusDto {
   enabled: true;
+  /** Show only Quick post (Settings): the other screens are hidden. */
+  quickPostOnly: boolean;
   live: { env: boolean; settings: boolean; connectedChannels: number };
 }
 export const HubStatusContext = createContext<{ status: HubStatusDto | null; reload: () => void }>({ status: null, reload: () => {} });
@@ -33,11 +36,13 @@ const TABS = [
   ['/marketing/activity', 'Activity'],
 ] as const;
 
-export function MarketingTabs() {
+export function MarketingTabs({ quickOnly = false }: { quickOnly?: boolean }) {
   const pathname = usePathname() ?? '';
+  // Show only Quick post: just Quick post and the screens it needs, in that order.
+  const tabs = quickOnly ? TABS.filter(([href]) => (QUICK_ONLY_TABS as readonly string[]).includes(href)) : TABS;
   return (
     <nav className="mb-6 -mx-1 flex gap-1 overflow-x-auto pb-1" aria-label="Marketing sections" data-testid="marketing-tabs">
-      {TABS.map(([href, label]) => {
+      {tabs.map(([href, label]) => {
         const active = href === '/marketing' ? pathname === href : pathname.startsWith(href);
         return (
           <Link
@@ -94,7 +99,7 @@ export function PhotoTicker({ keys, selected, onChange, max }: { keys: string[];
               aria-label="Use this photo"
             />
             {/* eslint-disable-next-line @next/next/no-img-element -- private same-origin picture */}
-            <img src={imageUrlForKey(key)} alt="" className={`h-24 w-24 rounded-lg object-cover border-2 ${on ? 'border-brand-olive' : 'border-slate-200'}`} />
+            <img src={imageUrlForKey(key)} alt="" className={`h-24 w-24 rounded-lg object-cover object-top border-2 ${on ? 'border-brand-olive' : 'border-slate-200'}`} />
           </label>
         );
       })}
@@ -132,7 +137,7 @@ export function ProductSearch({ onPick, extraIds = [], pickedIds = [], label = '
             <button type="button" onClick={() => onPick(p)} className="flex w-full items-center gap-3 p-2 text-left hover:bg-slate-50 min-h-12" data-testid={`product-option-${p.id}`}>
               {p.photos[0] ? (
                 // eslint-disable-next-line @next/next/no-img-element -- private same-origin picture
-                <img src={p.photos[0].url} alt="" className="h-10 w-10 rounded object-cover" />
+                <img src={p.photos[0].url} alt="" className="h-10 w-10 rounded object-cover object-top" />
               ) : (
                 <span className="h-10 w-10 rounded bg-slate-100" />
               )}

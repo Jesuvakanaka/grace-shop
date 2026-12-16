@@ -14,7 +14,7 @@ import { writeAudit, type Db } from './audit'
 import { BROADCAST_TEXT_MAX } from './broadcasts'
 import { getChannel } from './channels'
 import { getSettings } from './settings'
-import { availabilityOf, productBlockReason, truthFacts, truthProblems } from './product-truth'
+import { MONEY, availabilityOf, productBlockReason, truthFacts, truthProblems } from './product-truth'
 import { generateTrackingTag } from './tracking'
 import { asObject, onlyKeys, oneOf } from './validate'
 import type { Segment } from './segments'
@@ -79,7 +79,6 @@ export function suggestionRefusal(kind: SuggestionKind, p: SuggestionProduct, li
   return null
 }
 
-const MONEY = /(?:US\s?\$|USD\s?|\$)\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/gi
 const STOCK_COUNT = /\b(?:only|just|last)\s+\d+\b|\b\d+\s+(?:left|remaining|in stock|available|pieces? left)\b/i
 
 /** Problems with the price and stock in words about this product (pure). */

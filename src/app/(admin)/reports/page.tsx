@@ -1,24 +1,39 @@
 'use client';
 
+import { varianceWords } from '@/lib/variance-words';
+import { LiveMessage } from '@/components/LiveMessage';
+import { saleTotals } from '@/lib/report-totals';
 import React, { useState, useEffect } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { formatShopDay } from '@/lib/shop-day';
-import { LiveMessage } from '@/components/LiveMessage';
-import { varianceWords } from '@/lib/variance-words';
+import { useLatestRecord } from '@/components/useLatestRecord';
+import { requestJson } from '@/lib/latest-request';
+import { formatUsd } from '@/lib/day-records';
+import { DATED_REPORTS, REPORT_TYPES, reportUrl, toReportResult, type ProductRow, type ReportResult, type ReportType } from '@/lib/report-records';
 
-type ReportType = 'products' | 'sales' | 'expenses' | 'cash' | 'debtors' | 'creditors' | 'closing' | 'ledger';
+/** Load one report. `key` is JSON [report, day] or [report, productId] or [report], as built by the page. */
+async function loadReport(key: string, signal: AbortSignal): Promise<ReportResult> {
+  const [type, arg = ''] = JSON.parse(key) as [ReportType, string?];
+  const body = await requestJson<unknown>(reportUrl(type, arg, arg), { signal, fallback: 'Failed to fetch report data' });
+  return toReportResult(type, body);
+}
 
 export default function ReportsHubPage() {
   const [activeReport, setActiveReport] = useState<ReportType>('products');
   // ZP-1125: starts on the server's shop day, not the browser's date.
   const [date, setDate] = useShopDate();
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<ProductRow[]>([]);
   const [selectedProductId, setSelectedProductId] = useState('');
   
-  // Report data states
-  const [reportData, setReportData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  // ZP-1153: the report shown and printed is always the one for the active report, day and product. A slow answer
+  // for an earlier choice is dropped. Reports that do not depend on the day or product leave them out of the key.
+  const key = !date ? null
+    : activeReport === 'ledger' ? (selectedProductId ? JSON.stringify([activeReport, selectedProductId]) : null)
+    : JSON.stringify(DATED_REPORTS.includes(activeReport) ? [activeReport, date] : [activeReport]);
+  const report = useLatestRecord<ReportResult>(key, loadReport, 'Failed to fetch report data');
+  const reportData = report.record;
+  const loading = report.loading;
+  const error = report.error;
 
   // Fetch product list for select options
   useEffect(() => {
@@ -34,52 +49,12 @@ export default function ReportsHubPage() {
       .catch(console.error);
   }, []);
 
-  // Fetch active report data when parameters change
-  useEffect(() => {
-    if (date) fetchReportData();
-  }, [activeReport, date, selectedProductId]);
-
-  const fetchReportData = async () => {
-    setLoading(true);
-    setError('');
-    setReportData(null);
-    try {
-      let url = '';
-      if (activeReport === 'products') {
-        url = '/api/products';
-      } else if (activeReport === 'sales') {
-        url = `/api/sales?date=${date}`;
-      } else if (activeReport === 'expenses') {
-        url = `/api/expenses?date=${date}`;
-      } else if (activeReport === 'cash') {
-        url = `/api/cash?date=${date}`;
-      } else if (activeReport === 'debtors') {
-        url = '/api/debtors';
-      } else if (activeReport === 'creditors') {
-        url = '/api/creditors';
-      } else if (activeReport === 'closing') {
-        url = `/api/closing?date=${date}`;
-      } else if (activeReport === 'ledger') {
-        if (!selectedProductId) return;
-        url = `/api/stock-movements?productId=${selectedProductId}`;
-      }
-
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to fetch report data');
-      setReportData(data);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handlePrint = () => {
     window.print();
   };
 
-  const formatCurrency = (val: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val || 0);
+  const formatCurrency = formatUsd;
 
   return (
     <div className="p-6 space-y-6">
@@ -97,7 +72,7 @@ export default function ReportsHubPage() {
 
       {/* Selector Navigation */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 no-print" data-testid="reports-list">
-        {(['products', 'sales', 'expenses', 'cash', 'debtors', 'creditors', 'closing', 'ledger'] as ReportType[]).map((type) => (
+        {REPORT_TYPES.map((type) => (
           <button
             key={type}
             onClick={() => setActiveReport(type)}
@@ -115,7 +90,7 @@ export default function ReportsHubPage() {
 
       {/* Date / Params Selector */}
       <div className="card p-4 flex flex-wrap gap-4 items-center no-print">
-        {['sales', 'expenses', 'cash', 'closing'].includes(activeReport) && (
+        {DATED_REPORTS.includes(activeReport) && (
           <div className="w-full max-w-xs">
             <label htmlFor="report-date" className="label text-xs mb-1">Select Date</label>
             <input id="report-date" 
@@ -173,7 +148,7 @@ export default function ReportsHubPage() {
             </div>
 
             {/* Content Sections */}
-            {activeReport === 'products' && (
+            {reportData.type === 'products' && (
               <div className="overflow-x-auto print:overflow-visible">
               <table className="table w-full text-sm">
                 <thead>
@@ -191,7 +166,7 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((p: any) => (
+                  {reportData.rows.map((p) => (
                     <tr key={p.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 font-mono">{p.itemNumber}</td>
                       <td className="p-2">{p.productName}</td>
@@ -210,8 +185,13 @@ export default function ReportsHubPage() {
               </div>
             )}
 
-            {activeReport === 'sales' && (
+            {reportData.type === 'sales' && (
               <div className="overflow-x-auto print:overflow-visible">
+              <p className="text-sm mb-3">Sales on this day, adjusted for refunds to date. Voided refunds are shown for history only.</p>
+              <div className="flex flex-wrap gap-4 font-semibold mb-4">
+                {Object.entries(saleTotals(reportData.rows)).map(([key, amount]) =>
+                  <span key={key} className="capitalize">{key} {formatCurrency(amount)}</span>)}
+              </div>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">
@@ -223,20 +203,26 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((s: any) => (
+                  {reportData.rows.map((s) => (
                     <tr key={s.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 text-slate-500 print:text-black">{new Date(s.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
                       <td className="p-2 font-medium">{s.customerName || 'Walk-in'}</td>
                       <td className="p-2 text-xs">
-                        {s.items?.map((i: any) => (
+                        {s.items?.map((i) => (
                           <div key={i.id}>• {i.product?.productName} x{i.quantity} ({formatCurrency(i.unitPrice)})</div>
                         ))}
                       </td>
-                      <td className="p-2 text-center text-xs font-bold">{s.paymentType}</td>
-                      <td className="p-2 text-right font-bold font-mono">{formatCurrency(s.totalAmount)}</td>
+                      <td className="p-2 text-center text-xs font-bold">{s.paymentType}{s.status === 'CANCELLED' && <strong> · CANCELLED</strong>}</td>
+                      <td className="p-2 text-right font-bold font-mono">{s.status === 'CANCELLED' ? <s>{formatCurrency(s.totalAmount)}</s> : <>
+                        <div>Gross {formatCurrency(s.totalAmount)}</div>
+                        {s.refunds.length > 0 && <>
+                          {s.refunds.map((r, index) => <div key={index}>{r.method} {r.voidedAt ? 'refund voided' : 'refund'} {formatCurrency(r.amount)}</div>)}
+                          <div>Net {formatCurrency(saleTotals([s]).net)}</div>
+                        </>}
+                      </>}</td>
                     </tr>
                   ))}
-                  {(!Array.isArray(reportData) || !reportData.length) && (
+                  {!reportData.rows.length && (
                     <tr>
                       <td colSpan={5} className="p-4 text-center text-slate-500">No sales transactions logged.</td>
                     </tr>
@@ -246,7 +232,7 @@ export default function ReportsHubPage() {
               </div>
             )}
 
-            {activeReport === 'expenses' && (
+            {reportData.type === 'expenses' && (
               <div className="overflow-x-auto print:overflow-visible">
               <table className="table w-full text-sm">
                 <thead>
@@ -259,7 +245,7 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((e: any) => (
+                  {reportData.rows.map((e) => (
                     <tr key={e.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 font-bold">{e.category}</td>
                       <td className="p-2">{e.description}</td>
@@ -268,7 +254,7 @@ export default function ReportsHubPage() {
                       <td className="p-2 text-right font-mono font-bold text-rose-700 print:text-black">{formatCurrency(e.amount)}</td>
                     </tr>
                   ))}
-                  {(!Array.isArray(reportData) || !reportData.length) && (
+                  {!reportData.rows.length && (
                     <tr>
                       <td colSpan={5} className="p-4 text-center text-slate-500">No expenses logged.</td>
                     </tr>
@@ -278,51 +264,53 @@ export default function ReportsHubPage() {
               </div>
             )}
 
-            {activeReport === 'cash' && (
+            {reportData.type === 'cash' && (
               <div className="max-w-md mx-auto space-y-4">
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2">
                   <span>Opening Cash Balance:</span>
-                  <span className="font-mono font-bold">{formatCurrency(reportData.openingCash)}</span>
+                  <span className="font-mono font-bold">{formatCurrency(reportData.record.openingCash)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2 text-brand-olive print:text-black">
                   <span>(+) Cash Sales:</span>
-                  <span className="font-mono font-bold">+{formatCurrency(reportData.cashSales)}</span>
+                  <span className="font-mono font-bold">+{formatCurrency(reportData.record.cashSales)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2 text-brand-olive print:text-black">
                   <span>(+) Debtor Payments:</span>
-                  <span className="font-mono font-bold">+{formatCurrency(reportData.debtorPaymentsReceived)}</span>
+                  <span className="font-mono font-bold">+{formatCurrency(reportData.record.debtorPaymentsReceived)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2 text-brand-olive print:text-black">
                   <span>(+) Other Cash In:</span>
-                  <span className="font-mono font-bold">+{formatCurrency(reportData.otherCashIn)}</span>
+                  <span className="font-mono font-bold">+{formatCurrency(reportData.record.otherCashIn)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2 text-rose-700 print:text-black">
                   <span>(-) Expenses Paid:</span>
-                  <span className="font-mono font-bold">-{formatCurrency(reportData.expensesPaid)}</span>
+                  <span className="font-mono font-bold">-{formatCurrency(reportData.record.expensesPaid)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2 text-rose-700 print:text-black">
                   <span>(-) Creditor Payments:</span>
-                  <span className="font-mono font-bold">-{formatCurrency(reportData.creditorPaymentsMade)}</span>
+                  <span className="font-mono font-bold">-{formatCurrency(reportData.record.creditorPaymentsMade)}</span>
                 </div>
-                <div className="flex justify-between border-b-2 border-slate-200 print:border-black py-3 text-lg font-bold">
+                <div className="flex justify-between"><span>Cash refunds paid</span><span className="font-mono">−{formatCurrency(reportData.record.refundOut)}</span></div>
+                  <div className="flex justify-between"><span>Refunds voided</span><span className="font-mono">+{formatCurrency(reportData.record.refundRestored)}</span></div>
+                  <div className="flex justify-between border-b-2 border-slate-200 print:border-black py-3 text-lg font-bold">
                   <span>Expected Closing Cash:</span>
-                  <span className="font-mono">{formatCurrency(reportData.expectedClosingCash)}</span>
+                  <span className="font-mono">{formatCurrency(reportData.record.expectedClosingCash)}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-200 print:border-black py-2">
                   <span>Actual Counted Cash:</span>
-                  <span className="font-mono font-bold">{formatCurrency(reportData.actualCountedCash)}</span>
+                  <span className="font-mono font-bold">{reportData.record.actualCountedCash == null ? 'Not counted' : formatCurrency(reportData.record.actualCountedCash)}</span>
                 </div>
                 <div className="flex justify-between py-2 text-lg font-bold">
                   <span>Variance:</span>
-                  <span className={`font-mono ${reportData.variance < 0 ? 'text-rose-700' : 'text-brand-olive'} print:text-black`}>
-                    {formatCurrency(reportData.variance)}
-                    {varianceWords(reportData.variance) && <span className="block text-right text-sm font-normal text-slate-600 print:text-black">{varianceWords(reportData.variance)}</span>}
+                  <span className={`font-mono ${(reportData.record.variance ?? 0) < 0 ? 'text-rose-700' : 'text-brand-olive'} print:text-black`}>
+                    {reportData.record.variance == null ? 'Not counted' : formatCurrency(reportData.record.variance)}
+                    {varianceWords(reportData.record.variance) && <span className="block text-right text-sm font-normal text-slate-600 print:text-black">{varianceWords(reportData.record.variance)}</span>}
                   </span>
                 </div>
               </div>
             )}
 
-            {activeReport === 'debtors' && (
+            {reportData.type === 'debtors' && (
               <div className="overflow-x-auto print:overflow-visible">
               <table className="table w-full text-sm">
                 <thead>
@@ -334,7 +322,7 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((d: any) => (
+                  {reportData.rows.map((d) => (
                     <tr key={d.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 font-bold">{d.customerName}</td>
                       <td className="p-2 text-slate-500 print:text-black">{d.customerPhone || 'N/A'}</td>
@@ -342,7 +330,7 @@ export default function ReportsHubPage() {
                       <td className="p-2 text-center text-xs font-mono">{d.status}</td>
                     </tr>
                   ))}
-                  {(!Array.isArray(reportData) || !reportData.length) && (
+                  {!reportData.rows.length && (
                     <tr>
                       <td colSpan={4} className="p-4 text-center text-slate-500">No debtor accounts.</td>
                     </tr>
@@ -352,7 +340,7 @@ export default function ReportsHubPage() {
               </div>
             )}
 
-            {activeReport === 'creditors' && (
+            {reportData.type === 'creditors' && (
               <div className="overflow-x-auto print:overflow-visible">
               <table className="table w-full text-sm">
                 <thead>
@@ -365,7 +353,7 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((c: any) => (
+                  {reportData.rows.map((c) => (
                     <tr key={c.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 font-bold">{c.creditorName}</td>
                       <td className="p-2 text-slate-500 print:text-black">{c.phoneNumber || 'N/A'}</td>
@@ -374,7 +362,7 @@ export default function ReportsHubPage() {
                       <td className="p-2 text-center text-xs font-mono">{c.status}</td>
                     </tr>
                   ))}
-                  {(!Array.isArray(reportData) || !reportData.length) && (
+                  {!reportData.rows.length && (
                     <tr>
                       <td colSpan={5} className="p-4 text-center text-slate-500">No creditors logged.</td>
                     </tr>
@@ -384,48 +372,56 @@ export default function ReportsHubPage() {
               </div>
             )}
 
-            {activeReport === 'closing' && (
+            {reportData.type === 'closing' && (
               <div className="max-w-md mx-auto space-y-6">
                 <div className="p-4 bg-brand-cream-100 print:bg-white rounded-lg border border-slate-200 print:border-black space-y-3">
                   <div className="flex justify-between border-b border-slate-200 print:border-black pb-2 text-sm">
                     <span>EOD Closing Status:</span>
-                    <span className="font-bold">{reportData.status || 'DRAFT'}</span>
+                    <span className="font-bold">{reportData.record.status || 'DRAFT'}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 print:border-black pb-2 text-sm">
                     <span>Manager Sign-off Name:</span>
-                    <span className="font-bold">{reportData.signOffName || 'Pending'}</span>
+                    <span className="font-bold">{reportData.record.signOffName || 'Pending'}</span>
                   </div>
+                  <div className="flex justify-between"><span>Opening cash</span><span className="font-mono">{formatCurrency(reportData.record.openingCash)}</span></div>
+                  <div className="flex justify-between"><span>Cash sales</span><span className="font-mono">+{formatCurrency(reportData.record.totalCashSales)}</span></div>
+                  <div className="flex justify-between"><span>Debtor payments</span><span className="font-mono">+{formatCurrency(reportData.record.debtorPaymentsReceived)}</span></div>
+                  <div className="flex justify-between"><span>Other cash in</span><span className="font-mono">+{formatCurrency(reportData.record.otherCashIn)}</span></div>
+                  <div className="flex justify-between"><span>Cash expenses</span><span className="font-mono">−{formatCurrency(reportData.record.cashExpenses)}</span></div>
+                  <div className="flex justify-between"><span>Creditor payments</span><span className="font-mono">−{formatCurrency(reportData.record.creditorPaymentsMade)}</span></div>
+                  <div className="flex justify-between"><span>Cash refunds paid</span><span className="font-mono">−{formatCurrency(reportData.record.refundOut)}</span></div>
+                  <div className="flex justify-between"><span>Refunds voided</span><span className="font-mono">+{formatCurrency(reportData.record.refundRestored)}</span></div>
                   <div className="flex justify-between border-b border-slate-200 print:border-black pb-2 text-sm">
                     <span>Expected Closing Cash:</span>
-                    <span className="font-mono font-bold">{formatCurrency(reportData.expectedClosingCash)}</span>
+                    <span className="font-mono font-bold">{formatCurrency(reportData.record.expectedClosingCash)}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-200 print:border-black pb-2 text-sm">
                     <span>Counted Count:</span>
-                    <span className="font-mono font-bold">{formatCurrency(reportData.actualCountedCash)}</span>
+                    <span className="font-mono font-bold">{reportData.record.actualCountedCash == null ? 'Not counted' : formatCurrency(reportData.record.actualCountedCash)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>Cash Variance:</span>
-                    <span className="font-mono font-bold">{formatCurrency(reportData.cashVariance)}</span>
+                    <span className="font-mono font-bold">{reportData.record.cashVariance == null ? 'Not counted' : formatCurrency(reportData.record.cashVariance)}</span>
                   </div>
                 </div>
 
                 <div className="text-sm">
                   <h4 className="font-bold mb-1">Stock Verification Notes:</h4>
                   <p className="p-3 bg-brand-cream-100 print:bg-slate-100 rounded text-slate-700 print:text-black font-mono whitespace-pre-wrap">
-                    {reportData.stockNotes || 'No stock notes logged.'}
+                    {reportData.record.stockNotes || 'No stock notes logged.'}
                   </p>
                 </div>
 
                 <div className="text-sm">
                   <h4 className="font-bold mb-1">General Closing Remarks:</h4>
                   <p className="p-3 bg-brand-cream-100 print:bg-slate-100 rounded text-slate-700 print:text-black font-mono whitespace-pre-wrap">
-                    {reportData.closingNotes || 'No closing remarks logged.'}
+                    {reportData.record.closingNotes || 'No closing remarks logged.'}
                   </p>
                 </div>
               </div>
             )}
 
-            {activeReport === 'ledger' && (
+            {reportData.type === 'ledger' && (
               <div className="overflow-x-auto print:overflow-visible">
               <table className="table w-full text-sm">
                 <thead>
@@ -438,7 +434,7 @@ export default function ReportsHubPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(Array.isArray(reportData) ? reportData : []).map((m: any) => (
+                  {reportData.rows.map((m) => (
                     <tr key={m.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 text-slate-500 print:text-black">{new Date(m.movementDate).toLocaleString()}</td>
                       <td className="p-2 uppercase text-xs font-mono">{m.movementType}</td>
@@ -449,7 +445,7 @@ export default function ReportsHubPage() {
                       <td className="p-2 text-slate-500 print:text-black text-xs">{m.notes}</td>
                     </tr>
                   ))}
-                  {(!Array.isArray(reportData) || !reportData.length) && (
+                  {!reportData.rows.length && (
                     <tr>
                       <td colSpan={5} className="p-4 text-center text-slate-500">No stock movements registered.</td>
                     </tr>

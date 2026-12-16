@@ -1,3 +1,5 @@
+import { settlement } from './ledger-validation'
+import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
 
@@ -35,26 +37,23 @@ export async function createCreditor(data: {
   })
 }
 
-export async function recordCreditorPayment(creditorId: number, amount: number, notes?: string, createdBy?: string) {
+export async function recordCreditorPayment(creditorId: number, amount: number, notes?: string, createdBy?: string, paidAt = new Date()) {
   return prisma.$transaction(async (tx) => {
+    await lockLedger(tx)
+    await requireOpenDay(tx, paidAt)
     const creditor = await tx.creditor.findUnique({ where: { id: creditorId } })
     if (!creditor) throw new Error('Creditor not found')
 
-    const newPaid = creditor.totalPaid + amount
-    const newOutstanding = creditor.outstandingBalance - amount
-    let status = 'OPEN'
-    if (newOutstanding <= 0) status = 'PAID'
-    else if (newPaid > 0) status = 'PART_PAID'
-
-    await tx.creditor.update({
+    const changes = settlement(creditor, amount)
+    const updated = await tx.creditor.update({
       where: { id: creditorId },
-      data: { totalPaid: newPaid, outstandingBalance: newOutstanding, status }
+      data: changes
     })
 
     await tx.creditorTransaction.create({
       data: {
         creditorId,
-        transactionDate: new Date(),
+        transactionDate: paidAt,
         transactionType: 'PAYMENT',
         amount,
         notes,
@@ -62,7 +61,7 @@ export async function recordCreditorPayment(creditorId: number, amount: number, 
       }
     })
 
-    const cashPos = await ensureCashPosition(tx, new Date())
+    const cashPos = await ensureCashPosition(tx, paidAt)
     await tx.cashPosition.update({
       where: { id: cashPos.id },
       data: {
@@ -71,7 +70,7 @@ export async function recordCreditorPayment(creditorId: number, amount: number, 
       }
     })
 
-    return creditor
+    return updated
   })
 }
 

@@ -490,6 +490,29 @@ async function startSending(db: Db, b: MarketingBroadcast, action: 'send' | 'ret
   return continueSending(db, b.id, actor, deps, opts)
 }
 
+const DAILY_CAP_LOCK = 1_200_162
+
+/**
+ * ZP-1162: take one waiting person for this run only while today's messages stay under the cap. Today's sent messages
+ * and those other runs are sending right now are counted under one database lock, so runs at the same moment (on any
+ * server) cannot each spend the same allowance. 'taken' = another run claimed this person first.
+ */
+export async function claimWithinDailyCap(db: Db, recipientId: number, cap: number, now: Date): Promise<'claimed' | 'taken' | 'cap'> {
+  const decide = async (tx: Db): Promise<'claimed' | 'taken' | 'cap'> => {
+    const used = await tx.marketingBroadcastRecipient.count({
+      where: { OR: [{ status: 'SENT', sentAt: { gte: harareDayStart(now) } }, { status: 'SENDING', updatedAt: { gte: new Date(now.getTime() - STUCK_AFTER_MS) } }] },
+    })
+    if (used >= cap) return 'cap'
+    const claim = await tx.marketingBroadcastRecipient.updateMany({ where: { id: recipientId, status: 'PENDING' }, data: { status: 'SENDING' } })
+    return claim.count === 0 ? 'taken' : 'claimed'
+  }
+  if (!('$transaction' in db)) return decide(db)
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${DAILY_CAP_LOCK})`
+    return decide(tx)
+  }, { timeout: 20_000 })
+}
+
 /**
  * Send up to `max` (at most 500) more messages of a SENDING broadcast, one at a time, at the configured gentle rate.
  * Every message re-checks the gate and the person's latest consent first. Safe to call again and again.
@@ -533,9 +556,11 @@ export async function continueSending(db: Db, id: number, actor: BroadcastActor,
 
     const next = await db.marketingBroadcastRecipient.findFirst({ where: { broadcastId: id, status: 'PENDING' }, orderBy: { id: 'asc' }, include: { contact: true } })
     if (!next) break
-    // Claim it first: two runs can never send to the same person.
-    const claim = await db.marketingBroadcastRecipient.updateMany({ where: { id: next.id, status: 'PENDING' }, data: { status: 'SENDING' } })
-    if (claim.count === 0) continue
+    // Claim it first: two runs can never send to the same person. ZP-1162: and never past today's cap, whatever else
+    // is sending at the same moment (the runner, a button press, another server).
+    const claim = await claimWithinDailyCap(db, next.id, settings.messageDailyCap, now())
+    if (claim === 'cap') { run.stoppedBecause = `The daily limit of ${settings.messageDailyCap} messages has been reached. Sending carries on tomorrow.`; break }
+    if (claim === 'taken') continue
 
     const skip = async (why: string) => {
       await db.marketingBroadcastRecipient.update({ where: { id: next.id }, data: { status: 'SKIPPED', error: why } })
@@ -584,7 +609,10 @@ export async function continueSending(db: Db, id: number, actor: BroadcastActor,
       await stopEverything(db, next.contact.id, consentChannel, { method: 'The provider reported that this person replied STOP', recordedBy: 'system', via: 'provider STOP' })
       await skip('Replied STOP.')
     } else {
-      await db.marketingBroadcastRecipient.update({ where: { id: next.id }, data: { status: 'FAILED', error: result.error.slice(0, 500) } })
+      // ZP-1161: an unclear answer may mean the person has it already. It is recorded as "not sure", which a retry
+      // never sends again (and which still counts towards the per-person limit).
+      const error = result.uncertain ? `${UNSURE} ${result.error}` : result.error
+      await db.marketingBroadcastRecipient.update({ where: { id: next.id }, data: { status: 'FAILED', error: error.slice(0, 500) } })
       run.failed++
       consecutiveBusy = result.retryable ? consecutiveBusy + 1 : 0
       if (result.code === 401 && channel) {

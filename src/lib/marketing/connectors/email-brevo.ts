@@ -77,8 +77,10 @@ export const emailBrevoConnector: Connector = {
       if (res.ok && typeof b?.messageId === 'string') return { ok: true, externalId: b.messageId }
       const extra = typeof b?.message === 'string' ? ` (Brevo says: ${b.message.slice(0, 200)})` : ''
       if (res.status === 401) return { ok: false, retryable: false, code: 401, error: `Brevo no longer accepts the saved API key: connect the channel again.${extra}` }
-      if (res.status === 429 || res.status >= 500) return { ok: false, retryable: true, code: res.status, error: `Brevo is busy or limiting emails right now.${extra}` }
-      if (res.ok) return { ok: false, retryable: false, error: 'Brevo did not say whether the email was sent. Check before trying again.' }
+      if (res.status === 429) return { ok: false, retryable: true, code: res.status, error: `Brevo is busy or limiting emails right now.${extra}` }
+      // ZP-1161: a server error or an answer without the message ID may come after Brevo took the email.
+      if (res.status >= 500) return { ok: false, retryable: true, uncertain: true, code: res.status, error: `Brevo had a problem and did not answer clearly.${extra}` }
+      if (res.ok) return { ok: false, retryable: false, uncertain: true, error: 'Brevo did not say whether the email was sent. Check before trying again.' }
       return { ok: false, retryable: false, code: res.status, error: `Brevo did not accept the email (is the sender address verified in Brevo?).${extra}` }
     } catch (e) {
       return networkFailure('Brevo', e)

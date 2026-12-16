@@ -1,21 +1,26 @@
 import prisma from '@/lib/db'
-import { Prisma } from '@prisma/client'
-import { shopDayDate, shopDayHours, shopDayNote } from '@/lib/shop-day'
+import { lockLedger, requireOpenDay } from './ledger-write'
+import { cents } from './ledger-validation'
+import { WebsiteError } from './website/http'
+import { ensureCashPositionForDay, openingForDay } from './cash-position'
+import type { Prisma } from '@prisma/client'
+import { storedShopDay, shopDayDate, shopDayHours, shopDayNote } from '@/lib/shop-day'
 import { dayRange, getShopCalendar } from '@/lib/shop-day-db'
 
 /** The figures of shop day `day` (YYYY-MM-DD; ZP-1125): its sales and expenses are the ones inside its window. */
-export async function getDayClosingSummary(day: string) {
+export async function getDayClosingSummary(day: string, db: Prisma.TransactionClient = prisma) {
   const targetDate = shopDayDate(day)
-  const window = await dayRange(prisma, day)
-  const cashPosition = await prisma.cashPosition.findUnique({ where: { cashDate: targetDate } })
+  const window = await dayRange(db, day)
+  const cashPosition = await db.cashPosition.findUnique({ where: { cashDate: targetDate } })
   
-  const sales = await prisma.sale.findMany({
+  const openingCash = cashPosition?.openingCash ?? await openingForDay(db, targetDate)
+  const sales = await db.sale.findMany({
     // ZP-1118: a cancelled sale counts nowhere.
     where: { saleDate: window, status: { not: 'CANCELLED' } },
     include: { items: true }
   })
   
-  const expenses = await prisma.expense.findMany({
+  const expenses = await db.expense.findMany({
     where: { expenseDate: window }
   })
 
@@ -30,11 +35,11 @@ export async function getDayClosingSummary(day: string) {
     }
   }
 
-  let totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
 
   return {
     closingDate: targetDate,
-    openingCash: cashPosition?.openingCash || 0,
+    openingCash,
     totalCashSales,
     totalCreditSales,
     totalExpenses,
@@ -42,8 +47,8 @@ export async function getDayClosingSummary(day: string) {
     // ZP-1118: cash refunds paid out that day (already taken off the expected closing cash).
     refundsPaid: cashPosition?.refundsPaid || 0,
     creditorPaymentsMade: cashPosition?.creditorPaymentsMade || 0,
-    expectedClosingCash: cashPosition?.expectedClosingCash || 0,
-    actualCountedCash: cashPosition?.actualCountedCash || null,
+    expectedClosingCash: cashPosition?.expectedClosingCash ?? openingCash,
+    actualCountedCash: cashPosition?.actualCountedCash ?? null,
     totalItemsSold
   }
 }
@@ -54,79 +59,74 @@ export async function dayFacts(day: string) {
   return { day, hours: shopDayHours(day, cal), dayNote: shopDayNote(day, cal) }
 }
 
+
+type Summary = Awaited<ReturnType<typeof getDayClosingSummary>>
+
+// The physical count is user input. Compare only the financial figures reviewed.
+const figures = ['openingCash', 'totalCashSales', 'totalCreditSales', 'totalExpenses',
+  'debtorPaymentsReceived', 'refundsPaid', 'creditorPaymentsMade', 'expectedClosingCash', 'totalItemsSold'] as const
+
+export function reviewKey(summary: Summary) {
+  return JSON.stringify([summary.closingDate, ...figures.map(key => Math.round(summary[key] * 100))])
+}
+
+function checkReview(summary: Summary, reviewed?: string) {
+  if (reviewed !== undefined && reviewKey(summary) !== reviewed) {
+    throw new WebsiteError(409, 'Figures changed. Reload and review the day before signing off.')
+  }
+}
+
 export async function createOrUpdateDayClosing(day: string, data: {
-  actualCountedCash?: number
+  actualCountedCash?: number | null
   stockNotes?: string
   signOffName?: string
   closingNotes?: string
   createdBy?: string
+  reviewed?: string
 }) {
-  const summary = await getDayClosingSummary(day)
-  const targetDate = shopDayDate(day)
-  
-  let closing = await prisma.dayClosing.findUnique({ where: { closingDate: targetDate } })
-  
-  const updateData = {
-    ...summary,
-    actualCountedCash: data.actualCountedCash ?? closing?.actualCountedCash,
-    cashVariance: data.actualCountedCash !== undefined ? data.actualCountedCash - summary.expectedClosingCash : null,
-    stockNotes: data.stockNotes ?? closing?.stockNotes,
-    signOffName: data.signOffName ?? closing?.signOffName,
-    closingNotes: data.closingNotes ?? closing?.closingNotes,
-    status: 'DRAFT',
-  }
-
-  if (closing) {
-    if (closing.status === 'CLOSED') throw new Error('Day is already closed')
-    return prisma.dayClosing.update({
-      where: { id: closing.id },
-      data: updateData
-    })
-  } else {
-    try {
-      return await prisma.dayClosing.create({
-        data: {
-          ...updateData,
-          createdBy: data.createdBy
-        }
-      })
-    } catch (err) {
-      // Another request created this day's closing between our read and create
-      // (closingDate is unique). Re-run once: the row now exists, so it takes the
-      // update path (including the "already closed" check).
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-        return createOrUpdateDayClosing(day, data)
-      }
-      throw err
+  return prisma.$transaction(async tx => {
+    await lockLedger(tx)
+    await requireOpenDay(tx, day)
+    await ensureCashPositionForDay(tx, day, data.createdBy)
+    const summary = await getDayClosingSummary(day, tx)
+    checkReview(summary, data.reviewed)
+    const where = { closingDate: summary.closingDate }
+    const previous = await tx.dayClosing.findUnique({ where })
+    const count = data.actualCountedCash === undefined
+      ? (previous ? previous.actualCountedCash : summary.actualCountedCash)
+      : data.actualCountedCash
+    const fields = {
+      ...summary,
+      actualCountedCash: count,
+      cashVariance: count === null ? null : (cents(count, 'Cash count') - Math.round(summary.expectedClosingCash * 100)) / 100,
+      stockNotes: data.stockNotes,
+      signOffName: data.signOffName,
+      closingNotes: data.closingNotes,
     }
-  }
+    return tx.dayClosing.upsert({ where, create: { ...fields, createdBy: data.createdBy }, update: fields })
+  })
 }
 
-export async function closeDayClosing(id: number, signOffName: string, actualCountedCash: number, closedBy?: string) {
-  const closing = await prisma.dayClosing.findUnique({ where: { id } })
-  if (!closing) throw new Error('Closing not found')
-  if (closing.status === 'CLOSED') throw new Error('Already closed')
-
-  const cashVariance = actualCountedCash - closing.expectedClosingCash
-
-  // Update cash position
-  const cashPos = await prisma.cashPosition.findUnique({ where: { cashDate: closing.closingDate } })
-  if (cashPos) {
-    await prisma.cashPosition.update({
-      where: { id: cashPos.id },
-      data: { actualCountedCash, variance: cashVariance }
-    })
-  }
-
-  return prisma.dayClosing.update({
-    where: { id },
-    data: {
-      signOffName,
-      actualCountedCash,
-      cashVariance,
-      status: 'CLOSED',
-      closedBy
+export async function closeDayClosing(id: number, signOffName: string, actualCountedCash: number, closedBy?: string, revision?: string) {
+  const counted = cents(actualCountedCash, 'Cash count')
+  if (typeof signOffName !== 'string' || !signOffName.trim()) throw new WebsiteError(400, 'Enter a sign-off name.')
+  return prisma.$transaction(async tx => {
+    await lockLedger(tx)
+    const closing = await tx.dayClosing.findUnique({ where: { id } })
+    if (!closing) throw new WebsiteError(404, 'Closing not found')
+    if (closing.status !== 'DRAFT' || (revision !== undefined && revision !== closing.updatedAt.toISOString())) {
+      throw new WebsiteError(409, 'Closing already signed or changed. Reload the day.')
     }
+    const day = storedShopDay(closing.closingDate)
+    const pos = await ensureCashPositionForDay(tx, day, closedBy)
+    const summary = await getDayClosingSummary(day, tx)
+    checkReview(summary, reviewKey(closing))
+    const cashVariance = (counted - Math.round(summary.expectedClosingCash * 100)) / 100
+    await tx.cashPosition.update({ where: { id: pos.id }, data: { actualCountedCash, variance: cashVariance } })
+    return tx.dayClosing.update({
+      where: { id },
+      data: { ...summary, signOffName: signOffName.trim(), actualCountedCash, cashVariance, status: 'CLOSED', closedBy }
+    })
   })
 }
 

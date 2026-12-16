@@ -1,3 +1,7 @@
+import { resolveDebtor } from './debtors'
+import { WebsiteError } from './website/http'
+import { cents, validatePayment } from './ledger-validation'
+import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
@@ -6,6 +10,8 @@ import { dayRange, shopToday } from '@/lib/shop-day-db'
 export async function createSale(data: {
   saleDate: Date
   paymentType: string
+  debtorId?: number
+  newDebtor?: boolean
   customerName?: string
   customerPhone?: string
   items: { productId: number, quantity: number, unitPrice: number }[]
@@ -48,31 +54,38 @@ export class DuplicateSaleError extends Error {
 
 async function recordSale(data: Parameters<typeof createSale>[0], externalRef: string | null) {
   return prisma.$transaction(async (tx) => {
-    let totalAmount = 0
-
+    await lockLedger(tx)
+    if (!Number.isFinite(data.saleDate.getTime())) throw new WebsiteError(400, 'Invalid sale date.')
+    await requireOpenDay(tx, data.saleDate)
+    if (externalRef) {
+      const seen = await tx.sale.findUnique({ where: { externalRef }, select: { id: true } })
+      if (seen) throw new DuplicateSaleError(seen.id)
+    }
+    if (!Array.isArray(data.items) || !data.items.length) throw new WebsiteError(400, 'Select a product.')
+    const quantities = new Map<number, number>()
+    let totalCents = 0
     for (const item of data.items) {
-      if (item.quantity <= 0) throw new Error('Quantity must be positive')
-      const product = await tx.product.findUnique({ where: { id: item.productId } })
-      if (!product) throw new Error(`Product ${item.productId} not found`)
-      if (product.currentQuantity < item.quantity) {
-        throw new Error(`Insufficient stock for product ${product.itemNumber}`)
+      if (!Number.isSafeInteger(item?.productId) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+        throw new WebsiteError(400, 'Select a product and enter a positive whole quantity.')
       }
-      totalAmount += item.quantity * item.unitPrice
+      quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity)
+      totalCents += item.quantity * cents(item.unitPrice, 'Unit price')
+    }
+    const payment = validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
+    for (const [id, quantity] of quantities) {
+      const product = await tx.product.findUnique({ where: { id } })
+      if (!product) throw new WebsiteError(400, 'Product not found')
+      if (product.currentQuantity < quantity) throw new WebsiteError(409, 'Insufficient stock for product ' + product.itemNumber)
     }
 
-    if (data.paymentType === 'CREDIT' || data.paymentType === 'MIXED') {
-      if (!data.customerName) throw new Error('Customer name required for credit sales')
-    }
-
+    const debtor = data.paymentType === 'CASH' ? null : await resolveDebtor(tx, data)
     const sale = await tx.sale.create({
       data: {
         saleDate: data.saleDate,
         paymentType: data.paymentType,
-        customerName: data.customerName,
-        customerPhone: data.customerPhone,
-        totalAmount,
-        cashAmount: data.cashAmount || 0,
-        creditAmount: data.creditAmount || 0,
+        customerName: debtor ? debtor.customerName : data.customerName,
+        customerPhone: debtor ? debtor.phoneNumber : data.customerPhone,
+        ...payment,
         notes: data.notes,
         createdBy: data.createdBy,
         externalRef,
@@ -81,7 +94,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
             productId: item.productId,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
-            totalAmount: item.quantity * item.unitPrice
+            totalAmount: item.quantity * cents(item.unitPrice, 'Unit price') / 100
           }))
         }
       },
@@ -113,37 +126,20 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       })
     }
 
-    if ((data.paymentType === 'CASH' || data.paymentType === 'MIXED') && (data.cashAmount || 0) > 0) {
+    if (payment.cashAmount > 0) {
       const cashPosition = await ensureCashPosition(tx, data.saleDate, data.createdBy)
       await tx.cashPosition.update({
         where: { id: cashPosition.id },
         data: {
-          cashSales: { increment: data.cashAmount || 0 },
-          expectedClosingCash: { increment: data.cashAmount || 0 }
+          cashSales: { increment: payment.cashAmount },
+          expectedClosingCash: { increment: payment.cashAmount }
         }
       })
     }
 
-    if ((data.paymentType === 'CREDIT' || data.paymentType === 'MIXED') && (data.creditAmount || 0) > 0) {
-      let debtor = await tx.debtor.findFirst({
-        where: { customerName: data.customerName }
-      })
-      if (!debtor) {
-        debtor = await tx.debtor.create({
-          data: {
-            customerName: data.customerName!,
-            phoneNumber: data.customerPhone,
-            totalCreditAmount: 0,
-            totalPaid: 0,
-            outstandingBalance: 0,
-            status: 'OPEN',
-            createdBy: data.createdBy
-          }
-        })
-      }
-
-      const newCreditAmount = debtor.totalCreditAmount + (data.creditAmount || 0)
-      const newOutstanding = debtor.outstandingBalance + (data.creditAmount || 0)
+    if (debtor && payment.creditAmount > 0) {
+      const newCreditAmount = debtor.totalCreditAmount + payment.creditAmount
+      const newOutstanding = debtor.outstandingBalance + payment.creditAmount
 
       await tx.debtor.update({
         where: { id: debtor.id },
@@ -159,7 +155,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
           debtorId: debtor.id,
           transactionDate: data.saleDate,
           transactionType: 'CREDIT_SALE',
-          amount: data.creditAmount || 0,
+          amount: payment.creditAmount,
           referenceType: 'SALE',
           referenceId: sale.id,
           createdBy: data.createdBy

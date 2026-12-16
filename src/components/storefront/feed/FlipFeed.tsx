@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { track } from "@/lib/analytics/client";
-import { loadFeedAction, type FeedActionResult } from "@/lib/storefront/feed-actions";
+import type { FeedActionResult } from "@/lib/storefront/feed-actions";
+import { feedKeyTarget } from "@/lib/storefront/feed-paging";
 import {
   detailsPreferenceValue,
   FEED_DETAILS_STORAGE_KEY,
@@ -65,6 +65,9 @@ import { DetailsSheet } from "./DetailsSheet";
 import { ChevronIcon, MenuLinesIcon } from "./feed-icons";
 import { FeedGuide } from "./FeedGuide";
 import { FeedSlide } from "./FeedSlide";
+import { FeedEnd } from "./FeedEnd";
+import { localStore, reducedMotion, replaceUrl } from "./feed-browser";
+import { useFeedPaging } from "./useFeedPaging";
 import { useFeedView, useFeedViewMode } from "./FeedView";
 import { FEED_VIEW_PARAM, serverViews } from "@/lib/storefront/feed-view";
 
@@ -103,43 +106,9 @@ export type FlipFeedProps = {
   route?: { overlay: FeedOverlay | null };
 };
 
-type Mode = "replace" | "append";
-/** A load's outcome: the result, "stale" (a newer request won) or "failed". */
-type LoadOutcome = FeedActionResult | "stale" | "failed";
-
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** After a deploy the old page's action id is unknown to the server: only a reload helps. */
-function isStaleDeployment(error: unknown): boolean {
-  return error instanceof Error && /server action/i.test(error.message);
-}
-
 /** ZP-518: once per page load, so a soft navigation (a collection from the menu) does not bring the pop-up back. */
 let guideShownThisLoad = false;
 
-/** localStorage, or null where reading it throws (blocked storage, some private modes). */
-function localStore(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * replaceState, never throwing (Safari rate-limits history calls). Our part
- * of the entry's state is kept (ZP-510: the details sheet's marker), without
- * the Next.js keys, so Next still syncs its router (customHistoryState).
- */
-function replaceUrl(url: string) {
-  try {
-    if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-      window.history.replaceState(customHistoryState(window.history.state), "", url);
-    }
-  } catch {
-    // Rate-limited or blocked: the URL is a convenience; the feed works without it.
-  }
-}
 
 /**
  * ZP-500: the landing page feed. One look per full-screen slide (vertical
@@ -165,12 +134,14 @@ export function FlipFeed({
   route,
 }: FlipFeedProps) {
   /** The tab of the items on screen (changes only together with them). */
-  const [tab, setTab] = useState(initialTab);
-  const [items, setItems] = useState(initialItems);
-  const [nextOffset, setNextOffset] = useState(initialNextOffset);
-  const [total, setTotal] = useState(initialTotal);
+  // ZP-1159: the looks, the tab and paging (useFeedPaging.ts).
+  /** Mirrors `tab` at once (the URL-sync effect compares against it). */
+  const tabRef = useRef(initialTab);
+  /** A slide to jump to once the items it needs have rendered. */
+  const pending = useRef<{ slug: string | null } | null>(null);
+  const paging = useFeedPaging({ tab: initialTab, items: initialItems, nextOffset: initialNextOffset, total: initialTotal }, { tabRef, pendingRef: pending });
+  const { tab, items, nextOffset, total, loadFailed, setLoadFailed, source, load, switchTab, loadMore } = paging;
   const [active, setActive] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
   /** Caption and rail shown. Clean view (photos only) by default; the choice is kept for the session. */
   const [details, setDetails] = useState(false);
   /**
@@ -188,16 +159,11 @@ export function FlipFeed({
    */
   const [synced, setSynced] = useState(false);
 
-  // A soft navigation back to this page (new server props) starts afresh.
-  const [source, setSource] = useState(initialItems);
-  if (source !== initialItems) {
-    setSource(initialItems);
-    setTab(initialTab);
-    setItems(initialItems);
-    setNextOffset(initialNextOffset);
-    setTotal(initialTotal);
+  // A soft navigation back to this page (new server props) starts afresh: useFeedPaging resets the looks, this the slide.
+  const [activeSource, setActiveSource] = useState(source);
+  if (activeSource !== source) {
+    setActiveSource(source);
     setActive(0);
-    setLoadFailed(false);
   }
 
   const searchParams = useSearchParams();
@@ -312,17 +278,11 @@ export function FlipFeed({
   const pillButton = useRef<HTMLButtonElement>(null);
   const sheetId = useId();
   const dialogId = useId();
-  const request = useRef(0);
-  const busy = useRef(false);
-  /** Mirrors `tab` at once (the URL-sync effect compares against it). */
-  const tabRef = useRef(initialTab);
   /**
    * URL writes start once the current slide is known (first scroll, or the
    * jump to a remembered slide), so mounting never wipes the #look- hash.
    */
   const ready = useRef(false);
-  /** A slide to jump to once the items it needs have rendered. */
-  const pending = useRef<{ slug: string | null } | null>(null);
   const mounted = useRef(false);
   /** The ?c= tab last seen, so the URL-sync effect reacts only to changes. */
   const seenUrlTab = useRef(urlTab);
@@ -347,72 +307,6 @@ export function FlipFeed({
     setSynced(true);
     ready.current = true;
   }, []);
-
-  const apply = useCallback((result: FeedActionResult, mode: Mode) => {
-    tabRef.current = result.tab;
-    setTab(result.tab);
-    setTotal(result.total);
-    setNextOffset(result.nextOffset);
-    setLoadFailed(false);
-    setItems((prev) => {
-      if (mode === "replace") return result.items;
-      const seen = new Set(prev.map((p) => p.slug));
-      return [...prev, ...result.items.filter((p) => !seen.has(p.slug))];
-    });
-  }, []);
-
-  /**
-   * Fetch a page (server action). `scrollTo`: after it renders, jump to that
-   * slug (null, or a slug not in the result: the first slide of the result).
-   */
-  const load = useCallback(
-    async (args: { tab: string; offset: number; through?: string | null }, mode: Mode, scrollTo?: string | null): Promise<LoadOutcome> => {
-      const id = ++request.current;
-      busy.current = true;
-      try {
-        const result = await loadFeedAction(args);
-        if (id !== request.current) return "stale";
-        if (scrollTo !== undefined) pending.current = { slug: scrollTo };
-        apply(result, mode);
-        return result;
-      } catch (error) {
-        if (id !== request.current) return "stale";
-        if (isStaleDeployment(error)) window.location.reload();
-        return "failed";
-      } finally {
-        if (id === request.current) busy.current = false;
-      }
-    },
-    [apply],
-  );
-
-  /** Show another tab. On failure, fall back to a full page load of that tab. The result when the looks arrived, else null. */
-  const switchTab = useCallback(
-    async (id: string, slug: string | null): Promise<FeedActionResult | null> => {
-      const outcome = await load({ tab: id, offset: 0, through: slug }, "replace", slug);
-      if (outcome === "stale") return null;
-      const url = feedLocation(window.location.pathname, window.location.search, id, slug);
-      if (outcome === "failed") {
-        track("action_failed", { action: "collection_switch" });
-        window.location.assign(url);
-        return null;
-      }
-      replaceUrl(feedLocation(window.location.pathname, window.location.search, outcome.tab, slug));
-      return outcome;
-    },
-    [load],
-  );
-
-  const loadMore = useCallback(async () => {
-    if (nextOffset === null || busy.current) return;
-    const outcome = await load({ tab, offset: nextOffset }, "append");
-    if (outcome === "failed") {
-      setLoadFailed(true);
-      track("action_failed", { action: "feed_load" });
-    } else if (outcome !== "stale") {
-      track("feed_load_more", { collection: tab, loaded: Math.min(10_000, nextOffset + outcome.items.length) });
-    }
-  }, [load, nextOffset, tab]);
 
   // Jump to a pending slide once the items it needs are in the DOM.
   useLayoutEffect(() => {
@@ -673,29 +567,9 @@ export function FlipFeed({
   const step = (dir: 1 | -1) => scrollToIndex(Math.min(slideCount - 1, Math.max(0, active + dir)), true);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const onFeed = event.target === event.currentTarget;
-    switch (event.key) {
-      case "ArrowDown":
-      case "PageDown":
-        step(1);
-        break;
-      case "ArrowUp":
-      case "PageUp":
-        step(-1);
-        break;
-      case " ":
-        if (!onFeed) return; // Space on a button presses it
-        step(event.shiftKey ? -1 : 1);
-        break;
-      case "Home":
-        scrollToIndex(0, true);
-        break;
-      case "End":
-        scrollToIndex(slideCount - 1, true);
-        break;
-      default:
-        return;
-    }
+    const target = feedKeyTarget(event.key, { shiftKey: event.shiftKey, onFeed: event.target === event.currentTarget, active, slideCount });
+    if (target === null) return;
+    scrollToIndex(target, true);
     event.preventDefault();
   };
 
@@ -1161,64 +1035,6 @@ export function FlipFeed({
         sectionKey={menuSectionKey}
         onFollowLink={() => closeOverlayUrl("link")}
       />
-    </div>
-  );
-}
-
-/** The cream end slide: every look seen, back to the first, or visit the store. */
-function FeedEnd({
-  empty,
-  tabLabel,
-  hasWhatsApp,
-  visitHref,
-  onBackToStart,
-}: {
-  empty: boolean;
-  tabLabel: string;
-  hasWhatsApp: boolean;
-  visitHref: string;
-  onBackToStart: () => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-labelledby="feed-end-title"
-      className="flex h-full snap-start snap-always flex-col items-center justify-center gap-5 bg-brand-cream px-8 text-center text-brand-ink"
-    >
-      <Wordmark className="h-auto w-[150px]" title="" />
-      <p className="m-0 text-xs font-medium uppercase tracking-[0.24em] text-brand-olive-700">Wear different.</p>
-      <h2 id="feed-end-title" className="m-0 font-serif text-[34px] font-medium leading-[1.1] text-balance">
-        {empty ? (
-          "New looks are on their way"
-        ) : (
-          <>
-            You have seen every look in <em className="text-brand-olive-700">{tabLabel}</em>
-          </>
-        )}
-      </h2>
-      <p className="m-0 text-[15px] leading-relaxed text-brand-ink-soft">
-        {hasWhatsApp
-          ? "New pieces arrive often. Come and try them on, or ask us on WhatsApp."
-          : "New pieces arrive often. Come and try them on."}
-      </p>
-      <div className="flex w-full max-w-[280px] flex-col gap-2.5">
-        {!empty ? (
-          <button
-            type="button"
-            onClick={onBackToStart}
-            className="sf-focus min-h-[50px] rounded-[2px] bg-brand-olive text-[13px] font-medium uppercase tracking-[0.16em] text-brand-cream-50 hover:bg-brand-olive-700"
-          >
-            Back to the first look
-          </button>
-        ) : null}
-        <Link
-          href={visitHref}
-          onClick={() => track("visit_us", { screen: "feed" })}
-          className="sf-focus flex min-h-[50px] items-center justify-center rounded-[2px] border border-brand-ink! text-[13px] font-medium uppercase tracking-[0.16em] text-brand-ink hover:bg-brand-ink hover:text-brand-cream-50"
-        >
-          Visit our store
-        </Link>
-      </div>
     </div>
   );
 }

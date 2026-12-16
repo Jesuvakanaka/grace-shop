@@ -1,3 +1,4 @@
+import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import { recordCreditorPayment } from '@/lib/creditors';
 import { authorize } from '@/lib/api-auth';
@@ -11,7 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const body = await request.json();
     const { amount, notes } = body;
     
-    if (amount === undefined || amount <= 0) {
+    if (typeof amount !== 'number' || amount <= 0) {
       return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
     }
     
@@ -24,6 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     
     return NextResponse.json(transaction);
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }

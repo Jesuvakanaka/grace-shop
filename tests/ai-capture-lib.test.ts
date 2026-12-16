@@ -1,25 +1,51 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import Anthropic from '@anthropic-ai/sdk'
-import { MASTER_PROMPT, buildPhotoPrompt, usesHouseModel } from '../src/lib/ai/master-prompt'
+import { ADULT_SCENES, ANGLE_POSES, CHILD_SCENES, HERO_POSES, MASTER_PROMPT, buildPhotoPrompt, pickLook, usesHouseModel } from '../src/lib/ai/master-prompt'
 import { parseListingDraft } from '../src/lib/ai/listing'
 import { generateFashionPhoto, photoCostCents } from '../src/lib/ai/openai-images'
 import { writeListing } from '../src/lib/ai/listing-text'
 import { aiStatus } from '../src/lib/ai/config'
 
 test('buildPhotoPrompt per slot', () => {
-  const p0 = buildPhotoPrompt({ slot: 0, details: ['3 satin bows'], hasFirstPhoto: false, hasHouseModel: false, audience: 'girls', notes: 'pink' })
+  const p0 = buildPhotoPrompt({ slot: 0, seed: 7, details: ['3 satin bows'], hasFirstPhoto: false, hasHouseModel: false, audience: 'girls', notes: 'pink' })
   assert.ok(p0.startsWith(MASTER_PROMPT))
-  assert.match(p0, /Make only Image 1 \(pose: Elegant standing/)
+  const girls = pickLook(7, 'girls')
+  assert.ok(p0.includes(`Make only Image 1 now`))
+  assert.ok(p0.includes(`This set's scene\n${girls.scene}`))
+  assert.ok(p0.includes(`Pose: ${girls.poses[0]}`))
+  assert.ok((CHILD_SCENES as readonly string[]).includes(girls.scene))
   assert.match(p0, /Details that must be kept exactly:\n\* 3 satin bows/)
   assert.match(p0, /girls/)
   assert.match(p0, /keep every label, patch or badge that is sewn onto the garment/)
   assert.doesNotMatch(p0, /LAST reference image|Image 1 of this set/)
-  const p2 = buildPhotoPrompt({ slot: 2, details: [], hasFirstPhoto: true, hasHouseModel: true })
-  assert.match(p2, /Make only Image 3 \(pose: Beautiful seated/)
+  const p2 = buildPhotoPrompt({ slot: 2, seed: 7, details: [], hasFirstPhoto: true, hasHouseModel: true })
+  const adult = pickLook(7, null)
+  assert.ok(p2.includes(`Make only Image 3 now`))
+  assert.ok(p2.includes(`Pose: ${adult.poses[2]}`))
+  assert.ok((ADULT_SCENES as readonly string[]).includes(adult.scene))
   assert.match(p2, /next reference image is Image 1 of this set/)
   assert.match(p2, /LAST reference image shows the VYRA house model/)
   assert.doesNotMatch(p2, /Details that must/)
+})
+
+test('pickLook: one scene per product, varied across products', () => {
+  // Every slot of one product shares the scene; the same seed always gives the same look.
+  assert.deepEqual(pickLook(42, 'women'), pickLook(42, 'women'))
+  const looks = Array.from({ length: 60 }, (_, i) => pickLook(i + 1, 'women'))
+  const scenes = new Set(looks.map((l) => l.scene))
+  assert.ok(scenes.size >= 10, `only ${scenes.size} scenes over 60 products`)
+  for (const slot of [0, 1, 2] as const) {
+    const poses = new Set(looks.map((l) => l.poses[slot]))
+    assert.ok(poses.size >= 4, `slot ${slot}: only ${poses.size} poses`)
+  }
+  for (const l of looks) {
+    assert.ok((HERO_POSES as readonly string[]).includes(l.poses[0]))
+    assert.ok((ANGLE_POSES as readonly string[]).includes(l.poses[2]))
+  }
+  // Children never get an adult-only scene such as the office.
+  for (let i = 1; i <= 60; i++) assert.ok((CHILD_SCENES as readonly string[]).includes(pickLook(i, 'boys 3-5').scene))
+  assert.doesNotMatch(MASTER_PROMPT, /Elegantly seated|Beautiful seated pose/)
 })
 
 test('usesHouseModel: women and unisex yes, children and men no', () => {

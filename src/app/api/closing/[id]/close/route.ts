@@ -1,3 +1,6 @@
+import { storedShopDay } from '@/lib/shop-day';
+import { cashBreakdown } from '@/lib/cash-breakdown';
+import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import { authorize, OWNER_ONLY } from '@/lib/api-auth';
 import { closeDayClosing } from '@/lib/closing';
@@ -18,12 +21,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const closing = await closeDayClosing(
       Number(id),
       signOffName,
-      Number(actualCountedCash),
-      session.username
+      actualCountedCash,
+      session.username,
+      body.revision
     );
     
-    return NextResponse.json(closing);
+    return NextResponse.json({ ...closing, ...await cashBreakdown(storedShopDay(closing.closingDate)) });
   } catch (error: any) {
+    if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
