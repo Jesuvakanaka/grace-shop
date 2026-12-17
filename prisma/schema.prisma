@@ -1855,3 +1855,59 @@ model PosAuditEvent {
 
   @@index([shopKey, id])
 }
+
+model Account {
+  shopKey String
+  code    String
+  kind    String
+  lines   JournalLine[]
+
+  @@id([shopKey, code])
+}
+
+model AccountingPeriod {
+  shopKey  String
+  month    DateTime @db.Date
+  lockedAt DateTime?
+  lockedBy Int?
+  entries  JournalEntry[]
+
+  @@id([shopKey, month])
+}
+
+model JournalEntry {
+  id          Int      @id @default(autoincrement())
+  shopKey     String
+  month       DateTime @db.Date
+  businessDay DateTime @db.Date
+  currency    String
+  sourceEvent String
+  actorId     Int
+  postedAt    DateTime @default(now())
+  flow        String
+  lineCount   Int
+  reversalOf  Int?     @unique
+  original    JournalEntry? @relation("Correction", fields: [reversalOf], references: [id], onDelete: Restrict)
+  reversal    JournalEntry? @relation("Correction")
+  period      AccountingPeriod @relation(fields: [shopKey, month], references: [shopKey, month])
+  lines       JournalLine[]
+
+  @@unique([shopKey, currency, sourceEvent])
+  @@unique([shopKey, id, lineCount])
+  @@index([shopKey, businessDay])
+}
+
+model JournalLine {
+  shopKey   String
+  entryId   Int
+  lineCount Int
+  position  Int
+  code      String
+  side      String
+  cents     BigInt
+  entry     JournalEntry @relation(fields: [shopKey, entryId, lineCount], references: [shopKey, id, lineCount])
+  account   Account @relation(fields: [shopKey, code], references: [shopKey, code])
+
+  @@id([entryId, position])
+  @@index([shopKey, code])
+}
