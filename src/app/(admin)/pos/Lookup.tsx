@@ -1,16 +1,41 @@
 'use client'
 
 import Discount from './Discount'
-import { useState } from 'react'
+import Scanner from './Scanner'
+import { useCallback, useState } from 'react'
 import { formatUsd } from '@/lib/day-records'
 
 type Option = { id: number; sku: string; size: string | null; colour: string | null; quantity: number; sellingPriceUsd: string | null }
 type Item = { variants: Option[]; id: number; productName: string; itemNumber: string; sellingPriceUsd: number; currentQuantity: number }
 
 export default function Lookup({ staff }: { staff: boolean }) {
+  const [scanning, setScanning] = useState(false)
+  const [label, setLabel] = useState<(Omit<Option, 'sellingPriceUsd'> & { productName: string; sellingPriceUsd: number }) | null>(null)
+  const [code, setCode] = useState('')
   const [item, setItem] = useState<Item | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const lookupLabel = useCallback(async (value: string) => {
+    setScanning(false)
+    setLabel(null)
+    setItem(null)
+    setBusy(true)
+    setMessage('')
+    setCode('')
+    try {
+      if (!/^(?:V:)?[A-Z0-9][A-Z0-9._-]*$/i.test(value.trim()) || value.trim().length > 64) {
+        setMessage('Invalid label or SKU')
+        return
+      }
+      const response = await fetch('/api/pos/labels?code=' + encodeURIComponent(value.trim()), { cache: 'no-store' })
+      if (response.ok) setLabel(await response.json())
+      else setMessage(response.status === 404 ? 'Unknown or retired label' : 'Unable to verify label')
+    } catch {
+      setMessage('Check your connection and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
   async function count(form: FormData, variant: Option) {
     if (!item || busy) return
     setBusy(true)
@@ -36,9 +61,30 @@ export default function Lookup({ staff }: { staff: boolean }) {
       setBusy(false)
     }
   }
-  return <><form className="space-y-4" onSubmit={async event => {
+  return <>
+  {scanning ? <Scanner onCode={lookupLabel} onClose={() => setScanning(false)} /> :
+    <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) lookupLabel(code) }}>
+      <button disabled={busy} type="button" className="min-h-12 w-full rounded-lg bg-slate-900 text-white"
+        onClick={() => { setLabel(null); setItem(null); setMessage(''); setScanning(true) }}>Scan QR or barcode</button>
+      <label className="block" htmlFor="code">Label code or SKU</label>
+      <div className="flex gap-2">
+        <input id="code" value={code} required maxLength={64} autoComplete="off" readOnly={busy}
+          className="min-w-0 flex-1 rounded-lg border bg-white p-3"
+          onChange={event => { setCode(event.target.value); setLabel(null); setItem(null); setMessage('') }} />
+        <button disabled={busy} className="min-h-11 rounded-lg border px-4">Find size</button>
+      </div>
+    </form>}
+  {label && <section aria-live="polite" className="space-y-2 rounded-xl bg-white p-5">
+    <h2 className="font-semibold">{label.productName}</h2>
+    <p>{[label.colour, label.size, label.sku].filter(Boolean).join(' · ')}</p>
+    <p>{formatUsd(label.sellingPriceUsd)} · {label.quantity ? label.quantity + ' in stock' : 'Sold out'}</p>
+    {!staff && <PrintLabel id={label.id} />}
+  </section>}
+  <form className="space-y-4" onSubmit={async event => {
     event.preventDefault()
-    if (busy) return
+    if (busy || scanning) return
+    setLabel(null)
+    setCode('')
     const code = String(new FormData(event.currentTarget).get('item')).trim()
     setBusy(true)
     setItem(null)
@@ -55,8 +101,8 @@ export default function Lookup({ staff }: { staff: boolean }) {
   }}>
     <label className="block" htmlFor="item">Item number</label>
     <div className="flex gap-2">
-      <input required maxLength={128} disabled={busy} id="item" name="item" autoComplete="off"
-        onChange={() => { setItem(null); setMessage('') }} className="min-w-0 flex-1 rounded-lg border bg-white p-3" />
+      <input required maxLength={128} disabled={busy || scanning} id="item" name="item" autoComplete="off"
+        onChange={() => { setLabel(null); setCode(''); setItem(null); setMessage('') }} className="min-w-0 flex-1 rounded-lg border bg-white p-3" />
       <button className="min-h-11 rounded-lg bg-slate-900 px-4 text-white" disabled={busy}>{busy ? 'Looking up…' : 'Look up'}</button>
     </div>
     <div aria-live="polite">{message}
@@ -69,6 +115,7 @@ export default function Lookup({ staff }: { staff: boolean }) {
   {item?.variants.map(option => <section key={option.id + '-' + option.quantity} className="rounded-xl border bg-white p-4">
     <h2 className="font-semibold">{[option.colour, option.size, option.sku].filter(Boolean).join(' · ')}</h2>
     <p>{formatUsd(Number(option.sellingPriceUsd ?? item.sellingPriceUsd))} · {option.quantity} in stock</p>
+    {!staff && <PrintLabel id={option.id} />}
     {!staff && <details>
       <summary className="cursor-pointer py-3">Adjust stock</summary>
       <form className="space-y-3" onSubmit={event => {
@@ -89,4 +136,9 @@ export default function Lookup({ staff }: { staff: boolean }) {
   </section>)}
   {staff && item && <Discount productId={item.id} />}
   </>
+}
+
+function PrintLabel({ id }: { id: number }) {
+  return <a className="inline-flex min-h-11 items-center underline" target="_blank" rel="noopener noreferrer"
+    href={'/api/pos/labels/' + id + '/print'}>Print label</a>
 }

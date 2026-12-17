@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { authorize, ANY_ROLE, OWNER_ONLY, type AuthResult } from '@/lib/api-auth'
 import { currentShopKey } from '@/lib/shop-key'
 
-export type PosAction = 'register' | 'lookup' | 'report' | 'export' | 'settings' | 'approve'
+export type PosAction = 'register' | 'lookup' | 'report' | 'export' | 'settings' | 'approve' | 'labels'
 
 export function posEnabled() {
   return process.env.GRACE_POS_ENABLED === 'true'

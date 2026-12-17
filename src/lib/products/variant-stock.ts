@@ -11,7 +11,8 @@ export async function resolveVariant(tx: Tx, productId: number, variantId?: numb
   await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR NO KEY UPDATE`
   const product = await tx.product.findUnique({
     where: { id: productId },
-    select: { currentQuantity: true, itemNumber: true, variants: { select: { id: true, isDefault: true, quantity: true } } },
+    select: { currentQuantity: true, itemNumber: true, sellingPriceUsd: true,
+      variants: { select: { id: true, isDefault: true, quantity: true, sellingPriceUsd: true, labelRetiredAt: true } } },
   })
   if (!product) throw new WebsiteError(404, 'Product not found')
   const variant = product.variants.find(v => (variantId == null ? v.isDefault : v.id === variantId)
