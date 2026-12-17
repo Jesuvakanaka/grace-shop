@@ -426,6 +426,7 @@ model SalePayment {
 }
 
 model Sale {
+  posReceipt PosReceipt?
   payments      SalePayment[]
   id            Int       @id @default(autoincrement())
   saleDate      DateTime
@@ -480,6 +481,7 @@ model SaleRefund {
 }
 
 model SaleItem {
+  snapshot PosSaleSnapshot?
   variantId Int?
   variant ProductVariant? @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
   @@index([variantId])
@@ -1851,6 +1853,7 @@ model MarketingFollowUp {
 }
 
 model PosAuditEvent {
+  redemption PosSaleSnapshot?
   id         Int      @id @default(autoincrement())
   shopKey    String
   occurredAt DateTime @default(now())
@@ -1889,6 +1892,7 @@ model AccountingPeriod {
 }
 
 model JournalEntry {
+  receipt PosReceipt?
   id          Int      @id @default(autoincrement())
   shopKey     String
   month       DateTime @db.Date
@@ -1929,4 +1933,32 @@ model JournalLine {
 model ReservedVariantCode {
   sku       String @id
   labelCode String @unique
+}
+
+// Separate relations keep internal costs and retry credentials off receipt APIs.
+model PosReceipt {
+  saleId      Int @id
+  sale        Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  journalId   Int @unique
+  journal     JournalEntry @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  shopKey     String
+  requestKey  String
+  fingerprint String
+  operatorId  Int
+  businessDay DateTime @db.Date
+
+  @@unique([shopKey, requestKey])
+}
+
+model PosSaleSnapshot {
+  saleItemId     Int @id
+  line           SaleItem @relation(fields: [saleItemId], references: [id], onDelete: Restrict)
+  sku            String
+  size           String?
+  colour         String?
+  unitCostCents  Int
+  listPriceCents Int
+  paidPriceCents Int
+  approvalId     Int? @unique
+  approval       PosAuditEvent? @relation(fields: [approvalId], references: [id], onDelete: Restrict)
 }

@@ -28,9 +28,13 @@ export interface SaleForm {
 
 export const EMPTY_SALE: SaleForm = { productId: '', quantity: '1', paymentType: 'CASH', account: '', customerName: '', customerPhone: '', notes: '', receipt: '' };
 
+export function saleOptionKey(product: ProductRow) {
+  return product.variantId ? product.id + ':' + product.variantId : String(product.id);
+}
+
 /** The sale to post, or a reason it cannot be posted. The price is the product's USD selling price. */
 export function salePayload(form: SaleForm, products: ProductRow[], now: Date): LogSubmission | { invalid: string } {
-  const prod = products.find((p) => p.id === Number(form.productId));
+  const prod = products.find((p) => saleOptionKey(p) === form.productId);
   if (!prod) return { invalid: 'Please select a product' };
   const quantity = Number(form.quantity);
   const totalAmount = prod.sellingPriceUsd * quantity;
@@ -49,7 +53,7 @@ export function salePayload(form: SaleForm, products: ProductRow[], now: Date): 
       creditAmount: isCredit ? totalAmount : 0,
       notes: form.notes || null,
       receiptRef: form.receipt.trim() || null,
-      items: [{ productId: prod.id, quantity, unitPrice: prod.sellingPriceUsd }],
+      items: [{ productId: prod.id, ...(prod.variantId && { variantId: prod.variantId }), quantity, unitPrice: prod.sellingPriceUsd }],
     },
   };
 }

@@ -5,6 +5,7 @@ import type { CashDayRecord, ClosingDayRecord } from './day-records';
 
 /** A row of GET /api/products. */
 export interface ProductRow {
+  variantId?: number;
   id: number;
   itemNumber: string;
   productName: string;

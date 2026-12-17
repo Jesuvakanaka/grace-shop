@@ -1,3 +1,4 @@
+import { beginReceipt, snapshotLine, finishReceipt, type Checkout } from './pos/checkout'
 import { changeVariantStock, resolveVariant } from './products/variant-stock'
 import { resolveDebtor } from './debtors'
 import { WebsiteError } from './website/http'
@@ -15,21 +16,21 @@ export async function createSale(data: {
   newDebtor?: boolean
   customerName?: string
   customerPhone?: string
-  items: { productId: number, variantId?: number, quantity: number, unitPrice: number }[]
+  items: { productId: number, variantId?: number, discountRequestId?: number, quantity: number, unitPrice: number }[]
   cashAmount?: number
   creditAmount?: number
   notes?: string
   createdBy?: string
   /** ZP-1118 (MM-13-AC1): the receipt number. The same receipt is never recorded twice. */
   receiptRef?: string | null
-}) {
+}, checkout?: Checkout) {
   const externalRef = receiptKey(data.receiptRef)
-  if (externalRef) {
+  if (externalRef && !checkout) {
     const seen = await prisma.sale.findUnique({ where: { externalRef }, select: { id: true } })
     if (seen) throw new DuplicateSaleError(seen.id)
   }
   try {
-    return await recordSale(data, externalRef)
+    return await recordSale(checkout ? { ...data, createdBy: checkout.actor.username } : data, externalRef, checkout)
   } catch (e) {
     // Two identical requests at once: the second loses on the unique receipt key.
     if (externalRef && e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
@@ -53,17 +54,21 @@ export class DuplicateSaleError extends Error {
   }
 }
 
-async function recordSale(data: Parameters<typeof createSale>[0], externalRef: string | null) {
+async function recordSale(data: Parameters<typeof createSale>[0], externalRef: string | null, checkout?: Checkout) {
   return prisma.$transaction(async (tx) => {
     await lockLedger(tx)
+    if (!Array.isArray(data.items) || !data.items.length) throw new WebsiteError(400, 'Select a product.')
+    const receipt = checkout ? await beginReceipt(tx, data, checkout) : null
+    if (receipt?.previous) return receipt.previous
     if (!Number.isFinite(data.saleDate.getTime())) throw new WebsiteError(400, 'Invalid sale date.')
     await requireOpenDay(tx, data.saleDate)
     if (externalRef) {
       const seen = await tx.sale.findUnique({ where: { externalRef }, select: { id: true } })
       if (seen) throw new DuplicateSaleError(seen.id)
     }
-    if (!Array.isArray(data.items) || !data.items.length) throw new WebsiteError(400, 'Select a product.')
     const items = []
+    let stockCostCents = 0
+    const redeemed = new Set<number>()
     let totalCents = 0
     for (const item of data.items) {
       if (!Number.isSafeInteger(item?.productId) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
@@ -77,16 +82,25 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
         await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE id = ${item.variantId} AND "productId" = ${item.productId} FOR UPDATE`
       }
       const { product, variant } = await resolveVariant(tx, item.productId, item.variantId)
-      // Explicit variant sales come from the register. Preserve unlabelled Daily Log pricing.
-      if (item.variantId != null) {
+      const snapshot = checkout ? await snapshotLine(tx, checkout.actor, item, { product, variant }) : null
+      if (snapshot) {
+        stockCostCents += snapshot.unitCostCents * item.quantity
+        if (snapshot.approvalId !== null) {
+          if (redeemed.has(snapshot.approvalId)) throw new WebsiteError(409, 'Discount already used.')
+          redeemed.add(snapshot.approvalId)
+        }
+      } else if (item.variantId != null) {
         if (variant.labelRetiredAt) throw new WebsiteError(409, 'Label retired. Scan a current label.')
         const current = variant.sellingPriceUsd?.toNumber() ?? product.sellingPriceUsd
         if (cents(current, 'Current price') !== cents(item.unitPrice, 'Unit price')) {
           throw new WebsiteError(409, 'Price changed. Scan again and confirm the current price.')
         }
       }
-      items.push({ ...item, variantId: variant.id })
+      items.push({ ...item, variantId: variant.id, snapshot })
       totalCents += item.quantity * cents(item.unitPrice, 'Unit price')
+    }
+    if (checkout && (totalCents > 2147483647 || !Number.isSafeInteger(stockCostCents))) {
+      throw new WebsiteError(400, 'Sale exceeds the supported amount.')
     }
     const payment = validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
     const debtor = data.paymentType === 'CASH' ? null : await resolveDebtor(tx, data)
@@ -102,6 +116,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
         externalRef,
         items: {
           create: items.map(item => ({
+            ...(item.snapshot && { snapshot: { create: item.snapshot } }),
             variantId: item.variantId,
             productId: item.productId,
             quantity: item.quantity,
@@ -158,6 +173,7 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       })
     }
 
+    if (receipt) await finishReceipt(tx, sale, receipt, stockCostCents)
     return sale
   })
 }

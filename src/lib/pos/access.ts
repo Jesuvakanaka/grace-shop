@@ -17,3 +17,7 @@ export async function authorizePos(request: Pick<Request, 'headers'>, action: Po
   }
   return auth
 }
+
+export function posSalesEnabled() {
+  return posEnabled() && process.env.GRACE_POS_SALES_ENABLED === 'true'
+}
