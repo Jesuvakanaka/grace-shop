@@ -1,3 +1,4 @@
+import { changeVariantStock, resolveVariant } from './products/variant-stock'
 import { resolveDebtor } from './debtors'
 import { WebsiteError } from './website/http'
 import { cents, validatePayment } from './ledger-validation'
@@ -14,7 +15,7 @@ export async function createSale(data: {
   newDebtor?: boolean
   customerName?: string
   customerPhone?: string
-  items: { productId: number, quantity: number, unitPrice: number }[]
+  items: { productId: number, variantId?: number, quantity: number, unitPrice: number }[]
   cashAmount?: number
   creditAmount?: number
   notes?: string
@@ -62,22 +63,17 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       if (seen) throw new DuplicateSaleError(seen.id)
     }
     if (!Array.isArray(data.items) || !data.items.length) throw new WebsiteError(400, 'Select a product.')
-    const quantities = new Map<number, number>()
+    const items = []
     let totalCents = 0
     for (const item of data.items) {
       if (!Number.isSafeInteger(item?.productId) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
         throw new WebsiteError(400, 'Select a product and enter a positive whole quantity.')
       }
-      quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity)
+      const { variant } = await resolveVariant(tx, item.productId, item.variantId)
+      items.push({ ...item, variantId: variant.id })
       totalCents += item.quantity * cents(item.unitPrice, 'Unit price')
     }
     const payment = validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
-    for (const [id, quantity] of quantities) {
-      const product = await tx.product.findUnique({ where: { id } })
-      if (!product) throw new WebsiteError(400, 'Product not found')
-      if (product.currentQuantity < quantity) throw new WebsiteError(409, 'Insufficient stock for product ' + product.itemNumber)
-    }
-
     const debtor = data.paymentType === 'CASH' ? null : await resolveDebtor(tx, data)
     const sale = await tx.sale.create({
       data: {
@@ -90,7 +86,8 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
         createdBy: data.createdBy,
         externalRef,
         items: {
-          create: data.items.map(item => ({
+          create: items.map(item => ({
+            variantId: item.variantId,
             productId: item.productId,
             quantity: item.quantity,
             unitPrice: item.unitPrice,
@@ -101,28 +98,11 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       include: { items: true }
     })
 
-    for (const item of data.items) {
-      const product = await tx.product.findUnique({ where: { id: item.productId } })
-      const opening = product!.currentQuantity
-      const closing = opening - item.quantity
-
-      await tx.stockMovement.create({
-        data: {
-          productId: item.productId,
-          movementDate: data.saleDate,
-          movementType: 'SALE',
-          quantity: -item.quantity,
-          openingBalance: opening,
-          closingBalance: closing,
-          referenceType: 'SALE',
-          referenceId: sale.id,
-          createdBy: data.createdBy
-        }
-      })
-
-      await tx.product.update({
-        where: { id: item.productId },
-        data: { currentQuantity: closing }
+    for (const item of items) {
+      await changeVariantStock(tx, {
+        productId: item.productId, variantId: item.variantId, movementDate: data.saleDate,
+        movementType: 'SALE', quantity: -item.quantity, referenceType: 'SALE',
+        referenceId: sale.id, createdBy: data.createdBy,
       })
     }
 

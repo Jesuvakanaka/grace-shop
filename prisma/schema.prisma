@@ -39,6 +39,9 @@ model ExchangeRate {
 
 // Single-shop POS. A null price inherits the current catalogue price.
 model ProductVariant {
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+  @@unique([productId, id])
   id              Int      @id @default(autoincrement())
   productId       Int
   product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -354,6 +357,12 @@ model ProductSlugRedirect {
 }
 
 model StockMovement {
+  variantId Int?
+  variant ProductVariant? @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
+  @@index([variantId])
+  variantOpening Int?
+  variantClosing Int?
+  countReason String?
   id             Int      @id @default(autoincrement())
   productId      Int
   movementDate   DateTime
@@ -470,6 +479,9 @@ model SaleRefund {
 }
 
 model SaleItem {
+  variantId Int?
+  variant ProductVariant? @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
+  @@index([variantId])
   id          Int      @id @default(autoincrement())
   saleId      Int
   productId   Int

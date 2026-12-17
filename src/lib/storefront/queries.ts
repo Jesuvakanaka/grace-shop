@@ -52,6 +52,8 @@ export const PRODUCT_SELECT = {
   priceDisplay: true,
   sellingPriceUsd: true,
   currentQuantity: true,
+  variants: { where: { isDefault: false }, orderBy: { id: 'asc' },
+    select: { size: true, colour: true, quantity: true } },
   listingType: true,
   preorderShipFrom: true,
   preorderShipTo: true,

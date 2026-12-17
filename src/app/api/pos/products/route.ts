@@ -11,7 +11,10 @@ export async function GET(request: Request) {
   if (!itemNumber || itemNumber.length > 128) {
     return NextResponse.json({ error: 'Enter an item number' }, { status: 400, headers })
   }
-  const product = await db.product.findUnique({ where: { itemNumber }, select: sellingFields })
+  const product = await db.product.findUnique({ where: { itemNumber }, select: {
+    ...sellingFields, variants: { where: { isDefault: false }, orderBy: { sku: 'asc' },
+      select: { id: true, sku: true, colour: true, size: true, quantity: true, sellingPriceUsd: true } },
+  } })
   return product ? NextResponse.json(product, { headers })
     : NextResponse.json({ error: 'Item not found' }, { status: 404, headers })
 }

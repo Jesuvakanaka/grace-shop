@@ -1,3 +1,4 @@
+import { changeVariantStock } from './products/variant-stock'
 import type { Session } from '@/lib/auth'
 import { recordOwnerChange } from '@/lib/pos/audit'
 import { lockLedger } from '@/lib/ledger-write'
@@ -13,43 +14,19 @@ export async function createStockMovement(data: {
   referenceType?: string
   referenceId?: number
   createdBy?: string
+  variantId?: number
+  countReason?: string
+  expectedQuantity?: number
   targetQuantity?: number
 }, session?: Session) {
   return prisma.$transaction(async (tx) => {
     await lockLedger(tx)
-    const product = await tx.product.findUnique({
-      where: { id: data.productId }
-    })
-    if (!product) throw new Error('Product not found')
-
-    const openingBalance = product.currentQuantity
-    const closingBalance = data.targetQuantity ?? openingBalance + data.quantity
-    if (!Number.isSafeInteger(closingBalance) || closingBalance < 0) throw new Error('Invalid stock quantity')
-    if (data.targetQuantity === openingBalance) return null
-
-    const movement = await tx.stockMovement.create({
-      data: {
-        productId: data.productId,
-        movementDate: data.movementDate,
-        movementType: data.movementType,
-        quantity: closingBalance - openingBalance,
-        openingBalance,
-        closingBalance,
-        notes: data.notes,
-        referenceType: data.referenceType,
-        referenceId: data.referenceId,
-        createdBy: data.createdBy
-      }
-    })
-
-    await tx.product.update({
-      where: { id: data.productId },
-      data: { currentQuantity: closingBalance }
-    })
-
-    if (data.movementType === 'ADJUSTMENT') {
-      await recordOwnerChange(tx, session, { action: 'STOCK_ADJUSTED', reference: 'Product #' + product.id,
-        reason: 'Manual stock adjustment', before: { quantity: openingBalance }, after: { quantity: closingBalance } })
+    const movement = await changeVariantStock(tx, data)
+    if (movement && data.movementType === 'ADJUSTMENT') {
+      await recordOwnerChange(tx, session, { action: 'STOCK_ADJUSTED', reference: 'Product #' + data.productId,
+        reason: movement.countReason ?? 'Manual stock adjustment',
+        before: { variantId: movement.variantId, quantity: movement.variantOpening },
+        after: { variantId: movement.variantId, quantity: movement.variantClosing } })
     }
     return movement
   })
@@ -74,9 +51,9 @@ export async function getStockLedger(productId: number, fromDay?: string, toDay?
   return getStockMovements(productId, fromDay, toDay)
 }
 
-export async function adjustStock(productId: number, newQuantity: number, notes: string, createdBy?: string, session?: Session) {
+export async function adjustStock(productId: number, newQuantity: number, notes: string, createdBy?: string, session?: Session, variantId?: number, countReason = 'CORRECTION', expectedQuantity?: number) {
   return createStockMovement({
     productId, movementDate: new Date(), movementType: 'ADJUSTMENT',
-    quantity: 0, targetQuantity: newQuantity, notes, createdBy
+    quantity: 0, targetQuantity: newQuantity, notes, createdBy: session?.username ?? createdBy, variantId, countReason, expectedQuantity
   }, session)
 }
