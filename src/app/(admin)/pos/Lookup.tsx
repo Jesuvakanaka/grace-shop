@@ -3,7 +3,8 @@
 import CashSale from './CashSale'
 import Discount from './Discount'
 import Scanner from './Scanner'
-import { useCallback, useState } from 'react'
+import { addLabel, type Draft, type Label } from '@/lib/pos/basket'
+import { useCallback, useRef, useState } from 'react'
 import { formatUsd } from '@/lib/day-records'
 
 type Option = { id: number; sku: string; size: string | null; colour: string | null; quantity: number; sellingPriceUsd: string | null }
@@ -11,7 +12,10 @@ type Item = { variants: Option[]; id: number; productName: string; itemNumber: s
 
 export default function Lookup({ staff, checkout }: { staff: boolean; checkout: boolean }) {
   const [scanning, setScanning] = useState(false)
-  const [label, setLabel] = useState<(Omit<Option, 'sellingPriceUsd'> & { productId: number; productName: string; sellingPriceUsd: number }) | null>(null)
+  const [label, setLabel] = useState<Label | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const [locked, setLocked] = useState(false)
   const [code, setCode] = useState('')
   const [item, setItem] = useState<Item | null>(null)
   const [busy, setBusy] = useState(false)
@@ -29,14 +33,27 @@ export default function Lookup({ staff, checkout }: { staff: boolean; checkout: 
         return
       }
       const response = await fetch('/api/pos/labels?code=' + encodeURIComponent(value.trim()), { cache: 'no-store' })
-      if (response.ok) setLabel(await response.json())
+      if (response.ok) {
+        const match: Label = await response.json()
+        if (!checkout) setLabel(match)
+        else {
+          const basket = draft ?? { id: crypto.randomUUID(), revision: 0, lines: [] }
+          try {
+            setDraft({ ...basket, lines: addLabel(basket.lines, match) })
+            setMessage('Added ' + match.sku)
+          } catch (error) {
+            setMessage(error instanceof Error ? error.message : 'Unable to add item.')
+          }
+        }
+      }
       else setMessage(response.status === 404 ? 'Unknown or retired label' : 'Unable to verify label')
     } catch {
       setMessage('Check your connection and try again.')
     } finally {
       setBusy(false)
     }
-  }, [])
+    requestAnimationFrame(() => input.current?.focus())
+  }, [checkout, draft])
   async function count(form: FormData, variant: Option) {
     if (!item || busy) return
     setBusy(true)
@@ -63,30 +80,30 @@ export default function Lookup({ staff, checkout }: { staff: boolean; checkout: 
     }
   }
   return <>
-  {scanning ? <Scanner onCode={lookupLabel} onClose={() => setScanning(false)} /> :
+  <fieldset disabled={locked} className="min-w-0 space-y-3">
+  {scanning && <Scanner onCode={lookupLabel} onClose={() => setScanning(false)} />}
     <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (!busy) lookupLabel(code) }}>
-      <button disabled={busy} type="button" className="min-h-12 w-full rounded-lg bg-slate-900 text-white"
+      <button disabled={busy || scanning} type="button" className="min-h-12 w-full rounded-lg bg-slate-900 text-white"
         onClick={() => { setLabel(null); setItem(null); setMessage(''); setScanning(true) }}>Scan QR or barcode</button>
       <label className="block" htmlFor="code">Label code or SKU</label>
       <div className="flex gap-2">
-        <input id="code" value={code} required maxLength={64} autoComplete="off" readOnly={busy}
+        <input ref={input} id="code" value={code} required maxLength={64} autoComplete="off" readOnly={busy}
           className="min-w-0 flex-1 rounded-lg border bg-white p-3"
           onChange={event => { setCode(event.target.value); setLabel(null); setItem(null); setMessage('') }} />
-        <button disabled={busy} className="min-h-11 rounded-lg border px-4">Find size</button>
+        <button disabled={busy} className="min-h-11 rounded-lg border px-4">{checkout ? 'Add' : 'Find size'}</button>
       </div>
-    </form>}
+    </form>
+  </fieldset>
+  <p role="status" className="break-words text-sm">{message}</p>
+  {checkout && <CashSale staff={staff} busy={busy || scanning} setBusy={setBusy} draft={draft}
+    setDraft={setDraft} setLocked={setLocked} notify={setMessage} />}
   {label && <section aria-live="polite" className="space-y-2 rounded-xl bg-white p-5">
     <h2 className="font-semibold">{label.productName}</h2>
     <p>{[label.colour, label.size, label.sku].filter(Boolean).join(' · ')}</p>
     <p>{formatUsd(label.sellingPriceUsd)} · {label.quantity ? label.quantity + ' in stock' : 'Sold out'}</p>
-    {checkout && label.quantity > 0 && <CashSale staff={staff} label={label} busy={busy} setBusy={setBusy}
-      complete={receipt => { setLabel(null); setMessage(receipt) }} />}
-    {staff && checkout && label.quantity > 0 && <details>
-      <summary className="min-h-11 cursor-pointer py-3">Request a discount</summary>
-      <Discount productId={label.productId} variantId={label.id} />
-    </details>}
     {!staff && <PrintLabel id={label.id} />}
   </section>}
+  <fieldset disabled={locked} className="min-w-0 space-y-3">
   <form className="space-y-4" onSubmit={async event => {
     event.preventDefault()
     if (busy || scanning) return
@@ -112,7 +129,7 @@ export default function Lookup({ staff, checkout }: { staff: boolean; checkout: 
         onChange={() => { setLabel(null); setCode(''); setItem(null); setMessage('') }} className="min-w-0 flex-1 rounded-lg border bg-white p-3" />
       <button className="min-h-11 rounded-lg bg-slate-900 px-4 text-white" disabled={busy}>{busy ? 'Looking up…' : 'Look up'}</button>
     </div>
-    <div aria-live="polite">{message}
+    <div aria-live="polite">
       {item && <div className="rounded-xl bg-white p-5 space-y-2">
         <p className="font-semibold">{item.productName} · {item.itemNumber}</p>
         <p>{formatUsd(item.sellingPriceUsd)} · {item.currentQuantity} in stock</p>
@@ -143,6 +160,7 @@ export default function Lookup({ staff, checkout }: { staff: boolean; checkout: 
       </form>
     </details>}
   </section>)}
+  </fieldset>
   {staff && !checkout && item && <Discount productId={item.id} />}
   </>
 }

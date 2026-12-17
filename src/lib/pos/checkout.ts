@@ -15,9 +15,9 @@ type Tx = Prisma.TransactionClient
 type Input = Parameters<typeof createSale>[0]
 type Item = Input['items'][number]
 type Selection = Awaited<ReturnType<typeof resolveVariant>>
-export type Checkout = { actor: Session; requestKey: string }
+export type Checkout = { actor: Session; requestKey: string; basketRevision?: number }
 
-export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey }: Checkout) {
+export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, basketRevision }: Checkout) {
   const shopKey = currentShopKey()
   if (actor.shop !== shopKey) throw new WebsiteError(403, 'Wrong shop.')
   if (typeof requestKey !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(requestKey)) {
@@ -33,6 +33,14 @@ export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey }: C
     where: { shopKey_requestKey: { shopKey, requestKey } }, include: { sale: { include: { items: true } } },
   })
   if (existing && existing.fingerprint !== fingerprint) throw new WebsiteError(409, 'Retry key already used for a different sale.')
+  // Under the sale ledger lock. A failed sale rolls the removal back too.
+  if (!existing && basketRevision !== undefined) {
+    if (!Number.isInteger(basketRevision) || basketRevision < 1) throw new WebsiteError(400, 'Invalid held sale.')
+    const removed = await tx.posBasket.deleteMany({
+      where: { id: requestKey, operatorId: actor.userId, shopKey, revision: basketRevision },
+    })
+    if (!removed.count) throw new WebsiteError(409, 'Held sale changed or was already completed.')
+  }
   return { previous: existing?.sale, shopKey, requestKey, fingerprint, actor }
 }
 
@@ -67,12 +75,20 @@ export async function snapshotLine(tx: Tx, actor: Session, item: Item, { product
   return { sku: variant.sku, size: variant.size, colour: variant.colour, unitCostCents, listPriceCents, paidPriceCents, approvalId }
 }
 
-export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnType<typeof beginReceipt>>, stockCostCents: number) {
-  const { actor, requestKey, fingerprint, shopKey } = receipt
-  const day = await dayOf(tx, sale.saleDate)
-  if (day !== new Date(sale.saleDate.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10)) {
+export async function checkPostingDay(tx: Tx, instant: Date, shopKey: string) {
+  const day = await dayOf(tx, instant)
+  if (day !== new Date(instant.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10)) {
     throw new WebsiteError(409, 'Check the Harare shop calendar before posting.')
   }
+  const month = shopDayDate(day.slice(0, 7) + '-01')
+  const period = await tx.accountingPeriod.findFirst({ where: { shopKey, month, lockedAt: null } })
+  if (!period) throw new WebsiteError(409, 'The accounting month is missing or locked. Contact the owner.')
+  return day
+}
+
+export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnType<typeof beginReceipt>>, stockCostCents: number) {
+  const { actor, requestKey, fingerprint, shopKey } = receipt
+  const day = await checkPostingDay(tx, sale.saleDate, shopKey)
   const allocations = []
   for (const channel of ['CASH', 'CREDIT'] as const) {
     const amountCents = cents(channel === 'CASH' ? sale.cashAmount : sale.creditAmount, channel)
@@ -84,9 +100,6 @@ export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnT
     } })
     allocations.push({ account: channel === 'CASH' ? 'till' as const : 'receivables' as const, cents: amountCents })
   }
-  const month = shopDayDate(day.slice(0, 7) + '-01')
-  const period = await tx.accountingPeriod.findFirst({ where: { shopKey, month, lockedAt: null } })
-  if (!period) throw new WebsiteError(409, 'The accounting month is missing or locked. Contact the owner.')
   const proposal = propose({ kind: 'sale', cents: cents(sale.totalAmount, 'Sale'), allocations, stockCostCents })
   const [journalId] = await postInTransaction(tx, actor, [{ day, sourceEvent: 'sale:' + sale.id, proposal }])
   await tx.posReceipt.create({ data: {
