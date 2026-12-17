@@ -1,3 +1,4 @@
+import Evidence from './Evidence'
 import History from './History'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -38,6 +39,7 @@ export default async function RegisterPage() {
     <h1 className="text-2xl font-semibold">Point of sale</h1>
     {checkout && session.role === 'OWNER' && <Period />}
     <Lookup staff={session.role === 'STAFF'} checkout={checkout} />
+    <Evidence owner={session.role === 'OWNER'} />
     {session.role === 'OWNER' && <History />}
     <Link className="inline-flex min-h-11 items-center underline" href="/daily-log">Record a sale in Daily Log</Link>
   </section>

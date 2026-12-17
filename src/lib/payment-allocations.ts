@@ -33,8 +33,8 @@ export async function reservePayment(input: PaymentRequest) {
     throw new Error('Expected positive USD cents within the supported range')
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(requestKey)) throw new Error('Invalid request key')
-  const providerReference = input.providerReference?.trim() ?? null
-  if (providerReference !== null && (!providerReference || providerReference.length > 128)) {
+  const providerReference = input.providerReference?.normalize('NFKC').replace(/\s+/g, '').toUpperCase() ?? null
+  if (providerReference !== null && (!/^[A-Z0-9][A-Z0-9._:/-]{0,127}$/.test(providerReference))) {
     throw new Error('Invalid payment reference')
   }
   return db.$transaction(async tx => {
