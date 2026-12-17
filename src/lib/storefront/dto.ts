@@ -59,6 +59,7 @@ export type PublicProduct = {
   category: PublicCategoryRef
   colours: string | null
   sizes: string | null
+  availableOptions?: { size: string | null; colour: string | null }[]
   availability: Availability
   /**
    * Pre-order listing (ISO dates, label "Pre-order · ships Feb–Mar 2027"), else null.
@@ -136,6 +137,7 @@ export type PublicProductRow = {
   publishedAt: Date | null
   priceDisplay: PriceDisplayValue
   sellingPriceUsd: number
+  variants?: { size: string | null; colour: string | null; quantity: number }[]
   currentQuantity: number
   /** Pre-order listing fields (optional so older fixtures need not list them). */
   listingType?: 'IN_STOCK' | 'PRE_ORDER'
@@ -225,6 +227,16 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     fabric: text(row.fabric ?? null),
     care: text(row.care ?? null),
     sizeChart: readSizeChart(row.sizeChart),
+  }
+  if (!preOrder && row.variants?.length) {
+    const available = row.variants.filter(v => v.quantity > 0)
+    dto.availableOptions = available.map(({ size, colour }) => ({ size, colour }))
+    for (const field of ['size', 'colour'] as const) {
+      if (row.variants.some(v => v[field])) {
+        const values = available.map(v => v[field]).filter(Boolean)
+        dto[field === 'size' ? 'sizes' : 'colours'] = [...new Set(values)].join(', ') || null
+      }
+    }
   }
   if (options.includeItemNumber) dto.itemNumber = row.itemNumber
   return dto

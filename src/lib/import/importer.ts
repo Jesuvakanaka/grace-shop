@@ -1,3 +1,4 @@
+import { changeVariantStock } from '../products/variant-stock'
 import { validatePayment } from '@/lib/ledger-validation'
 import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import { prisma } from '@/lib/db';
@@ -5,12 +6,12 @@ import { receiptKey } from '@/lib/sales';
 import { ensureCashPosition } from '@/lib/cash-position';
 import { importedInstant } from '@/lib/shop-day';
 import { closedDayExpenseMessage, closedDayOf } from '@/lib/expenses';
-import { parseWorkbook, parseSheet, getSheetNames } from './parser';
+import { parseWorkbook, parseSheet } from './parser';
 import { detectDocumentType, DOCUMENT_TYPES } from './detector';
-import { mapProductListRow } from './mappers/product-list';
+import { mapProductListRow, type MapResult } from './mappers/product-list';
 import { mapOpeningStockRow } from './mappers/opening-stock';
 import { mapSalesRow, mapExpenseRow, mapDebtorRow, mapCreditorRow } from './mappers/business-control';
-import { validateProductRow } from './validators/product';
+import { validateProductRow, type ValidationResult } from './validators/product';
 import { validateOpeningStockRow } from './validators/stock';
 import { validateSaleRow, validateExpenseRow, validateDebtorRow, validateCreditorRow } from './validators/transactions';
 
@@ -23,7 +24,7 @@ export async function processImport(buffer: Buffer, filename: string, userId: st
   }
 
   // Pre-fetch products for validation if necessary
-  let existingProducts = new Map();
+  const existingProducts = new Map<string, unknown>();
   if (detection.documentType === DOCUMENT_TYPES.PRODUCT_LIST || detection.documentType === DOCUMENT_TYPES.OPENING_STOCK) {
     const products = await prisma.product.findMany();
     products.forEach(p => existingProducts.set(p.itemNumber, p));
@@ -38,10 +39,13 @@ export async function processImport(buffer: Buffer, filename: string, userId: st
     }
   });
 
-  const rowResults: any[] = [];
-  let summary = { total: 0, ready: 0, warnings: 0, errors: 0 };
+  const rowResults: (ValidationResult & { rowNumber: number; data: unknown })[] = [];
+  const summary = { total: 0, ready: 0, warnings: 0, errors: 0 };
 
-  const processSheetRows = async (sheetName: string, mapFn: any, validateFn: any, type: string) => {
+  const processSheetRows = async <T>(
+    sheetName: string, mapFn: (row: Record<string, unknown>, index: number) => MapResult<T>,
+    validateFn: (row: T | null, products: typeof existingProducts) => ValidationResult, type: string,
+  ) => {
     const rawRows = parseSheet(workbook, sheetName);
     summary.total += rawRows.length;
 
@@ -129,7 +133,7 @@ export async function processImport(buffer: Buffer, filename: string, userId: st
   };
 }
 
-export async function confirmImport(importDocumentId: number, exchangeRate?: number) {
+export async function confirmImport(importDocumentId: number, exchangeRate?: number, actor?: string) {
   const document = await prisma.importDocument.findUnique({
     where: { id: importDocumentId },
     include: { rows: true }
@@ -140,10 +144,12 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
 
   let importedRows = 0;
   let skippedRows = 0;
-  let errors: string[] = [];
+  const errors: string[] = [];
 
   await prisma.$transaction(async (tx) => {
     await lockLedger(tx)
+    const current = await tx.importDocument.findUniqueOrThrow({ where: { id: importDocumentId } })
+    if (current.status !== 'DRAFT') throw new Error('Import already processed')
     for (const row of document.rows) {
       if (row.status === 'ERROR') {
         skippedRows++;
@@ -161,6 +167,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
           const sellingPriceUsd = mapped.sellingPriceUsd || unitCostUsd * 2;
           const openingQuantity = mapped.openingQuantity || 0;
 
+          const existing = await tx.product.findUnique({ where: { itemNumber: mapped.itemNumber }, select: { id: true } })
           const product = await tx.product.upsert({
             where: { itemNumber: mapped.itemNumber },
             update: {
@@ -190,7 +197,7 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
             }
           });
 
-          if (openingQuantity > 0) {
+          if (!existing && openingQuantity > 0) {
             await tx.stockMovement.create({
               data: {
                 productId: product.id,
@@ -200,33 +207,30 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
                 openingBalance: 0,
                 closingBalance: openingQuantity,
                 notes: 'Opening stock from product list import',
+                createdBy: actor ?? document.importedBy,
                 sourceImportId: document.id
               }
             });
           }
         } else if (document.documentType === DOCUMENT_TYPES.OPENING_STOCK) {
-          const product = await tx.product.findFirst({
-            where: { OR: [{ itemNumber: mapped.itemNumber }, { productName: mapped.productName }] }
-          });
-          if (product) {
-            const addedQty = mapped.openingQuantity || 0;
-            await tx.stockMovement.create({
-              data: {
-                productId: product.id,
-                movementDate: importedInstant(mapped.date) ?? new Date(),
-                movementType: 'OPENING_BALANCE',
-                quantity: addedQty,
-                openingBalance: product.currentQuantity,
-                closingBalance: product.currentQuantity + addedQty,
-                notes: 'Opening stock import',
-                sourceImportId: document.id
-              }
-            });
-            await tx.product.update({
-              where: { id: product.id },
-              data: { currentQuantity: product.currentQuantity + addedQty }
-            });
-          }
+          if (!mapped.itemNumber && !mapped.productName) throw new Error('Specify an item number')
+          const products = await tx.product.findMany({
+            where: mapped.itemNumber ? { itemNumber: mapped.itemNumber } : { productName: mapped.productName },
+            select: { id: true }, take: 2,
+          })
+          if (products.length !== 1) throw new Error('Specify a unique item number')
+          const productId = products[0].id
+          const variant = mapped.sku ? await tx.productVariant.findFirst({
+            where: { productId, sku: String(mapped.sku).trim().toUpperCase() },
+          }) : null
+          if (mapped.sku && !variant) throw new Error('Unknown SKU for this item')
+          const quantity = mapped.openingQuantity
+          if (!Number.isSafeInteger(quantity) || quantity < 0) throw new Error('Invalid opening quantity')
+          await changeVariantStock(tx, {
+            productId, variantId: variant?.id, movementDate: importedInstant(mapped.date) ?? new Date(),
+            movementType: 'OPENING_BALANCE', quantity, notes: 'Opening stock import',
+            sourceImportId: document.id, createdBy: actor ?? document.importedBy,
+          })
         } else if (document.documentType === DOCUMENT_TYPES.BUSINESS_CONTROL) {
           if (row.detectedRecordType === 'SALE') {
             // ZP-1118 (MM-13-AC1): a sale with a receipt number already recorded (typed in or imported before)
@@ -299,9 +303,9 @@ export async function confirmImport(importDocumentId: number, exchangeRate?: num
           }
         }
         importedRows++;
-      } catch (e: any) {
+      } catch (e) {
         skippedRows++;
-        errors.push(`Row ${row.rowNumber}: ${e.message}`);
+        errors.push(`Row ${row.rowNumber}: ${e instanceof Error ? e.message : 'Import failed'}`);
       }
     }
 

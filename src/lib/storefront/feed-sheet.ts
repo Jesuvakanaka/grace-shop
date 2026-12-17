@@ -198,6 +198,7 @@ export type SheetExtras = {
   slug: string
   description: string | null
   colours: string[]
+  availableOptions?: PublicProduct['availableOptions']
   sizes: string[]
   /** ZP-504: the public enquiry ref ("V-0099"). */
   ref: string | null
@@ -269,6 +270,7 @@ export function buildSheetExtras(
     slug: p.slug,
     description,
     colours: splitOptions(p.colours),
+    ...(p.availableOptions && { availableOptions: p.availableOptions }),
     sizes,
     ref: p.ref ?? null,
     availability: p.availability,

@@ -1,3 +1,4 @@
+import { revalidateStorefront } from '@/lib/website/revalidate'
 import { WebsiteError } from '@/lib/website/http';
 import { staffSale } from '@/lib/pos/products';
 import { NextResponse } from 'next/server';
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
       receiptRef: typeof receiptRef === 'string' ? receiptRef : null,
       createdBy: session.username,
     });
+    revalidateStorefront()
     return NextResponse.json(newSale, { status: 201 });
   } catch (error) {
     if (error instanceof WebsiteError) return NextResponse.json({ error: error.message }, { status: error.status });

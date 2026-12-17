@@ -1,3 +1,4 @@
+import { changeVariantStock } from './products/variant-stock'
 import type { Session } from '@/lib/auth'
 import { recordOwnerChange } from '@/lib/pos/audit'
 import { lockLedger, requireOpenDay } from './ledger-write'
@@ -56,14 +57,11 @@ async function changeDebt(tx: Tx, debtorId: number, delta: number) {
   await tx.debtor.update({ where: { id: debtorId }, data: { totalCreditAmount, outstandingBalance, status } })
 }
 
-async function moveStock(tx: Tx, productId: number, qty: number, date: Date, saleId: number, notes: string, createdBy: string) {
-  const p = await tx.product.findUniqueOrThrow({ where: { id: productId } })
-  const closing = p.currentQuantity + qty
-  if (closing < 0) throw new WebsiteError(409, `There are not enough pieces of ${p.itemNumber} in stock to take back.`)
-  await tx.stockMovement.create({
-    data: { productId, movementDate: date, movementType: qty >= 0 ? 'RETURN' : 'ADJUSTMENT', quantity: qty, openingBalance: p.currentQuantity, closingBalance: closing, referenceType: 'SALE', referenceId: saleId, notes, createdBy },
+async function moveStock(tx: Tx, item: { productId: number; variantId: number | null }, qty: number, date: Date, saleId: number, notes: string, createdBy: string) {
+  await changeVariantStock(tx, {
+    productId: item.productId, variantId: item.variantId, movementDate: date, quantity: qty,
+    movementType: qty >= 0 ? 'RETURN' : 'ADJUSTMENT', referenceType: 'SALE', referenceId: saleId, notes, createdBy,
   })
-  await tx.product.update({ where: { id: productId }, data: { currentQuantity: closing } })
 }
 
 async function cashOut(tx: Tx, date: Date, amount: number, createdBy: string) {
@@ -150,7 +148,7 @@ async function refundInTx(db: Db, saleId: number, input: RefundInput, actor: str
     const refund = await tx.saleRefund.create({
       data: { saleId, saleItemId: item?.id ?? null, refundDate: now, amount: input.amount, quantity: input.quantity ?? 0, method: input.method, reason: input.reason, requestKey: input.requestKey, createdBy: actor },
     })
-    if (item && input.quantity) await moveStock(tx, item.productId, input.quantity, now, saleId, `Returned (refund ${refund.id})`, actor)
+    if (item && input.quantity) await moveStock(tx, item, input.quantity, now, saleId, `Returned (refund ${refund.id})`, actor)
     if (input.method === 'CASH') await cashOut(tx, now, input.amount, actor)
     else {
       const debtor = await debtorOf(tx, saleId)
@@ -188,7 +186,7 @@ export async function voidRefund(db: Db, refundId: number, reasonIn: unknown, ac
     }
     if (r.saleItemId && r.quantity > 0) {
       const item = await tx.saleItem.findUniqueOrThrow({ where: { id: r.saleItemId } })
-      await moveStock(tx, item.productId, -r.quantity, now, r.saleId, `Refund ${r.id} corrected`, actor)
+      await moveStock(tx, item, -r.quantity, now, r.saleId, `Refund ${r.id} corrected`, actor)
     }
     return tx.saleRefund.update({ where: { id: refundId }, data: { voidedAt: now, voidedBy: actor, voidReason: reason } })
   })
@@ -207,7 +205,7 @@ export async function cancelSale(db: Db, saleId: number, reasonIn: unknown, acto
     const money = await moneyOfSale(tx, saleId)
     if (money.collectedCents > 0) throw new WebsiteError(409, 'Money was already collected for this sale. Record a refund instead of cancelling it.')
     if (await tx.saleRefund.count({ where: { saleId, voidedAt: null } })) throw new WebsiteError(409, 'This sale has refunds. Correct them first, or keep the sale.')
-    for (const item of sale.items) await moveStock(tx, item.productId, item.quantity, now, saleId, `Sale ${saleId} cancelled`, actor)
+    for (const item of sale.items) await moveStock(tx, item, item.quantity, now, saleId, `Sale ${saleId} cancelled`, actor)
     const owed = fromCents(money.outstandingCents)
     if (owed > 0) {
       const debtor = await debtorOf(tx, saleId)

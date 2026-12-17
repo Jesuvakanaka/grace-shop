@@ -2,6 +2,7 @@ import { getValueByHeaders, MapResult } from './product-list';
 import { importedInstant } from '@/lib/shop-day';
 
 export interface MappedOpeningStock {
+  sku?: string;
   itemNumber?: string;
   productName?: string;
   openingQuantity: number;
@@ -9,7 +10,7 @@ export interface MappedOpeningStock {
 }
 
 export function mapOpeningStockRow(
-  row: Record<string, any>, 
+  row: Record<string, unknown>,
   rowNumber: number
 ): MapResult<MappedOpeningStock> {
   const warnings: string[] = [];
@@ -33,6 +34,7 @@ export function mapOpeningStockRow(
   }
 
   const mapped: MappedOpeningStock = {
+    sku: getValueByHeaders(row, ['Variant SKU', 'SKU'])?.toString().trim().toUpperCase(),
     itemNumber: itemNumber?.toString(),
     productName: productName?.toString(),
     openingQuantity,

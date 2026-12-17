@@ -664,10 +664,16 @@ function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string }) {
   const { colour, size, setColour, setSize } = useEnquiry();
   const [guide, setGuide] = useState(false);
   const tableId = useId();
-  const heading = colourSizeLabel(extras.colours, extras.sizes);
+  const sizesFor = (selected: string | null) => extras.sizes.filter(s =>
+    !selected || !extras.availableOptions || extras.availableOptions.some(option =>
+      (!option.colour || option.colour.toLowerCase() === selected.toLowerCase()) &&
+      (!option.size || option.size.toLowerCase() === s.toLowerCase())));
+  const sizes = sizesFor(colour);
+  const heading = colourSizeLabel(extras.colours, sizes);
   if (!heading && !extras.fit) return null;
   const pickColour = (value: string) => {
     const next = toggleOption(colour, value);
+    if (size && !sizesFor(next).includes(size)) setSize(null);
     setColour(next);
     const c = allowedOption("colour", next);
     if (c) track("colour_select", { slug, colour: c });
@@ -723,9 +729,9 @@ function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string }) {
           ) : null}
         </div>
       ) : null}
-      {extras.sizes.length > 0 ? (
+      {sizes.length > 0 ? (
         <div role="group" aria-label="Size" className="flex flex-wrap gap-2">
-          {extras.sizes.map((s) => (
+          {sizes.map((s) => (
             <button key={s} type="button" aria-pressed={s === size} onClick={() => pickSize(s)} className={cn(chip, s === size ? chipOn : chipOff)}>
               {s}
             </button>
