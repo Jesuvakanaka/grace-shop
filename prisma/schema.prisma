@@ -1962,3 +1962,14 @@ model PosSaleSnapshot {
   approvalId     Int? @unique
   approval       PosAuditEvent? @relation(fields: [approvalId], references: [id], onDelete: Restrict)
 }
+
+model PosBasket {
+  id         String @id
+  shopKey    String
+  operatorId Int
+  revision   Int @default(1)
+  lines      Json
+  updatedAt  DateTime @updatedAt
+
+  @@index([shopKey, operatorId, updatedAt])
+}

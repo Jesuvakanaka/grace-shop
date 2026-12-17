@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       notes,
       receiptRef: typeof receiptRef === 'string' ? receiptRef : null,
       createdBy: session.username,
-    }, pilot ? { actor: session, requestKey: body.requestKey } : undefined);
+    }, pilot ? { actor: session, requestKey: body.requestKey, basketRevision: body.basketRevision } : undefined);
     revalidateStorefront()
     return NextResponse.json(newSale, { status: 201 });
   } catch (error) {
