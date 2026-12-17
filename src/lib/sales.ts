@@ -69,7 +69,22 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       if (!Number.isSafeInteger(item?.productId) || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
         throw new WebsiteError(400, 'Select a product and enter a positive whole quantity.')
       }
-      const { variant } = await resolveVariant(tx, item.productId, item.variantId)
+      if (item.variantId != null) {
+        if (!Number.isSafeInteger(item.variantId) || item.variantId <= 0 || item.variantId > 2147483647) {
+          throw new WebsiteError(409, 'Invalid variant.')
+        }
+        // Keep the selected price and retirement state stable through the stock write.
+        await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE id = ${item.variantId} AND "productId" = ${item.productId} FOR UPDATE`
+      }
+      const { product, variant } = await resolveVariant(tx, item.productId, item.variantId)
+      // Explicit variant sales come from the register. Preserve unlabelled Daily Log pricing.
+      if (item.variantId != null) {
+        if (variant.labelRetiredAt) throw new WebsiteError(409, 'Label retired. Scan a current label.')
+        const current = variant.sellingPriceUsd?.toNumber() ?? product.sellingPriceUsd
+        if (cents(current, 'Current price') !== cents(item.unitPrice, 'Unit price')) {
+          throw new WebsiteError(409, 'Price changed. Scan again and confirm the current price.')
+        }
+      }
       items.push({ ...item, variantId: variant.id })
       totalCents += item.quantity * cents(item.unitPrice, 'Unit price')
     }

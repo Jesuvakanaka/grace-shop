@@ -39,6 +39,7 @@ model ExchangeRate {
 
 // Single-shop POS. A null price inherits the current catalogue price.
 model ProductVariant {
+  labelRetiredAt DateTime?
   stockMovements StockMovement[]
   saleItems      SaleItem[]
   @@unique([productId, id])
@@ -1922,4 +1923,10 @@ model JournalLine {
 
   @@id([entryId, position])
   @@index([shopKey, code])
+}
+
+// Permanent identifier reservations maintained by the database trigger.
+model ReservedVariantCode {
+  sku       String @id
+  labelCode String @unique
 }
