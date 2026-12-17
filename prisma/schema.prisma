@@ -409,6 +409,8 @@ model PaymentAccount {
 }
 
 model SalePayment {
+  shopKey String @default("vyra")
+  evidence PaymentEvidence?
   id                Int             @id @default(autoincrement())
   saleId            Int
   sale              Sale            @relation(fields: [saleId], references: [id], onDelete: Restrict)
@@ -1972,4 +1974,21 @@ model PosBasket {
   updatedAt  DateTime @updatedAt
 
   @@index([shopKey, operatorId, updatedAt])
+}
+
+// Keep the private object and its metadata in the same transaction.
+// Purging clears the image while preserving the attachment history.
+model PaymentEvidence {
+  objectKey String @id
+  shopKey String
+  paymentId Int @unique
+  payment SalePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  uploadedBy Int
+  source String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  digest String
+  image Bytes?
+
+  @@index([shopKey, expiresAt])
 }
