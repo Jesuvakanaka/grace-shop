@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { reasons } from '@/lib/pos/reasons'
 
-export default function Discount({ productId }: { productId: number }) {
+export default function Discount({ productId, variantId }: { productId: number; variantId?: number }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   return <form className="space-y-3 rounded-xl border p-4" onSubmit={async e => {
@@ -13,7 +13,7 @@ export default function Discount({ productId }: { productId: number }) {
     try {
       const response = await fetch('/api/pos/audit', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'DISCOUNT_REQUESTED', productId,
+        body: JSON.stringify({ action: 'DISCOUNT_REQUESTED', productId, variantId,
           cents: Math.round(Number(form.get('price')) * 100), reason: form.get('reason') }),
       })
       const result = await response.json()

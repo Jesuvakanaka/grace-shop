@@ -11,7 +11,7 @@ type Entry = {
 }
 
 function details(values: Entry['before']) {
-  if ('cents' in values) return formatUsd(Number(values.cents) / 100)
+  if ('cents' in values) return (values.variantId ? 'Variant #' + values.variantId + ' · ' : '') + formatUsd(Number(values.cents) / 100)
   return Object.entries(values).map(([key, value]) =>
     key.replace(/([A-Z])/g, ' $1').toLowerCase() + ' ' + (value ?? 'unset')).join(' · ')
 }

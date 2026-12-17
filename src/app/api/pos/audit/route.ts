@@ -32,13 +32,17 @@ export async function POST(request: Request) {
     if (actor.role !== 'STAFF') return reply({ error: 'Staff requests only' }, 403)
     if (!reasons.includes(reason) || !Number.isInteger(productId) || productId < 1 || productId > 2147483647 ||
         !Number.isSafeInteger(cents) || cents < 1) return invalid()
-    const product = await db.product.findUnique({ where: { id: productId }, select: { sellingPriceUsd: true } })
+    const product = await db.product.findUnique({ where: { id: productId }, select: {
+      sellingPriceUsd: true, variants: { select: { id: true, sellingPriceUsd: true, isDefault: true, labelRetiredAt: true } },
+    } })
     if (!product) return reply({ error: 'Item unavailable' }, 404)
-    const original = Math.round(product.sellingPriceUsd * 100)
+    const variant = product.variants.find(v => v.id === body.variantId || (body.variantId == null && v.isDefault))
+    if (!variant || variant.labelRetiredAt || (variant.isDefault && product.variants.length > 1)) return invalid()
+    const original = Math.round((variant.sellingPriceUsd?.toNumber() ?? product.sellingPriceUsd) * 100)
     if (!Number.isSafeInteger(original) || cents >= original) return invalid()
     const event = await db.posAuditEvent.create({ data: {
       ...actor, action, reason, reference: 'Product #' + productId,
-      before: { productId, cents: original }, after: { cents },
+      before: { productId, variantId: variant.id, cents: original }, after: { cents },
     } })
     return reply({ id: event.id }, 201)
   }
@@ -54,10 +58,14 @@ export async function POST(request: Request) {
       })
       if (!source) return reply({ error: 'Unknown request' }, 404)
       if (source.actorId === actor.actorId) return reply({ error: 'Another owner must review this request' }, 403)
-      const before = source.before as { productId: number; cents: number }
+      const before = source.before as { productId: number; variantId?: number; cents: number }
       if (action === 'DISCOUNT_APPROVED') {
         const [item] = await tx.$queryRaw<{ sellingPriceUsd: number }[]>`SELECT "sellingPriceUsd" FROM "Product" WHERE id = ${before.productId} FOR UPDATE`
-        if (!item || Math.round(item.sellingPriceUsd * 100) !== before.cents) {
+        const option = await tx.productVariant.findFirst({
+          where: { productId: before.productId, labelRetiredAt: null,
+            ...(before.variantId ? { id: before.variantId } : { isDefault: true }) },
+        })
+        if (!item || !option || Math.round((option.sellingPriceUsd?.toNumber() ?? item.sellingPriceUsd) * 100) !== before.cents) {
           return reply({ error: 'Item changed. Decline and request a fresh price.' }, 409)
         }
       }

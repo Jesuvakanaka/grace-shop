@@ -24,7 +24,7 @@ const OPTIONS_FAILED = 'Products and accounts unavailable. Check the connection 
 /** The products and accounts the forms choose from, loaded together. */
 async function loadOptions(_key: string, signal: AbortSignal): Promise<LogOptions> {
   const get = <T,>(url: string) => requestJson<T[]>(url, { signal, fallback: OPTIONS_FAILED, parse: asList<T>(OPTIONS_FAILED) });
-  const [products, debtors, creditors] = await Promise.all([get<ProductRow>('/api/products'), get<DebtorAccount>('/api/debtors'), get<CreditorAccount>('/api/creditors')]);
+  const [products, debtors, creditors] = await Promise.all([get<ProductRow>('/api/products?forSale=1'), get<DebtorAccount>('/api/debtors'), get<CreditorAccount>('/api/creditors')]);
   return { products, debtors, creditors };
 }
 

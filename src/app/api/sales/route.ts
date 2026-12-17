@@ -1,3 +1,4 @@
+import { posSalesEnabled } from '@/lib/pos/access'
 import { revalidateStorefront } from '@/lib/website/revalidate'
 import { WebsiteError } from '@/lib/website/http';
 import { staffSale } from '@/lib/pos/products';
@@ -39,8 +40,10 @@ export async function POST(request: Request) {
     }
 
     // Allow-listed fields only; createdBy always comes from the session.
+    const pilot = posSalesEnabled()
+    if (!pilot && body.register === true) throw new WebsiteError(409, 'Register sales are disabled.')
     const newSale = await createSale({
-      saleDate: saleDate ? new Date(saleDate) : new Date(),
+      saleDate: !pilot && saleDate ? new Date(saleDate) : new Date(),
       paymentType,
       items,
       debtorId: body.debtorId,
@@ -52,7 +55,7 @@ export async function POST(request: Request) {
       notes,
       receiptRef: typeof receiptRef === 'string' ? receiptRef : null,
       createdBy: session.username,
-    });
+    }, pilot ? { actor: session, requestKey: body.requestKey } : undefined);
     revalidateStorefront()
     return NextResponse.json(newSale, { status: 201 });
   } catch (error) {

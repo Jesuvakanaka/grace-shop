@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
-import { EMPTY_SALE, salePayload, type SaleForm as SaleFields, type SalePaymentType } from '@/lib/daily-log-payloads';
+import React, { useRef, useState } from 'react';
+import { EMPTY_SALE, saleOptionKey, salePayload, type SaleForm as SaleFields, type SalePaymentType } from '@/lib/daily-log-payloads';
 import type { DebtorAccount, ProductRow } from '@/lib/report-records';
 import type { LogFormProps } from './types';
 
 export function SaleForm({ products, debtors, submit, onInvalid, submitting, hidden }: LogFormProps & { products: ProductRow[]; debtors: DebtorAccount[] }) {
+  const retry = useRef<{ payload: string; key: string } | null>(null);
   const [form, setForm] = useState<SaleFields>(EMPTY_SALE);
   const set = <K extends keyof SaleFields>(k: K, v: SaleFields[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -13,8 +14,14 @@ export function SaleForm({ products, debtors, submit, onInvalid, submitting, hid
     e.preventDefault();
     const req = salePayload(form, products, new Date());
     if ('invalid' in req) return onInvalid(req.invalid);
+    const payload = JSON.stringify(form);
+    if (retry.current?.payload !== payload) retry.current = { payload, key: crypto.randomUUID() };
+    req.body.requestKey = retry.current.key;
     // The payment type stays as chosen for the next sale, as before.
-    if (await submit(req)) setForm((f) => ({ ...EMPTY_SALE, paymentType: f.paymentType }));
+    if (await submit(req)) {
+      retry.current = null;
+      setForm((f) => ({ ...EMPTY_SALE, paymentType: f.paymentType }));
+    }
   };
 
   return (
@@ -31,8 +38,8 @@ export function SaleForm({ products, debtors, submit, onInvalid, submitting, hid
         >
           <option value="">-- Choose Product --</option>
           {products.map(p => (
-            <option key={p.id} value={p.id}>
-              {p.itemNumber} - {p.productName} (Stock: {p.currentQuantity})
+            <option key={saleOptionKey(p)} value={saleOptionKey(p)}>
+              {p.itemNumber} - {p.productName} {p.variantId && '· $' + p.sellingPriceUsd.toFixed(2)} (Stock: {p.currentQuantity})
             </option>
           ))}
         </select>

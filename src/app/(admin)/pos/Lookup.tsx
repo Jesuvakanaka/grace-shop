@@ -1,5 +1,6 @@
 'use client'
 
+import CashSale from './CashSale'
 import Discount from './Discount'
 import Scanner from './Scanner'
 import { useCallback, useState } from 'react'
@@ -8,9 +9,9 @@ import { formatUsd } from '@/lib/day-records'
 type Option = { id: number; sku: string; size: string | null; colour: string | null; quantity: number; sellingPriceUsd: string | null }
 type Item = { variants: Option[]; id: number; productName: string; itemNumber: string; sellingPriceUsd: number; currentQuantity: number }
 
-export default function Lookup({ staff }: { staff: boolean }) {
+export default function Lookup({ staff, checkout }: { staff: boolean; checkout: boolean }) {
   const [scanning, setScanning] = useState(false)
-  const [label, setLabel] = useState<(Omit<Option, 'sellingPriceUsd'> & { productName: string; sellingPriceUsd: number }) | null>(null)
+  const [label, setLabel] = useState<(Omit<Option, 'sellingPriceUsd'> & { productId: number; productName: string; sellingPriceUsd: number }) | null>(null)
   const [code, setCode] = useState('')
   const [item, setItem] = useState<Item | null>(null)
   const [busy, setBusy] = useState(false)
@@ -78,6 +79,12 @@ export default function Lookup({ staff }: { staff: boolean }) {
     <h2 className="font-semibold">{label.productName}</h2>
     <p>{[label.colour, label.size, label.sku].filter(Boolean).join(' · ')}</p>
     <p>{formatUsd(label.sellingPriceUsd)} · {label.quantity ? label.quantity + ' in stock' : 'Sold out'}</p>
+    {checkout && label.quantity > 0 && <CashSale staff={staff} label={label} busy={busy} setBusy={setBusy}
+      complete={receipt => { setLabel(null); setMessage(receipt) }} />}
+    {staff && checkout && label.quantity > 0 && <details>
+      <summary className="min-h-11 cursor-pointer py-3">Request a discount</summary>
+      <Discount productId={label.productId} variantId={label.id} />
+    </details>}
     {!staff && <PrintLabel id={label.id} />}
   </section>}
   <form className="space-y-4" onSubmit={async event => {
@@ -115,6 +122,8 @@ export default function Lookup({ staff }: { staff: boolean }) {
   {item?.variants.map(option => <section key={option.id + '-' + option.quantity} className="rounded-xl border bg-white p-4">
     <h2 className="font-semibold">{[option.colour, option.size, option.sku].filter(Boolean).join(' · ')}</h2>
     <p>{formatUsd(Number(option.sellingPriceUsd ?? item.sellingPriceUsd))} · {option.quantity} in stock</p>
+    {checkout && <button disabled={busy} className="min-h-11 pr-4 underline"
+      onClick={() => lookupLabel(option.sku)}>Select for sale</button>}
     {!staff && <PrintLabel id={option.id} />}
     {!staff && <details>
       <summary className="cursor-pointer py-3">Adjust stock</summary>
@@ -134,7 +143,7 @@ export default function Lookup({ staff }: { staff: boolean }) {
       </form>
     </details>}
   </section>)}
-  {staff && item && <Discount productId={item.id} />}
+  {staff && !checkout && item && <Discount productId={item.id} />}
   </>
 }
 
