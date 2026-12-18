@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
     // Allow-listed fields only; createdBy always comes from the session.
     const pilot = posSalesEnabled()
-    if (!pilot && body.register === true) throw new WebsiteError(409, 'Register sales are disabled.')
+    if (!pilot && (body.register === true || body.tenderCents !== undefined)) throw new WebsiteError(409, 'Register sales are disabled.')
     const newSale = await createSale({
       saleDate: !pilot && saleDate ? new Date(saleDate) : new Date(),
       paymentType,
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       notes,
       receiptRef: typeof receiptRef === 'string' ? receiptRef : null,
       createdBy: session.username,
-    }, pilot ? { actor: session, requestKey: body.requestKey, basketRevision: body.basketRevision } : undefined);
+    }, pilot ? { actor: session, tenderCents: body.tenderCents, requestKey: body.requestKey, basketRevision: body.basketRevision } : undefined);
     revalidateStorefront()
     return NextResponse.json(newSale, { status: 201 });
   } catch (error) {

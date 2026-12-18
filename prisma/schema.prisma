@@ -1949,6 +1949,7 @@ model ReservedVariantCode {
 
 // Separate relations keep internal costs and retry credentials off receipt APIs.
 model PosReceipt {
+  tenderCents Int?
   saleId      Int @id
   sale        Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
   journalId   Int @unique
@@ -1963,6 +1964,7 @@ model PosReceipt {
 }
 
 model PosSaleSnapshot {
+  productName String?
   saleItemId     Int @id
   line           SaleItem @relation(fields: [saleItemId], references: [id], onDelete: Restrict)
   sku            String
@@ -2004,6 +2006,7 @@ model PaymentEvidence {
 }
 
 model PosSplit {
+  tenderCents Int?
   id String @id
   shopKey String
   operatorId Int

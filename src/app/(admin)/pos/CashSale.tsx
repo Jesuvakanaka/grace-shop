@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { price, saleLines, total, type BasketLine, type Draft } from '@/lib/pos/basket'
 import { formatUsd } from '@/lib/day-records'
 import type { DebtorAccount } from '@/lib/report-records'
+import Link from 'next/link'
+import Tender, { receivedCents } from './Tender'
 import SplitPayment from './SplitPayment'
 import Discount from './Discount'
 
@@ -21,6 +23,8 @@ const secondary = 'min-h-11 rounded-lg border px-3 text-sm font-medium'
 const primary = 'min-h-12 w-full rounded-lg bg-emerald-900 px-3 font-semibold text-white disabled:opacity-50'
 
 export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLocked, notify }: Props) {
+  const [cash, setCash] = useState('')
+  const [lastReceipt, setLastReceipt] = useState<number>()
   const [split, setSplit] = useState(false)
   const [customers, setCustomers] = useState<DebtorAccount[] | null>(null)
   const [debtorId, setDebtorId] = useState('')
@@ -29,9 +33,12 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
   const [notice, setNotice] = useState('')
   const lines = draft?.lines ?? []
   const amount = total(lines)
+  const tender = receivedCents(cash)
+  const incomplete = customers ? !debtorId : tender < amount || tender > 2147483647
   const units = lines.reduce((n, line) => n + line.units, 0)
 
   function edit(next: Draft | null) {
+    setCash('')
     setCustomers(null)
     setDebtorId('')
     setStage('edit')
@@ -93,7 +100,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
   }
 
   async function pay() {
-    if (!draft || busy || (customers && !debtorId)) return
+    if (!draft || busy || incomplete) return
     setBusy(true)
     try {
       const response = await fetch('/api/sales', {
@@ -101,7 +108,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
         body: JSON.stringify({ requestKey: draft.id, basketRevision: draft.revision || undefined,
           register: true, items: saleLines(lines), ...(customers
             ? { paymentType: 'CREDIT', creditAmount: amount / 100, debtorId: Number(debtorId) }
-            : { paymentType: 'CASH', cashAmount: amount / 100 }) }),
+            : { paymentType: 'CASH', cashAmount: amount / 100, tenderCents: tender }) }),
       })
       const result = await response.json()
       if (response.status >= 500) throw new Error()
@@ -111,7 +118,8 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
         return
       }
       edit(null)
-      notify('Receipt #' + result.id + ' · ' + formatUsd(result.totalAmount) + (customers ? ' on credit · #' + debtorId : ' cash received'))
+      setLastReceipt(result.id)
+      notify('Receipt #' + result.id + ' · ' + formatUsd(result.totalAmount) + (customers ? ' on credit · #' + debtorId : ' · Change ' + formatUsd((tender - amount) / 100)))
     } catch {
       setStage('retry')
       setNotice('No confirmation. Retry this receipt without recording another sale.')
@@ -121,7 +129,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
   }
 
   if (split) return <SplitPayment draft={draft} back={() => { setSplit(false); setLocked(!!draft) }}
-    leave={message => { setSplit(false); edit(null); notify(message) }} />
+    leave={(message, saleId) => { setLastReceipt(saleId); setSplit(false); edit(null); notify(message) }} />
 
   return <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
     <header className="flex items-center justify-between gap-2">
@@ -130,6 +138,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
       {draft && stage === 'edit' && lines.length > 0 &&
         <button className={secondary} onClick={() => basket('hold')}>Hold sale</button>}
     </header>
+    {!draft && lastReceipt && <Link className="block min-h-11 underline" href={'/receipts?number=' + lastReceipt}>View or print receipt #{lastReceipt}</Link>}
     {!draft && <button className={secondary} onClick={() => { setLocked(true); setSplit(true) }}>Payment lookup</button>}
     {!draft && !held && <p className="text-sm text-slate-600">Scan a label or enter a SKU to start.</p>}
     {!draft && held?.length === 0 && <p>No held sales.</p>}
@@ -175,6 +184,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
     {notice && <p role="alert" className="text-sm text-rose-800">{notice}</p>}
     {draft && lines.length > 0 && <>
       <p className="flex justify-between border-t pt-3 text-lg font-semibold">Total <span>{formatUsd(amount / 100)}</span></p>
+      {stage === 'review' && !customers && <Tender due={amount} value={cash} change={setCash} />}
       {stage === 'review' && !customers && <button className={secondary} onClick={() => setSplit(true)}>Split payment</button>}
       {stage === 'review' && (customers ? <>
         <label className="block">Customer account
@@ -186,7 +196,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
         <button className={secondary} onClick={() => { setCustomers(null); setDebtorId('') }}>Switch to cash</button>
       </> : <button className={secondary} onClick={chooseCredit}>Sell on credit</button>)}
       {stage === 'edit' ? <button className={primary} onClick={() => basket('review')}>Review payment</button> :
-        <button className={primary} disabled={!!customers && !debtorId} onClick={pay}>{stage === 'retry' ? 'Retry confirmation' : (customers ? 'Confirm credit · ' : 'Confirm cash received · ') + formatUsd(amount / 100)}</button>}
+        <button className={primary} disabled={incomplete} onClick={pay}>{stage === 'retry' ? 'Retry confirmation' : (customers ? 'Confirm credit · ' : 'Confirm cash received · ') + formatUsd(amount / 100)}</button>}
       {stage === 'review' && <button className={secondary} onClick={() => edit(draft)}>Edit sale</button>}
     </>}
     {draft && draft.revision > 0 && stage === 'edit' && <div className="flex flex-wrap gap-2">

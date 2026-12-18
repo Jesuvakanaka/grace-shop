@@ -1,3 +1,4 @@
+import { cashTender } from './tender'
 import { saleLines, type BasketLine } from './basket'
 import { ledgerCode } from '@/lib/accounting/funds'
 import { createHash } from 'node:crypto'
@@ -17,9 +18,9 @@ type Tx = Prisma.TransactionClient
 type Input = Parameters<typeof createSale>[0]
 type Item = Input['items'][number]
 type Selection = Awaited<ReturnType<typeof resolveVariant>>
-export type Checkout = { actor: Session; requestKey: string; basketRevision?: number; split?: boolean }
+export type Checkout = { actor: Session; requestKey: string; basketRevision?: number; split?: boolean; tenderCents?: number }
 
-export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, basketRevision, split }: Checkout) {
+export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, basketRevision, split, tenderCents }: Checkout) {
   const shopKey = currentShopKey()
   if (actor.shop !== shopKey) throw new WebsiteError(403, 'Wrong shop.')
   if (typeof requestKey !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(requestKey)) {
@@ -37,10 +38,13 @@ export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, bas
       throw new WebsiteError(409, 'Verify every amount before completing this sale.')
     }
   }
+  const due = attempt ? attempt.parts.find(p => p.channel === 'CASH')?.amountCents ?? 0 : cents(data.cashAmount ?? 0, 'Cash')
+  const received = cashTender(due, attempt ? attempt.tenderCents ?? undefined : tenderCents)
   // Server time is deliberately excluded so a lost response can be retried tomorrow.
   const fingerprint = createHash('sha256').update(JSON.stringify([
     actor.userId, data.paymentType, data.cashAmount ?? 0, data.creditAmount ?? 0,
     data.debtorId, data.newDebtor, data.customerName, data.customerPhone, data.notes, data.receiptRef,
+    ...(received === due ? [] : [received]),
     data.items.map(i => [i?.productId, i?.variantId, i?.quantity, i?.unitPrice, i?.discountRequestId]),
   ])).digest('hex')
   const existing = await tx.posReceipt.findUnique({
@@ -55,7 +59,7 @@ export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, bas
     })
     if (!removed.count) throw new WebsiteError(409, 'Held sale changed or was already completed.')
   }
-  return { previous: existing?.sale, shopKey, requestKey, fingerprint, actor, parts: attempt?.parts }
+  return { previous: existing?.sale, shopKey, requestKey, fingerprint, actor, tenderCents: received, parts: attempt?.parts }
 }
 
 export async function snapshotLine(tx: Tx, actor: Session, item: Item, { product, variant }: Selection) {
@@ -86,7 +90,7 @@ export async function snapshotLine(tx: Tx, actor: Session, item: Item, { product
   } else if (paidPriceCents !== listPriceCents) {
     throw new WebsiteError(409, 'Price changed. Check the current price.')
   }
-  return { sku: variant.sku, size: variant.size, colour: variant.colour, unitCostCents, listPriceCents, paidPriceCents, approvalId }
+  return { productName: product.productName, sku: variant.sku, size: variant.size, colour: variant.colour, unitCostCents, listPriceCents, paidPriceCents, approvalId }
 }
 
 export async function checkPostingDay(tx: Tx, instant: Date, shopKey: string) {
@@ -120,6 +124,6 @@ export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnT
   const proposal = propose({ kind: 'sale', cents: cents(sale.totalAmount, 'Sale'), allocations, stockCostCents })
   const [journalId] = await postInTransaction(tx, actor, [{ day, sourceEvent: 'sale:' + sale.id, proposal }])
   await tx.posReceipt.create({ data: {
-    saleId: sale.id, operatorId: actor.userId, businessDay: shopDayDate(day), journalId, shopKey, requestKey, fingerprint,
+    tenderCents: receipt.tenderCents, saleId: sale.id, operatorId: actor.userId, businessDay: shopDayDate(day), journalId, shopKey, requestKey, fingerprint,
   } })
 }
