@@ -1,3 +1,4 @@
+import { ledgerCode } from '@/lib/accounting/funds'
 import { createHash } from 'node:crypto'
 import type { Prisma, Sale } from '@prisma/client'
 import type { Session } from '@/lib/auth'
@@ -98,7 +99,7 @@ export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnT
       saleId: sale.id, accountId: account.id, currency: 'USD', amountCents, state: 'CONFIRMED',
       requestKey: 'sale:' + sale.id + ':' + channel,
     } })
-    allocations.push({ account: channel === 'CASH' ? 'till' as const : 'receivables' as const, cents: amountCents })
+    allocations.push({ account: ledgerCode[channel], cents: amountCents })
   }
   const proposal = propose({ kind: 'sale', cents: cents(sale.totalAmount, 'Sale'), allocations, stockCostCents })
   const [journalId] = await postInTransaction(tx, actor, [{ day, sourceEvent: 'sale:' + sale.id, proposal }])

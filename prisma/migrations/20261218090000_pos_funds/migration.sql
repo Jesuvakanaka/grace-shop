@@ -1,0 +1,5 @@
+INSERT INTO "PaymentAccount" (code, channel) VALUES
+  ('POS_BANK_USD', 'BANK'),
+  ('POS_ECOCASH_USD', 'ECOCASH'),
+  ('POS_CARD_CLEARING_USD', 'CARD_CLEARING')
+ON CONFLICT (code) DO NOTHING;
