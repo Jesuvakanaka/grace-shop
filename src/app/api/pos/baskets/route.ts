@@ -83,7 +83,7 @@ export async function POST(request: Request) {
         await requireOpenDay(tx, now)
         await checkPostingDay(tx, now, shopKey)
         if (total(refreshed) > 2147483647) return reply({ error: 'Sale exceeds supported total.' }, 400)
-        if (action === 'stage') return reply(await stageSplit(tx, where, refreshed, body.parts, body.debtorId))
+        if (action === 'stage') return reply(await stageSplit(tx, where, refreshed, body.parts, body.debtorId, body.tenderCents))
         return reply({ lines: refreshed, cents: total(refreshed) })
       }
       const saved = revision

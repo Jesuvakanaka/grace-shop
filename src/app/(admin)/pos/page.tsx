@@ -41,6 +41,7 @@ export default async function RegisterPage() {
     {checkout && session.role === "OWNER" && <Link className="block underline" href="/pos/funds">Money accounts</Link>}
     <Lookup staff={session.role === 'STAFF'} checkout={checkout} />
     {checkout && <Link className="block min-h-11 underline" href="/debtors">Collect a customer repayment</Link>}
+    <Link className="block min-h-11 underline" href="/receipts">Find or reprint a receipt</Link>
     <Evidence owner={session.role === 'OWNER'} />
     {session.role === 'OWNER' && <History />}
     <Link className="inline-flex min-h-11 items-center underline" href="/daily-log">Record a sale in Daily Log</Link>

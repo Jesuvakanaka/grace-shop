@@ -1,3 +1,4 @@
+import { cashTender } from './tender'
 import type { PaymentChannel, Prisma } from '@prisma/client'
 import { canonicalReference } from '@/lib/payment-allocations'
 import { WebsiteError } from '@/lib/website/http'
@@ -8,7 +9,7 @@ type Part = { channel: PaymentChannel; amountCents: number; providerReference: s
 // Called under the same ledger lock as sales and later customer collections.
 export async function stageSplit(tx: Prisma.TransactionClient,
   basket: { id: string; shopKey: string; operatorId: number; revision: number },
-  lines: BasketLine[], input: unknown, debtorId: unknown) {
+  lines: BasketLine[], input: unknown, debtorId: unknown, received: unknown) {
   if (!Array.isArray(input) || !input.length || input.length > 5) throw new WebsiteError(400, 'Enter payment amounts.')
   const parts: Part[] = []
   for (const row of input) {
@@ -39,9 +40,10 @@ export async function stageSplit(tx: Prisma.TransactionClient,
   const credit = parts.some(p => p.channel === 'CREDIT')
   if (credit && (typeof debtorId !== 'number' || !Number.isSafeInteger(debtorId) || debtorId <= 0 || debtorId > 2147483647
     || !await tx.debtor.findUnique({ where: { id: debtorId } }))) throw new WebsiteError(400, 'Select the credit customer.')
+  const tenderCents = cashTender(parts.find(p => p.channel === 'CASH')?.amountCents ?? 0, received)
   const { revision, ...identity } = basket
   if (revision) await tx.posBasket.delete({ where: basket })
   return tx.posSplit.create({ data: {
-    ...identity, lines, debtorId: credit ? debtorId as number : null, parts: { create: parts },
+    ...identity, lines, tenderCents, debtorId: credit ? debtorId as number : null, parts: { create: parts },
   }, include: { parts: true } })
 }

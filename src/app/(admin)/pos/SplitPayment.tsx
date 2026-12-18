@@ -1,5 +1,6 @@
 'use client'
 
+import Tender, { receivedCents } from './Tender'
 import { useState } from 'react'
 import { total, type Draft, type BasketLine } from '@/lib/pos/basket'
 import { formatUsd } from '@/lib/day-records'
@@ -9,7 +10,7 @@ const names = { CASH: 'Cash', ECOCASH: 'EcoCash', BANK: 'Bank transfer', CARD_CL
 type Channel = keyof typeof names
 const channels = Object.keys(names) as Channel[]
 type Part = { channel: Channel; amountCents: number; providerReference: string | null; verifiedAt: string | null }
-type Attempt = { id: string; lines: BasketLine[]; saleId: number | null; parts: Part[]; debtorId: number | null; createdAt: string }
+type Attempt = { tenderCents: number | null; id: string; lines: BasketLine[]; saleId: number | null; parts: Part[]; debtorId: number | null; createdAt: string }
 const button = 'min-h-11 rounded-lg border px-3 text-sm'
 const primary = 'w-full min-h-12 rounded-lg bg-emerald-900 text-white disabled:opacity-50'
 const usd = (cents: number) => formatUsd(cents / 100)
@@ -24,8 +25,9 @@ async function request(path: string, body?: object) {
 }
 
 export default function SplitPayment({ draft, leave, back }: {
-  draft: Draft | null; leave: (message: string) => void; back: () => void
+  draft: Draft | null; leave: (message: string, saleId?: number) => void; back: () => void
 }) {
+  const [cash, setCash] = useState('')
   const [amounts, setAmounts] = useState<Partial<Record<Channel, string>>>({})
   const [customers, setCustomers] = useState<DebtorAccount[]>([])
   const [row, setRow] = useState<Attempt | null>(null)
@@ -34,6 +36,7 @@ export default function SplitPayment({ draft, leave, back }: {
   const [notice, setNotice] = useState('')
   const [uncertain, setUncertain] = useState(false)
   const amount = (c: Channel) => Math.round(Number(amounts[c] || 0) * 100)
+  const tender = amount('CASH') > 0 ? receivedCents(cash) : 0
   const remaining = (draft ? total(draft.lines) : 0) - channels.reduce((sum, c) => sum + amount(c), 0)
 
   async function run(action: () => Promise<void>) {
@@ -69,7 +72,7 @@ export default function SplitPayment({ draft, leave, back }: {
       }))
       void run(async () => {
         setUncertain(true)
-        setRow(await request('baskets', { ...draft, action: 'stage', parts, debtorId: Number(data.get('debtor')) }))
+        setRow(await request('baskets', { ...draft, action: 'stage', parts, tenderCents: tender, debtorId: Number(data.get('debtor')) }))
       })
     }}>
       {channels.map(c => <div key={c}>
@@ -93,9 +96,10 @@ export default function SplitPayment({ draft, leave, back }: {
           {customers.map(d => <option key={d.id} value={d.id}>#{d.id} · {d.customerName} · {d.phoneNumber}</option>)}
         </select>}
       </div>)}
+      {amount('CASH') > 0 && <Tender due={amount('CASH')} value={cash} change={setCash} />}
       <p aria-live="polite">{remaining < 0 ? 'Over by ' : 'Remaining '}{usd(Math.abs(remaining))}</p>
       <p className="text-sm">Check amounts and references before saving. Saved details are locked for verification.</p>
-      <button className={primary} disabled={remaining !== 0}>Save for verification</button>
+      <button className={primary} disabled={remaining !== 0 || tender < amount('CASH') || tender > 2147483647}>Save for verification</button>
     </form>}
     {!row && !draft && list.map(r => <button key={r.id} className={button + ' w-full text-left'} onClick={() => setRow(r)}>
       {r.saleId ? 'Receipt #' + r.saleId : 'Pending'} · {usd(total(r.lines))} · {r.lines[0].sku} · {new Date(r.createdAt).toLocaleString()}
@@ -105,6 +109,7 @@ export default function SplitPayment({ draft, leave, back }: {
       {!row.saleId && <p className="text-sm">Check each electronic payment in the merchant account or terminal. Leave uncertain amounts pending. Do not charge again.</p>}
       {row.parts.map(p => <div className="space-y-2 border-t pt-2" key={p.channel}>
         <p className="break-words">{names[p.channel]} · {usd(p.amountCents)} {p.providerReference || (p.channel === 'CREDIT' ? '· Customer #' + row.debtorId : '')}</p>
+        {p.channel === 'CASH' && row.tenderCents != null && <p>Received {usd(row.tenderCents)} · Change {usd(row.tenderCents - p.amountCents)}</p>}
         {p.verifiedAt ? <span className="text-emerald-800">Confirmed</span> :
           <button className={button} onClick={() => run(async () => {
             setRow(await request('splits', { action: 'verify', id: row.id, channel: p.channel, amountCents: p.amountCents, reference: p.providerReference }))
@@ -113,7 +118,7 @@ export default function SplitPayment({ draft, leave, back }: {
       {row.saleId ? <p>Receipt #{row.saleId} · Sale completed</p> :
         <button className={primary} disabled={row.parts.some(p => !p.verifiedAt)} onClick={() => run(async () => {
           const result = await request('splits', { action: 'complete', id: row.id })
-          leave('Receipt #' + result.saleId + ' · Sale completed')
+          leave('Receipt #' + result.saleId + ' · Sale completed', result.saleId)
         })}>Complete sale</button>}
     </>}
     {(!draft || uncertain) && <button className={button} onClick={lookup}>{draft ? 'Check saved payment' : 'Load pending and recent payments'}</button>}
