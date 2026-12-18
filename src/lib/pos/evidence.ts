@@ -80,10 +80,7 @@ export async function attachEvidence(actor: Session, paymentId: number, request:
   const where = { ...accessiblePayments(actor), id: paymentId, state: { not: 'FAILED' as const } }
   const missing = new WebsiteError(404, 'Payment unavailable.')
   if (!await db.salePayment.findFirst({ where, select: { id: true } })) throw missing
-  const image = await readImage(request)
-  const digest = createHash('sha256').update(image).digest('hex')
-  const days = Number(process.env.GRACE_EVIDENCE_RETENTION_DAYS ?? 30)
-  if (!Number.isInteger(days) || days < 1 || days > 3650) throw new WebsiteError(503, 'Check evidence retention settings.')
+  const { image, digest, days } = await prepareImage(request)
   const shopKey = currentShopKey()
   return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "SalePayment" WHERE id = ${paymentId} FOR UPDATE`
@@ -104,4 +101,12 @@ export async function attachEvidence(actor: Session, paymentId: number, request:
     }, select: { paymentId: true } })
     return true
   })
+}
+
+export async function prepareImage(request: Request) {
+  const image = await readImage(request)
+  const digest = createHash('sha256').update(image).digest('hex')
+  const days = Number(process.env.GRACE_EVIDENCE_RETENTION_DAYS ?? 30)
+  if (!Number.isInteger(days) || days < 1 || days > 3650) throw new WebsiteError(503, 'Check evidence retention settings.')
+  return { image, digest, days }
 }

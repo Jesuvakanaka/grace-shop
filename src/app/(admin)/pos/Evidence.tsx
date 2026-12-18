@@ -8,6 +8,7 @@ type Payment = {
   source: 'CARD_CLEARING' | 'BANK' | 'ECOCASH'
   amountCents: number
   state: string
+  merchantTime?: string | null
   attachedAt?: string
   expired: boolean
 }
@@ -84,6 +85,7 @@ export default function Evidence({ owner }: { owner: boolean }) {
     {payments.map(row => <article key={row.id} className="space-y-2 border-t py-4">
       <h3 className="font-medium">{names[row.source]} · {formatUsd(row.amountCents / 100)} · #{row.id}</h3>
       <p>{row.state}</p>
+      {row.merchantTime && <p>Merchant time · {new Date(row.merchantTime).toLocaleString('en-GB', { timeZone: 'Africa/Harare' })} CAT</p>}
       {row.expired ? <p>Copy expired</p> : row.attachedAt ?
         (owner ? <a target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline"
           href={'/api/pos/evidence/' + row.id}>View merchant copy</a> : <p role="status">Merchant copy saved</p>) :

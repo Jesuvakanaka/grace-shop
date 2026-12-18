@@ -23,6 +23,10 @@ export async function stageSplit(tx: Prisma.TransactionClient,
     if (external ? !providerReference || !/^[A-Z0-9][A-Z0-9._:/-]{0,127}$/.test(providerReference) : reference != null) {
       throw new WebsiteError(400, 'Check the merchant reference for each electronic payment.')
     }
+    if (providerReference && (channel === 'CARD_CLEARING' || channel === 'BANK') &&
+      /(?:[0-9][._:/-]*){13,}/.test(providerReference)) {
+      throw new WebsiteError(400, 'Use the short merchant reference only. Never enter a card or account number.')
+    }
     const account = await tx.paymentAccount.findFirst({ where: { code: 'POS_' + channel + '_USD', channel, currency: 'USD' } })
     if (!account) throw new WebsiteError(409, 'Payment account unavailable.')
     if (providerReference) {

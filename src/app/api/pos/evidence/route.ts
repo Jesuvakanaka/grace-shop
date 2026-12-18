@@ -12,12 +12,12 @@ export async function GET(request: Request) {
   const rows = await db.salePayment.findMany({
     where: { ...accessiblePayments(auth.session), saleId },
     select: { id: true, account: { select: { channel: true } }, state: true, amountCents: true,
-      evidence: { select: { shopKey: true, createdAt: true, expiresAt: true } } },
+      evidence: { select: { shopKey: true, merchantTime: true, createdAt: true, expiresAt: true } } },
   })
   if (auth.session.role === 'OWNER') await purgeExpiredEvidence()
   return Response.json(rows.map(row => {
     const evidence = row.evidence?.shopKey === auth.session.shop ? row.evidence : null
     return { id: row.id, source: row.account.channel, state: row.state, amountCents: row.amountCents,
-      attachedAt: evidence?.createdAt, expired: !!evidence && evidence.expiresAt <= new Date() }
+      merchantTime: evidence?.merchantTime, attachedAt: evidence?.createdAt, expired: !!evidence && evidence.expiresAt <= new Date() }
   }), { headers: privateHeaders })
 }

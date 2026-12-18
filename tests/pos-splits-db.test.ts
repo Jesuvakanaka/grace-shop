@@ -1,3 +1,4 @@
+import { proof } from './merchant-proof-fixture'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
@@ -67,7 +68,20 @@ test('split payments in a disposable POS database', async t => {
       assert.equal(await db.sale.count(), 0)
       assert.equal(await db.journalEntry.count(), 0)
       const response = await POST(request({ action: 'verify', id, channel: part.channel, amountCents: part.amountCents, reference: part.providerReference }))
-      assert.equal(response.status, 200)
+      if (part.channel === 'CARD_CLEARING') {
+        assert.equal(response.status, 409)
+        const card = (result?: string, invalid?: boolean, token = staff) =>
+          proof(token, id, part.channel, part.amountCents, part.providerReference, result, invalid)
+        assert.equal((await card('DECLINED')).status, 409)
+        assert.equal((await card(undefined, true)).status, 415)
+        assert.equal((await card(undefined, false, await createToken(73, 'other', 'STAFF'))).status, 404)
+        assert.equal((await complete()).status, 409)
+        assert.equal(await db.paymentEvidence.count(), 0)
+        const uploads = await Promise.all([card(), card()])
+        assert.deepEqual(uploads.map(r => r.status), [200, 200])
+        assert.equal(await db.paymentEvidence.count(), 1)
+        assert.equal(await db.sale.count(), 0)
+      } else assert.equal(response.status, 200)
     }
   })
   await t.test('concurrent completion and lost response produce one fully allocated receipt', async () => {
@@ -79,6 +93,11 @@ test('split payments in a disposable POS database', async t => {
     assert.equal(await stock(), 4)
     assert.equal(await db.sale.count(), 1)
     assert.equal(await db.salePayment.count({ where: { saleId, state: 'CONFIRMED' } }), 4)
+    const copy = await db.paymentEvidence.findFirstOrThrow({ where: { splitId: id }, include: { payment: true } })
+    assert.equal(copy.payment?.saleId, saleId)
+    assert.equal(copy.payment?.providerReference, 'TERMINAL-1')
+    assert.equal(copy.confirmation, 'TERMINAL_APPROVED')
+    assert.equal(copy.merchantTime?.toISOString(), '2025-01-01T08:00:00.000Z')
     assert.equal(await db.journalEntry.count(), 1)
     assert.equal((await db.cashPosition.findFirstOrThrow()).cashSales, 40)
     assert.deepEqual((await fundsReport(actor, day)).rows.map(r => Number(r.closing)), [4000, 0, 3000, 2000])
@@ -95,7 +114,11 @@ test('split payments in a disposable POS database', async t => {
     const bank = { channel: 'BANK', amountCents: 10000, reference: 'BANK42' }
     assert.equal((await stage({ id: heldId, revision, parts: [bank], debtorId: undefined })).status, 200)
     assert.equal(await db.posBasket.count({ where: { id: heldId } }), 0)
-    assert.equal((await POST(request({ action: 'verify', id: heldId, ...bank }))).status, 200)
+    assert.equal((await POST(request({ action: 'verify', id: heldId, ...bank }))).status, 409)
+    assert.equal((await proof(staff, heldId, 'BANK', 10000, 'BANK42', 'CUSTOMER_ONLY')).status, 409)
+    assert.equal((await POST(request({ action: 'complete', id: heldId }))).status, 409)
+    assert.equal((await proof(staff, heldId, 'BANK', 9900, 'BANK42')).status, 409)
+    assert.equal((await proof(staff, heldId, 'BANK', 10000, 'BANK42')).status, 200)
     assert.equal((await POST(request({ action: 'complete', id: heldId }))).status, 200)
     assert.deepEqual((await fundsReport(actor, day)).rows.map(r => Number(r.closing)), [4000, 10000, 3000, 2000])
     assert.equal((await db.cashPosition.findFirstOrThrow()).cashSales, 40)
