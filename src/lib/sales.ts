@@ -102,8 +102,16 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
     if (checkout && (totalCents > 2147483647 || !Number.isSafeInteger(stockCostCents))) {
       throw new WebsiteError(400, 'Sale exceeds the supported amount.')
     }
-    const payment = validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
-    const debtor = data.paymentType === 'CASH' ? null : await resolveDebtor(tx, data)
+    const parts = receipt?.parts
+    if (parts && parts.reduce((sum, p) => sum + p.amountCents, 0) !== totalCents) {
+      throw new WebsiteError(409, 'Payment total no longer matches the sale.')
+    }
+    const payment = parts ? {
+      totalAmount: totalCents / 100,
+      cashAmount: (parts.find(p => p.channel === 'CASH')?.amountCents ?? 0) / 100,
+      creditAmount: (parts.find(p => p.channel === 'CREDIT')?.amountCents ?? 0) / 100,
+    } : validatePayment(data.paymentType, totalCents / 100, data.cashAmount, data.creditAmount)
+    const debtor = payment.creditAmount > 0 ? await resolveDebtor(tx, data) : null
     const sale = await tx.sale.create({
       data: {
         saleDate: data.saleDate,

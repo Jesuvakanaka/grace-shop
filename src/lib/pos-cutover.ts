@@ -58,6 +58,8 @@ async function inspect(tx: Prisma.TransactionClient, through: string) {
   const sales = await tx.sale.findMany({ orderBy, select: {
     id: true, externalRef: true, saleDate: true, cancelledAt: true, status: true,
     totalAmount: true, cashAmount: true, creditAmount: true,
+    payments: { where: { state: 'CONFIRMED', account: { channel: { in: ['BANK', 'ECOCASH', 'CARD_CLEARING'] } } },
+      select: { amountCents: true } },
     items: { select: { id: true, productId: true, quantity: true, totalAmount: true } },
   } })
   const saleIds = new Set(sales.map(s => s.id))
@@ -91,7 +93,8 @@ async function inspect(tx: Prisma.TransactionClient, through: string) {
     if (s.status === 'CANCELLED') { cancelled++; continue }
     if (s.status !== 'COMPLETED') { flag('unresolvedSale', s.id); continue }
     const total = cents(s.totalAmount)
-    if (total !== cents(s.cashAmount) + cents(s.creditAmount)) flag('salePaymentDifference', s.id)
+    const electronic = s.payments.reduce((sum, p) => sum + p.amountCents, 0)
+    if (total !== cents(s.cashAmount) + cents(s.creditAmount) + electronic) flag('salePaymentDifference', s.id)
     if (!s.items.length) flag('receiptWithoutLines', s.id)
     else if (total !== s.items.reduce((n, i) => n + cents(i.totalAmount), 0)) flag('saleLineDifference', s.id)
     if (s.creditAmount > 0) creditSales.set(s.id, cents(s.creditAmount))

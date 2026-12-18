@@ -8,7 +8,7 @@ type HistoricSale = Pick<Sale, 'paymentType' | 'status' | 'totalAmount' | 'cashA
 // A read-only projection. Credit is a receivable, never cash collected.
 // Do not combine these rows with the existing ledger's cash or debtor events.
 export function legacyAllocations(sale: HistoricSale) {
-  if (sale.status !== 'COMPLETED') return []
+  if (sale.status !== 'COMPLETED' || sale.paymentType === 'POS') return []
   const amounts = validatePayment(sale.paymentType, sale.totalAmount, sale.cashAmount, sale.creditAmount)
   const rows: { channel: PaymentChannel; amountCents: number }[] = []
   if (amounts.cashAmount) rows.push({ channel: 'CASH', amountCents: cents(amounts.cashAmount, 'Cash') })
@@ -58,6 +58,9 @@ export async function reservePayment(input: PaymentRequest) {
     if (external !== (providerReference !== null)) throw new Error('Reference does not match account type')
     if (providerReference && await tx.debtorTransaction.findFirst({ where: { accountId, providerReference } })) {
       throw new Error('Reference already recorded for a collection')
+    }
+    if (providerReference && await tx.posSplitPart.findFirst({ where: { channel: account.channel, providerReference } })) {
+      throw new Error('Reference reserved for a register payment')
     }
     const active = await tx.salePayment.aggregate({
       where: { saleId, state: { not: 'FAILED' } }, _sum: { amountCents: true },

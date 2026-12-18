@@ -115,7 +115,8 @@ export async function recordDebtorPayment(debtorId: number, amount: number, note
       }
       const where = { accountId: account.id, providerReference }
       details = { ...where, requestKey }
-      if (providerReference && (await tx.salePayment.findFirst({ where }) || await tx.debtorTransaction.findFirst({ where }))) {
+      if (providerReference && (await tx.posSplitPart.findFirst({ where: { channel, providerReference } })
+        || await tx.salePayment.findFirst({ where }) || await tx.debtorTransaction.findFirst({ where }))) {
         throw new WebsiteError(409, 'This merchant reference has already been recorded.')
       }
     }

@@ -2,7 +2,7 @@
 // Server only. The rules are in sales-ledger.ts (pure); this file only loads rows.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import {
-  allocatePayments, creditRefundCents, saleAndRefundEvents, toCents,
+  allocatePayments, ledgerDay, creditRefundCents, saleAndRefundEvents, toCents,
   type LedgerDebt, type LedgerRefund, type LedgerSale, type MoneyEvent,
 } from './sales-ledger'
 import type { ShopCalendar } from './shop-day'
@@ -51,6 +51,19 @@ export async function loadLedger(db: Db, opts: { saleIds?: number[] } = {}): Pro
   const creditRefunds = creditRefundCents(refunds)
 
   const events = saleAndRefundEvents(sales, refunds, cal)
+  const electronic = await db.salePayment.findMany({
+    where: { ...(saleIds && { saleId: { in: saleIds } }),
+      state: 'CONFIRMED', account: { channel: { in: ['BANK', 'ECOCASH', 'CARD_CLEARING'] } } },
+    select: { id: true, saleId: true, amountCents: true },
+  })
+  for (const p of electronic) {
+    const sale = byId.get(p.saleId)
+    if (sale?.status !== 'COMPLETED') continue
+    events.push({
+      saleId: p.saleId, day: ledgerDay(sale.saleDate, cal), kind: 'ELECTRONIC_SALE',
+      cents: p.amountCents, ref: 'electronic:' + p.id,
+    })
+  }
   for (const d of debtors) {
     const debts: LedgerDebt[] = []
     let linkedCents = 0

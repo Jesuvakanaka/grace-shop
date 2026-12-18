@@ -1,5 +1,5 @@
 // ZP-1118 (MM-13): the money of the existing sales ledger, as dated events. Pure (no database).
-// - Collected money is the cash part of a sale on its sale date, plus debtor payments on their payment date.
+// - Collected money is cash and confirmed electronic payments on the sale date, plus debtor payments on their payment date.
 //   Debtor payments are recorded per customer, not per sale, so they are allocated to that customer's debts
 //   oldest first (an opening balance with no sale comes first). Money that pays no sale stays "not a sale".
 // - A refund paid in cash takes money away on its refund date; voiding it later puts it back on the void date.
@@ -53,7 +53,7 @@ export interface LedgerPayment {
   cents: number
 }
 
-export type MoneyKind = 'CASH_SALE' | 'DEBTOR_PAYMENT' | 'REFUND' | 'REFUND_VOIDED'
+export type MoneyKind = 'ELECTRONIC_SALE' | 'CASH_SALE' | 'DEBTOR_PAYMENT' | 'REFUND' | 'REFUND_VOIDED'
 
 /** One dated movement of collected money. Refunds are negative. saleId null: money that pays no sale. */
 export interface MoneyEvent {
@@ -115,7 +115,7 @@ export function creditRefundCents(refunds: LedgerRefund[]): Map<number, number> 
 }
 
 export interface SaleMoney {
-  /** Cents collected for the sale (cash part plus allocated payments), before refunds. */
+  /** Cents collected for the sale (cash, electronic and allocated payments), before refunds. */
   collectedCents: number
   /** Cash refunds still standing. */
   cashRefundedCents: number
@@ -128,7 +128,7 @@ export interface SaleMoney {
 /** The money of one sale from all its events (any date). */
 export function saleMoney(sale: LedgerSale, events: MoneyEvent[], refunds: LedgerRefund[]): SaleMoney {
   const mine = events.filter((e) => e.saleId === sale.id)
-  const collectedCents = mine.filter((e) => e.kind === 'CASH_SALE' || e.kind === 'DEBTOR_PAYMENT').reduce((a, e) => a + e.cents, 0)
+  const collectedCents = mine.filter((e) => e.kind === 'CASH_SALE' || e.kind === 'ELECTRONIC_SALE' || e.kind === 'DEBTOR_PAYMENT').reduce((a, e) => a + e.cents, 0)
   const standing = refunds.filter((r) => r.saleId === sale.id && !r.voidedAt)
   const cashRefundedCents = standing.filter((r) => r.method === 'CASH').reduce((a, r) => a + toCents(r.amount), 0)
   const creditRefundedCents = standing.filter((r) => r.method === 'CREDIT').reduce((a, r) => a + toCents(r.amount), 0)
@@ -166,7 +166,7 @@ export interface MoneyTotals {
 }
 const zero = (): MoneyTotals => ({ collectedCents: 0, refundedCents: 0, correctedCents: 0, netCents: 0 })
 const add = (t: MoneyTotals, e: MoneyEvent) => {
-  if (e.kind === 'CASH_SALE' || e.kind === 'DEBTOR_PAYMENT') t.collectedCents += e.cents
+  if (e.kind === 'CASH_SALE' || e.kind === 'ELECTRONIC_SALE' || e.kind === 'DEBTOR_PAYMENT') t.collectedCents += e.cents
   else if (e.kind === 'REFUND') t.refundedCents -= e.cents // stored negative
   else t.correctedCents += e.cents
   t.netCents += e.cents

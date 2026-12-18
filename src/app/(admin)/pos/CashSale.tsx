@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { price, saleLines, total, type BasketLine, type Draft } from '@/lib/pos/basket'
 import { formatUsd } from '@/lib/day-records'
 import type { DebtorAccount } from '@/lib/report-records'
+import SplitPayment from './SplitPayment'
 import Discount from './Discount'
 
 type Props = {
@@ -20,6 +21,7 @@ const secondary = 'min-h-11 rounded-lg border px-3 text-sm font-medium'
 const primary = 'min-h-12 w-full rounded-lg bg-emerald-900 px-3 font-semibold text-white disabled:opacity-50'
 
 export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLocked, notify }: Props) {
+  const [split, setSplit] = useState(false)
   const [customers, setCustomers] = useState<DebtorAccount[] | null>(null)
   const [debtorId, setDebtorId] = useState('')
   const [held, setHeld] = useState<Draft[] | null>(null)
@@ -118,6 +120,9 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
     }
   }
 
+  if (split) return <SplitPayment draft={draft} back={() => { setSplit(false); setLocked(!!draft) }}
+    leave={message => { setSplit(false); edit(null); notify(message) }} />
+
   return <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
     <header className="flex items-center justify-between gap-2">
       <h2 className="font-semibold">{stage === 'edit' ? 'Current sale' : 'Review sale'} · {units}</h2>
@@ -125,6 +130,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
       {draft && stage === 'edit' && lines.length > 0 &&
         <button className={secondary} onClick={() => basket('hold')}>Hold sale</button>}
     </header>
+    {!draft && <button className={secondary} onClick={() => { setLocked(true); setSplit(true) }}>Payment lookup</button>}
     {!draft && !held && <p className="text-sm text-slate-600">Scan a label or enter a SKU to start.</p>}
     {!draft && held?.length === 0 && <p>No held sales.</p>}
     {!draft && held?.map((d, i) => <button key={d.id} className={secondary + ' block w-full text-left'}
@@ -169,6 +175,7 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
     {notice && <p role="alert" className="text-sm text-rose-800">{notice}</p>}
     {draft && lines.length > 0 && <>
       <p className="flex justify-between border-t pt-3 text-lg font-semibold">Total <span>{formatUsd(amount / 100)}</span></p>
+      {stage === 'review' && !customers && <button className={secondary} onClick={() => setSplit(true)}>Split payment</button>}
       {stage === 'review' && (customers ? <>
         <label className="block">Customer account
           <select className="w-full rounded border p-3" value={debtorId} onChange={event => setDebtorId(event.target.value)}>

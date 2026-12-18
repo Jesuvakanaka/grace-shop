@@ -1,3 +1,4 @@
+import { stageSplit } from '@/lib/pos/splits'
 import db from '@/lib/db'
 import { authorizePos, posSalesEnabled } from '@/lib/pos/access'
 import { type BasketLine, saleLines, total } from '@/lib/pos/basket'
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   if (!posSalesEnabled()) return new Response(null, { status: 404 })
   const body = await request.json().catch(() => null)
   const { action, id, revision, lines } = body ?? {}
-  if (!['hold', 'review', 'discard'].includes(action) || typeof id !== 'string' ||
+  if (!['hold', 'review', 'discard', 'stage'].includes(action) || typeof id !== 'string' ||
       !/^[a-f0-9-]{36}$/.test(id) || (revision !== 0 && !positive(revision))) {
     return reply({ error: 'Invalid basket' }, 400)
   }
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
       const where = { id, revision, shopKey, operatorId }
       const stale = () => reply({ error: 'Basket changed or already sold. Refresh held sales.' }, 409)
       if (await tx.posReceipt.findFirst({ where: { shopKey, requestKey: id } })) return stale()
+      if (await tx.posSplit.findFirst({ where: { id } })) return reply({ error: 'Payment already saved. Open payment lookup.' }, 409)
       if (revision && !await tx.posBasket.findFirst({ where })) return stale()
       if (!revision && await tx.posBasket.findFirst({ where: { id } })) return stale()
       if (action === 'discard') {
@@ -68,7 +70,7 @@ export async function POST(request: Request) {
         }
         refreshed.push(next)
       }
-      if (action === 'review') {
+      if (action === 'review' || action === 'stage') {
         const changed = refreshed.some((l, i) => l.sellingPriceUsd !== lines[i].sellingPriceUsd)
         const short = refreshed.find(l => l.quantity < l.units)
         if (short || changed) return reply({ lines: refreshed, error: short ?
@@ -81,6 +83,7 @@ export async function POST(request: Request) {
         await requireOpenDay(tx, now)
         await checkPostingDay(tx, now, shopKey)
         if (total(refreshed) > 2147483647) return reply({ error: 'Sale exceeds supported total.' }, 400)
+        if (action === 'stage') return reply(await stageSplit(tx, where, refreshed, body.parts, body.debtorId))
         return reply({ lines: refreshed, cents: total(refreshed) })
       }
       const saved = revision

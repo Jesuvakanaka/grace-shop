@@ -2002,3 +2002,28 @@ model PaymentEvidence {
 
   @@index([shopKey, expiresAt])
 }
+
+model PosSplit {
+  id String @id
+  shopKey String
+  operatorId Int
+  lines Json
+  debtorId Int?
+  createdAt DateTime @default(now())
+  saleId Int? @unique
+  parts PosSplitPart[]
+
+  @@index([shopKey, operatorId, createdAt])
+}
+
+model PosSplitPart {
+  splitId String
+  split PosSplit @relation(fields: [splitId], references: [id], onDelete: Restrict)
+  channel PaymentChannel
+  amountCents Int
+  providerReference String?
+  verifiedAt DateTime?
+
+  @@id([splitId, channel])
+  @@unique([channel, providerReference])
+}
