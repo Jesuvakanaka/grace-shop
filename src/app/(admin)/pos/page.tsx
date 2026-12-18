@@ -38,6 +38,7 @@ export default async function RegisterPage() {
   return <section className="mx-auto max-w-xl p-6 space-y-6">
     <h1 className="text-2xl font-semibold">Point of sale</h1>
     {checkout && session.role === 'OWNER' && <Period />}
+    {checkout && session.role === "OWNER" && <Link className="block underline" href="/pos/funds">Money accounts</Link>}
     <Lookup staff={session.role === 'STAFF'} checkout={checkout} />
     <Evidence owner={session.role === 'OWNER'} />
     {session.role === 'OWNER' && <History />}
