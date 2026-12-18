@@ -148,7 +148,7 @@ async function inspect(tx: Prisma.TransactionClient, through: string) {
   const creditors = await tx.creditor.findMany({ orderBy, select: { ...account, totalAmountOwed: true } })
   const payment = { id: true, transactionType: true, transactionDate: true, amount: true } as const
   const customerRows = await tx.debtorTransaction.findMany({ orderBy, select: {
-    ...payment, debtorId: true, referenceType: true, referenceId: true,
+    ...payment, account: { select: { channel: true } }, debtorId: true, referenceType: true, referenceId: true,
   } })
   const supplierRows = await tx.creditorTransaction.findMany({ orderBy, select: { ...payment, creditorId: true } })
   const debtIds = new Set(debtors.map(d => d.id))
@@ -164,7 +164,7 @@ async function inspect(tx: Prisma.TransactionClient, through: string) {
     const amount = cents(r.amount)
     if (r.transactionType === 'PAYMENT') {
       received.set(r.debtorId, (received.get(r.debtorId) ?? 0) + amount)
-      dayOf(r.transactionDate).collected += amount
+      if (!r.account || r.account.channel === 'CASH') dayOf(r.transactionDate).collected += amount
     } else {
       if (r.transactionType === DEBT_TX.SALE && r.referenceType === 'SALE' && r.referenceId !== null) {
         if (links.has(r.referenceId)) flag('duplicateCreditLink', r.id)

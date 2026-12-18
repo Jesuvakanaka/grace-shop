@@ -25,6 +25,10 @@ type PaymentRequest = {
   providerReference?: string
 }
 
+export function canonicalReference(value?: string | null) {
+  return value?.normalize('NFKC').replace(/\s+/g, '').toUpperCase() ?? null
+}
+
 // Internal only. Reserve an allocation against a future POS draft. Never call
 // a provider, complete a sale or recognise funds merely from a reference.
 export async function reservePayment(input: PaymentRequest) {
@@ -33,7 +37,7 @@ export async function reservePayment(input: PaymentRequest) {
     throw new Error('Expected positive USD cents within the supported range')
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(requestKey)) throw new Error('Invalid request key')
-  const providerReference = input.providerReference?.normalize('NFKC').replace(/\s+/g, '').toUpperCase() ?? null
+  const providerReference = canonicalReference(input.providerReference)
   if (providerReference !== null && (!/^[A-Z0-9][A-Z0-9._:/-]{0,127}$/.test(providerReference))) {
     throw new Error('Invalid payment reference')
   }
@@ -52,6 +56,9 @@ export async function reservePayment(input: PaymentRequest) {
     const account = await tx.paymentAccount.findUniqueOrThrow({ where: { id: accountId } })
     const external = account.channel !== 'CASH' && account.channel !== 'CREDIT'
     if (external !== (providerReference !== null)) throw new Error('Reference does not match account type')
+    if (providerReference && await tx.debtorTransaction.findFirst({ where: { accountId, providerReference } })) {
+      throw new Error('Reference already recorded for a collection')
+    }
     const active = await tx.salePayment.aggregate({
       where: { saleId, state: { not: 'FAILED' } }, _sum: { amountCents: true },
     })

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { price, saleLines, total, type BasketLine, type Draft } from '@/lib/pos/basket'
 import { formatUsd } from '@/lib/day-records'
+import type { DebtorAccount } from '@/lib/report-records'
 import Discount from './Discount'
 
 type Props = {
@@ -19,6 +20,8 @@ const secondary = 'min-h-11 rounded-lg border px-3 text-sm font-medium'
 const primary = 'min-h-12 w-full rounded-lg bg-emerald-900 px-3 font-semibold text-white disabled:opacity-50'
 
 export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLocked, notify }: Props) {
+  const [customers, setCustomers] = useState<DebtorAccount[] | null>(null)
+  const [debtorId, setDebtorId] = useState('')
   const [held, setHeld] = useState<Draft[] | null>(null)
   const [stage, setStage] = useState<'edit' | 'review' | 'retry'>('edit')
   const [notice, setNotice] = useState('')
@@ -27,6 +30,8 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
   const units = lines.reduce((n, line) => n + line.units, 0)
 
   function edit(next: Draft | null) {
+    setCustomers(null)
+    setDebtorId('')
     setStage('edit')
     setLocked(false)
     setDraft(next)
@@ -71,14 +76,30 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
     }
   }
 
+  async function chooseCredit() {
+    setBusy(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/debtors', { cache: 'no-store' })
+      if (!response.ok) throw new Error()
+      setCustomers(await response.json())
+    } catch {
+      setNotice('Could not load customer accounts.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function pay() {
-    if (!draft || busy) return
+    if (!draft || busy || (customers && !debtorId)) return
     setBusy(true)
     try {
       const response = await fetch('/api/sales', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ requestKey: draft.id, basketRevision: draft.revision || undefined,
-          register: true, items: saleLines(lines), paymentType: 'CASH', cashAmount: amount / 100 }),
+          register: true, items: saleLines(lines), ...(customers
+            ? { paymentType: 'CREDIT', creditAmount: amount / 100, debtorId: Number(debtorId) }
+            : { paymentType: 'CASH', cashAmount: amount / 100 }) }),
       })
       const result = await response.json()
       if (response.status >= 500) throw new Error()
@@ -88,10 +109,10 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
         return
       }
       edit(null)
-      notify('Receipt #' + result.id + ' · ' + formatUsd(result.totalAmount) + ' cash received')
+      notify('Receipt #' + result.id + ' · ' + formatUsd(result.totalAmount) + (customers ? ' on credit · #' + debtorId : ' cash received'))
     } catch {
       setStage('retry')
-      setNotice('No confirmation. Retry this receipt without taking cash again.')
+      setNotice('No confirmation. Retry this receipt without recording another sale.')
     } finally {
       setBusy(false)
     }
@@ -148,8 +169,17 @@ export default function CashSale({ staff, busy, setBusy, draft, setDraft, setLoc
     {notice && <p role="alert" className="text-sm text-rose-800">{notice}</p>}
     {draft && lines.length > 0 && <>
       <p className="flex justify-between border-t pt-3 text-lg font-semibold">Total <span>{formatUsd(amount / 100)}</span></p>
+      {stage === 'review' && (customers ? <>
+        <label className="block">Customer account
+          <select className="w-full rounded border p-3" value={debtorId} onChange={event => setDebtorId(event.target.value)}>
+            <option value="">Select a customer</option>
+            {customers.map(c => <option key={c.id} value={c.id}>#{c.id} · {c.customerName} · {c.phoneNumber || 'No phone'}</option>)}
+          </select>
+        </label>
+        <button className={secondary} onClick={() => { setCustomers(null); setDebtorId('') }}>Switch to cash</button>
+      </> : <button className={secondary} onClick={chooseCredit}>Sell on credit</button>)}
       {stage === 'edit' ? <button className={primary} onClick={() => basket('review')}>Review payment</button> :
-        <button className={primary} onClick={pay}>{stage === 'retry' ? 'Retry confirmation' : 'Confirm cash received · ' + formatUsd(amount / 100)}</button>}
+        <button className={primary} disabled={!!customers && !debtorId} onClick={pay}>{stage === 'retry' ? 'Retry confirmation' : (customers ? 'Confirm credit · ' : 'Confirm cash received · ') + formatUsd(amount / 100)}</button>}
       {stage === 'review' && <button className={secondary} onClick={() => edit(draft)}>Edit sale</button>}
     </>}
     {draft && draft.revision > 0 && stage === 'edit' && <div className="flex flex-wrap gap-2">
