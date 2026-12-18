@@ -399,6 +399,7 @@ enum AllocationState {
 
 // One shop per deployment. An account identifies a particular merchant facility.
 model PaymentAccount {
+  collections DebtorTransaction[]
   id       Int            @id @default(autoincrement())
   code     String         @unique
   channel  PaymentChannel
@@ -566,6 +567,14 @@ model Debtor {
 }
 
 model DebtorTransaction {
+  accountId Int?
+  account PaymentAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  journalId Int? @unique
+  journal JournalEntry? @relation(fields: [journalId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requestKey String? @unique
+  providerReference String?
+  @@unique([accountId, providerReference])
+
   id              Int      @id @default(autoincrement())
   debtorId        Int
   transactionDate DateTime
@@ -1894,6 +1903,7 @@ model AccountingPeriod {
 }
 
 model JournalEntry {
+  collection DebtorTransaction?
   receipt PosReceipt?
   id          Int      @id @default(autoincrement())
   shopKey     String
