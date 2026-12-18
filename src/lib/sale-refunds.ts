@@ -133,6 +133,9 @@ async function refundInTx(db: Db, saleId: number, input: RefundInput, actor: str
     await requireOpenDay(tx, now)
     const money = await moneyOfSale(tx, saleId)
     const cents = toCents(input.amount)
+    if (sale.paymentType === 'POS' && input.method === 'CASH' && cents > toCents(sale.cashAmount) - money.cashRefundedCents) {
+      throw new WebsiteError(409, 'Cash refund exceeds the original till payment. Review the payment methods with the owner.')
+    }
     if (input.method === 'CASH' && cents > money.collectedCents - money.cashRefundedCents) {
       throw new WebsiteError(409, `Only ${fromCents(money.collectedCents - money.cashRefundedCents).toFixed(2)} was collected for this sale and not refunded yet.`, { field: 'amount' })
     }

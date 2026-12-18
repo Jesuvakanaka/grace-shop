@@ -1,3 +1,4 @@
+import { saleLines, type BasketLine } from './basket'
 import { ledgerCode } from '@/lib/accounting/funds'
 import { createHash } from 'node:crypto'
 import type { Prisma, Sale } from '@prisma/client'
@@ -16,13 +17,25 @@ type Tx = Prisma.TransactionClient
 type Input = Parameters<typeof createSale>[0]
 type Item = Input['items'][number]
 type Selection = Awaited<ReturnType<typeof resolveVariant>>
-export type Checkout = { actor: Session; requestKey: string; basketRevision?: number }
+export type Checkout = { actor: Session; requestKey: string; basketRevision?: number; split?: boolean }
 
-export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, basketRevision }: Checkout) {
+export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, basketRevision, split }: Checkout) {
   const shopKey = currentShopKey()
   if (actor.shop !== shopKey) throw new WebsiteError(403, 'Wrong shop.')
   if (typeof requestKey !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(requestKey)) {
     throw new WebsiteError(400, 'A sale retry key is required.')
+  }
+  const attempt = await tx.posSplit.findFirst({ where: { id: requestKey }, include: { parts: true } })
+  if (attempt && !split) throw new WebsiteError(409, 'Use payment lookup for this sale.')
+  if (split) {
+    if (!attempt || attempt.operatorId !== actor.userId || data.paymentType !== 'POS'
+      || (data.debtorId ?? null) !== attempt.debtorId
+      || JSON.stringify(saleLines(attempt.lines as unknown as BasketLine[])) !== JSON.stringify(data.items)) {
+      throw new WebsiteError(409, 'Payment does not match this basket.')
+    }
+    if (!attempt.parts.length || attempt.parts.some(p => !p.verifiedAt)) {
+      throw new WebsiteError(409, 'Verify every amount before completing this sale.')
+    }
   }
   // Server time is deliberately excluded so a lost response can be retried tomorrow.
   const fingerprint = createHash('sha256').update(JSON.stringify([
@@ -42,7 +55,7 @@ export async function beginReceipt(tx: Tx, data: Input, { actor, requestKey, bas
     })
     if (!removed.count) throw new WebsiteError(409, 'Held sale changed or was already completed.')
   }
-  return { previous: existing?.sale, shopKey, requestKey, fingerprint, actor }
+  return { previous: existing?.sale, shopKey, requestKey, fingerprint, actor, parts: attempt?.parts }
 }
 
 export async function snapshotLine(tx: Tx, actor: Session, item: Item, { product, variant }: Selection) {
@@ -91,16 +104,19 @@ export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnT
   const { actor, requestKey, fingerprint, shopKey } = receipt
   const day = await checkPostingDay(tx, sale.saleDate, shopKey)
   const allocations = []
-  for (const channel of ['CASH', 'CREDIT'] as const) {
-    const amountCents = cents(channel === 'CASH' ? sale.cashAmount : sale.creditAmount, channel)
+  const parts = receipt.parts ?? (['CASH', 'CREDIT'] as const).map(channel => ({
+    channel, amountCents: cents(channel === 'CASH' ? sale.cashAmount : sale.creditAmount, channel), providerReference: null,
+  }))
+  for (const { channel, amountCents, providerReference } of parts) {
     if (!amountCents) continue
     const account = await tx.paymentAccount.findUniqueOrThrow({ where: { code: 'POS_' + channel + '_USD', channel, currency: 'USD' } })
     await tx.salePayment.create({ data: {
-      saleId: sale.id, accountId: account.id, currency: 'USD', amountCents, state: 'CONFIRMED',
+      saleId: sale.id, accountId: account.id, currency: 'USD', amountCents, providerReference, state: 'CONFIRMED',
       requestKey: 'sale:' + sale.id + ':' + channel,
     } })
     allocations.push({ account: ledgerCode[channel], cents: amountCents })
   }
+  if (receipt.parts) await tx.posSplit.update({ where: { id: requestKey }, data: { saleId: sale.id } })
   const proposal = propose({ kind: 'sale', cents: cents(sale.totalAmount, 'Sale'), allocations, stockCostCents })
   const [journalId] = await postInTransaction(tx, actor, [{ day, sourceEvent: 'sale:' + sale.id, proposal }])
   await tx.posReceipt.create({ data: {
