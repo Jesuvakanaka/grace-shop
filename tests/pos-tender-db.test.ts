@@ -1,3 +1,4 @@
+import { proof } from './merchant-proof-fixture'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
@@ -64,6 +65,10 @@ test('cash tender in a disposable POS database', async t => {
     assert.equal((await stage(999)).status, 400)
     assert.equal((await stage(2000)).status, 200)
     for (const part of parts) {
+      if (part.channel === 'BANK') {
+        assert.equal((await proof(staff, id, 'BANK', 1500, 'DEMO')).status, 200)
+        continue
+      }
       assert.equal((await split(request({ action: 'verify', id, ...part, reference: part.reference ?? null }))).status, 200)
     }
     const { saleId } = await (await split(request({ action: 'complete', id }))).json()

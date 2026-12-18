@@ -1993,8 +1993,14 @@ model PosBasket {
 model PaymentEvidence {
   objectKey String @id
   shopKey String
-  paymentId Int @unique
-  payment SalePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  splitId String?
+  split PosSplit? @relation(fields: [splitId], references: [id], onDelete: Restrict)
+  merchantTime DateTime?
+  confirmation String?
+  @@unique([splitId, source])
+
+  paymentId Int? @unique
+  payment SalePayment? @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   uploadedBy Int
   source String
   createdAt DateTime @default(now())
@@ -2006,6 +2012,7 @@ model PaymentEvidence {
 }
 
 model PosSplit {
+  proofs PaymentEvidence[]
   tenderCents Int?
   id String @id
   shopKey String

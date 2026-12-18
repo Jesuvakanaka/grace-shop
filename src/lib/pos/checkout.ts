@@ -114,10 +114,19 @@ export async function finishReceipt(tx: Tx, sale: Sale, receipt: Awaited<ReturnT
   for (const { channel, amountCents, providerReference } of parts) {
     if (!amountCents) continue
     const account = await tx.paymentAccount.findUniqueOrThrow({ where: { code: 'POS_' + channel + '_USD', channel, currency: 'USD' } })
-    await tx.salePayment.create({ data: {
+    const payment = await tx.salePayment.create({ data: {
       saleId: sale.id, accountId: account.id, currency: 'USD', amountCents, providerReference, state: 'CONFIRMED',
       requestKey: 'sale:' + sale.id + ':' + channel,
     } })
+    if (channel === 'CARD_CLEARING' || channel === 'BANK') {
+      const linked = await tx.paymentEvidence.updateMany({
+        where: { shopKey, splitId: requestKey, source: channel, paymentId: null, uploadedBy: actor.userId,
+          confirmation: channel === 'BANK' ? 'BANK_CREDITED' : 'TERMINAL_APPROVED',
+          image: { not: null }, expiresAt: { gt: new Date() } },
+        data: { paymentId: payment.id },
+      })
+      if (linked.count !== 1) throw new WebsiteError(409, 'Merchant record missing or expired. Review the payment.')
+    }
     allocations.push({ account: ledgerCode[channel], cents: amountCents })
   }
   if (receipt.parts) await tx.posSplit.update({ where: { id: requestKey }, data: { saleId: sale.id } })

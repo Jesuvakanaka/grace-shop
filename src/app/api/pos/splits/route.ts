@@ -6,7 +6,7 @@ import { WebsiteError } from '@/lib/website/http'
 import { revalidateStorefront } from '@/lib/website/revalidate'
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
-const include = { parts: { orderBy: { channel: 'asc' as const } } }
+const include = { proofs: { select: { source: true, expiresAt: true } }, parts: { orderBy: { channel: 'asc' as const } } }
 
 export async function GET(request: Request) {
   const auth = await authorizePos(request, 'register')
@@ -35,6 +35,9 @@ export async function POST(request: Request) {
   const row = await db.posSplit.findFirst({ where, include })
   if (!row) return reply({ error: 'Payment unavailable.' }, 404)
   if (action === 'verify') {
+    if (channel === 'BANK' || channel === 'CARD_CLEARING') {
+      return reply({ error: 'Save the verified merchant record first.' }, 409)
+    }
     const part = row.parts.find(p => p.channel === channel)
     if (!part || part.amountCents !== amountCents || part.providerReference !== reference) {
       return reply({ error: 'Payment details do not match.' }, 409)
