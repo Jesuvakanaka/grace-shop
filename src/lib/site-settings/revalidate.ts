@@ -2,7 +2,7 @@
 // Uses the one storefront helper (revalidateStorefront in
 // src/lib/storefront/cache-tags.ts, through the never-throwing wrapper in
 // src/lib/website/revalidate.ts), so the tag names live in one place.
-import { revalidateTag } from 'next/cache'
+import { expireBusinessTag } from '@/lib/business-cache'
 import { STOREFRONT_TAGS, type RevalidateScope } from '@/lib/storefront/cache-tags'
 import { revalidateStorefrontSafely } from '@/lib/website/revalidate'
 import type { SiteSettingsData } from './schema'
@@ -32,7 +32,7 @@ export function settingsRevalidateScope(before: SiteSettingsData, after: SiteSet
  */
 export function revalidateSiteSettings(
   scope: RevalidateScope | undefined,
-  revalidate: Revalidate = revalidateTag,
+  revalidate: Revalidate = expireBusinessTag,
 ): { ok: boolean; tags: string[] } {
   const { tags, failed } = revalidateStorefrontSafely(scope, revalidate)
   return { ok: failed.length === 0, tags }

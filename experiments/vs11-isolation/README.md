@@ -1,8 +1,9 @@
 # Two-site demo (ZP-975)
 
 A throwaway demo with made-up shops. It tests one idea from the VS11 plan: one program for every shop, with a separate
-database, database login and photo folder for each business. It is not part of the app: nothing in `src/`, the Prisma
-schema or the migrations changes, `experiments/` is left out of the Docker image, and CI does not run these tests.
+database, database login and photo folder for each business. `experiments/` is left out of the Docker image and CI does
+not run these tests. There are two parts: a small demo site (`app.ts`), and the real Grace Shop build serving two
+businesses (`real-*.ts`, described below). The schema and migrations do not change.
 
 - **Business A** has two sites, `a1.localhost` (fashion) and `a2.localhost` (electronics), with one catalogue and one stock count.
 - **Business B** has one site, `b1.localhost`. Its record ids, item numbers and one photo match A's on purpose.
@@ -33,9 +34,26 @@ only those databases and logins, and `.data/vs11-isolation`.
 
 It reuses the app's own migrations, photo processing, address clean-up and WhatsApp link builder.
 
+## The real Grace Shop for two businesses
+
+`real-server.ts` runs the real build for two made-up businesses, chosen by address. It sets `GRACE_MULTI_BUSINESS=true`
+and puts the business in `src/lib/business-context.ts` for each request. The database, photo and video folders, sign-in
+and link keys, saved pages, shop calendar and addresses then follow that business. Work with no business set stops with
+an error. With the setting unset, which is the default, the app runs as one shop as before.
+
+It needs a finished `npx next build` and the settings that build uses (see `.github/workflows/checks.yml`):
+
+```sh
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 22 checks, about 90 s; one waits 62 s
+```
+
 ## What it does not show
 
-- The real Grace Shop screens running for several shops. They still assume one shop per deployment.
+- VYRA's name and logo replaced by each shop's own. They are written into the screens.
+- Two sites inside one business on the real screens; only the small demo does that.
+- Scheduled jobs and scripts, which still use the one database in `DATABASE_URL`.
+- Separate AI and Meta accounts for each business. Those keys are still per server.
+- A production way to start the server: Next's `standalone` output does not support a custom server.
 - A sign-in screen, invitations, sign-out, rate limits, real addresses or HTTPS.
 - Videos, analytics, marketing, AI Studio, credits, subscriptions or payments.
 - Backup and restore of one business, upgrading many databases, or behaviour under load.

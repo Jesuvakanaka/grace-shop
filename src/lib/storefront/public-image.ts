@@ -10,6 +10,7 @@
 // never upscaled. Resized bytes are kept in an in-process LRU (resize-cache.ts).
 // The Next image optimiser is NOT used for storefront pictures: it keeps
 // serving a cached size after the picture is unpublished.
+import { businessScope } from '@/lib/business-context'
 import { imageKeyFromFileName, type ImageStorage } from '@/lib/storage/keys'
 import type { Db } from '@/lib/storefront-model/db'
 import { parsePublicImageWidth, STORED_IMAGE_MAX_DIMENSION, type PublicImageWidth } from './image-sizes'
@@ -114,7 +115,7 @@ export async function servePublicImage(
     }
 
     const cache = deps.cache ?? defaultCache
-    const cacheKey = `${key}|${parsed.width}${jpeg ? '|jpeg' : ''}`
+    const cacheKey = `${businessScope()}${key}|${parsed.width}${jpeg ? '|jpeg' : ''}`
     let bytes = cache.get(cacheKey) ?? null
     if (!bytes) {
       let pending = inFlight.get(cacheKey)

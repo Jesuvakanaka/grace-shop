@@ -7,6 +7,8 @@
 // Reading only: a token encrypted, or a link signed, before this change used JWT_SECRET. legacyMarketingKeyMaterial
 // lets those still be read (an old unsubscribe link must keep working), but nothing new is ever made with it.
 import { getJwtSecret } from '@/lib/auth'
+import { multiBusiness } from '@/lib/business-context'
+import { businessKey } from '@/lib/business-key'
 
 export const MARKETING_TOKEN_KEY_MIN_LENGTH = 32
 
@@ -17,7 +19,7 @@ export function marketingKeyMaterial(env: Env = process.env): string | Uint8Arra
   const own = env.MARKETING_TOKEN_KEY
   if (own !== undefined && own !== '') {
     if (own.length < MARKETING_TOKEN_KEY_MIN_LENGTH) throw new Error(`MARKETING_TOKEN_KEY must be at least ${MARKETING_TOKEN_KEY_MIN_LENGTH} characters`)
-    return own
+    return multiBusiness() ? businessKey(new TextEncoder().encode(own)) : own
   }
   const isDevOrTest = env.NODE_ENV === 'development' || env.NODE_ENV === 'test'
   if (isDevOrTest) return getJwtSecret(env)
@@ -33,6 +35,7 @@ export function marketingKeyMaterial(env: Env = process.env): string | Uint8Arra
  * saved earlier, or an unsubscribe link already sent. Null when there is none, or when it is the current key anyway.
  */
 export function legacyMarketingKeyMaterial(env: Env = process.env): string | null {
+  if (multiBusiness()) return null // ZP-975: never one key for several businesses
   const own = env.MARKETING_TOKEN_KEY
   const jwt = env.JWT_SECRET
   if (!jwt || own === jwt) return null

@@ -18,6 +18,7 @@
 // Changing the secret restarts the dedupe (counts stay). Never logged.
 import { createHmac } from 'node:crypto'
 import { getJwtSecret } from '@/lib/auth'
+import { businessKey } from '@/lib/business-key'
 
 export const LOVES_HASH_SECRET_MIN_LENGTH = 32
 const DERIVATION_LABEL = 'vyra:loves:v1'
@@ -31,7 +32,7 @@ export function loveHashKey(env: Env = process.env): Buffer {
     if (own.length < LOVES_HASH_SECRET_MIN_LENGTH) {
       throw new Error(`LOVES_HASH_SECRET must be at least ${LOVES_HASH_SECRET_MIN_LENGTH} characters`)
     }
-    return Buffer.from(own, 'utf8')
+    return Buffer.from(businessKey(Buffer.from(own, 'utf8')))
   }
   const isDevOrTest = env.NODE_ENV === 'development' || env.NODE_ENV === 'test'
   if (!isDevOrTest) throw new Error('LOVES_HASH_SECRET must be set outside development/test')

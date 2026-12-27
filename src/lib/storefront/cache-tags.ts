@@ -1,6 +1,6 @@
 // Cache tags and revalidation for the public data layer (ZP-484).
 // The admin (ZP-483) calls revalidateStorefront after publish or edit.
-import { revalidateTag } from 'next/cache'
+import { expireBusinessTag } from '@/lib/business-cache'
 import { isValidSlug } from '@/lib/storefront-model'
 
 export const STOREFRONT_TAGS = {
@@ -64,7 +64,7 @@ type RevalidateDeps = { revalidateTag: (tag: string, profile: { expire: number }
  * stale data, so an unpublished product disappears at once. Invalid slugs
  * are skipped. Returns the tags it expired.
  */
-export function revalidateStorefront(scope?: RevalidateScope, deps: RevalidateDeps = { revalidateTag }): string[] {
+export function revalidateStorefront(scope?: RevalidateScope, deps: RevalidateDeps = { revalidateTag: expireBusinessTag }): string[] {
   const tags: string[] = []
   if (!scope) {
     tags.push(STOREFRONT_TAGS.all)

@@ -2,24 +2,28 @@
 // shop-day.ts. Every money path (sales, refunds, debtor and creditor payments, expenses, stock, cash positions, day
 // closing, dashboard, importer, the sales ledger and the marketing sales report) asks here, and nowhere else.
 import type { Prisma, PrismaClient } from '@prisma/client'
+import { businessScope } from './business-context'
 import { shopDayDate, shopDayOf, shopDayWindow, shopDaysWindow, storedShopDay, UTC_DAYS, type ShopCalendar } from './shop-day'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
-let cached: ShopCalendar | null = null
+const cached = new Map<string, ShopCalendar>() // one per business (ZP-975)
 let override: ShopCalendar | null = null
 
 /**
- * The switch day stored by the migration. Read once per process: the row is written once and the database refuses
+ * The switch day stored by the migration. Read once per process and business: the row is written once and the database refuses
  * any change to it. With no row (the migration found days already counted on or after S) the shop stays on UTC days.
  */
 export async function getShopCalendar(db: Db): Promise<ShopCalendar> {
   if (override) return override
-  if (cached) return cached
+  const scope = businessScope()
+  const known = cached.get(scope)
+  if (known) return known
   try {
     const row = await db.businessCalendar.findUnique({ where: { id: 1 }, select: { harareDaysFrom: true } })
-    cached = Object.freeze({ harareFrom: row ? storedShopDay(row.harareDaysFrom) : null })
-    return cached
+    const calendar = Object.freeze({ harareFrom: row ? storedShopDay(row.harareDaysFrom) : null })
+    cached.set(scope, calendar)
+    return calendar
   } catch (err) {
     // The table is not there yet (a database before this migration): the old UTC days, read again next time.
     if ((err as { code?: string })?.code === 'P2021') return UTC_DAYS
