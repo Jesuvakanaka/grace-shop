@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
+import { businessKey } from './business-key'
 import { currentShopKey } from './shop-key'
 
 export type Role = 'OWNER' | 'STAFF'
@@ -23,17 +24,17 @@ type Env = Partial<Record<'JWT_SECRET' | 'NODE_ENV', string | undefined>>
 /**
  * Resolve the JWT signing key at call time (not at module load, so `next build`
  * works without secrets). Fails closed: outside development/test a JWT_SECRET of
- * at least MIN_JWT_SECRET_LENGTH characters is required.
+ * at least MIN_JWT_SECRET_LENGTH characters is required. ZP-975: each business has its own key.
  */
 export function getJwtSecret(env: Env = process.env): Uint8Array {
   const secret = env.JWT_SECRET
   const isDevOrTest = env.NODE_ENV === 'development' || env.NODE_ENV === 'test'
 
   if (secret && secret.length >= MIN_JWT_SECRET_LENGTH) {
-    return new TextEncoder().encode(secret)
+    return businessKey(new TextEncoder().encode(secret))
   }
   if (isDevOrTest) {
-    return new TextEncoder().encode(secret || INSECURE_DEV_ONLY_JWT_SECRET)
+    return businessKey(new TextEncoder().encode(secret || INSECURE_DEV_ONLY_JWT_SECRET))
   }
   throw new Error(
     `JWT_SECRET must be set to at least ${MIN_JWT_SECRET_LENGTH} characters outside development/test`

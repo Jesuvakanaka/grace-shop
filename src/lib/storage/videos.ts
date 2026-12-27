@@ -15,6 +15,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { randomBytes } from 'node:crypto'
 import { isVideoStorageKey } from './video-keys'
+import { imageLocation } from './location'
 
 export type ByteRange = { start: number; end: number }
 export type ObjectStat = { size: number; updatedAt: Date }
@@ -182,15 +183,15 @@ export class GcsVideoStorage implements VideoStorage {
   }
 }
 
-let cached: { signature: string; storage: VideoStorage } | null = null
+const cached = new Map<string, VideoStorage>()
 
 /** Video storage from the image storage environment (cached per configuration). */
 export function getVideoStorage(env: Record<string, string | undefined> = process.env): VideoStorage {
   const kind = (env.GRACE_IMAGE_STORAGE || 'local').trim().toLowerCase()
-  const dir = env.GRACE_IMAGE_DIR || path.join(process.cwd(), '.data', 'uploads')
-  const bucket = env.GRACE_IMAGE_BUCKET?.trim() ?? ''
+  const { dir, bucket } = imageLocation(env)
   const signature = `${kind}|${bucket}|${dir}`
-  if (cached?.signature === signature) return cached.storage
+  const existing = cached.get(signature)
+  if (existing) return existing
 
   let storage: VideoStorage
   if (kind === 'local') storage = new LocalVideoStorage(dir)
@@ -199,6 +200,6 @@ export function getVideoStorage(env: Record<string, string | undefined> = proces
     storage = new GcsVideoStorage(bucket)
   } else throw new Error(`Unknown GRACE_IMAGE_STORAGE "${kind}" (use "local" or "gcs").`)
 
-  cached = { signature, storage }
+  cached.set(signature, storage)
   return storage
 }

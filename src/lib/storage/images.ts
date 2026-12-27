@@ -12,7 +12,7 @@
 // - "gcs": private objects in bucket GRACE_IMAGE_BUCKET, via application
 //   default credentials (Cloud Run runtime service account).
 import { createHash } from 'node:crypto'
-import path from 'node:path'
+import { imageLocation } from './location'
 import { LocalImageStorage } from './local'
 import { GcsImageStorage } from './gcs'
 import {
@@ -120,15 +120,15 @@ export async function saveProductImage(
   return processed
 }
 
-let cached: { signature: string; storage: ImageStorage } | null = null
+const cached = new Map<string, ImageStorage>()
 
 /** Storage driver from the environment (cached per configuration). */
 export function getImageStorage(env: Record<string, string | undefined> = process.env): ImageStorage {
   const kind = (env.GRACE_IMAGE_STORAGE || 'local').trim().toLowerCase()
-  const dir = env.GRACE_IMAGE_DIR || path.join(process.cwd(), '.data', 'uploads')
-  const bucket = env.GRACE_IMAGE_BUCKET?.trim() ?? ''
+  const { dir, bucket } = imageLocation(env)
   const signature = `${kind}|${bucket}|${dir}`
-  if (cached?.signature === signature) return cached.storage
+  const existing = cached.get(signature)
+  if (existing) return existing
 
   let storage: ImageStorage
   if (kind === 'local') storage = new LocalImageStorage(dir)
@@ -137,6 +137,6 @@ export function getImageStorage(env: Record<string, string | undefined> = proces
     storage = new GcsImageStorage(bucket)
   } else throw new Error(`Unknown GRACE_IMAGE_STORAGE "${kind}" (use "local" or "gcs").`)
 
-  cached = { signature, storage }
+  cached.set(signature, storage)
   return storage
 }

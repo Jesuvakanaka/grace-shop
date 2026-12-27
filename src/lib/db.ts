@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from '@prisma/client'
+import { currentBusiness, multiBusiness } from './business-context'
 import { currentShopKey } from './shop-key'
 
 // ZP-1120 (MM-15-AC1): every marketing record carries the shop it belongs to (shopKey). The client scopes every read,
@@ -34,8 +35,8 @@ export function scopeArgs(model: string, operation: string, args: Record<string,
   return a
 }
 
-function makeClient(): PrismaClient {
-  return new PrismaClient().$extends({
+function makeClient(url?: string): PrismaClient {
+  return new PrismaClient(url ? { datasources: { db: { url } } } : undefined).$extends({
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
@@ -46,10 +47,36 @@ function makeClient(): PrismaClient {
   }) as unknown as PrismaClient
 }
 
-const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
+const globalForPrisma = globalThis as unknown as { prisma: PrismaClient; businessClients?: Map<string, { url: string; client: PrismaClient }> }
 
-export const prisma = globalForPrisma.prisma || makeClient()
+/**
+ * ZP-975: several businesses on one server. Every use goes to the database of the business being served, one client per
+ * business. With no business it throws; it never uses DATABASE_URL.
+ */
+function businessClient(): PrismaClient {
+  const clients = (globalForPrisma.businessClients ??= new Map())
+  const current = (): PrismaClient => {
+    const b = currentBusiness()!
+    let entry = clients.get(b.id)
+    if (!entry || entry.url !== b.databaseUrl) {
+      void entry?.client.$disconnect()
+      entry = { url: b.databaseUrl, client: makeClient(b.databaseUrl) }
+      clients.set(b.id, entry)
+    }
+    return entry.client
+  }
+  return new Proxy({} as PrismaClient, {
+    get(_, name) {
+      if (name === 'then' || typeof name === 'symbol') return undefined // awaited or printed, not a query
+      const client = current()
+      const value = Reflect.get(client, name)
+      return typeof value === 'function' ? value.bind(client) : value
+    },
+  })
+}
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+export const prisma = multiBusiness() ? businessClient() : globalForPrisma.prisma || makeClient()
+
+if (process.env.NODE_ENV !== 'production' && !multiBusiness()) globalForPrisma.prisma = prisma
 
 export default prisma

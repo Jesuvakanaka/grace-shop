@@ -13,6 +13,7 @@
 // requests for the same day share one query.
 import type { PrismaClient } from '@prisma/client'
 import { ROLLUP_SELECTS as S, VISIT_ROWS_SELECT } from '@/lib/analytics/rollup'
+import { businessScope } from '@/lib/business-context'
 
 export type VisitsSums = {
   visits: number
@@ -123,15 +124,16 @@ async function queryLiveDay(db: Db, day: string): Promise<LiveDay> {
 
 const cache = new Map<string, { at: number; promise: Promise<LiveDay> }>()
 
-/** The live rows of one day: cached 60 s per day, one query in flight per day. */
+/** The live rows of one day: cached 60 s per business and day, one query in flight for each. */
 export function liveDay(db: Db, day: string, nowMs: number = Date.now()): Promise<LiveDay> {
-  const hit = cache.get(day)
+  const key = businessScope() + day
+  const hit = cache.get(key)
   if (hit && nowMs - hit.at < LIVE_CACHE_MS) return hit.promise
   const promise = queryLiveDay(db, day)
-  cache.set(day, { at: nowMs, promise })
+  cache.set(key, { at: nowMs, promise })
   // A failure is not cached: the next request tries again.
   promise.catch(() => {
-    if (cache.get(day)?.promise === promise) cache.delete(day)
+    if (cache.get(key)?.promise === promise) cache.delete(key)
   })
   while (cache.size > LIVE_CACHE_MAX) cache.delete(cache.keys().next().value as string)
   return promise

@@ -11,6 +11,8 @@
  * every host is admin, which is exactly the behaviour before ZP-485.
  */
 
+import { currentBusiness } from './business-context';
+
 export interface HostRoutingConfig {
   storefrontHosts: string[];
   adminHosts: string[];
@@ -87,8 +89,13 @@ export function parseHostList(value: string | undefined): string[] {
     .filter((h): h is string => h !== null);
 }
 
-/** Read the routing config from the environment (defaults: empty = admin everywhere). */
+/**
+ * Read the routing config from the environment (defaults: empty = admin everywhere).
+ * ZP-975: on a server with several businesses, the hosts of the business being served.
+ */
 export function hostRoutingConfigFromEnv(env: Record<string, string | undefined> = process.env): HostRoutingConfig {
+  const business = currentBusiness();
+  if (business) return { storefrontHosts: business.storefrontHosts, adminHosts: business.adminHosts };
   return {
     storefrontHosts: parseHostList(env.GRACE_STOREFRONT_HOSTS),
     adminHosts: parseHostList(env.GRACE_ADMIN_HOSTS),

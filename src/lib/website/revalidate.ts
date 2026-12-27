@@ -7,7 +7,7 @@
 // committed, so a failed revalidation must not turn it into an error.
 // Imported from cache-tags directly (not '@/lib/storefront', which imports
 // 'server-only' and Prisma) so it stays cheap to load in route handlers and tests.
-import { revalidateTag } from 'next/cache'
+import { expireBusinessTag } from '@/lib/business-cache'
 import { revalidateStorefront as expireStorefrontTags, type RevalidateScope } from '@/lib/storefront/cache-tags'
 
 export {
@@ -34,7 +34,7 @@ export function storefrontTagsFor(scope?: RevalidateScope): string[] {
  */
 export function revalidateStorefrontSafely(
   scope?: RevalidateScope,
-  revalidate: RevalidateTagFn = revalidateTag,
+  revalidate: RevalidateTagFn = expireBusinessTag,
 ): { tags: string[]; failed: string[] } {
   const failed: string[] = []
   const tags = expireStorefrontTags(scope, {
