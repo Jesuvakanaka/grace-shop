@@ -22,6 +22,7 @@
 // cheap thanks to the ETag. See docs/storefront/videos.md.
 import type { Db } from '@/lib/storefront-model/db'
 import { PUBLIC_PRODUCT_WHERE } from '@/lib/storefront/queries'
+import { onThisSite } from '@/lib/storefront/site-offers'
 import { PUBLIC_IMAGE_CACHE_CONTROL } from '@/lib/storefront/public-image'
 import { POSTER_CONTENT_TYPE, VIDEO_CONTENT_TYPE, videoAssetFromFileName, type VideoAssetKind } from '@/lib/storage/video-keys'
 import type { VideoStorage } from '@/lib/storage/videos'
@@ -50,7 +51,7 @@ export async function isPublicVideoAsset(db: Db, kind: VideoAssetKind, key: stri
     where: {
       status: 'READY',
       ...(kind === 'video' ? { videoKey: key } : { posterKey: key }),
-      product: PUBLIC_PRODUCT_WHERE,
+      product: await onThisSite(PUBLIC_PRODUCT_WHERE),
     },
     select: { id: true },
   })

@@ -53,9 +53,9 @@ export function toPreOrderInfo(
 }
 
 /** The WhatsApp template for a pre-order: names the pre-order and the ship window. */
-export function preOrderTemplate(info: Pick<PreOrderInfo, 'shipFrom' | 'shipTo'>): string {
+export function preOrderTemplate(info: Pick<PreOrderInfo, 'shipFrom' | 'shipTo'>, shopName = 'VYRA'): string {
   const w = shipWindow(info.shipFrom, info.shipTo)
   return w
-    ? `Hi VYRA, I would like to pre-order the {product} (ships ${w}). ({url})`
-    : 'Hi VYRA, I would like to pre-order the {product}. ({url})'
+    ? `Hi ${shopName}, I would like to pre-order the {product} (ships ${w}). ({url})`
+    : `Hi ${shopName}, I would like to pre-order the {product}. ({url})`
 }

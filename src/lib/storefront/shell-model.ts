@@ -1,6 +1,7 @@
 // ZP-487: what the storefront shell (header, footer, privacy page) shows,
 // built from the public site settings and the published categories. Pure:
 // the data comes in, nothing is fetched here (see ./shell.ts for that).
+import { isVyra, VYRA_BRAND, type Brand } from '@/lib/brand'
 import type { NavItem, SocialLink } from '@/components/storefront/types'
 import { buildWhatsAppLink } from '@/lib/site-settings/whatsapp'
 import type { PublicSiteSettings } from '@/lib/site-settings/dto'
@@ -11,6 +12,8 @@ import { addressLines, meaningfulText } from './visit-model'
 
 /** The one VYRA tagline (docs/storefront/brand-refinements.md, rule 1). */
 export const VYRA_TAGLINE = 'WEAR DIFFERENT.'
+/** The shop's tagline as the menu and descriptions show it. */
+export const shownTagline = (brand: Brand = VYRA_BRAND) => (isVyra(brand) ? VYRA_TAGLINE : brand.tagline)
 
 export type ShellModel = {
   base: SiteBase
@@ -69,6 +72,7 @@ export function buildShellModel(input: {
   base: SiteBase
 }): ShellModel {
   const { settings, categories, base } = input
+  const { name } = settings.brand ?? VYRA_BRAND
   const to = (path: string) => sitePath(base, path)
 
   // ZP-514: only what remains (the menu's fallback without its provider): the feed's
@@ -82,9 +86,9 @@ export function buildShellModel(input: {
   ]
 
   const social: SocialLink[] = []
-  if (settings.social.instagram) social.push({ label: 'VYRA on Instagram', href: settings.social.instagram, icon: 'instagram' })
-  if (settings.social.facebook) social.push({ label: 'VYRA on Facebook', href: settings.social.facebook, icon: 'facebook' })
-  if (settings.social.tiktok) social.push({ label: 'VYRA on TikTok', href: settings.social.tiktok, icon: 'tiktok' })
+  if (settings.social.instagram) social.push({ label: `${name} on Instagram`, href: settings.social.instagram, icon: 'instagram' })
+  if (settings.social.facebook) social.push({ label: `${name} on Facebook`, href: settings.social.facebook, icon: 'facebook' })
+  if (settings.social.tiktok) social.push({ label: `${name} on TikTok`, href: settings.social.tiktok, icon: 'tiktok' })
 
   return {
     base,
@@ -98,6 +102,6 @@ export function buildShellModel(input: {
     holidayNote: meaningfulText(settings.visit.holidayNote),
     phone: settings.contacts.phone,
     email: settings.contacts.email,
-    tagline: VYRA_TAGLINE,
+    tagline: shownTagline(settings.brand),
   }
 }

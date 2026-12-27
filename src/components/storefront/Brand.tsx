@@ -1,3 +1,10 @@
+"use client";
+
+import { useBrand } from "@/components/BrandProvider";
+import { ShopLogo } from "@/components/ShopBrand";
+import { isVyra } from "@/lib/brand";
+import { cn } from "./cn";
+
 // VYRA wordmark and mark as inline SVG (same paths as public/brand/*.svg), so
 // they can take any brand colour through currentColor: ink in the header,
 // cream in the footer. The wordmark is always these paths, never typed text.
@@ -42,7 +49,27 @@ const TAGLINE: Array<[number, string]> = [
   [438.3, "M0 0 H0.62 M0.31 0 V1"],
 ];
 
-export function Wordmark({ tagline = false, className, title = "VYRA" }: WordmarkProps) {
+/**
+ * ZP-975: another shop's wordmark: its logo and its name as text. Without the caller's width and height, which are for
+ * the drawing. `aria-hidden` as the drawing's: a parent names it, or `title` does.
+ */
+function ShopWordmark({ className = "", title }: { className?: string; title: string }) {
+  const brand = useBrand();
+  const rest = className.split(/\s+/).filter((c) => !/^[hw]-/.test(c));
+  return (
+    <span role={title ? "img" : undefined} aria-label={title || undefined} aria-hidden={title ? undefined : true} className={cn("inline-flex min-w-0 max-w-full items-center gap-2", rest.join(" "))}>
+      {brand.logoKey ? <ShopLogo size={28} className="rounded-[4px] bg-white p-0.5" /> : null}
+      <span className="truncate font-sans text-[15px] font-medium leading-tight tracking-[0.04em]">{brand.name}</span>
+    </span>
+  );
+}
+
+export function Wordmark({ tagline = false, className, title }: WordmarkProps) {
+  const brand = useBrand();
+  return isVyra(brand) ? <VyraWordmark tagline={tagline} className={className} title={title} /> : <ShopWordmark className={className} title={title ?? brand.name} />;
+}
+
+function VyraWordmark({ tagline = false, className, title = "VYRA" }: WordmarkProps) {
   const viewBox = tagline ? "-2 -2 456 162" : "-2 -2 456 104";
   const labelled = title !== "";
   return (
@@ -75,6 +102,11 @@ type MarkProps = {
 };
 
 export function Mark({ tone = "colour", className, title = "" }: MarkProps) {
+  const brand = useBrand();
+  if (!isVyra(brand)) {
+    // The mono mark is a faint placeholder behind pictures: nothing there for a shop without its own drawing.
+    return tone === "mono" ? null : <ShopLogo size={56} />;
+  }
   const labelled = title !== "";
   return (
     <svg

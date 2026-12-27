@@ -1,5 +1,6 @@
 // ZP-514: metadata of the folded addresses (they render the feed but keep
 // their own title, description, canonical and share picture). Server only.
+import { currentBrand } from '@/lib/business-context'
 import 'server-only'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
@@ -21,7 +22,7 @@ export async function routeMetadata(
     title: meta.title,
     ...(description ? { description } : {}),
     ...(canonical ? { alternates: { canonical } } : {}),
-    openGraph: { title: `${meta.title} – VYRA`, description, url: canonical ?? undefined, images, type: 'website' },
-    twitter: { card: images ? 'summary_large_image' : 'summary', title: `${meta.title} – VYRA`, description, images },
+    openGraph: { title: `${meta.title} – ${currentBrand().name}`, description, url: canonical ?? undefined, images, type: 'website' },
+    twitter: { card: images ? 'summary_large_image' : 'summary', title: `${meta.title} – ${currentBrand().name}`, description, images },
   }
 }

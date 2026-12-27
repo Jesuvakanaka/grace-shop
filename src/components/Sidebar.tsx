@@ -1,5 +1,8 @@
 'use client';
 
+import { isVyra } from '@/lib/brand';
+import { OfficeMark } from '@/components/ShopBrand';
+import { useBrand } from '@/components/BrandProvider';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
@@ -41,6 +44,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
+  const brand = useBrand();
   const marketingOn = useMarketingEnabled();
   const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
@@ -49,10 +53,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   return (
     <aside className="hidden lg:flex w-64 shrink-0 bg-white border-r border-slate-200 flex-col h-screen sticky top-0 no-print">
       <div className="px-6 py-5 border-b border-slate-100 flex items-center gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG, no optimisation needed */}
-        <img src="/brand/vyra-mark.svg" alt="" width={40} height={40} className="w-10 h-10 shrink-0" />
+        <OfficeMark size={40} className="w-10 h-10 shrink-0" />
         <div className="min-w-0">
-          <h1 className="font-sans text-xl font-medium tracking-[0.38em] text-slate-900 leading-none">VYRA</h1>
+          <h1 className={`font-sans font-medium text-slate-900 leading-none ${isVyra(brand) ? 'text-xl tracking-[0.38em]' : 'text-base break-words'}`}>{brand.name}</h1>
           <p className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">Stock, Cash &amp; Credit</p>
         </div>
       </div>

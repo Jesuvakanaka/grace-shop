@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrand } from "@/components/BrandProvider";
 import Link from "next/link";
 import {
   createContext,
@@ -326,7 +327,7 @@ function SheetContent({
   handle: HandleProps;
 }) {
   const extras = loaded?.extras ?? null;
-  const model = sheetModel(item, extras);
+  const model = sheetModel(item, extras, useBrand().name);
   const inner = (
     <SheetLayout
       item={item}
@@ -381,6 +382,7 @@ function SheetLayout({
   onClose: () => void;
   handle: HandleProps;
 }) {
+  const brand = useBrand();
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -597,7 +599,7 @@ function SheetLayout({
                         </span>
                         {r.reply ? (
                           <p className="m-0 ml-3 border-l-2 border-brand-olive! bg-brand-cream-100 px-3 py-2 text-[13px] leading-normal text-brand-ink-soft">
-                            <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-olive-700">Reply from VYRA</span>
+                            <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-olive-700">Reply from {brand.name}</span>
                             <span className="whitespace-pre-line break-words">{r.reply}</span>
                           </p>
                         ) : null}
@@ -910,6 +912,7 @@ function SheetFooter({
   size?: string | null;
   colour?: string | null;
 }) {
+  const brand = useBrand();
   const { status, share } = useShare();
   const { slug } = item;
   const primary =
@@ -920,7 +923,7 @@ function SheetFooter({
     track(e.type, { slug, collection, ...e.props });
   };
   const onShare = async () => {
-    const outcome = await share(item.shareUrl as string, `${item.name} – VYRA`);
+    const outcome = await share(item.shareUrl as string, `${item.name} – ${brand.name}`);
     if (outcome === "native" || outcome === "copy") track("share", { slug, collection, method: outcome, screen: "feed" });
   };
 
@@ -942,7 +945,7 @@ function SheetFooter({
         <a
           href={links.call}
           onClick={() => track("call", { slug, collection, screen: "feed" })}
-          aria-label="Call VYRA"
+          aria-label={`Call ${brand.name}`}
           className="sf-focus flex min-h-[52px] w-[52px] shrink-0 items-center justify-center rounded-[2px] border border-brand-ink! text-brand-ink"
         >
           <PhoneIcon className="h-5 w-5" />

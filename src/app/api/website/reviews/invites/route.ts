@@ -5,6 +5,7 @@
 // the URL only: it is shown once and only its hash is stored. "Send on
 // WhatsApp" is wa.me with the ready message and NO number (the owner picks
 // the chat), so the site never stores a phone number.
+import { currentBrand } from '@/lib/business-context'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/db'
 import { authorize, OWNER_ONLY } from '@/lib/api-auth'
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       host: request.headers.get('host'),
     })
     if (!url) return NextResponse.json({ error: 'Could not build the link for this address.' }, { status: 500 })
-    const message = reviewInviteMessage({ firstName, pieceName: invite.productName, url })
+    const message = reviewInviteMessage({ firstName, pieceName: invite.productName, url, shopName: currentBrand().name })
     return NextResponse.json(
       { url, message, whatsappHref: reviewWhatsAppHref(message), expiresAt: invite.expiresAt.toISOString(), productName: invite.productName },
       { status: 201, headers: { 'Cache-Control': 'no-store' } },

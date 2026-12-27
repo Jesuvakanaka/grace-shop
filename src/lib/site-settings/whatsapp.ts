@@ -4,6 +4,8 @@ export type WhatsAppContactSettings = {
   whatsappNumber: string | null
   enquiryTemplate: string
   generalEnquiryMessage: string
+  /** The shop's name in ready-made messages; absent = VYRA (ZP-975). */
+  shopName?: string
 }
 
 export type WhatsAppEnquiry = {

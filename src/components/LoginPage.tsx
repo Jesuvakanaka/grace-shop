@@ -1,5 +1,8 @@
 'use client';
 
+import { isVyra } from '@/lib/brand';
+import { LoginBrand } from '@/components/ShopBrand';
+import { useBrand } from '@/components/BrandProvider';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
@@ -8,6 +11,7 @@ import { LiveMessage } from '@/components/LiveMessage';
 
 export function LoginPage() {
   const { login } = useAuth();
+  const brand = useBrand();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -73,15 +77,8 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-brand-cream px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="sr-only">VYRA – Wear Different</h1>
-          {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG lockup, no optimisation needed */}
-          <img
-            src="/brand/vyra-lockup.svg"
-            alt=""
-            width={236}
-            height={204}
-            className="mx-auto w-48 sm:w-56 h-auto"
-          />
+          <h1 className="sr-only">{isVyra(brand) ? 'VYRA – Wear Different' : brand.name}</h1>
+          <LoginBrand />
           <p className="mt-5 text-xs font-medium uppercase tracking-[0.22em] text-slate-600">Stock, Cash &amp; Credit</p>
         </div>
 
@@ -168,7 +165,7 @@ export function LoginPage() {
             className="tap text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-brand-olive-700 transition-colors"
             data-testid="login-site-link"
           >
-            Visit the VYRA website →
+            Visit the {brand.name} website →
           </a>
         </p>
       </div>

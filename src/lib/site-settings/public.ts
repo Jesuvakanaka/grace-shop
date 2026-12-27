@@ -4,6 +4,7 @@
 //
 //   const settings = await getPublicSiteSettings()
 //   const link = buildWhatsAppLink(settings, { product, url })
+import { currentBrand } from '@/lib/business-context'
 import { businessCache } from '@/lib/business-cache'
 import type { PrismaClient } from '@prisma/client'
 import prisma from '@/lib/db'
@@ -18,7 +19,7 @@ export { buildWhatsAppLink } from './whatsapp'
 
 /** Uncached: read the row and build the public DTO. */
 export async function loadPublicSiteSettings(db: PrismaClient = prisma): Promise<PublicSiteSettings> {
-  return toPublicSiteSettings(await readSiteSettings(db))
+  return toPublicSiteSettings(await readSiteSettings(db), currentBrand())
 }
 
 /**

@@ -13,6 +13,8 @@ export function productReviewsJsonLd(input: {
   image: string | null
   summary: RatingSummary | null
   reviews: readonly PublicReview[]
+  /** ZP-975: absent = VYRA. */
+  shopName?: string
 }): Record<string, unknown> | null {
   if (!input.summary || input.summary.count < 1 || input.reviews.length === 0) return null
   return {
@@ -21,7 +23,7 @@ export function productReviewsJsonLd(input: {
     name: input.name,
     ...(input.url ? { url: input.url } : {}),
     ...(input.image ? { image: input.image } : {}),
-    brand: { '@type': 'Brand', name: 'VYRA' },
+    brand: { '@type': 'Brand', name: input.shopName ?? 'VYRA' },
     aggregateRating: {
       '@type': 'AggregateRating',
       ratingValue: input.summary.average,

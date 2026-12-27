@@ -3,6 +3,7 @@
 // application/json or ?format=json), because mail security scanners open every link in an email before the reader
 // does. POST unsubscribes: the button on that page, and one-click unsubscribe from mail apps (RFC 8058). It only ever
 // writes OPTED_OUT, and works even when the hub is switched off.
+import { currentBrand } from '@/lib/business-context'
 import prisma from '@/lib/db'
 import { applyUnsubscribe, checkUnsubscribeToken } from '@/lib/marketing/unsubscribe'
 
@@ -11,6 +12,8 @@ export const dynamic = 'force-dynamic'
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
+
+const shopName = () => escapeHtml(currentBrand().name)
 
 const page = (title: string, body: string, status: number, extra = '') =>
   new Response(
@@ -30,7 +33,7 @@ const failed = (asJson: boolean) => asJson
 function confirmPage(token: string): Response {
   const t = escapeHtml(token)
   const button = `<form method="post" action="?t=${escapeHtml(encodeURIComponent(token))}"><input type="hidden" name="t" value="${t}"><button type="submit" style="font-size:1rem;padding:0.6rem 1.4rem;cursor:pointer">Unsubscribe</button></form>`
-  return page('Unsubscribe from VYRA messages?', 'Press the button to stop these messages from VYRA.', 200, button)
+  return page(`Unsubscribe from ${shopName()} messages?`, `Press the button to stop these messages from ${shopName()}.`, 200, button)
 }
 
 async function handle(request: Request, token: string | null, asJson: boolean): Promise<Response> {
@@ -44,7 +47,7 @@ async function handle(request: Request, token: string | null, asJson: boolean): 
   if (result === 'invalid') return invalid(asJson)
   return asJson
     ? Response.json({ ok: true, status: result === 'done' ? 'unsubscribed' : 'already_unsubscribed' }, { headers: HEADERS })
-    : page('You are unsubscribed', 'You will not get these messages from VYRA any more. If this was a mistake, just tell the shop and we will add you back.', 200)
+    : page('You are unsubscribed', `You will not get these messages from ${shopName()} any more. If this was a mistake, just tell the shop and we will add you back.`, 200)
 }
 
 export async function GET(request: Request) {

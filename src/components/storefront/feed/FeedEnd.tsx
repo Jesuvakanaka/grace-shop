@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrand } from "@/components/BrandProvider";
 import Link from "next/link";
 import { track } from "@/lib/analytics/client";
 import { Wordmark } from "../Brand";
@@ -18,6 +19,7 @@ export function FeedEnd({
   visitHref: string;
   onBackToStart: () => void;
 }) {
+  const brand = useBrand();
   return (
     <div
       role="group"
@@ -25,7 +27,7 @@ export function FeedEnd({
       className="flex h-full snap-start snap-always flex-col items-center justify-center gap-5 bg-brand-cream px-8 text-center text-brand-ink"
     >
       <Wordmark className="h-auto w-[150px]" title="" />
-      <p className="m-0 text-xs font-medium uppercase tracking-[0.24em] text-brand-olive-700">Wear different.</p>
+      <p className="m-0 text-xs font-medium uppercase tracking-[0.24em] text-brand-olive-700">{brand.tagline}</p>
       <h2 id="feed-end-title" className="m-0 font-serif text-[34px] font-medium leading-[1.1] text-balance">
         {empty ? (
           "New looks are on their way"

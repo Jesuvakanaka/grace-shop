@@ -2,18 +2,25 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { after, describe, test } from 'node:test'
 import assert from 'node:assert'
-import { BUSINESS_STORE, businessScope, currentBusiness, type Business } from '../src/lib/business-context'
+import { brandInitial, brandTitle, VYRA_BRAND } from '../src/lib/brand'
+import { BUSINESS_STORE, businessScope, currentBrand, currentBusiness, siteScope, type Business, type SiteOffer } from '../src/lib/business-context'
 import { getJwtSecret } from '../src/lib/auth'
 import { hostRoutingConfigFromEnv } from '../src/lib/host-routing'
 import { legacyMarketingKeyMaterial, marketingKeyMaterial } from '../src/lib/marketing/keys'
 import { getShopCalendar } from '../src/lib/shop-day-db'
 import { getImageStorage } from '../src/lib/storage/images'
+import { readSiteSettings } from '../src/lib/site-settings/db'
+import { toPublicSiteSettings } from '../src/lib/site-settings/dto'
+import { SITE_SETTINGS_DEFAULTS } from '../src/lib/site-settings/schema'
+import { buildShellModel } from '../src/lib/storefront/shell-model'
+import { onThisSite, withOffer } from '../src/lib/storefront/site-offers'
 import { LocalImageStorage } from '../src/lib/storage/local'
 
 const store = new AsyncLocalStorage<Business>()
 const g = globalThis as Record<symbol, unknown>
 const saved = { flag: process.env.GRACE_MULTI_BUSINESS, store: g[BUSINESS_STORE] }
-const business = (id: string): Business => ({ id, databaseUrl: `postgresql://localhost/${id}`, imageDir: `/tmp/photos-${id}`, storefrontHosts: [`${id}.example`], adminHosts: [`admin.${id}.example`] })
+const business = (id: string): Business => ({ id, brand: { name: `Shop ${id}`, tagline: '' }, databaseUrl: `postgresql://localhost/${id}`, imageDir: `/tmp/photos-${id}`, storefrontHosts: [`${id}.example`], adminHosts: [`admin.${id}.example`] })
+const noRow = { siteSettings: { findUnique: async () => null } } as never
 const as = <T>(id: string, fn: () => T): T => store.run(business(id), fn)
 const env = { JWT_SECRET: 'test-only-session-secret-0123456789abcdef', MARKETING_TOKEN_KEY: 'test-only-marketing-key-0123456789abcdef', NODE_ENV: 'production' } as const
 const hex = (v: string | Uint8Array) => Buffer.from(v as Uint8Array).toString('hex')
@@ -27,6 +34,17 @@ describe('one shop on the server (the default)', () => {
     assert.strictEqual(marketingKeyMaterial(env), env.MARKETING_TOKEN_KEY)
     assert.strictEqual(legacyMarketingKeyMaterial(env), env.JWT_SECRET)
     assert.deepStrictEqual(hostRoutingConfigFromEnv({ GRACE_STOREFRONT_HOSTS: 'x.example' }), { storefrontHosts: ['x.example'], adminHosts: [] })
+  })
+  test('name, texts and products are VYRA\'s own, as always', async () => {
+    delete process.env.GRACE_MULTI_BUSINESS
+    assert.strictEqual(currentBrand(), VYRA_BRAND)
+    assert.strictEqual(brandTitle(currentBrand()), 'VYRA – Wear Different.')
+    assert.deepStrictEqual(await readSiteSettings(noRow), { ...SITE_SETTINGS_DEFAULTS })
+    const settings = toPublicSiteSettings(SITE_SETTINGS_DEFAULTS)
+    assert.ok(!('brand' in settings) && !('shopName' in settings.contacts))
+    assert.strictEqual(buildShellModel({ settings, categories: [], base: '' }).tagline, 'WEAR DIFFERENT.')
+    const where = { published: true }
+    assert.strictEqual(await onThisSite(where), where)
   })
 })
 
@@ -57,5 +75,30 @@ describe('several businesses on the server', () => {
     const b = await as('b', () => getShopCalendar(db('2026-12-20')))
     assert.notDeepStrictEqual(a, b)
     assert.deepStrictEqual(await as('a', () => getShopCalendar(db('2026-12-25'))), a)
+  })
+  test('texts nobody has changed use the shop\'s name; changed ones and a website\'s own settings are kept', async () => {
+    on()
+    const a = await as('a', () => readSiteSettings(noRow))
+    assert.strictEqual(a.enquiryTemplate, "Hi Shop a, I'm interested in {product} ({url})")
+    assert.strictEqual(a.seoTitle, 'Shop a')
+    const edited = { siteSettings: { findUnique: async () => ({ ...SITE_SETTINGS_DEFAULTS, generalEnquiryMessage: 'Good day', phone: '+1' }) } } as never
+    const site = { id: 's1', brand: { name: 'Site one', tagline: 'Phones' }, settings: { phone: '+2' }, offers: async () => [] }
+    const one = await store.run({ ...business('a'), site }, () => readSiteSettings(edited))
+    assert.deepStrictEqual([one.generalEnquiryMessage, one.phone, one.seoTitle], ['Good day', '+2', 'Site one'])
+    assert.deepStrictEqual(store.run({ ...business('a'), site }, () => [currentBrand().name, businessScope(), siteScope()]), ['Site one', 'a|', 'a|s1|'])
+  })
+  test('a website offers only its live products, with its own title, price and photos', async () => {
+    on()
+    const offer = (productId: number, live: boolean, priceUsd: number | null = 5): SiteOffer => ({ productId, title: `Offer ${productId}`, priceUsd, imageKeys: ['k1', 'k2'], live })
+    const site = { id: 's1', brand: { name: 'Site one', tagline: '' }, offers: async () => [offer(1, true), offer(2, false)] }
+    assert.deepStrictEqual(await store.run({ ...business('a'), site }, () => onThisSite({ published: true })), { published: true, id: { in: [1] } })
+    const row = { id: 1, publicName: 'Base', priceDisplay: 'SHOW_PRICE', sellingPriceUsd: 9, currentQuantity: 3, images: [] } as never
+    const shown = withOffer(row, offer(1, true))
+    assert.deepStrictEqual([shown.publicName, shown.sellingPriceUsd, shown.currentQuantity, shown.images.map((i) => i.imageKey)], ['Offer 1', 5, 3, ['k1', 'k2']])
+    assert.strictEqual(withOffer(row, offer(1, true, null)).priceDisplay, 'ASK_FOR_PRICE')
+    assert.strictEqual(withOffer(row, undefined), row)
+  })
+  test('a shop with no logo uses the first letter of its name', () => {
+    assert.strictEqual(brandInitial({ name: ' msasa', tagline: '' }), 'M')
   })
 })

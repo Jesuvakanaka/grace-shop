@@ -27,6 +27,7 @@ import { DailyCounter, EventBudget, NewVisitLimiter, type BudgetResult } from '@
 import { isSameOrigin } from '@/lib/analytics/ingest'
 import { isBotRequest } from '@/lib/analytics/privacy'
 import { PUBLIC_PRODUCT_WHERE } from '@/lib/storefront/queries'
+import { onThisSite } from '@/lib/storefront/site-offers'
 import { clientKey } from '@/lib/storefront/rate-limit'
 import { setLove } from './db'
 import { loveHash, loveHashKey } from './hash'
@@ -155,7 +156,7 @@ export function createLovesHandler(options: LovesHandlerOptions = {}) {
       return empty(503)
     }
     try {
-      const piece = await db.product.findFirst({ where: { ...PUBLIC_PRODUCT_WHERE, slug }, select: { id: true } })
+      const piece = await db.product.findFirst({ where: { ...(await onThisSite(PUBLIC_PRODUCT_WHERE)), slug }, select: { id: true } })
       if (!piece) return empty(404)
       await setLove(db, piece.id, loveHash(key, device, piece.id), on)
       return empty(204)

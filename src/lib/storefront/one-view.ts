@@ -122,6 +122,8 @@ const DAY_NAMES: Record<keyof OpeningHours, string> = {
  * there is no address, phone, location or hours at all.
  */
 export function localBusinessJsonLd(input: {
+  /** ZP-975: the shop's name; absent = VYRA. */
+  shopName?: string
   url: string | null
   phone: string | null
   visit: { address: string | null; hours: OpeningHours | null; latitude: number | null; longitude: number | null }
@@ -146,8 +148,8 @@ export function localBusinessJsonLd(input: {
   if (address.length === 0 && !phone && !hasGeo && specs.length === 0) return null
   return {
     '@context': 'https://schema.org',
-    '@type': 'ClothingStore',
-    name: 'VYRA',
+    '@type': input.shopName ? 'Store' : 'ClothingStore',
+    name: input.shopName ?? 'VYRA',
     ...(input.url ? { url: input.url } : {}),
     ...(phone ? { telephone: phone } : {}),
     ...(address.length > 0 ? { address: { '@type': 'PostalAddress', streetAddress: address.join(', ') } } : {}),

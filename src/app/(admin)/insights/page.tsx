@@ -2,6 +2,7 @@
 // ZP-505: Insights (OWNER only). How the VYRA storefront is used: visits,
 // looks, photos, videos, funnel, feed depth, demand, sources and health.
 // Reads GET /api/insights (rollups; today live). See docs/admin/insights.md.
+import { useBrand } from '@/components/BrandProvider';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { PageHeader } from '@/components/PageHeader';
@@ -49,6 +50,7 @@ function harareToday(): string {
 }
 
 export default function InsightsPage() {
+  const brand = useBrand();
   const { isOwner, loading: authLoading } = useAuth();
   const [preset, setPreset] = useState<Preset>('7d');
   const [custom, setCustom] = useState<{ from: string; to: string }>(() => ({ from: '', to: '' }));
@@ -100,7 +102,7 @@ export default function InsightsPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-4 max-w-6xl mx-auto min-w-0" data-testid="insights-page">
-      <PageHeader title="Insights" subtitle="How people use the VYRA website. Anonymous totals only." />
+      <PageHeader title="Insights" subtitle={`How people use the ${brand.name} website. Anonymous totals only.`} />
 
       <div className="card p-3 md:p-4 space-y-3">
         <div role="group" aria-label="Date range" className="flex flex-wrap gap-2">

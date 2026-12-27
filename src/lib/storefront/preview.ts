@@ -20,6 +20,7 @@ import { toPublicProduct, type PublicProduct, type PublicProductRow } from './dt
 import { PUBLIC_IMAGE_URL_PREFIX } from './image-sizes'
 import type { PreviewCandidate } from './product-route'
 import { PRODUCT_SELECT } from './queries'
+import { liveSiteOffers, withOffer } from './site-offers'
 
 if (typeof window !== 'undefined') throw new Error('src/lib/storefront is server-only')
 
@@ -58,7 +59,8 @@ export async function loadPreviewCandidate(
     readFewLeftThreshold(db),
   ])
   if (!row) return null
-  const product = toPublicProduct(row, {
+  const offers = await liveSiteOffers()
+  const product = toPublicProduct(withOffer(row, offers?.get(row.id)), {
     now: options.now ?? new Date(),
     fewLeftThreshold,
     includeItemNumber: options.includeItemNumber,

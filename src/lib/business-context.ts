@@ -6,8 +6,35 @@
 // global symbol below before the app sees the request. Work with no business throws; it never falls back to a shop.
 // No Node imports here, so any module may use it.
 
+import { VYRA_BRAND, type Brand } from './brand'
+import type { SiteSettingsData } from './site-settings/schema'
+
+/** What one site shows for one product. A product with no live offer is not on that site. Stock stays on the product. */
+export interface SiteOffer {
+  productId: number
+  title: string
+  /** Null shows "Ask for the price". */
+  priceUsd: number | null
+  imageKeys: string[]
+  live: boolean
+}
+
+/** One of a business's websites. Its products come from the business's one catalogue and one stock count. */
+export interface Site {
+  id: string
+  brand: Brand
+  /** Website settings that differ from the business's own, e.g. the WhatsApp number. */
+  settings?: Partial<SiteSettingsData>
+  /** The site's offers, read fresh on every call. Where they are stored is decided by the server that runs the app. */
+  offers(): Promise<SiteOffer[]>
+}
+
 export interface Business {
   id: string
+  /** The business's own name and logo: its back office, and its website when `site` is not set. */
+  brand: Brand
+  /** The website the request came to; not set in the back office, or when the business has only one website. */
+  site?: Site
   databaseUrl: string
   /** Local photo folder (GRACE_IMAGE_STORAGE=local) or bucket (gcs). The one the driver needs must be set. */
   imageDir?: string
@@ -31,8 +58,25 @@ export function currentBusiness(): Business | null {
   return business
 }
 
+/** The website being served, when the business has several; null otherwise and in the back office. */
+export function currentSite(): Site | null {
+  return currentBusiness()?.site ?? null
+}
+
+/** The name and logo to show. Server only: in the browser use useBrand(). */
+export function currentBrand(): Brand {
+  const b = currentBusiness()
+  return b ? (b.site?.brand ?? b.brand) : VYRA_BRAND
+}
+
 /** Prefix for the key of anything kept in memory; '' on a single-shop server. */
 export function businessScope(): string {
   const b = currentBusiness()
   return b ? `${b.id}|` : ''
+}
+
+/** As businessScope(), and apart for each website of the business: for anything a shopper sees. */
+export function siteScope(): string {
+  const b = currentBusiness()
+  return b ? `${b.id}|${b.site ? `${b.site.id}|` : ''}` : ''
 }
