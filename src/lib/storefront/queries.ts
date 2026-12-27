@@ -7,11 +7,13 @@
 //
 // Visibility rule: a product is public only when it is published, has a slug
 // and its category is published. A category is public only when published.
+import { currentBrand, currentSite } from '@/lib/business-context'
 import type { Prisma } from '@prisma/client'
 import { isValidImageKey } from '@/lib/storage/keys'
 import { isValidSlug } from '@/lib/storefront-model'
 import type { Db } from '@/lib/storefront-model/db'
 import { isSettingsImageKey } from '@/lib/site-settings/db'
+import { liveSiteOffers, onThisSite, withOffer } from './site-offers'
 import { toPublicCategory, type PublicCategory, type PublicProduct, type PublicProductRow } from './dto'
 import {
   buildCatalogue,
@@ -85,15 +87,17 @@ export type CatalogueLoadOptions = {
 
 /** Every public product as a DTO, plus the old slugs of public products. */
 export async function loadPublicCatalogue(db: Db, options: CatalogueLoadOptions = {}): Promise<PublicCatalogue> {
+  const offers = await liveSiteOffers()
+  const where = await onThisSite(PUBLIC_PRODUCT_WHERE)
   const [rows, redirects] = await Promise.all([
-    db.product.findMany({ where: PUBLIC_PRODUCT_WHERE, select: PRODUCT_SELECT }) as Promise<PublicProductRow[]>,
+    db.product.findMany({ where, select: PRODUCT_SELECT }) as Promise<PublicProductRow[]>,
     db.productSlugRedirect.findMany({
-      where: { product: PUBLIC_PRODUCT_WHERE },
+      where: { product: where },
       select: { oldSlug: true, product: { select: { slug: true } } },
     }),
   ])
   return buildCatalogue(
-    rows,
+    offers ? rows.map((r) => withOffer(r, offers.get(r.id))) : rows,
     redirects.map((r) => ({ oldSlug: r.oldSlug, slug: r.product.slug ?? '' })),
     { now: options.now ?? new Date(), fewLeftThreshold: options.fewLeftThreshold },
   )
@@ -101,8 +105,10 @@ export async function loadPublicCatalogue(db: Db, options: CatalogueLoadOptions 
 
 /** Published categories, by sortOrder then name. */
 export async function loadPublicCategories(db: Db): Promise<PublicCategory[]> {
+  // On a website with its own choice of products, only the categories it has something in.
+  const onSite = currentSite() ? { products: { some: await onThisSite(PUBLIC_PRODUCT_WHERE) } } : {}
   const rows = await db.category.findMany({
-    where: { published: true },
+    where: { published: true, ...onSite },
     select: CATEGORY_SELECT,
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
   })
@@ -163,13 +169,22 @@ export async function getPublishedCategory(db: Db, slug: string): Promise<Public
  */
 export async function isPublicImageKey(db: Db, key: string): Promise<boolean> {
   if (!isValidImageKey(key)) return false
+  if (currentBrand().logoKey === key) return true
+  const offers = await liveSiteOffers()
+  const where = await onThisSite(PUBLIC_PRODUCT_WHERE)
   const [image, category, settings, review] = await Promise.all([
-    db.productImage.findFirst({ where: { imageKey: key, product: PUBLIC_PRODUCT_WHERE }, select: { id: true } }),
-    db.category.findFirst({ where: { heroImageKey: key, published: true }, select: { id: true } }),
+    offers
+      ? // The pictures this website's own offers use, not every picture of the product.
+        db.product.findFirst({
+          where: { ...PUBLIC_PRODUCT_WHERE, id: { in: [...offers.values()].filter((o) => o.imageKeys.includes(key)).map((o) => o.productId) } },
+          select: { id: true },
+        })
+      : db.productImage.findFirst({ where: { imageKey: key, product: where }, select: { id: true } }),
+    db.category.findFirst({ where: { heroImageKey: key, published: true, ...(offers ? { products: { some: where } } : {}) }, select: { id: true } }),
     isSettingsImageKey(db, key),
     // ZP-508: a customer's review photo, only when APPROVED, with consent, on a public piece.
     db.review.findFirst({
-      where: { photoKey: key, status: 'APPROVED', photoConsent: true, product: PUBLIC_PRODUCT_WHERE },
+      where: { photoKey: key, status: 'APPROVED', photoConsent: true, product: where },
       select: { id: true },
     }),
   ])

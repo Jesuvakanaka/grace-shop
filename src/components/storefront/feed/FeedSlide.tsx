@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrand } from "@/components/BrandProvider";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { track, useActiveDwell, useDwell } from "@/lib/analytics/client";
@@ -176,6 +177,7 @@ export function FeedSlide({
   tour = false,
   onTourEnd,
 }: FeedSlideProps) {
+  const brand = useBrand();
   const strip = useRef<HTMLDivElement>(null);
   const [photo, setPhoto] = useState(0);
   const { status, share } = useShare();
@@ -395,7 +397,7 @@ export function FeedSlide({
     setInfoMode(nextInfoMode(infoMode, event));
   };
   const onShare = async () => {
-    const outcome = await share(item.shareUrl as string, `${item.name} – VYRA`);
+    const outcome = await share(item.shareUrl as string, `${item.name} – ${brand.name}`);
     if (outcome === "native" || outcome === "copy") track("share", { slug, collection, method: outcome, screen: "feed" });
   };
 
@@ -625,7 +627,7 @@ export function FeedSlide({
                     href={callHref as string}
                     onClick={() => track("call", { slug, collection, screen: "feed" })}
                     className={railItem}
-                    aria-label="Call VYRA"
+                    aria-label={`Call ${brand.name}`}
                   >
                     <span className={cn(railSmall, railQuiet)}>
                       <PhoneIcon className="h-5 w-5" />
@@ -716,7 +718,7 @@ export function FeedSlide({
                       href={callHref as string}
                       onClick={() => track("call", { slug, collection, screen: "feed" })}
                       className={railItem}
-                      aria-label="Call VYRA"
+                      aria-label={`Call ${brand.name}`}
                     >
                       <span className={cn(railSmall, railQuiet)}>
                         <PhoneIcon className="h-5 w-5" />
@@ -775,7 +777,7 @@ export function FeedSlide({
                       href={callHref as string}
                       onClick={() => track("call", { slug, collection, screen: "feed" })}
                       className={railItem}
-                      aria-label="Call VYRA"
+                      aria-label={`Call ${brand.name}`}
                     >
                       <span className={cn(infoRound, railQuiet)}>
                         <PhoneIcon className="h-5 w-5" />

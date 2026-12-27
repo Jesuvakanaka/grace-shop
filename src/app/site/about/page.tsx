@@ -1,3 +1,5 @@
+import { shownTagline } from "@/lib/storefront/shell-model";
+import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
 import { SITE_ROUTES } from "@/lib/storefront/paths";
@@ -13,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return routeMetadata(SITE_ROUTES.about, {
     title: "About",
     // Review F4: placeholders ("TBC") never reach the metadata.
-    description: meaningfulText(about.headline) ?? "The story behind VYRA. WEAR DIFFERENT.",
-    image: about.imageUrl ? { url: about.imageUrl, alt: "VYRA" } : null,
+    description: meaningfulText(about.headline) ?? `The story behind ${currentBrand().name}. ${shownTagline(currentBrand())}`,
+    image: about.imageUrl ? { url: about.imageUrl, alt: currentBrand().name } : null,
   });
 }
 

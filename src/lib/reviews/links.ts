@@ -23,11 +23,12 @@ export function reviewAbsoluteUrl(input: {
 }
 
 /** The ready thank-you message with the link. */
-export function reviewInviteMessage(input: { firstName: string | null; pieceName: string | null; url: string }): string {
+export function reviewInviteMessage(input: { firstName: string | null; pieceName: string | null; url: string; shopName?: string }): string {
+  const shop = input.shopName ?? 'VYRA'
   const hi = input.firstName ? `Hi ${input.firstName}, ` : 'Hi, '
-  const what = input.pieceName ? `your ${input.pieceName}` : 'your visit to VYRA'
+  const what = input.pieceName ? `your ${input.pieceName}` : `your visit to ${shop}`
   return (
-    `${hi}thank you for shopping with VYRA! We would love to hear what you think of ${what}. ` +
+    `${hi}thank you for shopping with ${shop}! We would love to hear what you think of ${what}. ` +
     `It takes a minute, and this link is just for you (it works once, for 30 days): ${input.url}`
   )
 }

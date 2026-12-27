@@ -1,3 +1,5 @@
+import { brandTitle, isVyra } from "@/lib/brand";
+import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { SiteBaseProvider } from "@/components/storefront";
 import { SimpleTopBar } from "@/components/storefront/SimpleTopBar";
@@ -27,15 +29,15 @@ import { getStorefrontPixel } from "@/lib/marketing/pixel-request";
 //
 // ZP-500: the landing page (/) is a full-screen feed with no header or
 // footer; StorefrontFrame decides that from the selected layout segment.
-export const metadata: Metadata = {
-  title: {
-    template: "%s – VYRA",
-    default: "VYRA – Wear Different.",
-  },
-  description: "VYRA. Wear different. Premium fashion, in store and on WhatsApp.",
-  // Not launched yet: keep every storefront page out of search engines.
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  const brand = currentBrand();
+  return {
+    title: { template: `%s – ${brand.name}`, default: brandTitle(brand) },
+    description: isVyra(brand) ? "VYRA. Wear different. Premium fashion, in store and on WhatsApp." : brandTitle(brand),
+    // Not launched yet: keep every storefront page out of search engines.
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function StorefrontLayout({
   children,

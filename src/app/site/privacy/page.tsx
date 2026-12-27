@@ -1,3 +1,4 @@
+import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -11,10 +12,9 @@ import { getShellData } from "@/lib/storefront/shell";
 // src/lib/analytics/** collects (event catalogue in src/lib/analytics/events.ts,
 // docs/storefront/analytics.md) and how long it is kept (rollup.ts). Change
 // this page whenever that changes.
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "How the VYRA website handles your information.",
-};
+export function generateMetadata(): Metadata {
+  return { title: "Privacy", description: `How the ${currentBrand().name} website handles your information.` };
+}
 
 const link = "sf-focus rounded-[2px] text-brand-olive-700 underline underline-offset-4 hover:text-brand-ink";
 
@@ -99,7 +99,7 @@ export default async function PrivacyPage() {
             <li>what you write to us on WhatsApp (see below), and anything you do on other websites or apps.</li>
           </ul>
           <p className="sf-body text-brand-ink-soft">
-            Everything is first-party: it is stored in VYRA&apos;s own database, with no Google, Facebook or other
+            Everything is first-party: it is stored in {currentBrand().name}&apos;s own database, with no Google, Facebook or other
             third-party analytics or pixels. It is not sold or shared with anyone.
           </p>
         </Section>

@@ -1,9 +1,10 @@
 'use client';
 // ZP-508: Website -> Reviews (OWNER only). The moderation queue, pending
-// first: approve, hide (with a private note), reply ("Reply from VYRA"),
+// first: approve, hide (with a private note), reply ("Reply from {brand.name}"),
 // unpublish (back to the queue) or delete. A word-list match is flagged on
 // the card. Plus a shop-only review link. The owner cannot write or edit a
 // review: stars, comment and name come only from the customer.
+import { useBrand } from '@/components/BrandProvider';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
@@ -54,6 +55,7 @@ async function send(url: string, method: string, body?: unknown) {
 }
 
 function ReviewCard({ review, onChange }: { review: OwnerReview; onChange: () => void }) {
+  const brand = useBrand();
   const toast = useToast();
   const [mode, setMode] = useState<'idle' | 'reply' | 'hide'>('idle');
   const [reply, setReply] = useState(review.ownerReply ?? '');
@@ -122,7 +124,7 @@ function ReviewCard({ review, onChange }: { review: OwnerReview; onChange: () =>
 
       {mode === 'reply' ? (
         <div className="space-y-2">
-          <label className="label" htmlFor={`reply-${review.id}`}>Reply from VYRA (shown under the review)</label>
+          <label className="label" htmlFor={`reply-${review.id}`}>Reply from {brand.name} (shown under the review)</label>
           <textarea id={`reply-${review.id}`} className="input w-full" rows={3} maxLength={REVIEW_REPLY_MAX} value={reply} onChange={(e) => setReply(e.target.value)} data-testid="review-reply-input" />
           <div className="flex gap-2 justify-end">
             <button type="button" className="btn btn-secondary" onClick={() => setMode('idle')}>Cancel</button>

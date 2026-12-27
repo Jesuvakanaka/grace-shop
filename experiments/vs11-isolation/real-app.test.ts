@@ -8,14 +8,14 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import type { PrismaClient } from '@prisma/client'
-import { openDb, teardown, type State } from './fixture'
+import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
 
 const [A, B] = REAL
-const A_ONLY = /wrap dress|Sling pouch|Nova X|USB-C|Msasa|draft A|Customer of A|Range A/i
+const A_ONLY = /wrap dress|Sling pouch|Nova X|USB-C|Msasa|draft A|Customer of A|Dresses|Pouches/i
 const B_ONLY = /Linen shirt|Travel pouch|Work shirt|Jacaranda|draft B|Customer of B|Range B/i
-let state: State, app: Awaited<ReturnType<typeof startRealApp>>
+let state: Awaited<ReturnType<typeof setupReal>>, app: Awaited<ReturnType<typeof startRealApp>>
 const db: Record<string, PrismaClient> = {}, cookie: Record<string, string> = {}
 
 type Reply = { status: number; text: string; headers: http.IncomingHttpHeaders }
@@ -153,6 +153,80 @@ test('150 mixed requests at the same time never cross', async () => {
 test('an address nobody registered shows no shop', async () => {
   const r = await call('unknown.localhost', '/')
   assert.strictEqual(r.status, 404); assert.doesNotMatch(r.text, A_ONLY); assert.doesNotMatch(r.text, B_ONLY)
+})
+// ---- names, logos and one business with two websites
+const [A1, A2] = A.sites
+const shops = [{ ...A1, home: A1.host }, { ...A2, home: A2.host }, { key: 'b', name: B.name, tagline: 'Shirts and more', whatsapp: B.whatsapp, home: B.shopHost }]
+const names = shops.map((s) => s.name)
+const PAGES = ['/', '/shop', '/new', '/collections', '/about', '/visit', '/privacy', '/p/piece-2', '/no-such-page', '/manifest.webmanifest']
+test('every shop page carries the shop\'s own name and never VYRA or another shop\'s', async () => {
+  for (const s of shops) for (const page of PAGES) {
+    const r = await call(s.home, page)
+    assert.ok(r.text.includes(s.name), `${s.name} ${page}: its name is missing`)
+    assert.doesNotMatch(r.text, /VYRA|Wear Different/, `${s.name} ${page}`)
+    for (const other of names) if (other !== s.name) assert.ok(!r.text.includes(other), `${s.name} ${page}: shows ${other}`)
+  }
+})
+test('the back office carries the business\'s name, before and after sign-in', async () => {
+  for (const [b, other] of [[A, B], [B, A]]) for (const page of ['/', '/products']) {
+    const r = await call(b.adminHost, page, { cookie: cookie[b.id] })
+    assert.match(r.text, new RegExp(`<title>${b.name} - Stock`)); assert.ok(!r.text.includes(other.name)); assert.doesNotMatch(r.text, /VYRA/)
+  }
+})
+test('logos and icons: each shop its own, and no other shop\'s logo', async () => {
+  const icons = new Map<string, string>()
+  for (const host of [...shops.map((s) => s.home), A.adminHost]) {
+    for (const file of ['/icon.svg', '/apple-icon.png', '/favicon.ico', '/api/public/brand-icon?size=512']) { const r = await call(host, file); assert.strictEqual(r.status, 200, `${host}${file}`); assert.match(String(r.headers['content-type']), /image/) }
+    icons.set((await call(host, '/icon.svg')).text, host)
+  }
+  assert.strictEqual(icons.size, 4)
+  for (const s of shops) for (const [key, logo] of Object.entries(state.logos)) {
+    assert.strictEqual((await call(s.home, `/api/images/public/${logo.split('/').pop()}`)).status, key === s.key ? 200 : 404, `${key}'s logo at ${s.name}`)
+  }
+})
+test('two websites, one business: own choice of products, titles, prices and photos', async () => {
+  const list = async (host: string) => (JSON.parse((await call(host, '/api/public/products')).text).items as { slug: string; name: string; priceUsd: number; images: { url: string }[] }[]).sort((x, y) => x.slug.localeCompare(y.slug))
+  const [one, two] = [await list(A1.host), await list(A2.host)]
+  assert.deepStrictEqual(one.map((p) => [p.slug, p.name, p.priceUsd]), [['piece-1', 'Plum wrap dress', 38], ['piece-2', 'Sling pouch, rose', 14]])
+  assert.deepStrictEqual(two.map((p) => [p.slug, p.name, p.priceUsd]), [['piece-2', 'Phone carry pouch', 9.5], ['piece-3', 'Nova X, 8 GB / 256 GB, new', 219], ['piece-4', '30 W USB-C charger', 12]])
+  assert.strictEqual((await call(A1.host, one[1].images[0].url)).status, 200); assert.strictEqual((await call(A2.host, one[1].images[0].url)).status, 404)
+  assert.strictEqual((await call(A2.host, two[0].images[0].url)).status, 200); assert.strictEqual((await call(A1.host, two[0].images[0].url)).status, 404)
+})
+test('two websites: a product or collection only one has is not found on the other', async () => {
+  for (const [host, url, status] of [[A1.host, '/p/piece-1', 200], [A2.host, '/p/piece-1', 404], [A2.host, '/p/piece-3', 200], [A1.host, '/p/piece-3', 404], [A1.host, '/collections/dresses', 200], [A2.host, '/collections/dresses', 404], [A2.host, '/collections/phones', 200], [A1.host, '/collections/phones', 404]] as const) {
+    assert.strictEqual((await call(host, url)).status, status, `${host}${url}`)
+  }
+  assert.strictEqual((await call(A2.host, '/api/public/loves', { json: { slug: 'piece-1', on: true, device: '22222222-2222-4222-8222-222222222222' } })).status, 404)
+})
+test('two websites: enquiries go to that website\'s number, greet its name and link to it', async () => {
+  for (const s of shops) {
+    const links = [...(await call(s.home, '/p/piece-2')).text.matchAll(/https:\/\/wa\.me\/(\d+)\?text=([^"\\<]*)/g)]
+    assert.ok(links.length)
+    for (const [, number, text] of links) { assert.strictEqual(`+${number}`, s.whatsapp); assert.match(decodeURIComponent(text), new RegExp(`^Hi ${s.name},`)) }
+    assert.ok(links.some(([, , text]) => decodeURIComponent(text).includes(`https://${s.home}/p/piece-2`)), `${s.name}: no link to itself`)
+  }
+})
+test('two websites: one stock count, and taking a product off one leaves the other', async () => {
+  const office = JSON.parse((await call(A.adminHost, '/api/products', { cookie: cookie.a })).text)
+  assert.strictEqual(((office.products ?? office) as { itemNumber: string }[]).filter((p) => p.itemNumber === 'SKU-002').length, 1)
+  await db.a.product.update({ where: { id: 2 }, data: { currentQuantity: 0 } })
+  await db.a.$executeRaw`UPDATE vs11_offer SET live = false WHERE site_key = 'a2' AND product_id = 4`
+  // A save in the back office refreshes both websites at once.
+  const saved = await call(A.adminHost, '/api/website/settings', { method: 'PUT', cookie: cookie.a, json: { fewLeftThreshold: 2 } })
+  assert.strictEqual(saved.status, 200, saved.text)
+  for (const s of A.sites) {
+    const items = JSON.parse((await call(s.host, '/api/public/products')).text).items as { slug: string; availability: string }[]
+    assert.strictEqual(items.find((p) => p.slug === 'piece-2')?.availability, 'SOLD_OUT', s.name)
+    assert.ok(!items.some((p) => p.slug === 'piece-4'), s.name)
+  }
+  assert.strictEqual((await call(A2.host, '/p/piece-4')).status, 404)
+  assert.ok((await db.a.product.findUniqueOrThrow({ where: { id: 4 } })).published)
+})
+test('150 mixed requests to the three websites at the same time never cross', async () => {
+  await Promise.all(Array.from({ length: 150 }, async (_, i) => {
+    const s = shops[i % 3], text = (await call(s.home, '/')).text
+    assert.ok(text.includes(s.name)); for (const other of names) if (other !== s.name) assert.ok(!text.includes(other), `${s.name} shows ${other}`)
+  }))
 })
 test('saved shop pages still belong to the right shop after they refresh themselves (62 s)', async () => {
   await db.b.product.update({ where: { id: 3 }, data: { publicName: 'Jacaranda refreshed shirt' } })

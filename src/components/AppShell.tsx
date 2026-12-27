@@ -1,5 +1,8 @@
 'use client';
 
+import { OfficeMark } from '@/components/ShopBrand';
+import { isVyra } from '@/lib/brand';
+import { useBrand } from '@/components/BrandProvider';
 import { useAuth } from '@/components/AuthProvider';
 import { Sidebar } from '@/components/Sidebar';
 import { BottomNav } from '@/components/BottomNav';
@@ -11,6 +14,7 @@ import { useState } from 'react';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const brand = useBrand();
   const [moreOpen, setMoreOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
 
@@ -34,10 +38,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Mobile top bar */}
         <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 no-print">
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG, no optimisation needed */}
-            <img src="/brand/vyra-mark.svg" alt="" width={32} height={32} className="w-8 h-8 shrink-0" />
+            <OfficeMark size={32} className="w-8 h-8 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[11px] font-medium tracking-[0.32em] text-slate-900 leading-tight">VYRA</p>
+              <p className={`text-[11px] font-medium text-slate-900 leading-tight truncate ${isVyra(brand) ? 'tracking-[0.32em]' : ''}`}>{brand.name}</p>
               <p className="text-sm font-semibold text-slate-900 truncate">{user.fullName}</p>
             </div>
           </div>

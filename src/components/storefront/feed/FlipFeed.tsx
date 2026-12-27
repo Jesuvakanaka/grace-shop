@@ -1,5 +1,7 @@
 "use client";
 
+import { brandTitle, isVyra } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { track } from "@/lib/analytics/client";
@@ -45,7 +47,7 @@ import {
   type SheetCloseReason,
 } from "@/lib/storefront/feed-sheet";
 import type { SheetExtras } from "@/lib/storefront/feed-sheet";
-import { FEED_DOCUMENT_TITLE, productLandingHistory } from "@/lib/storefront/product-landing";
+import { productLandingHistory } from "@/lib/storefront/product-landing";
 import {
   isOwnOverlayEntry,
   OVERLAY_PARAM,
@@ -166,6 +168,9 @@ export function FlipFeed({
     setActive(0);
   }
 
+  const brand = useBrand();
+  const pageTitle = brandTitle(brand);
+  const ownDrawing = isVyra(brand);
   const searchParams = useSearchParams();
   const pathname = usePathname();
   // ZP-543: the view in effect once known (after hydration); until then the
@@ -180,10 +185,10 @@ export function FlipFeed({
     const left = (landing?.mode === "product" && !pathname.includes("/p/")) || (route !== undefined && pathname === links.home);
     if (!left) return;
     const timer = setTimeout(() => {
-      document.title = FEED_DOCUMENT_TITLE;
+      document.title = pageTitle;
     }, 50);
     return () => clearTimeout(timer);
-  }, [pathname, searchParams, landing?.mode, route, links.home]);
+  }, [pathname, searchParams, landing?.mode, route, links.home, pageTitle]);
   // ZP-514: a folded address (/collections/<slug>) carries its tab in the path, not in ?c=,
   // until the landing rewrites it to the feed URL: until then the route's tab is the URL's.
   const urlTab =
@@ -876,7 +881,9 @@ export function FlipFeed({
         {/* Slim top bar, first in reading and tab order, drawn on top: menu, wordmark, collection pill. Ink over the cream end slide. */}
         <div
           className={cn(
-            "pointer-events-none absolute inset-x-0 top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-3 pt-3.5",
+            "pointer-events-none absolute inset-x-0 top-0 z-10 grid items-center px-3 pt-3.5",
+            // Another shop's name can be long: it gets the room between the two buttons and is cut short there.
+            ownDrawing ? "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : "grid-cols-[44px_minmax(0,1fr)_auto]",
             atEnd && "text-brand-ink",
           )}
         >
@@ -891,8 +898,8 @@ export function FlipFeed({
           >
             <MenuLinesIcon className="h-6 w-6" />
           </button>
-          <h1 className="m-0 flex items-center">
-            <Wordmark className="h-[18px] w-auto" title="VYRA – Wear Different." />
+          <h1 className={cn("m-0 flex items-center", !ownDrawing && "min-w-0 justify-center px-2")}>
+            <Wordmark className="h-[18px] w-auto" title={pageTitle} />
           </h1>
           {tabs.length > 1 ? (
             <button

@@ -1,3 +1,4 @@
+import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
 import { SITE_ROUTES } from "@/lib/storefront/paths";
@@ -5,7 +6,7 @@ import { routeMetadata } from "@/lib/storefront/route-metadata";
 
 // ZP-514: /collections folds into the feed with the collections sheet open.
 export function generateMetadata(): Promise<Metadata> {
-  return routeMetadata(SITE_ROUTES.collections, { title: "Collections", description: "VYRA collections, one look at a time." });
+  return routeMetadata(SITE_ROUTES.collections, { title: "Collections", description: `${currentBrand().name} collections, one look at a time.` });
 }
 
 export default function CollectionsPage() {

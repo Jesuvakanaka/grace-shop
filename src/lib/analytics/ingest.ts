@@ -22,6 +22,7 @@ import type { PrismaClient } from '@prisma/client'
 import prisma from '@/lib/db'
 import { getSession } from '@/lib/auth'
 import { PUBLIC_PRODUCT_WHERE } from '@/lib/storefront/queries'
+import { onThisSite } from '@/lib/storefront/site-offers'
 import { splitOptions } from '@/lib/storefront/product-enquiry'
 import { clientKey } from '@/lib/storefront/rate-limit'
 import { analyticsDay, cleanText, dayToDate, validateBatch, type PropValue, type ValidEvent } from './events'
@@ -206,7 +207,7 @@ export function createEventsHandler(options: EventsHandlerOptions = {}) {
       const slugs = [...new Set(batch.events.map((e) => e.slug).filter((s): s is string => s !== null))]
       const rows = slugs.length
         ? await db.product.findMany({
-            where: { ...PUBLIC_PRODUCT_WHERE, slug: { in: slugs } },
+            where: { ...(await onThisSite(PUBLIC_PRODUCT_WHERE)), slug: { in: slugs } },
             select: { id: true, slug: true, sizes: true, colours: true },
           })
         : []

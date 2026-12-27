@@ -12,7 +12,7 @@ import type { SocialLink } from '@/components/storefront/types'
 import { FEED_NEW_TAB, FEED_TAB_PARAM, looksLabel, type FeedTab } from './feed'
 import { FEED_GUIDE_PARAM } from './feed-guide'
 import { SITE_ROUTES, sitePath, type SiteBase } from './paths'
-import { buildShellModel, formatOpeningHours, VYRA_TAGLINE } from './shell-model'
+import { buildShellModel, formatOpeningHours, shownTagline } from './shell-model'
 import { addressLines, dayInTimeZone, directionsLink, meaningfulText, SHOP_TIME_ZONE } from './visit-model'
 
 /** `/?guide=1` replays the first-visit guide on the landing feed (ZP-509 reads and removes it; one constant, from feed-guide). */
@@ -153,7 +153,7 @@ export function buildMenuModel(input: {
     whatsappHref: buildWhatsAppLink(settings),
     // Same social list (labels, order) as the header and footer.
     social: buildShellModel({ settings, categories: [], base }).social,
-    tagline: VYRA_TAGLINE,
+    tagline: shownTagline(settings.brand),
     shopRating: menuShopRating(input.shopRating),
   }
 }

@@ -72,7 +72,8 @@ export function shouldOpenGuide(input: { hidden: boolean; hash: string; replay: 
 
 // ------------------------------------------------------------------- tips
 
-export const GUIDE_TITLE = 'How to use VYRA'
+export const guideTitle = (shopName = 'VYRA') => `How to use ${shopName}`
+export const GUIDE_TITLE = guideTitle()
 
 export type GuideIcon = 'up' | 'side' | 'tap' | 'eye' | 'panel' | 'contact' | 'menu'
 export type GuideTip = { title: string; body: string; icon: GuideIcon }
@@ -80,7 +81,7 @@ export type GuideTip = { title: string; body: string; icon: GuideIcon }
 export type GuideLayout = 'touch' | 'desktop'
 
 const CONTACT_TIP: GuideTip = { title: 'WhatsApp or Call', body: 'Ask about a piece or call the shop.', icon: 'contact' }
-const MENU_TIP: GuideTip = { title: 'Open the menu', body: 'Browse collections, read about VYRA and find the shop.', icon: 'menu' }
+const menuTip = (shopName: string): GuideTip => ({ title: 'Open the menu', body: `Browse collections, read about ${shopName} and find the shop.`, icon: 'menu' })
 
 /**
  * ZP-543 / ZP-1018: the info view has no eye. Each look opens on the whole
@@ -97,13 +98,13 @@ function panelTip(layout: GuideLayout): GuideTip {
 const INFO_CONTACT_TIP: GuideTip = { title: 'WhatsApp or Call, on the right', body: 'Ask about a piece or call the shop.', icon: 'contact' }
 
 /** The pop-up's tips for a layout and the feed view in effect (clean: the eye tip). */
-export function guideTips(layout: GuideLayout, view: FeedView = 'clean'): GuideTip[] {
-  const tips = cleanGuideTips(layout)
+export function guideTips(layout: GuideLayout, view: FeedView = 'clean', shopName = 'VYRA'): GuideTip[] {
+  const tips = cleanGuideTips(layout, shopName)
   if (view !== 'info') return tips
   return tips.map((tip) => (tip.icon === 'eye' ? panelTip(layout) : tip.icon === 'contact' ? INFO_CONTACT_TIP : tip))
 }
 
-function cleanGuideTips(layout: GuideLayout): GuideTip[] {
+function cleanGuideTips(layout: GuideLayout, shopName: string): GuideTip[] {
   if (layout === 'desktop') {
     return [
       { title: 'Scroll or press ↓', body: 'See the next look. Press ↑ to go back.', icon: 'up' },
@@ -111,7 +112,7 @@ function cleanGuideTips(layout: GuideLayout): GuideTip[] {
       { title: 'Click the photo', body: 'See sizes, fabric, how to buy and reviews.', icon: 'tap' },
       { title: 'Click the eye', body: 'Show the name, price and share button.', icon: 'eye' },
       CONTACT_TIP,
-      MENU_TIP,
+      menuTip(shopName),
     ]
   }
   return [
@@ -120,7 +121,7 @@ function cleanGuideTips(layout: GuideLayout): GuideTip[] {
     { title: 'Tap the photo', body: 'See sizes, fabric, how to buy and reviews.', icon: 'tap' },
     { title: 'Tap the eye', body: 'Show the name, price and share button.', icon: 'eye' },
     CONTACT_TIP,
-    MENU_TIP,
+    menuTip(shopName),
   ]
 }
 

@@ -36,21 +36,30 @@ It reuses the app's own migrations, photo processing, address clean-up and Whats
 
 ## The real Grace Shop for two businesses
 
-`real-server.ts` runs the real build for two made-up businesses, chosen by address. It sets `GRACE_MULTI_BUSINESS=true`
+`real-server.ts` runs the real build for two made-up businesses, chosen by address. Business A has two websites
+(`a.localhost` for fashion, `a2.localhost` for electronics) and one back office; business B has one website. It sets `GRACE_MULTI_BUSINESS=true`
 and puts the business in `src/lib/business-context.ts` for each request. The database, photo and video folders, sign-in
 and link keys, saved pages, shop calendar and addresses then follow that business. Work with no business set stops with
 an error. With the setting unset, which is the default, the app runs as one shop as before.
 
-It needs a finished `npx next build` and the settings that build uses (see `.github/workflows/checks.yml`):
+Each business and website has a name, tagline and logo (`src/lib/brand.ts`), shown instead of VYRA's. A website lists only
+the products it offers, with its own titles, prices, photos and contact numbers (`src/lib/storefront/site-offers.ts`). Stock
+stays one count. `src/` does not decide where names and offers are stored: this server reads offers from the demo tables.
+
+It needs a finished build made with the same setting, or the back office keeps VYRA's name, and the settings that build uses
+(see `.github/workflows/checks.yml`):
 
 ```sh
-node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 22 checks, about 90 s; one waits 62 s
+GRACE_MULTI_BUSINESS=true npx next build
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 30 checks, about 90 s; one waits 62 s
 ```
 
 ## What it does not show
 
-- VYRA's name and logo replaced by each shop's own. They are written into the screens.
-- Two sites inside one business on the real screens; only the small demo does that.
+- Screens for the owner to set each website's name, logo, contacts, products and prices. The demo fills these in directly.
+- Each shop's own colours, or wording for electronics (the screens still say "looks" and "pieces").
+- The Marketing and AI Studio texts, which still name VYRA.
+- Visitor reports, reviews and videos per website. They are per business.
 - Scheduled jobs and scripts, which still use the one database in `DATABASE_URL`.
 - Separate AI and Meta accounts for each business. Those keys are still per server.
 - A production way to start the server: Next's `standalone` output does not support a custom server.

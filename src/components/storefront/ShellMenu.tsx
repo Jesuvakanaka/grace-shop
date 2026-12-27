@@ -1,5 +1,7 @@
 "use client";
 
+import { guideTitle } from "@/lib/storefront/feed-guide";
+import { useBrand } from "@/components/BrandProvider";
 import Link from "next/link";
 import { createContext, useContext, useId, useState, type ReactNode, type RefObject } from "react";
 import type { MenuModel } from "@/lib/storefront/menu-model";
@@ -116,6 +118,7 @@ export function ShellMenuDialog({
 }
 
 function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigate: () => void; section: "about" | "visit" | null }) {
+  const brand = useBrand();
   return (
     <>
       <nav aria-labelledby="sf-menu-collections" className="px-6 pt-[18px]">
@@ -143,7 +146,7 @@ function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigat
       <div className="flex flex-col px-6 pt-[26px]">
         {/* ZP-514: the About and Visit us pages live here now (/about and /visit open the menu on them). */}
         {menu.about ? (
-          <Disclosure label="About VYRA" sectionId="about" defaultOpen={section === "about"}>
+          <Disclosure label={`About ${brand.name}`} sectionId="about" defaultOpen={section === "about"}>
             {menu.about.headline ? (
               <p className="m-0 font-serif text-2xl font-medium leading-tight text-brand-ink">{menu.about.headline}</p>
             ) : null}
@@ -182,7 +185,7 @@ function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigat
         ) : null}
 
         <Link href={menu.guideHref} onClick={onNavigate} className={rowClass}>
-          How to use VYRA
+          {guideTitle(brand.name)}
           <HandIcon />
         </Link>
 

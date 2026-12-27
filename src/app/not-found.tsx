@@ -1,11 +1,11 @@
+import { requestBrand } from "@/lib/request-brand";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 // Neutral title: the root layout's back-office title must not show on the storefront.
-export const metadata: Metadata = {
-  title: "Page not found – VYRA",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: `Page not found – ${(await requestBrand()).name}`, robots: { index: false, follow: false } };
+}
 
 // ZP-485: the one 404 page for both front doors (storefront and back office).
 // It renders in the bare root layout, so it must not need any provider.

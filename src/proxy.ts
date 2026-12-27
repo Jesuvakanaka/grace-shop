@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { decideHostRouting, hostRoutingConfigFromEnv } from '@/lib/host-routing';
 import { isProductPreviewRequest, PREVIEW_RESPONSE_HEADERS } from '@/lib/storefront/product-route';
+import { BRAND_ICON_FILES, BRAND_ICON_PATH, isVyra } from '@/lib/brand';
+import { currentBrand } from '@/lib/business-context';
 import { isReviewPagePath, REVIEW_RESPONSE_HEADERS } from '@/lib/reviews/route-headers';
 
 /**
@@ -9,6 +11,13 @@ import { isReviewPagePath, REVIEW_RESPONSE_HEADERS } from '@/lib/reviews/route-h
  * - Admin host / unknown host / no env: unchanged, plus X-Robots-Tag noindex.
  */
 export function proxy(request: NextRequest) {
+  // ZP-975: a shop that is not VYRA has its own browser-tab and home-screen icons.
+  if (BRAND_ICON_FILES.test(request.nextUrl.pathname) && !isVyra(currentBrand())) {
+    const url = request.nextUrl.clone();
+    url.search = url.pathname.endsWith('.svg') ? '?as=svg' : '?size=180';
+    url.pathname = BRAND_ICON_PATH;
+    return NextResponse.rewrite(url);
+  }
   const decision = decideHostRouting(
     // Host header first; the request URL's host only if the header is absent
     // (Next derives that URL from the same header, so the two agree).

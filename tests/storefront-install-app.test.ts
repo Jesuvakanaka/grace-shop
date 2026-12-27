@@ -11,8 +11,8 @@ import { installMode, isIosDevice } from '../src/lib/storefront/install-app';
 import { menuLoginHref } from '../src/lib/storefront/menu-model';
 
 describe('manifest', () => {
-  test('the installed app opens the storefront', () => {
-    const m = manifest();
+  test('the installed app opens the storefront', async () => {
+    const m = await manifest();
     assert.strictEqual(m.start_url, '/site');
     assert.strictEqual(m.scope, '/');
     assert.strictEqual(m.id, '/');

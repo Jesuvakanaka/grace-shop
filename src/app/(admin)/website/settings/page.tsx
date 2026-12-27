@@ -3,6 +3,7 @@
 // ZP-486: VYRA site settings (OWNER only). Contacts, opening hours, socials,
 // about copy, home hero, SEO defaults and availability. Saves through
 // PUT /api/website/settings, which revalidates the storefront caches.
+import { useBrand } from '@/components/BrandProvider';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { ProductPicture } from '@/components/ProductPicture';
@@ -129,6 +130,7 @@ function Field({
 }
 
 export default function WebsiteSettingsPage() {
+  const brand = useBrand();
   const toast = useToast();
   const [form, setForm] = useState<FormState | null>(null);
   // The settings as last loaded or saved, to send only the changed fields.
@@ -291,7 +293,7 @@ export default function WebsiteSettingsPage() {
     <form onSubmit={onSubmit} noValidate className="p-4 md:p-6 space-y-5 max-w-4xl" data-testid="website-settings-form">
       <PageHeader
         title="Website settings"
-        subtitle="Contacts, opening hours and words on the VYRA website."
+        subtitle={`Contacts, opening hours and words on the ${brand.name} website.`}
         actions={
           <button type="submit" className="btn btn-primary" disabled={saving || uploading !== null} data-testid="settings-save-top">
             {saving ? 'Saving…' : 'Save'}

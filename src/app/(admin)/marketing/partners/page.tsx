@@ -1,6 +1,7 @@
 'use client';
 // ZP-1200: influencers, resellers and ambassadors. Each has a code that tags their links, so you can see what they bring in.
 // The hub pays nobody: it only shows visits and enquiries.
+import { useBrand } from '@/components/BrandProvider';
 import React, { useCallback, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
 import { SharePhotos } from '@/components/SharePhotos';
@@ -15,6 +16,7 @@ interface Kit { link: string | null; text: string; imageKeys: string[]; productN
 const KINDS: Record<string, string> = { INFLUENCER: 'Influencer', RESELLER: 'Reseller', AMBASSADOR: 'Ambassador' };
 
 function KitPanel({ partner }: { partner: Partner }) {
+  const brand = useBrand();
   const toast = useToast();
   const [product, setProduct] = useState<PickerProduct | null>(null);
   const [kit, setKit] = useState<Kit | null>(null);
@@ -42,7 +44,7 @@ function KitPanel({ partner }: { partner: Partner }) {
             {kit.link ? <button type="button" className="btn btn-secondary min-h-12" onClick={() => copy(kit.link as string, 'Link')}>Copy link</button> : null}
             <button type="button" className="btn btn-secondary min-h-12" onClick={() => copy(kit.text, 'Words')}>Copy words</button>
           </div>
-          <SharePhotos urls={kit.imageKeys.filter(isValidImageKey).map(imageUrlForKey)} title={kit.productName ?? 'VYRA'} text={kit.text} />
+          <SharePhotos urls={kit.imageKeys.filter(isValidImageKey).map(imageUrlForKey)} title={kit.productName ?? brand.name} text={kit.text} />
         </div>
       ) : null}
     </div>

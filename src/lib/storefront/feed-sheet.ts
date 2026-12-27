@@ -432,7 +432,7 @@ export function reviewsMore(input: { shown: number; total: number; count: number
   return { label, next }
 }
 
-export function sheetModel(item: FeedItem, extras: SheetExtras | null): SheetModel {
+export function sheetModel(item: FeedItem, extras: SheetExtras | null, shopName = 'VYRA'): SheetModel {
   const summary = extras?.reviews.summary ?? null
   const shop = extras?.reviews.shop ?? null
   const rating = summary
@@ -448,7 +448,7 @@ export function sheetModel(item: FeedItem, extras: SheetExtras | null): SheetMod
   return {
     rating,
     primary,
-    shopRating: shop ? { text: `VYRA shop rating ${formatAverage(shop.average)} ★`, label: shopRatingLine(shop) as string } : null,
+    shopRating: shop ? { text: `${shopName} shop rating ${formatAverage(shop.average)} ★`, label: shopRatingLine(shop) as string } : null,
     showReviews: Boolean(summary || shop),
   }
 }

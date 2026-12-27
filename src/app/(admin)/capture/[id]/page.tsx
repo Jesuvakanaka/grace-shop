@@ -1,5 +1,6 @@
 'use client';
 // ZP-1100: review one AI capture draft (OWNER only). See docs/storefront/ai-capture.md.
+import { useBrand } from '@/components/BrandProvider';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -73,6 +74,7 @@ function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 export default function CaptureReviewPage() {
+  const brand = useBrand();
   const { isOwner, loading: authLoading } = useAuth();
   const toast = useToast();
   const params = useParams<{ id: string }>();
@@ -307,7 +309,7 @@ export default function CaptureReviewPage() {
         {sharePhotos.length > 0 && (
           <SharePhotos
             urls={sharePhotos}
-            title={draft.listing?.publicName || 'VYRA'}
+            title={draft.listing?.publicName || brand.name}
             text={[draft.listing?.publicName, draft.sellingPriceUsd !== null ? `$${draft.sellingPriceUsd}` : null, draft.listingType === 'PRE_ORDER' ? 'Pre-order' : null].filter(Boolean).join(' · ') || undefined}
           />
         )}

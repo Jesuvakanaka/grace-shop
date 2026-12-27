@@ -1,7 +1,8 @@
 "use client";
 
+import { useBrand } from "@/components/BrandProvider";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { GUIDE_TITLE, guideTips, type GuideIcon, type GuideLayout } from "@/lib/storefront/feed-guide";
+import { guideTitle, guideTips, type GuideIcon, type GuideLayout } from "@/lib/storefront/feed-guide";
 import type { FeedView } from "@/lib/storefront/feed-view";
 import { track } from "@/lib/analytics/client";
 import { WhatsAppLogoIcon } from "../icons";
@@ -86,6 +87,7 @@ const icons: Record<GuideIcon, ReactNode> = {
  * is not closed by accident. Focus returns to where it was. See docs/storefront/feed.md.
  */
 export function FeedGuide({ onDone, fallbackFocus, view = "clean" }: FeedGuideProps) {
+  const brand = useBrand();
   const dialog = useRef<HTMLDialogElement>(null);
   const gotIt = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<Element | null>(null);
@@ -137,10 +139,10 @@ export function FeedGuide({ onDone, fallbackFocus, view = "clean" }: FeedGuidePr
       className="m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[400px] overflow-y-auto overscroll-contain rounded-[4px] border-0 bg-brand-cream-50 p-6 text-brand-ink backdrop:bg-[rgba(20,20,18,0.6)]"
     >
       <h2 id={titleId} className="m-0 font-serif text-[28px] font-semibold leading-[1.1]">
-        {GUIDE_TITLE}
+        {guideTitle(brand.name)}
       </h2>
       <ul className="m-0 mt-4 flex list-none flex-col gap-3 p-0">
-        {guideTips(layout, view).map((tip) => (
+        {guideTips(layout, view, brand.name).map((tip) => (
           <li key={tip.title} className="flex items-center gap-3">
             <span
               aria-hidden="true"

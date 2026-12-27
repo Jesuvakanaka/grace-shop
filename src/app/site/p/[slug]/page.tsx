@@ -1,3 +1,4 @@
+import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -19,7 +20,7 @@ import { telHref } from "@/lib/storefront/product-enquiry";
 import { withLandingItem } from "@/lib/storefront/product-landing";
 import { decideProductRoute, previewTokenFrom, productAbsoluteUrl } from "@/lib/storefront/product-route";
 import { getShellData } from "@/lib/storefront/shell";
-import { VYRA_TAGLINE } from "@/lib/storefront/shell-model";
+import { shownTagline } from "@/lib/storefront/shell-model";
 import { getSiteBase } from "@/lib/storefront/site-base";
 import { verifyPreviewTokenFor } from "@/lib/website/preview-token";
 
@@ -72,7 +73,7 @@ async function absoluteUrl(slug: string): Promise<string | null> {
 
 function describe(name: string, description: string | null): string {
   const text = description?.replace(/\s+/g, " ").trim();
-  if (!text) return `${name} at VYRA. ${VYRA_TAGLINE}`;
+  if (!text) return `${name} at ${currentBrand().name}. ${shownTagline(currentBrand())}`;
   return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text;
 }
 
@@ -98,8 +99,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     description,
     // The piece's own URL stays canonical (shared links, previews), not the feed's.
     alternates: url ? { canonical: url } : undefined,
-    openGraph: { title: `${product.name} – VYRA`, description, url: url ?? undefined, images, type: "website" },
-    twitter: { card: images ? "summary_large_image" : "summary", title: `${product.name} – VYRA`, description, images },
+    openGraph: { title: `${product.name} – ${currentBrand().name}`, description, url: url ?? undefined, images, type: "website" },
+    twitter: { card: images ? "summary_large_image" : "summary", title: `${product.name} – ${currentBrand().name}`, description, images },
   };
 }
 
@@ -159,6 +160,7 @@ export default async function ProductPage(props: Props) {
         image: origin && product.images[0] ? `${origin}${product.images[0].url}` : null,
         summary: pieceReviews?.summary ?? null,
         reviews: pieceReviews?.reviews ?? [],
+        shopName: currentBrand().name,
       });
   const price = formatPriceUsd(product.priceUsd) ?? ASK_FOR_PRICE;
   // ZP-1200: the Pixel's ViewContent, only for a public piece and only when the pixel gate passes (the layout loads the Pixel itself).

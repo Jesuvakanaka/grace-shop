@@ -2,6 +2,7 @@
 //
 // Allow-listed: the storefront only ever sees what is built here. Audit
 // columns (updatedBy, timestamps) and raw storage keys are never included.
+import { isVyra, VYRA_BRAND, type Brand } from '@/lib/brand'
 import { isValidImageKey, PRODUCT_IMAGE_PREFIX } from '@/lib/storage/keys'
 import type { OpeningHours, SiteSettingsData } from './schema'
 import type { SizeChartRow } from '@/lib/storefront-model/size-chart'
@@ -29,10 +30,14 @@ export function settingsImageKeys(s: SiteSettingsData): string[] {
 }
 
 export type PublicSiteSettings = {
+  /** ZP-975: the shop's name and logo; absent = VYRA. */
+  brand?: Brand
   contacts: {
     whatsappNumber: string | null
     enquiryTemplate: string
     generalEnquiryMessage: string
+    /** ZP-975: only set when the shop is not VYRA. */
+    shopName?: string
     phone: string | null
     email: string | null
   }
@@ -64,9 +69,12 @@ export type PublicSiteSettings = {
   buying: { holdHours: number | null; paymentMethods: string | null; sizeChart: SizeChartRow[] | null }
 }
 
-export function toPublicSiteSettings(s: SiteSettingsData): PublicSiteSettings {
+export function toPublicSiteSettings(s: SiteSettingsData, brand: Brand = VYRA_BRAND): PublicSiteSettings {
+  const own = isVyra(brand) ? null : brand
   return {
+    ...(own ? { brand: own } : {}),
     contacts: {
+      ...(own ? { shopName: own.name } : {}),
       whatsappNumber: s.whatsappNumber,
       enquiryTemplate: s.enquiryTemplate,
       generalEnquiryMessage: s.generalEnquiryMessage,

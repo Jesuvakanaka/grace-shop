@@ -8,6 +8,8 @@
 // re-encoded there with all metadata and location removed); it is shown on
 // the site only with the consent box ticked and after VYRA approves the
 // review. The server validates everything again.
+import { isVyra } from "@/lib/brand";
+import { useBrand } from "@/components/BrandProvider";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   LINK_MESSAGES,
@@ -79,6 +81,7 @@ function StarRow({
 }
 
 export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }: Props) {
+  const brand = useBrand();
   const uid = useId();
   const [stars, setStars] = useState(0);
   const [shopStars, setShopStars] = useState(0);
@@ -202,7 +205,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
           <p className="m-0 text-[15px] leading-relaxed text-brand-ink-soft">Your review will appear on the site once we have checked it.</p>
           {googleReviewUrl ? (
             <div className="mt-2.5 flex w-full flex-col gap-3 rounded-[2px] bg-brand-cream-200 p-[18px]">
-              <span className="text-sm leading-normal">Would you also leave us a Google review? It helps other women find VYRA.</span>
+              <span className="text-sm leading-normal">Would you also leave us a Google review? It helps other {isVyra(brand) ? "women" : "shoppers"} find {brand.name}.</span>
               <a
                 href={googleReviewUrl}
                 target="_blank"
@@ -216,7 +219,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
           <a href={homeHref} className="sf-focus mt-2 inline-flex min-h-11 items-center rounded-[2px] text-sm text-brand-olive-700 underline underline-offset-4">
             See the collection
           </a>
-          <span className="mt-2 text-xs font-medium uppercase tracking-[0.26em]">Wear different.</span>
+          <span className="mt-2 text-xs font-medium uppercase tracking-[0.26em]">{brand.tagline}</span>
         </div>
       </div>
     );
@@ -260,13 +263,13 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
           ) : null}
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-brand-olive-700">Your review</span>
-            <h1 className="m-0 font-serif text-2xl font-semibold leading-[1.1]">{piece ? piece.name : "The VYRA shop"}</h1>
-            <span className="text-[13px] text-brand-ink-soft">Thank you for shopping with VYRA</span>
+            <h1 className="m-0 font-serif text-2xl font-semibold leading-[1.1]">{piece ? piece.name : `The ${brand.name} shop`}</h1>
+            <span className="text-[13px] text-brand-ink-soft">Thank you for shopping with {brand.name}</span>
           </div>
         </div>
 
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" aria-describedby={errors.stars ? `${uid}-stars-error` : undefined}>
-          <legend className={cn(labelClass, "pb-2")}>{shopOnly ? "How do you rate the VYRA shop?" : "How do you rate this piece?"}</legend>
+          <legend className={cn(labelClass, "pb-2")}>{shopOnly ? `How do you rate the ${brand.name} shop?` : "How do you rate this piece?"}</legend>
           <StarRow value={stars} onPick={setStars} size="lg" idPrefix={`${uid}-star`} />
           {errors.stars ? (
             <span id={`${uid}-stars-error`} className="text-xs text-rose-700">
@@ -362,7 +365,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
                   onChange={(e) => setConsent(e.target.checked)}
                   className="mt-px h-5 w-5 shrink-0 accent-brand-olive-700"
                 />
-                VYRA may show this photo with my review on the website.
+                {brand.name} may show this photo with my review on the website.
               </label>
             ) : null}
             <span className={hintClass}>
@@ -373,7 +376,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
 
         {!shopOnly ? (
           <fieldset className="m-0 flex flex-col gap-1.5 rounded-[2px] border border-brand-ink/12! px-3.5 pb-3 pt-3.5">
-            <legend className={cn(labelClass, "px-1.5")}>And the VYRA shop? (optional)</legend>
+            <legend className={cn(labelClass, "px-1.5")}>And the {brand.name} shop? (optional)</legend>
             <StarRow value={shopStars} onPick={setShopStars} size="md" idPrefix={`${uid}-shop`} />
             <span className={hintClass}>Service, store, WhatsApp help.</span>
           </fieldset>
@@ -396,7 +399,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
           {sending ? "Sending…" : "Send my review"}
         </button>
         <span className="text-center text-xs leading-normal text-brand-ink-soft">
-          Reviews appear once VYRA has checked them. This link works once.
+          Reviews appear once {brand.name} has checked them. This link works once.
         </span>
       </form>
     </div>

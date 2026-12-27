@@ -37,7 +37,8 @@ export const FEED_TAB_PARAM = 'c'
  * by buildWhatsAppLink like the owner's enquiry template ({product}, {url};
  * the "({url})" part is dropped when the URL is unknown).
  */
-export const RESTOCK_TEMPLATE = 'Hi VYRA, please let me know when the {product} is back in stock. ({url})'
+export const restockTemplate = (shopName = 'VYRA') => `Hi ${shopName}, please let me know when the {product} is back in stock. ({url})`
+export const RESTOCK_TEMPLATE = restockTemplate()
 
 // ------------------------------------------------------------------ order
 
@@ -259,9 +260,9 @@ export function toFeedItem(p: PublicProduct, ctx: FeedItemContext): FeedItem {
   const soldOut = p.availability === 'SOLD_OUT'
   const url = ctx.productUrl(p.slug)
   const enquireHref = soldOut
-    ? buildWhatsAppLink({ contacts: { ...ctx.contacts, enquiryTemplate: RESTOCK_TEMPLATE } }, { product: p.name, url, ref: p.ref })
+    ? buildWhatsAppLink({ contacts: { ...ctx.contacts, enquiryTemplate: restockTemplate(ctx.contacts.shopName) } }, { product: p.name, url, ref: p.ref })
     : p.preOrder
-      ? buildWhatsAppLink({ contacts: { ...ctx.contacts, enquiryTemplate: preOrderTemplate(p.preOrder) } }, { product: p.name, url, ref: p.ref })
+      ? buildWhatsAppLink({ contacts: { ...ctx.contacts, enquiryTemplate: preOrderTemplate(p.preOrder, ctx.contacts.shopName) } }, { product: p.name, url, ref: p.ref })
       : productEnquiryHref({ contacts: ctx.contacts }, { name: p.name, url, ref: p.ref })
   return {
     slug: p.slug,

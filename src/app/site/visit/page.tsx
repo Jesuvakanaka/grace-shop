@@ -1,3 +1,4 @@
+import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
@@ -15,7 +16,7 @@ import { getShellData } from "@/lib/storefront/shell";
 export function generateMetadata(): Promise<Metadata> {
   return routeMetadata(SITE_ROUTES.visit, {
     title: "Visit us",
-    description: "Find the VYRA store: address, opening hours, WhatsApp and directions.",
+    description: `Find the ${currentBrand().name} store: address, opening hours, WhatsApp and directions.`,
   });
 }
 
@@ -29,6 +30,7 @@ export default async function VisitPage() {
   });
   const { visit, contacts } = shell.settings;
   const jsonLd = localBusinessJsonLd({
+    shopName: contacts.shopName,
     url,
     phone: contacts.phone,
     visit: { address: visit.address, hours: visit.hours, latitude: visit.latitude, longitude: visit.longitude },
