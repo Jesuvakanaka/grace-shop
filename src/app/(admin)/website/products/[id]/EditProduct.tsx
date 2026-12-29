@@ -40,7 +40,7 @@ export function EditProduct({ id }: { id: number }) {
         </div>
       )}
       {gone && data ? <Gone how={gone} name={data.product.name} /> : saved ? (
-        <Done {...saved} edited onAnother={() => { setSaved(null); setData(null); load(); window.scrollTo(0, 0); }} />
+        <Done {...saved} edited noWebsite={!data?.websites.length} onAnother={() => { setSaved(null); setData(null); load(); window.scrollTo(0, 0); }} />
       ) : data ? (
         <>
           <ProductForm choices={data} from={null} product={data.product} onSaved={(product, form) => { setSaved({ product, form }); window.scrollTo(0, 0); }} />

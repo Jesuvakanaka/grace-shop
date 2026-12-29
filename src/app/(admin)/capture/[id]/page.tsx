@@ -94,6 +94,7 @@ export default function CaptureReviewPage() {
   // Set where the business has Studio credits and its own websites (ZP-1666).
   const [studio, setStudio] = useStudio(draft ? `${draft.status}${draft.photos.generated.join()}` : '');
   const [paidRedo, setPaidRedo] = useState<{ slot: number; message: string } | null>(null);
+  const [sites, setSites] = useState<{ sells: string }[] | null>(null);
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
   const [itemNumber, setItemNumber] = useState('');
   const [approving, setApproving] = useState<null | 'publish' | 'draft'>(null);
@@ -101,6 +102,12 @@ export default function CaptureReviewPage() {
   const [result, setResult] = useState<ApproveResult | null>(null);
   const [confirmReject, setConfirmReject] = useState(false);
   const [retrying, setRetrying] = useState(false);
+
+  const isStudio = !!studio;
+  useEffect(() => {
+    if (isStudio) send('/api/website/sites', 'GET').then((r) => { if (r.ok) setSites(r.data.sites); });
+  }, [isStudio]);
+  const noWebsite = sites?.length === 0;
 
   const status = draft?.status;
   const driving = status === 'NEW' || status === 'GENERATING';
@@ -132,6 +139,8 @@ export default function CaptureReviewPage() {
           setDraft(r.data.draft);
           const s = r.data.draft.status;
           if (s !== 'NEW' && s !== 'GENERATING') return;
+          // Another page, or a server that stopped, still has this step: look again later instead of at once.
+          if (r.data.draft.busy) await new Promise((res) => setTimeout(res, 3000));
         } else if (r.status === 409) {
           await new Promise((res) => setTimeout(res, 3000));
         } else {
@@ -295,7 +304,10 @@ export default function CaptureReviewPage() {
       {driving && (
         <div className="card p-4 flex items-center gap-3" data-testid="capture-progress">
           <Spinner />
-          <span>{progress}</span>
+          <div>
+            <span>{progress}</span>
+            {studio && <p className="m-0 text-sm text-slate-600">If this page closes, open it again and the work goes on. Nothing is charged twice.</p>}
+          </div>
         </div>
       )}
 
@@ -319,7 +331,7 @@ export default function CaptureReviewPage() {
         {isAi && (
           <p className="text-sm text-slate-600">
             {studio
-              ? `These photos are made with AI. Only these go on your websites; your own photo below stays private.${draft.style === 'GARMENT' ? ' Children’s clothes are always shown without a child.' : ''}`
+              ? `These photos are made with AI. ${noWebsite ? 'Download them or share them.' : 'Only these go on your websites.'} Your own photo below stays private.${draft.style === 'GARMENT' ? ' Children’s clothes are always shown without a child.' : ''}`
               : 'These model photos are AI-styled. Only these go on the website; your own photo below stays private.'}
           </p>
         )}
@@ -484,10 +496,10 @@ export default function CaptureReviewPage() {
             <p className="text-sm text-amber-800">Pick a category above to publish. Without one the piece is saved as a draft product.</p>
           )}
           {approveError && <p className="text-sm text-rose-700">{approveError.error}</p>}
-          {studio && isProduct && <p className="m-0 text-sm text-slate-700">Next you choose the websites and fill in facts such as memory, storage and condition.</p>}
+          {studio && isProduct && <p className="text-sm text-slate-700">{noWebsite ? 'Next you fill in facts such as memory, storage and condition.' : 'Next you choose the websites and fill in facts such as memory, storage and condition.'}</p>}
           {studio && (
             <button type="button" className="btn btn-primary w-full" onClick={() => approve(false)} disabled={!!approving} data-testid="capture-to-websites">
-              {approving ? 'Saving...' : 'Use these and choose websites'}
+              {approving ? 'Saving...' : noWebsite ? 'Use these and save the product' : 'Use these and choose websites'}
             </button>
           )}
           <div className="flex flex-col sm:flex-row gap-2">

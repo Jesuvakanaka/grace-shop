@@ -284,6 +284,7 @@ export default function CapturePage() {
   // Vyra Start only (ZP-1674): the photos and words for a phone are not those for a dress.
   const [subject, setSubject] = useState<'CLOTHING' | 'PRODUCT' | null>(null);
   const [sellsClothes, setSellsClothes] = useState(true);
+  const [noWebsite, setNoWebsite] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -299,6 +300,7 @@ export default function CapturePage() {
   useEffect(() => {
     if (!isStudio) return;
     fetch('/api/website/sites').then(readJson).then((body) => {
+      setNoWebsite(Array.isArray(body.sites) && body.sites.length === 0);
       const sells = new Set((Array.isArray(body.sites) ? (body.sites as { sells: string }[]) : []).map((w) => w.sells));
       setSellsClothes(sells.size === 0 || sells.has('fashion'));
       // Chosen for them only when there is no doubt: a wrong guess would use up credits.
@@ -524,7 +526,7 @@ export default function CapturePage() {
         />
 
         <fieldset>
-          <legend className="label">{studio ? 'Photos for your website' : 'Model photos'}</legend>
+          <legend className="label">{studio ? (noWebsite ? 'Finished photos' : 'Photos for your website') : 'Model photos'}</legend>
           <div className="grid gap-2">
             {(
               [
@@ -634,7 +636,7 @@ export default function CapturePage() {
       {studio && sellsClothes && (!style || style === 'MODEL') && <HouseModelCard />}
 
       <LiveMessage tone="done" className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" data-testid="capture-banner">
-        {unfinished ? `Keep this page open while photos are made (about 1 minute per ${thing}).` : null}
+        {unfinished ? `Keep this page open while photos are made (about 1 minute per ${thing}).${studio ? ' If it closes, open it again and the work goes on.' : ''}` : null}
       </LiveMessage>
 
       <div className="flex items-center justify-between mb-3">
@@ -644,6 +646,13 @@ export default function CapturePage() {
           Show all
         </label>
       </div>
+
+      {studio && drafts.some((d) => d.status === 'APPROVED') && (
+        <p className="mb-3 text-sm text-slate-600">
+          <a href="/api/studio/archive" download className="btn btn-secondary min-h-12" data-testid="capture-archive">Download all finished photos</a>
+          <span className="mt-1 block">One ZIP file with the photos and descriptions you approved.</span>
+        </p>
+      )}
 
       {loading ? (
         <div className="p-8 text-center text-slate-500">Loading...</div>

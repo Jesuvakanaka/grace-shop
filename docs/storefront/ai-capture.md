@@ -171,6 +171,19 @@ own database: the part, provider, model, cost, a short reason and the provider's
   compare them with the providers' bills.
 - Not covered: marketing texts and advice, which are off on such a server. Grace Shop is unchanged.
 
+## Interruptions, downloads and no website, on such a server (ZP-1674)
+
+- Every part is saved and charged on its own, so a stop loses at most the photo being made. The claim of a stopped step ends
+  after 6 minutes; the open page then goes on by itself, or when it is opened again. An approved draft cannot be approved twice.
+- The same photos and fields sent again within 10 minutes answer with the first draft (`createOnce`), so a lost answer on a
+  weak connection does not use credits twice.
+- `GET /api/studio/archive` (owner only): one ZIP with the photos and descriptions of every approved draft, the newest 2,000.
+- A business may have no website: `websites` is `{}` in `VYRA_DIRECTORY`, and an empty list in `VYRA_SHOP`. The Studio,
+  products and downloads work; the screens do not speak of websites.
+- `server/new-website.ts` adds a website to a running business: put its address in the directory, run it, start the server
+  again. The first website shows nothing until the owner ticks products. When a second is added, the first keeps showing
+  exactly what it did, from a list of its own.
+
 ## Clothes, children's clothes and other products on such a server (ZP-1674)
 
 The owner says what they are adding (`CaptureDraft.subject`). `photoStyle` (`src/lib/studio/photo-style.ts`) decides how it

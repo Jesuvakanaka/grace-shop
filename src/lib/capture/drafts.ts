@@ -195,25 +195,41 @@ export async function createDraft(
 
   const referenceKeys = await storeAll(files.reference, storage)
   const ownKeys = await storeAll(files.own, storage)
-  const row = await db.captureDraft.create({
-    data: {
-      imageMode,
-      subject: fields.subject ?? 'CLOTHING',
-      listingType: fields.listingType ?? 'IN_STOCK',
-      referenceKeys,
-      ownKeys,
-      generatedKeys: imageMode === 'AI' ? Array(SLOT_COUNT).fill('') : [],
-      unitCostRmb: fields.unitCostRmb ?? null,
-      sellingPriceUsd: fields.sellingPriceUsd ?? null,
-      quantity: fields.quantity ?? 1,
-      shipFrom: fields.shipFrom ?? null,
-      shipTo: fields.shipTo ?? null,
-      audience: fields.subject === 'PRODUCT' ? null : (fields.audience ?? null),
-      notes: fields.notes ?? null,
-      createdBy: input.createdBy ?? null,
-    },
+  const data = {
+    imageMode,
+    subject: fields.subject ?? 'CLOTHING',
+    listingType: fields.listingType ?? 'IN_STOCK',
+    referenceKeys,
+    ownKeys,
+    generatedKeys: imageMode === 'AI' ? Array(SLOT_COUNT).fill('') : [],
+    unitCostRmb: fields.unitCostRmb ?? null,
+    sellingPriceUsd: fields.sellingPriceUsd ?? null,
+    quantity: fields.quantity ?? 1,
+    shipFrom: fields.shipFrom ?? null,
+    shipTo: fields.shipTo ?? null,
+    audience: fields.subject === 'PRODUCT' ? null : (fields.audience ?? null),
+    notes: fields.notes ?? null,
+    createdBy: input.createdBy ?? null,
+  } satisfies Prisma.CaptureDraftUncheckedCreateInput
+  if (!creditsOn()) return toDraftDto(await db.captureDraft.create({ data }))
+  return toDraftDto(await createOnce(db, data))
+}
+
+const RESEND_MINUTES = 10
+/**
+ * ZP-1674: on a weak connection the answer can get lost, and the owner sends the same photos again. Making them twice would
+ * use credits twice, so the second time answers with the first one. Photo keys are made from the photos themselves.
+ */
+async function createOnce(db: PrismaClient, data: Prisma.CaptureDraftUncheckedCreateInput): Promise<CaptureDraft> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(975, 2)`
+    const { referenceKeys, ownKeys, generatedKeys: _slots, ...rest } = data
+    const same = await tx.captureDraft.findFirst({
+      where: { ...(rest as Prisma.CaptureDraftWhereInput), referenceKeys: { equals: referenceKeys as string[] }, ownKeys: { equals: ownKeys as string[] }, status: { not: 'REJECTED' }, createdAt: { gt: new Date(Date.now() - RESEND_MINUTES * 60_000) } },
+      orderBy: { id: 'desc' },
+    })
+    return same ?? tx.captureDraft.create({ data })
   })
-  return toDraftDto(row)
 }
 
 // ─── Read ─────────────────────────────────────────────────────────────────────

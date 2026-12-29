@@ -13,7 +13,7 @@ export function AddProduct({ from }: { from: string | null }) {
   const { isOwner, loading: authLoading } = useAuth();
   const [choices, setChoices] = useState<AddProductChoices | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ product: AddedProduct; form: Form } | null>(null);
+  const [saved, setSaved] = useState<{ product: AddedProduct; form: Form; noWebsite: boolean } | null>(null);
 
   const load = useCallback(async () => {
     const r = await send<AddProductChoices>('/api/website/add-product');
@@ -38,7 +38,7 @@ export function AddProduct({ from }: { from: string | null }) {
       {saved ? (
         <Done {...saved} onAnother={() => { setSaved(null); setChoices(null); load(); window.scrollTo(0, 0); }} />
       ) : choices ? (
-        <ProductForm choices={choices} from={site?.id ?? null} onSaved={(product, form) => { setSaved({ product, form }); window.scrollTo(0, 0); }} />
+        <ProductForm choices={choices} from={site?.id ?? null} onSaved={(product, form) => { setSaved({ product, form, noWebsite: !choices.websites.length }); window.scrollTo(0, 0); }} />
       ) : (
         !error && <p className="text-slate-500">Loading…</p>
       )}
@@ -46,7 +46,7 @@ export function AddProduct({ from }: { from: string | null }) {
   );
 }
 
-export function Done({ product, form, edited = false, onAnother }: { product: AddedProduct; form: Form; edited?: boolean; onAnother: () => void }) {
+export function Done({ product, form, edited = false, noWebsite = false, onAnother }: { noWebsite?: boolean; product: AddedProduct; form: Form; edited?: boolean; onAnother: () => void }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => { title.current?.focus(); }, []);
   const on = product.shownOn;
@@ -60,7 +60,7 @@ export function Done({ product, form, edited = false, onAnother }: { product: Ad
           <p className="text-xs text-slate-500">Item number {product.itemNumber}</p>
         </div>
       </div>
-      <p className="text-slate-900">{on.length ? `Saved. Customers can see it now on ${on.map((w) => w.name).join(' and ')}.` : 'Saved. No website shows it yet. Change it here when you are ready, and choose a website.'}</p>
+      <p className="text-slate-900">{on.length ? `Saved. Customers can see it now on ${on.map((w) => w.name).join(' and ')}.` : noWebsite ? 'Saved. It is in your products.' : 'Saved. No website shows it yet. Change it here when you are ready, and choose a website.'}</p>
       <div className="space-y-3">
         {on.map((w) => (
           <a key={w.id} href={w.url} target="_blank" rel="noopener" className="btn btn-secondary min-h-12 w-full">See it on {w.name}</a>

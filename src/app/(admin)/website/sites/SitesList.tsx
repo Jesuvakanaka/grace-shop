@@ -28,13 +28,19 @@ export function SitesList() {
       <div className="mb-1 text-sm text-slate-500">Website</div>
       <h1 className="mb-2 text-2xl font-bold">Your websites</h1>
       <WebsiteTabs current="sites" />
-      <p className="mb-4 text-sm text-slate-600">Tap a website to change its name, logo, WhatsApp number, products and prices.</p>
+      {!!sites?.length && <p className="mb-4 text-sm text-slate-600">Tap a website to change its name, logo, WhatsApp number, products and prices.</p>}
       {error ? (
         <div className="card text-rose-700" role="alert">
           {error} <button type="button" className="link-btn" onClick={load}>Try again</button>
         </div>
       ) : !sites ? (
         <p className="text-slate-500">Loading…</p>
+      ) : !sites.length ? (
+        <div className="card space-y-3" data-testid="no-sites">
+          <p className="font-medium text-slate-900">You have no website yet.</p>
+          <p className="text-sm text-slate-600">You can add products and make photos now. When you get a website, choose which of them it shows.</p>
+          <Link href="/products" className="btn btn-primary min-h-12">Your products</Link>
+        </div>
       ) : (
         <ul className="space-y-3">
           {sites.map((s) => (

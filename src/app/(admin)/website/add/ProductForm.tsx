@@ -115,10 +115,10 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   };
 
   const chosen = websites.filter((w) => form.websiteIds.includes(w.id));
-  const fashion = (chosen.length ? chosen : websites).some((w) => w.sells === 'fashion');
+  const fashion = (chosen.length ? chosen : websites).some((w) => w.sells === 'fashion') || !websites.length;
   // The facts stay on show once there are any, whichever websites are ticked.
-  const electronics = (chosen.length ? chosen : websites).some((w) => w.sells === 'other') || SPEC_KEYS.some((k) => form.specs[k]);
-  const button = product ? 'Save changes' : !chosen.length ? 'Save, show it later' : chosen.length === 1 ? `Save and show on ${chosen[0].name}` : `Save and show on ${chosen.length} websites`;
+  const electronics = (chosen.length ? chosen : websites).some((w) => w.sells === 'other') || !websites.length || SPEC_KEYS.some((k) => form.specs[k]);
+  const button = product ? 'Save changes' : !websites.length ? 'Save product' : !chosen.length ? 'Save, show it later' : chosen.length === 1 ? `Save and show on ${chosen[0].name}` : `Save and show on ${chosen.length} websites`;
 
   return (
     <form ref={formRef} onSubmit={save} noValidate className="space-y-5" data-testid="add-form">
@@ -192,7 +192,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
         )}
       </section>
 
-      <section className="card" aria-label="Where to show it">
+      {websites.length > 0 && <section className="card" aria-label="Where to show it">
         <fieldset id="add-websites" tabIndex={-1}>
           <legend className="text-sm font-medium text-slate-700">{websites.length > 1 ? 'Which websites show it?' : 'Show it on your website?'}</legend>
           {websites.map((w) => (
@@ -207,7 +207,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
         </fieldset>
         {websites.length > 1 && <p className="text-xs text-slate-500">{product ? 'A website uses the name, price and photos above, unless you gave it its own.' : 'You can give each website its own name, price and photos later.'}</p>}
         <LiveMessage tone="error" className="mt-1 text-xs text-rose-700">{errors.websiteIds}</LiveMessage>
-      </section>
+      </section>}
 
       {electronics && (
         <section className="card space-y-4" aria-label="Details customers search by" data-testid="add-specs">
@@ -278,7 +278,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       </section>
 
       <LiveMessage tone="error" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" data-testid="add-problem">{problem}</LiveMessage>
-      <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={uploading} onClick={() => setPreviewing(true)} data-testid="add-preview">See how it will look</button>
+      {websites.length > 0 && <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={uploading} onClick={() => setPreviewing(true)} data-testid="add-preview">See how it will look</button>}
       {previewing && (
         <ProductPreview
           input={{

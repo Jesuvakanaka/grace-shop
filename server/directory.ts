@@ -8,7 +8,7 @@ export interface DirectoryEntry {
   /** Shown in the back office until the business has a logo of its own. */
   name: string
   office: string
-  /** Website id (the row in the business's own database) to address. */
+  /** Website id (the row in the business's own database) to address. Empty for a business that has no website yet. */
   websites: Record<string, string>
   /** The business's own bucket, or its own folder when photos are kept on disk. */
   photos: string
@@ -34,7 +34,7 @@ export function readDirectory(env: Record<string, string | undefined>): Director
     if (typeof id !== 'string' || !ID.test(id)) throw new Error(`Business ${i + 1}: id must be small letters, numbers and dashes.`)
     if (typeof name !== 'string' || !name.trim()) throw new Error(`${id}: name is missing.`)
     if (typeof photos !== 'string' || !photos.trim()) throw new Error(`${id}: photos is missing.`)
-    if (!websites || typeof websites !== 'object' || Array.isArray(websites) || !Object.keys(websites).length) throw new Error(`${id}: websites is missing.`)
+    if (!websites || typeof websites !== 'object' || Array.isArray(websites)) throw new Error(`${id}: websites is missing.`)
     const variable = databaseVariable(id)
     let database: URL
     try { database = new URL(env[variable] ?? '') } catch { throw new Error(`${id}: ${variable} is missing or is not an address.`) } // never print the value

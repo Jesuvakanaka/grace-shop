@@ -14,6 +14,7 @@ describe('the list of businesses', () => {
     assert.equal(databaseVariable('jaca-wear'), 'VYRA_DB_JACA_WEAR')
     assert.equal(x.databaseUrl, 'postgresql://a:secret-a@db/a?connection_limit=3'); assert.equal(y.databaseUrl, 'postgresql://b:secret-b@db/b?connection_limit=3')
     assert.deepEqual(y.websites, { main: 'jaca.example' })
+    assert.deepEqual(read([{ ...a, websites: {} }])[0].websites, {}, 'a business may start with no website')
     assert.match(read([a], { VYRA_DB_MSASA: 'postgresql://a:x@localhost/a?host=/cloudsql/p:r:i&connection_limit=7' })[0].databaseUrl, /connection_limit=7/)
   })
   it('two businesses can never share an address, a database, a photo store or an id', () => {
@@ -24,7 +25,7 @@ describe('the list of businesses', () => {
     assert.throws(() => read([a, b], { ...urls, VYRA_DB_JACA_WEAR: 'postgresql://b:secret-b@db/a' }), /database/)
   })
   it('anything missing or misspelt stops the start, and a login is never printed', () => {
-    for (const bad of ['', '{', '[]', '{}', [null], [{ ...a, websites: {} }], [{ ...a, websites: ['x.example'].slice(1) }], [{ ...a, name: ' ' }], [{ ...a, photos: '' }], [{ ...a, id: '../x' }], [{ ...a, office: 'https://office.example' }], [{ ...a, office: 'Office.example' }]]) assert.throws(() => read(bad), Error, JSON.stringify(bad))
+    for (const bad of ['', '{', '[]', '{}', [null], [{ ...a, websites: ['x.example'].slice(1) }], [{ ...a, name: ' ' }], [{ ...a, photos: '' }], [{ ...a, id: '../x' }], [{ ...a, office: 'https://office.example' }], [{ ...a, office: 'Office.example' }]]) assert.throws(() => read(bad), Error, JSON.stringify(bad))
     assert.throws(() => read([a], {}), /VYRA_DB_MSASA is missing/)
     for (const url of ['secret-a', 'mysql://a:secret-a@db/a', 'postgresql://a:secret-a@db/']) assert.throws(() => read([a], { VYRA_DB_MSASA: url }), (e: Error) => !e.message.includes('secret-a'))
   })
