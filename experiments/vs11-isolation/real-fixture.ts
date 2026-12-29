@@ -2,6 +2,7 @@
 // one unpublished product and one contact each. Business A has two websites with their own names, logos, titles, prices and photos. Record ids, item numbers, slugs and usernames match on purpose.
 import { cp } from 'node:fs/promises'
 import path from 'node:path'
+import { Prisma } from '@prisma/client'
 import * as bcrypt from 'bcryptjs'
 import sharp from 'sharp'
 import { saveProductImage } from '../../src/lib/storage/images'
@@ -37,7 +38,6 @@ export async function setupReal(): Promise<State & { logos: Logos }> {
     const logo = async (id: string, shape: string) => {
       const png = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">${shape}</svg>`)).png().toBuffer()
       state.logos[id] = (await saveProductImage(png, media)).key
-      await db.$executeRaw`UPDATE vs11_site SET logo_key = ${state.logos[id]} WHERE site_key = ${id === 'b' ? 'b1' : id}`
     }
     for (const s of biz.sites) await logo(s.key, s.logo)
     if (biz.id === 'b') await logo('b', B_LOGO)
@@ -59,7 +59,13 @@ export async function setupReal(): Promise<State & { logos: Logos }> {
         categoryId: categoryOf(o.product_id), imageUrl: imageUrlForKey(o.image_key), images: { create: { imageKey: o.image_key, isPrimary: true, alt: o.title } } } })
     }
     await db.marketingContact.create({ data: { name: `Customer of ${biz.id.toUpperCase()}`, phone: '+263770009999', source: 'MANUAL', createdBy: 'owner' } })
-    if (!biz.sites.length) await db.$executeRaw`DELETE FROM vs11_offer` // a business with one website shows its catalogue as it is
+    // The websites as the app keeps them. A business with one website shows its catalogue as it is, so it has no offers.
+    await db.$executeRaw`
+      INSERT INTO "Website" (id, name, tagline, "whatsappNumber", sells, "wholeCatalogue", "updatedAt")
+      SELECT site_key, name, tagline, ${biz.sites.length ? Prisma.sql`whatsapp` : null}, ${Prisma.raw(`CASE site_key WHEN 'a2' THEN 'OTHER' ELSE 'FASHION' END::"WebsiteSells"`)}, ${!biz.sites.length}, now() FROM vs11_site`
+    for (const key of biz.sites.length ? biz.sites.map((s) => s.key) : ['b1']) await db.website.update({ where: { id: key }, data: { logoKey: state.logos[key === 'b1' ? 'b' : key] } })
+    if (biz.sites.length) await db.$executeRaw`
+      INSERT INTO "WebsiteOffer" ("websiteId", "productId", title, "priceUsd", "imageKeys", live, "updatedAt") SELECT site_key, product_id, title, price_usd, ARRAY[image_key], live, now() FROM vs11_offer`
     await db.$disconnect()
     await cp(path.join(state.mediaRoot, biz.id), path.join(state.mediaRoot, 'shared'), { recursive: true }) // the one folder today's app knows
   }

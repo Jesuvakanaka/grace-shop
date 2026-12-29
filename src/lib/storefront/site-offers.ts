@@ -2,13 +2,15 @@
 // Server only. With no such website (a single shop, or a business with one website) nothing here changes anything.
 import type { Prisma } from '@prisma/client'
 import { currentSite, type SiteOffer } from '@/lib/business-context'
+import prisma from '@/lib/db'
+import { readOffers } from '@/lib/websites/store'
 import type { PublicProductRow } from './dto'
 
 /** The live offers of the website being served, by product id; null when it shows the catalogue as it is. */
 export async function liveSiteOffers(): Promise<Map<number, SiteOffer> | null> {
   const site = currentSite()
   if (!site) return null
-  return new Map((await site.offers()).filter((o) => o.live).map((o) => [o.productId, o]))
+  return new Map((await readOffers(prisma, site.id, { live: true })).map((o) => [o.productId, o]))
 }
 
 /** `where`, limited to the products this website offers. */

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Sheet } from '@/components/ui/Sheet';
 import { useAuth } from '@/components/AuthProvider';
+import { useHasWebsites } from '@/components/WebsiteTabs';
 
 interface QuickActionSheetProps {
   open: boolean;
@@ -11,6 +12,9 @@ interface QuickActionSheetProps {
 
 // Add with AI (AI model photos or your own finished photos) is the way to add stock; owner only.
 const addStock = { label: 'Add stock', href: '/capture', description: 'Photograph a piece: AI model photos or your own', icon: '📸' };
+
+// ZP-975: where a business has its own websites, adding a product by hand comes first.
+const addProduct = { label: 'Add product', href: '/website/add', description: 'Photos and price, straight onto your website', icon: '📷' };
 
 const actions = [
   { label: 'Record Sale', href: '/daily-log', description: 'Cash or credit sale', icon: '💰' },
@@ -21,7 +25,8 @@ const actions = [
 
 export function QuickActionSheet({ open, onClose }: QuickActionSheetProps) {
   const { isOwner } = useAuth();
-  const shown = isOwner ? [addStock, ...actions] : actions;
+  const hasWebsites = useHasWebsites();
+  const shown = !isOwner ? actions : hasWebsites ? [addProduct, { ...addStock, label: 'Add with AI', description: 'AI photos, or your own finished photos', icon: '✨' }, ...actions] : [addStock, ...actions];
   return (
     <Sheet open={open} onClose={onClose} title="Quick action">
       <div className="space-y-2">

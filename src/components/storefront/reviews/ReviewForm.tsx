@@ -10,6 +10,7 @@
 // review. The server validates everything again.
 import { isVyra } from "@/lib/brand";
 import { useBrand } from "@/components/BrandProvider";
+import { shopWords } from "@/lib/brand";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   LINK_MESSAGES,
@@ -269,7 +270,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
         </div>
 
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0" aria-describedby={errors.stars ? `${uid}-stars-error` : undefined}>
-          <legend className={cn(labelClass, "pb-2")}>{shopOnly ? `How do you rate the ${brand.name} shop?` : "How do you rate this piece?"}</legend>
+          <legend className={cn(labelClass, "pb-2")}>{shopOnly ? `How do you rate the ${brand.name} shop?` : shopWords(brand, "How do you rate this piece?")}</legend>
           <StarRow value={stars} onPick={setStars} size="lg" idPrefix={`${uid}-star`} />
           {errors.stars ? (
             <span id={`${uid}-stars-error`} className="text-xs text-rose-700">
@@ -288,7 +289,7 @@ export function ReviewForm({ token, piece, nameHint, googleReviewUrl, homeHref }
             value={comment}
             maxLength={REVIEW_COMMENT_MAX + 50}
             onChange={(e) => setComment(e.target.value)}
-            placeholder={shopOnly ? "Service, the store, WhatsApp help…" : "Fit, fabric, where you wore it…"}
+            placeholder={shopOnly ? "Service, the store, WhatsApp help…" : shopWords(brand, "Fit, fabric, where you wore it…")}
             aria-describedby={`${uid}-comment-hint`}
             aria-invalid={errors.comment ? true : undefined}
             className={cn(fieldClass, "resize-y py-3 leading-normal")}

@@ -289,7 +289,7 @@ export default function WebsiteSettingsPage() {
   const previewNumber = form.whatsappNumber ? normalizeE164(form.whatsappNumber) : null;
   const preview = buildWhatsAppLink(
     { contacts: { whatsappNumber: previewNumber, enquiryTemplate: form.enquiryTemplate, generalEnquiryMessage: form.generalEnquiryMessage } },
-    { product: 'Silk Wrap Dress', url: 'https://vyra.example/p/silk-wrap-dress', ref: 'V-0099' },
+    { product: 'Silk Wrap Dress', url: hasWebsites ? 'https://your-website.example/p/silk-wrap-dress' : 'https://vyra.example/p/silk-wrap-dress', ref: 'V-0099' },
   );
 
   return (

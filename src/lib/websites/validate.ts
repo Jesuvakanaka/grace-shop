@@ -2,20 +2,22 @@
 import type { SiteOffer, WebsitePatch } from '@/lib/business-context'
 import { checkCharacters, validateSiteSettingsInput, type FieldErrors } from '@/lib/site-settings/validate'
 import { isValidImageKey } from '@/lib/storage/keys'
-import { GALLERY_MAX_IMAGES, PUBLIC_NAME_MAX } from '@/lib/website/labels'
+import { CATEGORY_NAME_MAX, GALLERY_MAX_IMAGES, PUBLIC_DESCRIPTION_MAX, PUBLIC_NAME_MAX, SHORT_TEXT_MAX } from '@/lib/website/labels'
 
 export const SITE_NAME_MAX = 40
 export const SITE_TAGLINE_MAX = 80
 export const OFFER_PRICE_MAX = 1_000_000
+export const ITEM_NUMBER_MAX = 40
+export const STOCK_MAX = 1_000_000
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; errors: FieldErrors }
 type Body = Record<string, unknown>
 
 const isBody = (v: unknown): v is Body => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-function line(v: unknown, max: number, required: string | null): { value: string } | { error: string } {
+function line(v: unknown, max: number, required: string | null, multiline = false): { value: string } | { error: string } {
   if (typeof v !== 'string') return { error: 'Must be text.' }
-  const c = checkCharacters(v, false)
+  const c = checkCharacters(v, multiline)
   if ('error' in c) return { error: c.error }
   const value = c.value.trim()
   if (!value && required) return { error: required }
@@ -54,7 +56,19 @@ export function checkWebsitePatch(body: unknown): Checked<WebsitePatch> {
     else if (!r.value.whatsappNumber) errors.whatsappNumber = 'Enter the WhatsApp number customers should write to.'
     else value.whatsappNumber = r.value.whatsappNumber
   }
-  return result(body, ['name', 'tagline', 'logoKey', 'whatsappNumber'], errors, value)
+  if ('sells' in body) {
+    if (body.sells === 'fashion' || body.sells === 'other') value.sells = body.sells
+    else errors.sells = 'Choose what this website sells.'
+  }
+  return result(body, ['name', 'tagline', 'logoKey', 'whatsappNumber', 'sells'], errors, value)
+}
+
+const isPrice = (v: unknown): v is number => typeof v === 'number' && v > 0 && v <= OFFER_PRICE_MAX && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6
+const PRICE_ERROR = 'Enter the price in numbers, for example 12.50.'
+
+function photoKeys(keys: unknown): { value: string[] } | { error: string } {
+  if (!Array.isArray(keys) || !keys.length || !keys.every(isValidImageKey)) return { error: 'Choose at least one photo.' }
+  return keys.length > GALLERY_MAX_IMAGES ? { error: `Choose at most ${GALLERY_MAX_IMAGES} photos.` } : { value: [...new Set(keys as string[])] }
 }
 
 /** A whole offer: every field is needed, so half an offer can never be saved. */
@@ -64,23 +78,87 @@ export function checkOffer(body: unknown): Checked<Omit<SiteOffer, 'productId'>>
   const title = line(body.title, PUBLIC_NAME_MAX, 'Give the product a name.')
   if ('error' in title) errors.title = title.error
   const price = body.priceUsd
-  if (price !== null && !(typeof price === 'number' && price > 0 && price <= OFFER_PRICE_MAX && Math.abs(price * 100 - Math.round(price * 100)) < 1e-6)) {
-    errors.priceUsd = 'Enter a price above 0, with at most two decimals, e.g. 12.50.'
-  }
-  const keys = body.imageKeys
-  if (!Array.isArray(keys) || !keys.length || !keys.every(isValidImageKey)) errors.imageKeys = 'Choose at least one photo.'
-  else if (keys.length > GALLERY_MAX_IMAGES) errors.imageKeys = `Choose at most ${GALLERY_MAX_IMAGES} photos.`
+  if (price !== null && !isPrice(price)) errors.priceUsd = PRICE_ERROR
+  const photos = photoKeys(body.imageKeys)
+  if ('error' in photos) errors.imageKeys = photos.error
   if (typeof body.live !== 'boolean') errors.live = 'Must be on or off.'
   return result(body, ['title', 'priceUsd', 'imageKeys', 'live'], errors, {
     title: 'value' in title ? title.value : '',
     priceUsd: price as number | null,
-    imageKeys: [...new Set(Array.isArray(keys) ? (keys as string[]) : [])],
+    imageKeys: 'value' in photos ? photos.value : [],
     live: body.live as boolean,
   })
 }
 
-/** What was typed as a price: a number, or null when it is not one. "1,200" is refused rather than read as 1.2. */
+/** What was typed as a price: a number, or null when it is not one. "1,200" is 1200; "12,50" could mean two things and is refused. */
 export function priceFromText(text: string): number | null {
-  const t = text.trim().replace(/^\$\s*/, '')
+  let t = text.trim().replace(/^\$\s*/, '')
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(t)) t = t.replaceAll(',', '')
   return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : null
+}
+
+/** A product added from a phone, with the websites that show it. */
+export interface NewWebsiteProduct {
+  name: string
+  /** The first is the main photo. */
+  imageKeys: string[]
+  /** The selling price. Null only when it is hidden. */
+  priceUsd: number | null
+  /** The websites say "Ask for the price". */
+  hidePrice: boolean
+  quantity: number
+  /** One of the two, or neither when no website shows the product yet. */
+  categoryId: number | null
+  newCategory: string
+  websiteIds: string[]
+  description: string
+  sizes: string
+  costUsd: number | null
+  /** Empty: the app gives the next number. */
+  itemNumber: string
+}
+
+export function checkNewProduct(body: unknown): Checked<NewWebsiteProduct> {
+  if (!isBody(body)) return { ok: false, errors: { _form: 'Expected the product details.' } }
+  const errors: FieldErrors = {}
+  const text = (field: 'name' | 'newCategory' | 'description' | 'sizes' | 'itemNumber', max: number, required: string | null = null, multiline = false): string => {
+    const r = line(body[field] ?? '', max, required, multiline)
+    if ('value' in r) return r.value
+    errors[field] = r.error
+    return ''
+  }
+  const value: NewWebsiteProduct = {
+    name: text('name', PUBLIC_NAME_MAX, 'Give the product a name.'),
+    newCategory: text('newCategory', CATEGORY_NAME_MAX),
+    description: text('description', PUBLIC_DESCRIPTION_MAX, null, true),
+    sizes: text('sizes', SHORT_TEXT_MAX),
+    itemNumber: text('itemNumber', ITEM_NUMBER_MAX),
+    imageKeys: [], websiteIds: [], quantity: 0, categoryId: null, hidePrice: body.hidePrice === true, priceUsd: null, costUsd: null,
+  }
+  const photos = photoKeys(body.imageKeys)
+  if ('error' in photos) errors.imageKeys = 'Add at least one photo.'
+  else value.imageKeys = photos.value
+  if (isPrice(body.priceUsd)) value.priceUsd = body.priceUsd
+  else if (body.priceUsd != null || !value.hidePrice) errors.priceUsd = PRICE_ERROR
+  if (body.costUsd != null) {
+    if (body.costUsd === 0 || isPrice(body.costUsd)) value.costUsd = body.costUsd
+    else errors.costUsd = 'Enter the cost in numbers, for example 8.50, or leave it empty.'
+  }
+  const n = body.quantity
+  if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= STOCK_MAX) value.quantity = n
+  else errors.quantity = 'Enter how many you have, for example 5. Use 0 if there are none yet.'
+  const ids = body.websiteIds
+  if (Array.isArray(ids) && ids.every((x) => typeof x === 'string')) value.websiteIds = [...new Set(ids as string[])]
+  else errors.websiteIds = 'Choose the websites again.'
+  if (body.categoryId != null) {
+    if (Number.isInteger(body.categoryId) && (body.categoryId as number) > 0) value.categoryId = body.categoryId as number
+    else errors.categoryId = 'Choose a category.'
+  }
+  if (value.categoryId === null && !value.newCategory && !errors.newCategory && value.websiteIds.length) errors.categoryId = 'Choose a category, so customers can find the product.'
+  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'costUsd', 'itemNumber'], errors, value)
+}
+
+/** What was typed as a count: a whole number, or null when it is not one. */
+export function countFromText(text: string): number | null {
+  return /^\d{1,7}$/.test(text.trim()) ? Number(text) : null
 }

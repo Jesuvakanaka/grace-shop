@@ -37,34 +37,56 @@ export function Picture({ imageKey, size, alt = '' }: { imageKey: string | null 
   return <div className="shrink-0 rounded-md border border-dashed border-slate-300 bg-brand-cream-50" style={{ width: size, height: size }} aria-hidden />;
 }
 
-/** A button that takes or chooses a picture, uploads it and hands back its key. */
-export function UploadButton({ label, testId, onDone, onError, onBusy }: { label: string; testId: string; onDone: (key: string) => void; onError: (message: string) => void; onBusy: (busy: boolean) => void }) {
+const PHOTO_SIDE = 1600; // the server keeps at most 1200 px
+
+/** A phone photo, made small enough to send on mobile data. Drawings (PNG, WebP) go as they are: they may be see-through. */
+async function smaller(file: File): Promise<Blob> {
+  if (file.size < 600_000 || /png|webp|gif/.test(file.type)) return file;
+  try {
+    const photo = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, PHOTO_SIDE / Math.max(photo.width, photo.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(photo.width * scale);
+    canvas.height = Math.round(photo.height * scale);
+    canvas.getContext('2d')!.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    photo.close();
+    const small = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88));
+    return small && small.size < file.size ? small : file;
+  } catch {
+    return file; // the phone cannot open it here; the server decides
+  }
+}
+
+/** A button that takes or chooses pictures, uploads them one by one and hands back each key. */
+export function UploadButton({ label, testId, multiple = false, wide = false, onDone, onError, onBusy }: { label: string; testId: string; multiple?: boolean; wide?: boolean; onDone: (key: string) => void; onError: (message: string) => void; onBusy: (busy: boolean) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const upload = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
+  const [busy, setBusy] = useState('');
+  const upload = async (files: File[]) => {
+    if (!files.length) return;
     onBusy(true);
     try {
-      const body = new FormData();
-      body.append('file', file);
-      const res = await fetch('/api/upload', { method: 'POST', body });
-      const data = await res.json().catch(() => ({}));
-      const key = res.ok ? imageKeyFromImageUrl(data.url) : null;
-      if (key) onDone(key);
-      else onError(data.error || 'The picture could not be uploaded. Try again.');
+      for (const [i, file] of files.entries()) {
+        setBusy(files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : 'Uploading…');
+        const body = new FormData();
+        body.append('file', await smaller(file), 'photo');
+        const res = await fetch('/api/upload', { method: 'POST', body });
+        const data = await res.json().catch(() => ({}));
+        const key = res.ok ? imageKeyFromImageUrl(data.url) : null;
+        if (key) onDone(key);
+        else onError(data.error || 'The picture could not be uploaded. Try again.');
+      }
     } catch {
       onError('The picture could not be uploaded. Check your internet and try again.');
     } finally {
-      setBusy(false);
+      setBusy('');
       onBusy(false);
       if (input.current) input.current.value = '';
     }
   };
   return (
     <>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : label}</button>
-      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" aria-label={label} data-testid={testId} onChange={(e) => upload(e.target.files?.[0])} />
+      <button type="button" className={`btn btn-secondary ${wide ? 'w-full' : 'btn-sm'}`} disabled={!!busy} onClick={() => input.current?.click()}>{busy || label}</button>
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple={multiple} className="hidden" aria-label={label} data-testid={testId} onChange={(e) => upload([...(e.target.files ?? [])])} />
     </>
   );
 }

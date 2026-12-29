@@ -17,7 +17,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ site
   const checked = checkOffer(await readJson(request))
   if (!checked.ok) return NextResponse.json({ error: 'Please fix the highlighted fields', fieldErrors: checked.errors }, { status: 400 })
   try {
-    return NextResponse.json({ product: await saveOffer(prisma, site, { productId, ...checked.value }) })
+    return NextResponse.json({ product: await saveOffer(prisma, site, { productId, ...checked.value }, auth.session.username) })
   } catch (error) {
     return errorResponse(error, 'save website product')
   }

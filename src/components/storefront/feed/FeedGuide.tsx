@@ -1,6 +1,7 @@
 "use client";
 
 import { useBrand } from "@/components/BrandProvider";
+import { shopWords } from "@/lib/brand";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { guideTitle, guideTips, type GuideIcon, type GuideLayout } from "@/lib/storefront/feed-guide";
 import type { FeedView } from "@/lib/storefront/feed-view";
@@ -142,7 +143,7 @@ export function FeedGuide({ onDone, fallbackFocus, view = "clean" }: FeedGuidePr
         {guideTitle(brand.name)}
       </h2>
       <ul className="m-0 mt-4 flex list-none flex-col gap-3 p-0">
-        {guideTips(layout, view, brand.name).map((tip) => (
+        {guideTips(layout, view, brand.name).map((t) => (t.icon === "menu" ? t : { ...t, body: shopWords(brand, t.body) })).map((tip) => (
           <li key={tip.title} className="flex items-center gap-3">
             <span
               aria-hidden="true"

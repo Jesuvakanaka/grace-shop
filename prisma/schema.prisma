@@ -116,6 +116,8 @@ model Product {
   facts                   ProductFact[]
   sizeCharts              ProductSizeChart[]
   captureRuns             ProductCaptureRun[]
+  // ZP-975: what each of the business's websites shows for this product.
+  websiteOffers           WebsiteOffer[]
 
   @@index([categoryId])
 }
@@ -611,6 +613,53 @@ model ImportError {
 
   importDocument ImportDocument @relation(fields: [importDocumentId], references: [id])
   importRow      ImportRow?     @relation(fields: [importRowId], references: [id])
+}
+
+// ─── The business's own websites (ZP-975) ───────────────────────────────────────
+// Used only where one server runs several businesses (GRACE_MULTI_BUSINESS=true); empty for a single shop. Each business
+// has its own database, so there is no business column. A website's address is not here: it is in the server's list of
+// addresses, which also says whose website it is. See src/lib/websites/ and docs/architecture/vyra-start-hosting-and-data.md.
+
+enum WebsiteSells {
+  FASHION
+  OTHER
+}
+
+model Website {
+  id             String       @id // short, fixed key, e.g. "main"
+  name           String
+  tagline        String       @default("")
+  logoKey        String? // picture in the business's own photo storage
+  // Null: the business's number in SiteSettings.
+  whatsappNumber String?
+  sells          WebsiteSells @default(FASHION) // which words the shop screens use
+  // True: shows every published product as it is, with no offers of its own (a business's only website).
+  wholeCatalogue Boolean      @default(false)
+  sortOrder      Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  updatedBy      String?
+
+  offers WebsiteOffer[]
+}
+
+// What one website shows for one product. Stock, sizes and description stay the product's own.
+model WebsiteOffer {
+  websiteId String
+  productId Int
+  title     String
+  priceUsd  Decimal? @db.Decimal(10, 2) // null: "Ask for the price"
+  imageKeys String[] // the first is the main photo
+  live      Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([websiteId, productId])
+  @@index([productId])
 }
 
 // ─── Website: site settings (ZP-486) ───────────────────────────────────────────

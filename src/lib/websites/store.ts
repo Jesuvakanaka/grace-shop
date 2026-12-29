@@ -1,0 +1,45 @@
+// ZP-975: a business's websites and what each shows, in the business's own database (Website, WebsiteOffer).
+// A website's address is not in the database: the server's list of addresses says which website, and whose, it is.
+import type { Prisma, PrismaClient } from '@prisma/client'
+import type { Brand } from '@/lib/brand'
+import type { SiteOffer, Website, WebsitePatch } from '@/lib/business-context'
+
+type Db = PrismaClient | Prisma.TransactionClient
+
+/** The websites that have an address, in the owner's order. `hosts` is website id -> address. */
+export async function readWebsites(db: Db, hosts: Record<string, string>): Promise<Website[]> {
+  const rows = await db.website.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
+  return rows
+    .filter((w) => Object.hasOwn(hosts, w.id))
+    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, wholeCatalogue }) => ({
+      id, host: hosts[id], name, tagline, logoKey, whatsappNumber, sells: sells === 'OTHER' ? 'other' : 'fashion', wholeCatalogue,
+    }))
+}
+
+export const brandOf = (w: Website): Brand => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey, sells: w.sells })
+
+export async function writeWebsite(db: Db, id: string, { sells, ...rest }: WebsitePatch, updatedBy: string): Promise<void> {
+  await db.website.update({ where: { id }, data: { ...rest, ...(sells ? { sells: sells === 'other' ? 'OTHER' : 'FASHION' } : {}), updatedBy } })
+}
+
+export async function readOffers(db: Db, websiteId: string, where: { live?: boolean } = {}): Promise<SiteOffer[]> {
+  const rows = await db.websiteOffer.findMany({ where: { websiteId, ...where }, select: { productId: true, title: true, priceUsd: true, imageKeys: true, live: true } })
+  return rows.map((o) => ({ ...o, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd) }))
+}
+
+export async function writeOffer(db: Db, websiteId: string, { productId, ...data }: SiteOffer, updatedBy: string): Promise<void> {
+  await db.websiteOffer.upsert({
+    where: { websiteId_productId: { websiteId, productId } },
+    create: { websiteId, productId, ...data, updatedBy },
+    update: { ...data, updatedBy },
+  })
+}
+
+/** True while a logo or an offer, live or not, uses this picture. */
+export async function isWebsitePicture(db: Db, key: string): Promise<boolean> {
+  const [logo, offer] = await Promise.all([
+    db.website.findFirst({ where: { logoKey: key }, select: { id: true } }),
+    db.websiteOffer.findFirst({ where: { imageKeys: { has: key } }, select: { productId: true } }),
+  ])
+  return !!(logo || offer)
+}

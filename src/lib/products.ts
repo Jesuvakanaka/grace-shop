@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
 
 export async function getAllProducts() {
@@ -16,7 +17,7 @@ export function calculateSellingPrice(cost: number): number {
   return cost * 2
 }
 
-export async function createProduct(data: {
+type NewProduct = {
   itemNumber: string
   productName: string
   unitCostRmb: number
@@ -26,7 +27,9 @@ export async function createProduct(data: {
   wholesaleMinQuantity?: number | null
   notes?: string
   createdBy?: string
-}) {
+}
+
+export async function createProduct(data: NewProduct) {
   const existing = await prisma.product.findUnique({
     where: { itemNumber: data.itemNumber }
   })
@@ -34,46 +37,50 @@ export async function createProduct(data: {
     throw new Error(`Product with itemNumber ${data.itemNumber} already exists`)
   }
 
+  // Callers pass on what a form sent; the retail price of a product added this way is always worked out from the cost.
+  return prisma.$transaction((tx) => insertProduct(tx, { ...data, sellingPriceUsd: undefined }))
+}
+
+/** The product and its opening stock. The retail price follows the cost unless one is given. */
+export async function insertProduct(tx: Prisma.TransactionClient, data: NewProduct & { sellingPriceUsd?: number }) {
   const sellingPriceRmb = calculateSellingPrice(data.unitCostRmb)
-  const sellingPriceUsd = calculateSellingPrice(data.unitCostUsd)
+  const sellingPriceUsd = data.sellingPriceUsd ?? calculateSellingPrice(data.unitCostUsd)
   const openingQuantity = data.openingQuantity || 0
 
-  return prisma.$transaction(async (tx) => {
-    const product = await tx.product.create({
+  const product = await tx.product.create({
+    data: {
+      itemNumber: data.itemNumber,
+      productName: data.productName,
+      unitCostRmb: data.unitCostRmb,
+      unitCostUsd: data.unitCostUsd,
+      sellingPriceRmb,
+      sellingPriceUsd,
+      wholesalePriceUsd: data.wholesalePriceUsd ?? null,
+      wholesaleMinQuantity: data.wholesaleMinQuantity ?? null,
+      openingQuantity,
+      currentQuantity: openingQuantity,
+      notes: data.notes,
+      createdBy: data.createdBy
+    }
+  })
+
+  if (openingQuantity > 0) {
+    await tx.stockMovement.create({
       data: {
-        itemNumber: data.itemNumber,
-        productName: data.productName,
-        unitCostRmb: data.unitCostRmb,
-        unitCostUsd: data.unitCostUsd,
-        sellingPriceRmb,
-        sellingPriceUsd,
-        wholesalePriceUsd: data.wholesalePriceUsd ?? null,
-        wholesaleMinQuantity: data.wholesaleMinQuantity ?? null,
-        openingQuantity,
-        currentQuantity: openingQuantity,
-        notes: data.notes,
+        productId: product.id,
+        movementDate: new Date(),
+        movementType: 'OPENING_BALANCE',
+        quantity: openingQuantity,
+        openingBalance: 0,
+        closingBalance: openingQuantity,
+        notes: 'Initial opening stock',
+        referenceType: 'MANUAL',
         createdBy: data.createdBy
       }
     })
+  }
 
-    if (openingQuantity > 0) {
-      await tx.stockMovement.create({
-        data: {
-          productId: product.id,
-          movementDate: new Date(),
-          movementType: 'OPENING_BALANCE',
-          quantity: openingQuantity,
-          openingBalance: 0,
-          closingBalance: openingQuantity,
-          notes: 'Initial opening stock',
-          referenceType: 'MANUAL',
-          createdBy: data.createdBy
-        }
-      })
-    }
-
-    return product
-  })
+  return product
 }
 
 export type ProductUpdateData = {

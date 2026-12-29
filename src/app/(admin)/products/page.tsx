@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { ProductPicture } from '@/components/ProductPicture';
 import { QuantityPill } from '@/components/ui/QuantityPill';
@@ -9,6 +10,7 @@ import type { PublishMissing } from '@/lib/storefront-model';
 import { WebsiteSection } from './WebsiteSection';
 import { ProductCapture } from './ProductCapture';
 import { LiveMessage } from '@/components/LiveMessage';
+import { useHasWebsites } from '@/components/WebsiteTabs';
 
 // ZP-483: website status per product (owner only), from GET /api/website/products.
 interface WebsiteInfo {
@@ -53,6 +55,7 @@ interface Product {
 
 export default function ProductsPage() {
   const { isOwner } = useAuth();
+  const hasWebsites = useHasWebsites();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -475,9 +478,13 @@ export default function ProductsPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Product / Stock Master</h1>
         {isOwner && (
-          <button className="btn btn-primary" onClick={openAddModal} data-testid="add-product">
-            Add Product
-          </button>
+          hasWebsites ? (
+            <Link href="/website/add" className="btn btn-primary" data-testid="add-product">Add Product</Link>
+          ) : (
+            <button className="btn btn-primary" onClick={openAddModal} data-testid="add-product">
+              Add Product
+            </button>
+          )
         )}
       </div>
       
@@ -905,6 +912,11 @@ export default function ProductsPage() {
                       onChange={e => setFormData(prev => ({ ...prev, sellingPriceUsd: e.target.value }))}
                       data-testid="product-form-retail-price"
                     />
+                    {hasWebsites && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        If you have more than one website, each keeps its own price. <Link href="/website/sites" className="link-btn">Your websites</Link>
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className="label" htmlFor="product-form-stock">Stock on hand</label>

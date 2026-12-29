@@ -9,7 +9,7 @@ import type { PrismaClient } from '@prisma/client'
 import { openDb, type State } from './fixture'
 import type { Business } from '../../src/lib/business-context'
 import { REAL, type Logos } from './real-fixture'
-import { demoWebsites } from './website-store'
+import { brandOf, readWebsites } from '../../src/lib/websites/store'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 type Context = Business
@@ -35,7 +35,8 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0) {
       return typeof v === 'function' ? v.bind(db) : v
     },
   })
-  const websites = new Map(REAL.map((b) => [b.id, demoWebsites(clients.get(b.id)!, b)]))
+  // Stands in for the central list of addresses: which website, and whose, each address is.
+  const addresses = new Map(REAL.map((b) => [b.id, b.sites.length ? Object.fromEntries(b.sites.map((s) => [s.key, s.host])) : { b1: b.shopHost }]))
   const { default: next } = await import('next')
   const app = (next as unknown as (o: object) => { prepare(): Promise<void>; close(): Promise<void>; getRequestHandler(): (q: http.IncomingMessage, s: http.ServerResponse) => Promise<void> })({ dev: false, dir: ROOT, quiet: true })
   await app.prepare()
@@ -45,13 +46,12 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0) {
     const b = REAL.find((x) => x.shopHost === host || x.adminHost === host || x.sites.some((s) => s.host === host))
     if (!b) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not Found'); return }
     // Names, logos and numbers are read on every request, so what the owner saves shows at once.
-    const sites = websites.get(b.id)!, all = await sites.list()
-    const site = b.sites.length ? all.find((s) => s.host === host) : undefined // none in the back office
-    const brandOf = (w: (typeof all)[number]) => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey })
+    const all = await readWebsites(clients.get(b.id)!, addresses.get(b.id)!)
+    const site = all.find((s) => s.host === host && !s.wholeCatalogue) // none in the back office
     const context: Context = {
       id: b.id, databaseUrl: state.businessUrls[b.id], imageDir: path.join(state.mediaRoot, b.id), storefrontHosts: site ? [site.host] : all.map((s) => s.host), adminHosts: [b.adminHost],
-      brand: b.sites.length ? { name: b.name, tagline: '' } : brandOf(all[0]), websites: sites,
-      ...(site ? { site: { id: site.id, brand: brandOf(site), settings: { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber }, offers: () => sites.offers(site.id) } } : {}),
+      brand: b.sites.length ? { name: b.name, tagline: '' } : brandOf(all[0]), websites: addresses.get(b.id)!,
+      ...(site ? { site: { id: site.id, brand: brandOf(site), settings: site.whatsappNumber ? { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber } : {} } } : {}),
     }
     await store.run(context, () => handle(req, res))
   }

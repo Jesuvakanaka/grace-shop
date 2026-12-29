@@ -16,7 +16,7 @@ import { OfferSheet } from './OfferSheet';
 type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number };
 type Errors = Record<string, string>;
 
-export function SiteEditor({ siteId }: { siteId: string }) {
+export function SiteEditor({ siteId, openProduct }: { siteId: string; openProduct: number | null }) {
   const { isOwner, loading: authLoading } = useAuth();
   const [site, setSite] = useState<Website | null>(null);
   const [products, setProducts] = useState<WebsiteProduct[]>([]);
@@ -28,6 +28,7 @@ export function SiteEditor({ siteId }: { siteId: string }) {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<WebsiteProduct | null>(null);
   const latest = useRef(0);
+  const toOpen = useRef(openProduct); // from "Change this product": the newest product, so it is on the first page
   const url = `/api/website/sites/${encodeURIComponent(siteId)}`;
 
   const load = useCallback(async (page: number) => {
@@ -41,6 +42,9 @@ export function SiteEditor({ siteId }: { siteId: string }) {
     setSite(r.data.site);
     setTotal(r.data.total);
     setPageSize(r.data.pageSize);
+    const wanted = r.data.products.find((p) => p.id === toOpen.current);
+    toOpen.current = null;
+    if (wanted) setEditing(wanted);
     setProducts((old) => (page === 1 ? r.data.products : [...old, ...r.data.products.filter((p) => !old.some((o) => o.id === p.id))]));
   }, [url, q, showing]);
 
@@ -69,7 +73,10 @@ export function SiteEditor({ siteId }: { siteId: string }) {
       <Details key={site.id} site={site} url={url} onSaved={setSite} />
 
       <section className="card mt-5" aria-labelledby="products-title">
-        <h2 id="products-title" className="text-lg font-semibold text-slate-900">Products on this website</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="products-title" className="text-lg font-semibold text-slate-900">Products on this website</h2>
+          <Link href={`/website/add?site=${encodeURIComponent(site.id)}`} className="btn btn-primary btn-sm" data-testid="site-add-product">Add product</Link>
+        </div>
         {site.wholeCatalogue ? (
           <p className="mt-1 text-sm text-slate-600">
             This is your only website, so it shows every product you publish, at the price you set there.{' '}
@@ -129,14 +136,14 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
           <span className="block text-xs text-slate-500">{p.itemNumber} · {p.stock} in stock</span>
         </span>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
-          {on ? 'On show' : p.ready ? 'Off' : 'Not published'}
+          {on ? 'On show' : p.needs ? 'Not ready' : 'Off'}
         </span>
       </button>
     </li>
   );
 }
 
-const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '' });
+const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells });
 
 function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: (s: Website) => void }) {
   const toast = useToast();
@@ -173,7 +180,7 @@ function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: 
 
   return (
     <form onSubmit={save} noValidate className="card space-y-4" data-testid="site-details">
-      <h2 className="text-lg font-semibold text-slate-900">Name, logo and WhatsApp</h2>
+      <h2 className="text-lg font-semibold text-slate-900">About this website</h2>
       <Field id="site-name" label="Website name" error={errors.name}>
         <input id="site-name" aria-labelledby="site-name-label" className={errors.name ? 'input-error' : 'input'} maxLength={SITE_NAME_MAX} value={form.name} aria-invalid={!!errors.name} onChange={(e) => set({ name: e.target.value })} />
       </Field>
@@ -191,6 +198,12 @@ function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: 
       </div>
       <Field id="site-whatsapp" label="WhatsApp number" hint="Customers of this website write to this number. Example: +263 77 123 4567" error={errors.whatsappNumber}>
         <input id="site-whatsapp" aria-labelledby="site-whatsapp-label" type="tel" inputMode="tel" className={errors.whatsappNumber ? 'input-error' : 'input'} value={form.whatsappNumber} aria-invalid={!!errors.whatsappNumber} onChange={(e) => set({ whatsappNumber: e.target.value })} />
+      </Field>
+      <Field id="site-sells" label="What does this website sell?" hint="The website uses words that fit: looks and pieces for fashion, products for anything else." error={errors.sells}>
+        <select id="site-sells" aria-labelledby="site-sells-label" className="input" value={form.sells} onChange={(e) => set({ sells: e.target.value as Website['sells'] })}>
+          <option value="fashion">Clothes and fashion</option>
+          <option value="other">Other products</option>
+        </select>
       </Field>
       <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={saving || uploading} data-testid="site-save">{saving ? 'Saving…' : 'Save'}</button>
     </form>

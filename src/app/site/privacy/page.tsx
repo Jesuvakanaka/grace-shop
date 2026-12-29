@@ -1,4 +1,5 @@
 import { currentBrand } from "@/lib/business-context";
+import { shopWords } from "@/lib/brand";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -43,7 +44,7 @@ export default async function PrivacyPage() {
           <h1 className="sf-display text-balance">Privacy</h1>
           <p className="sf-body text-lg text-brand-ink-soft">
             The short version: browsing this website does not ask for your name, phone number, email or payment details. To
-            learn which pieces people like, it counts visits anonymously, on our own systems. Nothing is sold or
+            learn which {shopWords(currentBrand(), "pieces")} people like, it counts visits anonymously, on our own systems. Nothing is sold or
             shared, there are no cookies and no advertising trackers.
           </p>
         </header>
@@ -53,7 +54,7 @@ export default async function PrivacyPage() {
             While you browse, the site records simple, anonymous facts about the visit:
           </p>
           <ul className={list}>
-            <li>which pages, looks, photos and videos you view, and for how long they are on your screen;</li>
+            <li>which pages, {shopWords(currentBrand(), "looks")}, photos and videos you view, and for how long they are on your screen;</li>
             <li>
               which buttons you tap, such as showing details, choosing a size or colour, enquiring on WhatsApp,
               calling, sharing or getting directions;
@@ -66,7 +67,7 @@ export default async function PrivacyPage() {
             <li>if a page or picture fails to load or is slow, so we can fix it.</li>
           </ul>
           <p className="sf-body text-brand-ink-soft">
-            We use this only to understand what our visitors like, to show the most popular pieces first, and to keep
+            We use this only to understand what our visitors like, to show the most popular {shopWords(currentBrand(), "pieces")} first, and to keep
             the site working well.
           </p>
         </Section>
@@ -83,9 +84,9 @@ export default async function PrivacyPage() {
             whether product details are shown. We do not set cookies.
           </p>
           <p className="sf-body text-brand-ink-soft">
-            <strong className="font-medium text-brand-ink">Hearts:</strong> when you love a look, your browser
+            <strong className="font-medium text-brand-ink">Hearts:</strong> when you love a {shopWords(currentBrand(), "look")}, your browser
             remembers it in local storage, and we count one heart per device: we store only an anonymous code made from
-            your device ID and the piece with a secret key (a salted hash), never the device ID itself.
+            your device ID and the {shopWords(currentBrand(), "piece")} with a secret key (a salted hash), never the device ID itself.
           </p>
         </Section>
 
@@ -139,7 +140,7 @@ export default async function PrivacyPage() {
         {/* ZP-508: customer reviews. */}
         <Section id="privacy-reviews" title="Reviews">
           <p className="sf-body text-brand-ink-soft">
-            If you bought from us, we may send you a one-time link to review your piece or our shop. The review form is
+            If you bought from us, we may send you a one-time link to review your {shopWords(currentBrand(), "piece")} or our shop. The review form is
             the only place on this site that asks for your name. A review shows your first name and the initial of your
             last name (for example &ldquo;Tendai M.&rdquo;), your star rating, your words and the date; your full name
             is not kept. Location and camera details are removed from a photo you add. The photo is only kept, and

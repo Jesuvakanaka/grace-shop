@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useRef, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useBrand } from "@/components/BrandProvider";
+import { shopWords } from "@/lib/brand";
 import { looksLabel, type FeedTab } from "@/lib/storefront/feed";
 import { cn } from "../cn";
 
@@ -23,6 +25,7 @@ type CollectionSheetProps = {
  * aria-current. On computers it is as wide as the phone-shaped feed column.
  */
 export function CollectionSheet({ dialogRef, id, tabs, current, onPick, onClose }: CollectionSheetProps) {
+  const brand = useBrand();
   const headingId = useId();
   /** The pointer went down on the backdrop (not a drag that started inside the sheet). */
   const downOnBackdrop = useRef(false);
@@ -75,7 +78,7 @@ export function CollectionSheet({ dialogRef, id, tabs, current, onPick, onClose 
               )}
             >
               <span className="truncate">{t.label}</span>
-              <span className="shrink-0 font-sans text-xs font-normal tracking-[0.1em] text-brand-ink-soft">{looksLabel(t.count)}</span>
+              <span className="shrink-0 font-sans text-xs font-normal tracking-[0.1em] text-brand-ink-soft">{shopWords(brand, looksLabel(t.count))}</span>
             </button>
           );
         })}

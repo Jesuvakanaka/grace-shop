@@ -7,7 +7,10 @@ export interface Brand {
   tagline: string
   /** Picture key of the logo in the business's own photo storage; without one the screens show the name and its first letter. */
   logoKey?: string | null
+  /** What the shop sells. Fashion (the default, and VYRA) speaks of looks and pieces; any other shop of products. */
+  sells?: Sells
 }
+export type Sells = 'fashion' | 'other'
 
 export const VYRA_BRAND: Brand = Object.freeze({ name: 'VYRA', tagline: 'Wear different.' })
 
@@ -18,6 +21,20 @@ export const isVyra = (brand: Brand): boolean => brand.name === VYRA_BRAND.name
 export function brandTitle(brand: Brand): string {
   if (isVyra(brand)) return 'VYRA – Wear Different.'
   return brand.tagline ? `${brand.name} – ${brand.tagline}` : brand.name
+}
+
+const WHOLE: Record<string, string> = {
+  'See sizes, fabric, how to buy and reviews.': 'See the details, how to buy and reviews.',
+  'New pieces arrive often. Come and try them on, or ask us on WhatsApp.': 'New products arrive often. Come and see them, or ask us on WhatsApp.',
+  'New pieces arrive often. Come and try them on.': 'New products arrive often. Come and see them.',
+  'Fit, fabric, where you wore it…': 'Quality, how well it works, how you use it…',
+  'Try it on:': 'See it in store:',
+}
+
+/** One of the app's own fashion texts, in the shop's words. Never pass what an owner typed. */
+export function shopWords(brand: Brand, text: string): string {
+  if (brand.sells !== 'other') return text
+  return WHOLE[text] ?? text.replace(/(?<!Take a )\b(look|piece)(s?)\b/gi, (_, w: string, s: string) => (w[0] === w[0].toUpperCase() ? 'Product' : 'product') + s)
 }
 
 /** The first letter of the name, for a shop with no logo. */

@@ -58,8 +58,8 @@ const CONTROL_SQL = [
 ]
 // Demo-only tables, added beside the app's own schema. Not a production migration.
 const SITE_SQL = [
-  `CREATE TABLE vs11_site (site_key text PRIMARY KEY, name text NOT NULL, tagline text NOT NULL, colour text NOT NULL, whatsapp text NOT NULL, logo_key text)`,
-  `CREATE TABLE vs11_offer (site_key text REFERENCES vs11_site, product_id int REFERENCES "Product"(id), title text NOT NULL, price_usd numeric(10,2) CHECK (price_usd >= 0), image_key text NOT NULL, sizes text, live boolean NOT NULL DEFAULT true, image_keys text[], PRIMARY KEY (site_key, product_id))`,
+  `CREATE TABLE vs11_site (site_key text PRIMARY KEY, name text NOT NULL, tagline text NOT NULL, colour text NOT NULL, whatsapp text NOT NULL)`,
+  `CREATE TABLE vs11_offer (site_key text REFERENCES vs11_site, product_id int REFERENCES "Product"(id), title text NOT NULL, price_usd numeric(10,2) CHECK (price_usd >= 0), image_key text NOT NULL, sizes text, live boolean NOT NULL DEFAULT true, PRIMARY KEY (site_key, product_id))`,
 ]
 
 const SHAPES: Record<string, string> = {

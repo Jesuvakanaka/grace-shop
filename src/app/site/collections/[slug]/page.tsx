@@ -1,3 +1,4 @@
+import { shopWords } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -20,7 +21,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     category.heroImage ?? (await listPublishedProducts({ categorySlug: category.slug, pageSize: 1 })).items[0]?.images[0] ?? null;
   return routeMetadata(SITE_ROUTES.collection(category.slug), {
     title: category.name,
-    description: category.description ?? `${category.name} at ${currentBrand().name}, one look at a time.`,
+    description: category.description ?? `${category.name} at ${currentBrand().name}${shopWords(currentBrand(), ", one look at a time.")}`,
     image: picture ? { url: picture.url, alt: picture.alt } : null,
   });
 }

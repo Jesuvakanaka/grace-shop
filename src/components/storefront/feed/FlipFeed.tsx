@@ -2,6 +2,7 @@
 
 import { brandTitle, isVyra } from "@/lib/brand";
 import { useBrand } from "@/components/BrandProvider";
+import { shopWords } from "@/lib/brand";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { track } from "@/lib/analytics/client";
@@ -924,7 +925,7 @@ export function FlipFeed({
           ref={scroller}
           tabIndex={0}
           role="region"
-          aria-label="Looks. Use the up and down arrow keys to move between looks."
+          aria-label={shopWords(brand, "Looks. Use the up and down arrow keys to move between looks.")}
           onScroll={onScroll}
           onKeyDown={onKeyDown}
           className="sf-focus absolute inset-0 snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none [scrollbar-width:none] focus-visible:outline-offset-[-4px] [&::-webkit-scrollbar]:hidden"
@@ -964,13 +965,13 @@ export function FlipFeed({
           ) : (
             <div
               role="group"
-              aria-label="More looks"
+              aria-label={shopWords(brand, "More looks")}
               className="flex h-full snap-start snap-always flex-col items-center justify-center gap-4 bg-[#2a2a26] px-8 text-center"
             >
               {loadFailed ? (
                 <>
                   <p className="sf-label text-brand-cream" role="status">
-                    We could not load more looks.
+                    {shopWords(brand, "We could not load more looks.")}
                   </p>
                   <button
                     type="button"
@@ -982,7 +983,7 @@ export function FlipFeed({
                 </>
               ) : (
                 <p className="sf-label text-brand-cream" role="status">
-                  Loading more looks…
+                  {shopWords(brand, "Loading more looks…")}
                 </p>
               )}
             </div>
@@ -992,14 +993,14 @@ export function FlipFeed({
       </div>
 
       <div className="hidden w-12 flex-col gap-3 desk:flex">
-        <button type="button" onClick={() => step(-1)} disabled={active === 0} aria-label="Previous look" className={stepButton}>
+        <button type="button" onClick={() => step(-1)} disabled={active === 0} aria-label={shopWords(brand, "Previous look")} className={stepButton}>
           <ChevronIcon direction="up" className="h-5 w-5" />
         </button>
         <button
           type="button"
           onClick={() => step(1)}
           disabled={active >= slideCount - 1}
-          aria-label="Next look"
+          aria-label={shopWords(brand, "Next look")}
           className={stepButton}
         >
           <ChevronIcon direction="down" className="h-5 w-5" />

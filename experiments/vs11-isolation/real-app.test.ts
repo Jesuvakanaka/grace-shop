@@ -211,7 +211,7 @@ test('two websites: one stock count, and taking a product off one leaves the oth
   const office = JSON.parse((await call(A.adminHost, '/api/products', { cookie: cookie.a })).text)
   assert.strictEqual(((office.products ?? office) as { itemNumber: string }[]).filter((p) => p.itemNumber === 'SKU-002').length, 1)
   await db.a.product.update({ where: { id: 2 }, data: { currentQuantity: 0 } })
-  await db.a.$executeRaw`UPDATE vs11_offer SET live = false WHERE site_key = 'a2' AND product_id = 4`
+  await db.a.$executeRaw`UPDATE "WebsiteOffer" SET live = false WHERE "websiteId" = 'a2' AND "productId" = 4`
   // A save in the back office refreshes both websites at once.
   const saved = await call(A.adminHost, '/api/website/settings', { method: 'PUT', cookie: cookie.a, json: { fewLeftThreshold: 2 } })
   assert.strictEqual(saved.status, 200, saved.text)
@@ -295,15 +295,82 @@ test('websites screen: a product new to a website appears there', async () => {
   assert.match((await call(A1.host, '/p/piece-3')).text, /Nova X gift set/); assert.doesNotMatch((await call(A2.host, '/p/piece-3')).text, /gift set/)
 })
 test('websites screen: wrong details are refused and nothing changes', async () => {
-  const all = () => db.a.$queryRaw`SELECT * FROM vs11_offer ORDER BY 1, 2`, sites = () => db.a.$queryRaw`SELECT * FROM vs11_site ORDER BY 1`
+  const all = () => db.a.$queryRaw`SELECT * FROM "WebsiteOffer" ORDER BY 1, 2`, sites = () => db.a.$queryRaw`SELECT * FROM "Website" ORDER BY 1`
   const before = [await all(), await sites()]
   const onlyB = await upload(B, '#777788') // a photo that is only in B's storage
   for (const [url, method, json, status] of [
     [`${SITES}/a1`, 'PATCH', { name: '' }, 400], [`${SITES}/a1`, 'PATCH', { name: 'VYRA' }, 400], [`${SITES}/a1`, 'PATCH', { whatsappNumber: '12' }, 400], [`${SITES}/a1`, 'PATCH', { logoKey: onlyB }, 400], [`${SITES}/a1`, 'PATCH', { id: 'b1' }, 400],
     [`${SITES}/b1`, 'PATCH', { name: 'Mine now' }, 404], [`${SITES}/a1/products/1`, 'PUT', offer({ priceUsd: 0 }), 400], [`${SITES}/a1/products/1`, 'PUT', offer({ imageKeys: [onlyB] }), 400],
-    [`${SITES}/a1/products/5`, 'PUT', offer(), 409], [`${SITES}/a1/products/999`, 'PUT', offer(), 404], [`${SITES}/a1?page=0`, 'GET', undefined, 400],
+    [`${SITES}/a1/products/5`, 'PUT', offer(), 409], [`${SITES}/a1`, 'PATCH', { sells: 'cars' }, 400], [`${SITES}/a1/products/999`, 'PUT', offer(), 404], [`${SITES}/a1?page=0`, 'GET', undefined, 400],
   ] as const) { const r = await asOwner(A, url, method, json); assert.strictEqual(r.status, status, `${method} ${url} ${JSON.stringify(json)}: ${r.text}`) }
   assert.deepStrictEqual([await all(), await sites()], before)
+})
+// ---- add a product from a phone and put it on the websites
+const ADD = '/api/website/add-product'
+const fresh = (imageKeys: string[], o: object = {}) => ({ name: 'Blue wrap dress', imageKeys, priceUsd: 32.5, hidePrice: false, quantity: 4, categoryId: 1, websiteIds: ['a1'], ...o })
+const added = (r: Reply) => (JSON.parse(r.text) as { product: { id: number; itemNumber: string; shownOn: { name: string; url: string }[] } }).product
+test('add a product: it is on the chosen website at once, with its stock, price and photos, and nowhere else', async () => {
+  const photos = [await upload(A, '#102030'), await upload(A, '#302010')]
+  const r = await asOwner(A, ADD, 'POST', fresh(photos, { description: 'Soft cotton.', sizes: 'S, M', costUsd: 12 }))
+  assert.strictEqual(r.status, 201, r.text)
+  const { id, itemNumber, shownOn } = added(r)
+  assert.strictEqual(itemNumber, 'P-0001'); assert.deepStrictEqual(shownOn, [{ id: 'a1', name: 'Msasa Style', url: `https://${A1.host}/p/blue-wrap-dress`, wholeCatalogue: false }])
+  const page = await call(A1.host, '/p/blue-wrap-dress')
+  assert.strictEqual(page.status, 200); assert.match(page.text, /Soft cotton\./); assert.match(page.text, /32\.5/)
+  assert.deepStrictEqual([(await call(A2.host, '/p/blue-wrap-dress')).status, (await call(B.shopHost, '/p/blue-wrap-dress')).status], [404, 404])
+  assert.strictEqual((await call(A1.host, `/api/images/public/${photos[1].split('/').pop()}`)).status, 200)
+  const p = await db.a.product.findUniqueOrThrow({ where: { id }, include: { stockMovements: true, images: true } })
+  assert.deepStrictEqual([p.currentQuantity, p.unitCostUsd, p.sellingPriceUsd, p.createdBy, p.images.length, p.stockMovements.map((m) => [m.movementType, m.quantity])], [4, 12, 32.5, 'owner', 2, [['OPENING_BALANCE', 4]]])
+  assert.strictEqual(await db.b.product.count({ where: { productName: 'Blue wrap dress' } }), 0)
+  assert.doesNotMatch(page.text, /unitCost/)
+})
+test('add a product: sent twice on a bad connection, even at the same moment, it is saved once', async () => {
+  const one = fresh([await upload(A, '#445566')], { name: 'Red scarf', websiteIds: ['a1', 'a2'] })
+  const replies = await Promise.all([1, 2, 3].map(() => asOwner(A, ADD, 'POST', one)))
+  assert.deepStrictEqual(replies.map((r) => r.status), [201, 201, 201])
+  assert.strictEqual(new Set(replies.map((r) => added(r).id)).size, 1); assert.strictEqual(await db.a.product.count({ where: { productName: 'Red scarf' } }), 1)
+  assert.deepStrictEqual(added(replies[0]).shownOn.map((w) => w.name), (await db.a.website.findMany({ orderBy: { id: 'asc' } })).map((w) => w.name))
+  const other = await asOwner(A, ADD, 'POST', { ...one, priceUsd: 99 })
+  assert.strictEqual(other.status, 409); assert.match(other.text, /a few minutes ago/)
+  // Different products at the same moment each get their own number.
+  const many = await Promise.all(Array.from({ length: 8 }, (_, i) => asOwner(A, ADD, 'POST', { ...one, name: `Scarf ${i}` })))
+  assert.strictEqual(new Set(many.map((r) => added(r).itemNumber)).size, 8)
+})
+test('add a product: kept off every website, with a new category, then switched on from the website', async () => {
+  const r = await asOwner(A, ADD, 'POST', fresh([await upload(A, '#998877')], { name: 'Straw hat', categoryId: null, newCategory: 'Hats', websiteIds: [], hidePrice: true, priceUsd: null }))
+  assert.strictEqual(r.status, 201, r.text)
+  const { id, shownOn } = added(r); assert.deepStrictEqual(shownOn, [])
+  assert.strictEqual((await call(A1.host, '/p/straw-hat')).status, 404)
+  const key = (await db.a.productImage.findFirstOrThrow({ where: { productId: id } })).imageKey
+  const on = await asOwner(A, `${SITES}/a1/products/${id}`, 'PUT', offer({ title: 'Straw hat', priceUsd: null, imageKeys: [key] }))
+  assert.strictEqual(on.status, 200, on.text); assert.strictEqual((await call(A1.host, '/p/straw-hat')).status, 200); assert.strictEqual((await call(A1.host, '/collections/hats')).status, 200)
+  // Hidden from every website in Products: one website cannot quietly bring it back everywhere.
+  assert.strictEqual((await asOwner(A, `/api/website/products/${id}/publish`, 'POST', { publish: false })).status, 200)
+  const back = await asOwner(A, `${SITES}/a1/products/${id}`, 'PUT', offer({ title: 'Straw hat', imageKeys: [key] }))
+  assert.strictEqual(back.status, 409); assert.match(back.text, /You hid this product/)
+})
+test('add a product: refused with a reason, and nothing half-saved', async () => {
+  const mine = await upload(A, '#0f0f0f'), onlyB = await upload(B, '#0e0e0e')
+  const count = async () => [await db.a.product.count(), await db.a.websiteOffer.count(), await db.a.stockMovement.count(), await db.a.category.count()]
+  const before = await count()
+  for (const [json, status] of [[fresh([onlyB]), 400], [fresh([mine], { websiteIds: ['b1'] }), 400], [fresh([mine], { categoryId: 999 }), 400], [fresh([mine], { itemNumber: 'SKU-001', name: 'Copy' }), 409], [fresh([mine], { quantity: -1 }), 400], [fresh([mine], { published: true }), 400]] as const) {
+    const r = await asOwner(A, ADD, 'POST', json); assert.strictEqual(r.status, status, `${JSON.stringify(json)}: ${r.text}`); assert.ok(Object.keys(JSON.parse(r.text).fieldErrors).length)
+  }
+  assert.deepStrictEqual(await count(), before)
+  const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]
+  for (const [cookies, status] of [[staff, 403], [undefined, 401], [cookie.b, 401]] as const) for (const method of ['GET', 'POST']) assert.strictEqual((await call(A.adminHost, ADD, { method, cookie: cookies, json: method === 'POST' ? fresh([mine]) : undefined })).status, status, `${method} ${status}`)
+})
+test('add a product: a business with one website shows it straight from its catalogue', async () => {
+  const c = await db.b.category.findFirstOrThrow()
+  const r = await asOwner(B, ADD, 'POST', fresh([await upload(B, '#335577')], { name: 'Oxford shirt', categoryId: c.id, websiteIds: ['b1'] }))
+  assert.strictEqual(r.status, 201, r.text); assert.deepStrictEqual(added(r).shownOn.map((w) => w.url), [`https://${B.shopHost}/p/oxford-shirt`])
+  assert.strictEqual((await call(B.shopHost, '/p/oxford-shirt')).status, 200); assert.strictEqual(await db.b.websiteOffer.count(), 0)
+})
+test('an electronics website speaks of products, a fashion website of looks and pieces', async () => {
+  const words = async (host: string) => (await call(host, '/shop')).text + (await call(host, '/new')).text + (await call(host, '/')).text
+  const odd = /.{0,40}(\blooks?\b(?! up|-)|\bpieces?\b(?!-)).{0,40}/i.exec(await words(A2.host)); assert.strictEqual(odd?.[0], undefined); assert.match(await words(A1.host), /piece/i)
+  assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'fashion' })).status, 200); assert.match(await words(A2.host), /piece/i)
+  assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'other' })).status, 200)
 })
 test('websites screen: a business with one website sets its name and number, and keeps its catalogue', async () => {
   const r = await asOwner(B, `${SITES}/b1`, 'PATCH', { tagline: 'Shirts made well', whatsappNumber: '+263770000033' })
@@ -315,13 +382,13 @@ test('websites screen: a business with one website sets its name and number, and
 test('websites screen: 1,000 products come in pages, and search finds one', async () => {
   await db.a.product.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ itemNumber: `BULK-${String(i).padStart(4, '0')}`, productName: `Bulk piece ${i}` })) })
   const get = async (query: string) => { const t = Date.now(), r = await asOwner(A, `${SITES}/a1?${query}`); return { ...JSON.parse(r.text) as { products: { id: number; itemNumber: string }[]; total: number }, ms: Date.now() - t } }
-  const seen = new Set<number>()
+  const seen = new Set<number>(), all = await db.a.product.count()
   let slowest = 0
-  for (let page = 1; page <= 21; page++) { const r = await get(`page=${page}`); assert.strictEqual(r.total, 1005); assert.ok(r.products.length <= 50); r.products.forEach((p) => seen.add(p.id)); slowest = Math.max(slowest, r.ms) }
-  assert.strictEqual(seen.size, 1005); assert.ok(slowest < 2000, `${slowest} ms`)
+  for (let page = 1; page <= 21; page++) { const r = await get(`page=${page}`); assert.strictEqual(r.total, all); assert.ok(r.products.length <= 50); r.products.forEach((p) => seen.add(p.id)); slowest = Math.max(slowest, r.ms) }
+  assert.strictEqual(seen.size, all); assert.ok(slowest < 2000, `${slowest} ms`)
   assert.deepStrictEqual((await get('q=bulk-0777')).products.map((p) => p.itemNumber), ['BULK-0777'])
   assert.deepStrictEqual((await get('q=gift')).products.map((p) => p.itemNumber), ['SKU-003'])
-  assert.deepStrictEqual((await get('showing=1')).products.map((p) => p.itemNumber), ['SKU-003', 'SKU-001'])
+  assert.deepStrictEqual((await get('showing=1')).products.map((p) => p.itemNumber), (await db.a.websiteOffer.findMany({ where: { websiteId: 'a1', live: true, product: { published: true } }, select: { product: { select: { itemNumber: true } } }, orderBy: { productId: 'desc' } })).map((o) => o.product.itemNumber))
 })
 test('saved shop pages still belong to the right shop after they refresh themselves (62 s)', async () => {
   await db.b.product.update({ where: { id: 3 }, data: { publicName: 'Jacaranda refreshed shirt' } })

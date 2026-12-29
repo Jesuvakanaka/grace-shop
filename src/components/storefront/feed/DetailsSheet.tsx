@@ -1,6 +1,7 @@
 "use client";
 
 import { useBrand } from "@/components/BrandProvider";
+import { shopWords } from "@/lib/brand";
 import Link from "next/link";
 import {
   createContext,
@@ -549,7 +550,7 @@ function SheetLayout({
                   <p className="m-0 inline-flex items-center gap-2 text-[13px]">
                     <MapPinIcon className="h-4 w-4 shrink-0 text-brand-olive-700" />
                     <span>
-                      Try it on: <span className="text-brand-ink-soft">{tryItOn}</span>
+                      {shopWords(brand, "Try it on:")} <span className="text-brand-ink-soft">{tryItOn}</span>
                     </span>
                   </p>
                 ) : (
@@ -607,7 +608,7 @@ function SheetLayout({
                     ))}
                   </ul>
                 ) : (
-                  <p className="m-0 text-sm leading-relaxed text-brand-ink-soft">No reviews for this piece yet.</p>
+                  <p className="m-0 text-sm leading-relaxed text-brand-ink-soft">{shopWords(brand, "No reviews for this piece yet.")}</p>
                 )}
                 {/* ZP-512: the rest of the reviews open here, 5 at a time (no product page any more). */}
                 {moreReviews ? (

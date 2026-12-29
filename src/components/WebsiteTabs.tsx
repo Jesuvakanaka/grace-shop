@@ -4,11 +4,11 @@ import { createContext, useContext, type ReactNode } from 'react';
 import Link from 'next/link';
 
 // The links between the website tools. ZP-975: "Your websites" shows only where a business can have its own websites
-// (src/app/(admin)/website/layout.tsx says so); today's single shop does not see it.
+// (src/app/(admin)/layout.tsx says so); today's single shop does not see it.
 const HasWebsites = createContext(false);
 
-export function HasWebsitesProvider({ children }: { children: ReactNode }) {
-  return <HasWebsites.Provider value={true}>{children}</HasWebsites.Provider>;
+export function HasWebsitesProvider({ value, children }: { value: boolean; children: ReactNode }) {
+  return <HasWebsites.Provider value={value}>{children}</HasWebsites.Provider>;
 }
 export const useHasWebsites = (): boolean => useContext(HasWebsites);
 

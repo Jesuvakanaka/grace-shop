@@ -47,25 +47,30 @@ the products it offers, with its own titles, prices, photos and contact numbers 
 stays one count.
 
 The owner sets all this from a phone at **Website > Your websites** (`src/app/(admin)/website/sites`, `src/lib/websites`):
-each website's name, short line, logo and WhatsApp number, and for each product whether it shows, its name, price and
-photos. `src/` does not decide where these are stored. It asks the `WebsiteStore` the server supplies
-(`src/lib/business-context.ts`); this demo's is `website-store.ts`, on the demo tables. A single-shop server has no store,
-so the screens and their API answer 404 and the menu does not show them.
+each website's name, short line, logo, WhatsApp number and what it sells (which picks the shop's words), and for each
+product whether it shows, its name, price and photos. **Add product** (`website/add`, `src/lib/websites/add-product.ts`)
+saves a new product, its photos and its opening stock, and puts it on the chosen websites, all or nothing. The same
+product sent twice on a bad connection is saved once.
+
+These details are kept in the business's own database, in the app's tables `Website` and `WebsiteOffer` (migration
+`20261229120000_business_websites`, `src/lib/websites/store.ts`). The address of each website is not there: the server
+supplies it, here from `real-fixture.ts`. The tables are empty and unused on a single-shop server, whose menu does not show
+these screens and whose addresses for them answer 404. The decision is in `docs/architecture/vyra-start-hosting-and-data.md`.
 
 It needs a finished build made with the same setting, or the back office keeps VYRA's name, and the settings that build uses
 (see `.github/workflows/checks.yml`):
 
 ```sh
 GRACE_MULTI_BUSINESS=true npx next build
-node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 38 checks, about 100 s; one waits 62 s
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 43 checks, about 100 s; one waits 62 s
 ```
 
 ## What it does not show
 
-- A permanent home for each website's details and products. The demo tables are not in the app's schema or migrations.
 - A preview of a website before saving, a description, address or opening hours per website, or adding a website or its address.
 - Protection when two people edit the same thing at once: the last save wins.
-- Each shop's own colours, or wording for electronics (the screens still say "looks" and "pieces").
+- Each shop's own colours, or search and filters for electronics (brand, memory, storage).
+- Product editing made for an outside shop: that form still asks for a cost in RMB and a wholesale price.
 - The Marketing and AI Studio texts, which still name VYRA.
 - Visitor reports, reviews and videos per website. They are per business.
 - Scheduled jobs and scripts, which still use the one database in `DATABASE_URL`.
@@ -73,7 +78,7 @@ node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 38 chec
 - A production way to start the server: Next's `standalone` output does not support a custom server.
 - A sign-in screen, invitations, sign-out, rate limits, real addresses or HTTPS.
 - Videos, analytics, marketing, AI Studio, credits, subscriptions or payments.
-- Backup and restore of one business, upgrading many databases, or behaviour under load.
+- Behaviour under real load. `scale-check.ts` measures many databases and the restore of one business, on one machine.
 - Cloud photo storage. Folders are kept apart by the program, not by separate cloud permissions.
 - The Medusa 2 + Mercur and shared-versus-dedicated hosting comparisons that ZP-975 also asks for.
 - One program holds every business's database login, so a break-in to the program itself would reach all of them.

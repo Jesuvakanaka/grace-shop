@@ -1,6 +1,7 @@
 "use client";
 
 import { useBrand } from "@/components/BrandProvider";
+import { shopWords } from "@/lib/brand";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { track, useActiveDwell, useDwell } from "@/lib/analytics/client";
@@ -414,7 +415,7 @@ export function FeedSlide({
       className="relative h-full w-full snap-start snap-always overflow-hidden bg-[#2a2a26]"
     >
       <span className="sr-only">
-        Look {index + 1} of {total}
+        {shopWords(brand, "Look")} {index + 1} of {total}
       </span>
       <div
         ref={strip}
@@ -898,7 +899,7 @@ export function FeedSlide({
         )}
       >
         <ChevronIcon direction="up" className="h-4 w-4 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
-        <span className="text-[10px] font-medium uppercase tracking-[0.2em]">Swipe up for the next look</span>
+        <span className="text-[10px] font-medium uppercase tracking-[0.2em]">{shopWords(brand, "Swipe up for the next look")}</span>
       </div>
 
       <p

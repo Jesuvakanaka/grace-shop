@@ -1,3 +1,4 @@
+import { shopWords } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
@@ -6,7 +7,7 @@ import { routeMetadata } from "@/lib/storefront/route-metadata";
 
 // ZP-514: /collections folds into the feed with the collections sheet open.
 export function generateMetadata(): Promise<Metadata> {
-  return routeMetadata(SITE_ROUTES.collections, { title: "Collections", description: `${currentBrand().name} collections, one look at a time.` });
+  return routeMetadata(SITE_ROUTES.collections, { title: "Collections", description: `${currentBrand().name} collections${shopWords(currentBrand(), ", one look at a time.")}` });
 }
 
 export default function CollectionsPage() {

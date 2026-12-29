@@ -6,7 +6,7 @@
 // global symbol below before the app sees the request. Work with no business throws; it never falls back to a shop.
 // No Node imports here, so any module may use it.
 
-import { VYRA_BRAND, type Brand } from './brand'
+import { VYRA_BRAND, type Brand, type Sells } from './brand'
 import type { SiteSettingsData } from './site-settings/schema'
 
 /** What one site shows for one product. A product with no live offer is not on that site. Stock stays on the product. */
@@ -25,8 +25,6 @@ export interface Site {
   brand: Brand
   /** Website settings that differ from the business's own, e.g. the WhatsApp number. */
   settings?: Partial<SiteSettingsData>
-  /** The site's offers, read fresh on every call. Where they are stored is decided by the server that runs the app. */
-  offers(): Promise<SiteOffer[]>
 }
 
 /** A website as its owner sees and edits it in the back office. */
@@ -37,22 +35,14 @@ export interface Website {
   name: string
   tagline: string
   logoKey: string | null
-  /** Null when the number is the business's own (wholeCatalogue). */
+  /** Null: the business's own number, the one in Site settings. */
   whatsappNumber: string | null
+  /** Which words the shop screens use: looks and pieces, or products. */
+  sells: Sells
   /** The business's only website: it shows the catalogue as it is, and has no offers of its own. */
   wholeCatalogue: boolean
 }
-export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber'>>
-
-/** Where a business keeps its websites. The server that runs the app supplies it, so src/ does not fix the storage. */
-export interface WebsiteStore {
-  list(): Promise<Website[]>
-  save(siteId: string, patch: WebsitePatch): Promise<void>
-  offers(siteId: string): Promise<SiteOffer[]>
-  saveOffer(siteId: string, offer: SiteOffer): Promise<void>
-  /** True while a logo or an offer, live or not, uses this picture. */
-  usesPicture(key: string): Promise<boolean>
-}
+export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells'>>
 
 export interface Business {
   id: string
@@ -60,8 +50,8 @@ export interface Business {
   brand: Brand
   /** The website the request came to; not set in the back office, or when the business has only one website. */
   site?: Site
-  /** The business's websites, for the owner's screens. */
-  websites?: WebsiteStore
+  /** The addresses of the business's websites by website id, for the owner's screens. The rest is in its database. */
+  websites?: Record<string, string>
   databaseUrl: string
   /** Local photo folder (GRACE_IMAGE_STORAGE=local) or bucket (gcs). The one the driver needs must be set. */
   imageDir?: string

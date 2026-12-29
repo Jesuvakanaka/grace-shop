@@ -15,7 +15,7 @@ type Props = { siteName: string; url: string; product: WebsiteProduct; onClose: 
 export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) {
   const toast = useToast();
   const first = product.offer ?? product.start;
-  const [live, setLive] = useState(product.offer ? product.offer.live : product.ready);
+  const [live, setLive] = useState(product.offer ? product.offer.live && !product.needs : !product.needs);
   const [title, setTitle] = useState(first.title);
   const [ask, setAsk] = useState(!!product.offer && product.offer.priceUsd === null);
   const [price, setPrice] = useState(first.priceUsd === null ? '' : first.priceUsd.toFixed(2));
@@ -52,14 +52,14 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
     <Sheet open onClose={onClose} title={product.name}>
       <form onSubmit={save} noValidate className="space-y-4" data-testid="offer-form">
         <p className="text-sm text-slate-600">These details are for {siteName} only. {product.stock} in stock, shared by all your websites.</p>
-        {product.ready ? (
+        {!product.needs ? (
           <label className="flex min-h-11 items-center gap-3 font-medium text-slate-900">
             <input type="checkbox" className="h-5 w-5" checked={live} onChange={(e) => setLive(e.target.checked)} data-testid="offer-live" />
             Show on {siteName}
           </label>
         ) : (
           <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
-            No website can show this product yet. Publish it in Products first.{' '}
+            No website can show this product yet. {product.needs}{' '}
             <Link href={`/products?edit=${product.id}`} className="link-btn">Open this product</Link>
           </p>
         )}

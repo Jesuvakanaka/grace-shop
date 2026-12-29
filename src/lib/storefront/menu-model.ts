@@ -4,6 +4,7 @@
 // (the menu works out "today" in the browser, when Visit us is opened).
 // Every block is null/empty when its data is missing, never "TBC".
 // Tested in tests/storefront-menu-product.test.ts.
+import { shopWords, VYRA_BRAND } from '@/lib/brand'
 import { buildWhatsAppLink } from '@/lib/site-settings/whatsapp'
 import { formatAverage, shopRatingLine, starsText, type RatingSummary } from '@/lib/reviews/aggregate'
 import type { PublicSiteSettings } from '@/lib/site-settings/dto'
@@ -143,7 +144,7 @@ export function buildMenuModel(input: {
       id: t.id,
       label: t.label,
       href: t.id === FEED_NEW_TAB ? homeHref : to(`/?${FEED_TAB_PARAM}=${encodeURIComponent(t.id)}`),
-      count: t.count > 0 ? looksLabel(t.count) : null,
+      count: t.count > 0 ? shopWords(settings.brand ?? VYRA_BRAND, looksLabel(t.count)) : null,
     })),
     about: menuAbout(settings),
     visit: buildStoreVisit(settings),

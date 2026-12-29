@@ -19,6 +19,7 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import { currentBusiness } from '@/lib/business-context'
 import { isSettingsImageKey } from '@/lib/site-settings/db'
 import { imageUrlForKey, isValidImageKey, type ImageStorage } from '@/lib/storage/keys'
+import { isWebsitePicture } from '@/lib/websites/store'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -33,7 +34,7 @@ export async function isImageKeyReferenced(db: Db, key: string): Promise<boolean
     db.review.findFirst({ where: { photoKey: key }, select: { id: true } }),
     db.reviewInvite.findFirst({ where: { photoKey: key }, select: { id: true } }),
     // ZP-975: a website's logo or its own photo of a product.
-    currentBusiness()?.websites?.usesPicture(key) ?? false,
+    currentBusiness()?.websites ? isWebsitePicture(db, key) : false,
   ])
   return !!(image || product || category || settings || review || invite || website)
 }
