@@ -303,7 +303,7 @@ describe('6. Audit fields come from the session (ZP-465)', () => {
     staffToken = await createToken(910001, 'audit-staff', 'STAFF');
     ownerToken = await createToken(910002, 'audit-owner', 'OWNER');
     const p = await createProduct({
-      itemNumber: 'ZP465-AUDIT', productName: 'Audit Product', unitCostRmb: 10, unitCostUsd: 1.4, openingQuantity: 10,
+      itemNumber: 'ZP465-AUDIT', productName: 'Audit Product', unitCostRmb: 10, unitCostUsd: 1.4, sellingPriceUsd: 20, openingQuantity: 10,
     });
     productId = p.id;
   });

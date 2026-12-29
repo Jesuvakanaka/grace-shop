@@ -1,6 +1,8 @@
 import { resolveDebtor } from './debtors'
 import { WebsiteError } from './website/http'
 import { cents, validatePayment } from './ledger-validation'
+import { salePriceProblem } from './sale-price'
+import { fromCents, toCents } from './sales-ledger'
 import { lockLedger, requireOpenDay } from '@/lib/ledger-write'
 import { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
@@ -76,6 +78,11 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
       const product = await tx.product.findUnique({ where: { id } })
       if (!product) throw new WebsiteError(400, 'Product not found')
       if (product.currentQuantity < quantity) throw new WebsiteError(409, 'Insufficient stock for product ' + product.itemNumber)
+      // ZP-1688: the price comes from the product, never from the request alone.
+      for (const item of data.items) {
+        const problem = item.productId === id ? salePriceProblem(product, quantity, item.unitPrice) : null
+        if (problem) throw new WebsiteError(409, problem)
+      }
     }
 
     const debtor = data.paymentType === 'CASH' ? null : await resolveDebtor(tx, data)
@@ -138,8 +145,8 @@ async function recordSale(data: Parameters<typeof createSale>[0], externalRef: s
     }
 
     if (debtor && payment.creditAmount > 0) {
-      const newCreditAmount = debtor.totalCreditAmount + payment.creditAmount
-      const newOutstanding = debtor.outstandingBalance + payment.creditAmount
+      const newCreditAmount = fromCents(toCents(debtor.totalCreditAmount) + toCents(payment.creditAmount))
+      const newOutstanding = fromCents(toCents(debtor.outstandingBalance) + toCents(payment.creditAmount))
 
       await tx.debtor.update({
         where: { id: debtor.id },

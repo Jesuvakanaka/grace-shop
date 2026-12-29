@@ -80,7 +80,7 @@ describe('ZP-1125 follow-up: no expense on a closed day', () => {
     for (const paymentMethod of ['CASH', 'BANK']) {
       await assert.rejects(
         createExpense({ expenseDate: at('2032-04-10'), category: 'Other', description: `ZP1127 closed ${paymentMethod}`, amount: 9, paymentMethod }),
-        (e: unknown) => e instanceof ClosedDayError && e.day === '2032-04-10' && /^Saturday 10 April 2032 is already closed, so its expenses cannot change\.$/.test(e.message),
+        (e: unknown) => e instanceof ClosedDayError && e.day === '2032-04-10' && /^Saturday 10 April 2032 is already closed, so its records cannot change\.$/.test(e.message),
       )
     }
     assert.strictEqual(await prisma.expense.count({ where: { description: { startsWith: 'ZP1127 closed' } } }), 0)
@@ -96,7 +96,7 @@ describe('ZP-1125 follow-up: no expense on a closed day', () => {
     try {
       await assert.rejects(
         createExpense({ expenseDate: new Date(), category: 'Other', description: 'ZP1127 closed today', amount: 4, paymentMethod: 'BANK' }),
-        (e: unknown) => e instanceof ClosedDayError && e.day === today && e.message === `Today (${formatShopDay(today)}) is already closed, so no expense can be added to it. Record it tomorrow and note the real date.`,
+        (e: unknown) => e instanceof ClosedDayError && e.day === today && e.message === `Today (${formatShopDay(today)}) is already closed, so nothing more can be added to it. Record it tomorrow and note the real date.`,
       )
     } finally {
       await prisma.dayClosing.delete({ where: { id: closing.id } })

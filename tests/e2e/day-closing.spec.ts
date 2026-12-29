@@ -45,6 +45,8 @@ test.describe('End-of-Day Closing', () => {
     await saveEvidenceScreenshot(page, testInfo, 'closing-draft-saved');
 
     await page.getByTestId('closing-close-button').click();
+    await expect(page.getByTestId('confirm-dialog')).toContainText('you counted $910.52');
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Close day' }).click();
     await expect(page.getByText('Day closing locked and finalized!')).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId('closing-status')).toContainText('CLOSED', { timeout: 20000 });
     await saveEvidenceScreenshot(page, testInfo, 'closing-closed');

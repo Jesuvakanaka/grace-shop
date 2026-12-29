@@ -149,33 +149,6 @@ export default function Dashboard() {
               <div className="card text-center text-slate-500 py-8">All stock levels look good</div>
             )}
           </section>
-
-          {/* Desktop-only detailed table for tests */}
-          <div className="hidden lg:block card">
-            <h2 className="text-lg font-semibold mb-4 text-slate-900">Low Stock Items</h2>
-            <div className="table-container">
-              <table className="table w-full">
-                <thead>
-                  <tr>
-                    <th>Image</th>
-                    <th>Item #</th>
-                    <th>Product Name</th>
-                    <th className="text-right">Current Qty</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {safeData.lowStockItems?.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.itemNumber}</td>
-                      <td>{item.productName}</td>
-                      <td className="text-right">{item.currentQuantity}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
     </div>
   );
 }

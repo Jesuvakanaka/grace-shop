@@ -9,7 +9,7 @@ import { formatShopDay } from '@/lib/shop-day';
 import { useLatestRecord } from '@/components/useLatestRecord';
 import { requestJson } from '@/lib/latest-request';
 import { formatUsd } from '@/lib/day-records';
-import { DATED_REPORTS, REPORT_TYPES, reportUrl, toReportResult, type ProductRow, type ReportResult, type ReportType } from '@/lib/report-records';
+import { accountStatus, DATED_REPORTS, REPORT_TYPES, reportUrl, toReportResult, type ProductRow, type ReportResult, type ReportType } from '@/lib/report-records';
 
 /** Load one report. `key` is JSON [report, day] or [report, productId] or [report], as built by the page. */
 async function loadReport(key: string, signal: AbortSignal): Promise<ReportResult> {
@@ -89,7 +89,7 @@ export default function ReportsHubPage() {
       </div>
 
       {/* Date / Params Selector */}
-      <div className="card p-4 flex flex-wrap gap-4 items-center no-print">
+      {(DATED_REPORTS.includes(activeReport) || activeReport === 'ledger') && <div className="card p-4 flex flex-wrap gap-4 items-center no-print">
         {DATED_REPORTS.includes(activeReport) && (
           <div className="w-full max-w-xs">
             <label htmlFor="report-date" className="label text-xs mb-1">Select Date</label>
@@ -117,7 +117,7 @@ export default function ReportsHubPage() {
             </select>
           </div>
         )}
-      </div>
+      </div>}
 
       <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm no-print">{error}</LiveMessage>
 
@@ -325,9 +325,9 @@ export default function ReportsHubPage() {
                   {reportData.rows.map((d) => (
                     <tr key={d.id} className="border-b border-slate-200 print:border-slate-300">
                       <td className="p-2 font-bold">{d.customerName}</td>
-                      <td className="p-2 text-slate-500 print:text-black">{d.customerPhone || 'N/A'}</td>
+                      <td className="p-2 text-slate-500 print:text-black">{d.phoneNumber || 'No phone'}</td>
                       <td className="p-2 text-right font-mono font-bold text-amber-700 print:text-black">{formatCurrency(d.outstandingBalance)}</td>
-                      <td className="p-2 text-center text-xs font-mono">{d.status}</td>
+                      <td className="p-2 text-center text-xs ">{accountStatus(d.status)}</td>
                     </tr>
                   ))}
                   {!reportData.rows.length && (
@@ -359,7 +359,7 @@ export default function ReportsHubPage() {
                       <td className="p-2 text-slate-500 print:text-black">{c.phoneNumber || 'N/A'}</td>
                       <td className="p-2 text-slate-500 print:text-black">{c.description || 'N/A'}</td>
                       <td className="p-2 text-right font-mono font-bold text-rose-700 print:text-black">{formatCurrency(c.outstandingBalance)}</td>
-                      <td className="p-2 text-center text-xs font-mono">{c.status}</td>
+                      <td className="p-2 text-center text-xs ">{accountStatus(c.status)}</td>
                     </tr>
                   ))}
                   {!reportData.rows.length && (

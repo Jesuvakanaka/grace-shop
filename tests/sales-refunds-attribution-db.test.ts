@@ -38,6 +38,8 @@ async function product(n: number, qty = 10) {
   return p.id
 }
 async function sale(o: Parameters<typeof createSale>[0]) {
+  // A sale is only accepted at the product's own price (ZP-1688): put that price on the product first.
+  for (const i of o.items) await prisma.product.update({ where: { id: i.productId }, data: { sellingPriceUsd: i.unitPrice } })
   const s = await createSale({ createdBy: OWNER, ...o })
   saleIds.push(s.id)
   return s.id

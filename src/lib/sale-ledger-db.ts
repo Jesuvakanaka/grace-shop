@@ -2,7 +2,7 @@
 // Server only. The rules are in sales-ledger.ts (pure); this file only loads rows.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import {
-  allocatePayments, creditRefundCents, saleAndRefundEvents, toCents,
+  allocatePayments, creditRefundCents, DEBT_TX, saleAndRefundEvents, toCents,
   type LedgerDebt, type LedgerRefund, type LedgerSale, type MoneyEvent,
 } from './sales-ledger'
 import type { ShopCalendar } from './shop-day'
@@ -10,8 +10,7 @@ import { getShopCalendar } from './shop-day-db'
 
 export type Db = PrismaClient | Prisma.TransactionClient
 
-/** DebtorTransaction types that change how much is owed for a linked sale (written by sale-refunds.ts). */
-export const DEBT_TX = { SALE: 'CREDIT_SALE', CANCELLED: 'CREDIT_CANCELLED', REFUND: 'CREDIT_REFUND', REFUND_VOIDED: 'CREDIT_REFUND_VOIDED' } as const
+export { DEBT_TX }
 
 const SALE_SELECT = { id: true, saleDate: true, status: true, totalAmount: true, cashAmount: true, creditAmount: true } as const
 const REFUND_SELECT = { id: true, saleId: true, refundDate: true, amount: true, method: true, voidedAt: true } as const

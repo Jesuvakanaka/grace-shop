@@ -54,6 +54,7 @@ export default function CashPositionPage() {
     setActionError('');
     setMessage('');
     setSaving(true);
+    const typed = actualCountedCash.trim() ? Number(actualCountedCash) : null;
     try {
       const d = await requestJson<CashDayRecord>('/api/cash', {
         fallback: 'Failed to save cash position',
@@ -63,7 +64,8 @@ export default function CashPositionPage() {
           date: loadedDay,
           fields: {
             openingCash: Number(openingCash),
-            ...(actualCountedCash.trim() ? { actualCountedCash: Number(actualCountedCash) } : {}),
+            // ZP-1689: empty means "not counted". A blank count is only sent to clear one that was saved.
+            ...(typed !== null || data?.actualCountedCash != null ? { actualCountedCash: typed } : {}),
             otherCashIn: Number(otherCashIn),
             notes: notes
           }
@@ -241,9 +243,11 @@ export default function CashPositionPage() {
                 value={actualCountedCash}
                 onChange={e => setActualCountedCash(e.target.value)}
                 disabled={saving}
-                required
+                placeholder="Not counted"
+                aria-describedby="cash-actual-hint"
                 data-testid="cash-actual-input"
               />
+              <p id="cash-actual-hint" className="mt-1 text-xs text-slate-600">Leave this empty until you count the till. Enter 0 only when the till is empty.</p>
             </div>
 
             <div>

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { LiveMessage } from '@/components/LiveMessage';
+import { saleName } from '@/lib/sales-ledger';
 
 export default function StockLedgerPage() {
   const [products, setProducts] = useState<any[]>([]);
@@ -107,6 +108,7 @@ export default function StockLedgerPage() {
                       {m.openingBalance} → <strong className="text-slate-900">{m.closingBalance}</strong>
                     </span>
                   </div>
+                  {m.saleId && <p className="text-xs text-slate-600">{saleName(m.saleId, m.receipt)}</p>}
                   {m.notes && <p className="text-xs text-slate-500">{m.notes}</p>}
                 </div>
               ))}
@@ -137,6 +139,7 @@ export default function StockLedgerPage() {
                       <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${movementBadgeClass(m.movementType)}`}>
                         {m.movementType?.replace('_', ' ')}
                       </span>
+                      {m.saleId && <span className="block mt-1 text-xs text-slate-600">{saleName(m.saleId, m.receipt)}</span>}
                     </td>
                     <td className={`p-2 text-right font-bold font-mono ${
                       m.quantity > 0 ? 'text-brand-olive' : m.quantity < 0 ? 'text-rose-600' : 'text-slate-500'
@@ -145,7 +148,7 @@ export default function StockLedgerPage() {
                     </td>
                     <td className="p-2 text-right text-slate-500 font-mono">{m.openingBalance}</td>
                     <td className="p-2 text-right text-slate-900 font-bold font-mono">{m.closingBalance}</td>
-                    <td className="p-2 text-slate-500 text-sm">{m.notes || 'N/A'}</td>
+                    <td className="p-2 text-slate-500 text-sm">{m.notes || '—'}</td>
                   </tr>
                 ))}
                 {!movements.length && (

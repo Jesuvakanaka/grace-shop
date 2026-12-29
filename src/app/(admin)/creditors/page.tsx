@@ -7,7 +7,7 @@ import { MoneyNav } from '@/components/MoneyNav';
 import { errorMessage, requestJson } from '@/lib/latest-request';
 import { useLatestRecord } from '@/components/useLatestRecord';
 import { formatUsd } from '@/lib/day-records';
-import { asList, type CreditorAccount } from '@/lib/report-records';
+import { accountStatus, asList, type CreditorAccount } from '@/lib/report-records';
 
 const LOAD_FAILED = 'Creditors unavailable. Check the connection and try again.';
 const loadAccounts = (_key: string, signal: AbortSignal) =>
@@ -171,7 +171,7 @@ export default function CreditorsPage() {
                   c.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                   c.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                 }`}>
-                  {c.status}
+                  {accountStatus(c.status)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -219,7 +219,7 @@ export default function CreditorsPage() {
                     c.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                     c.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                   }`}>
-                    {c.status}
+                    {accountStatus(c.status)}
                   </span>
                 </td>
                 <td className="p-2 text-center">

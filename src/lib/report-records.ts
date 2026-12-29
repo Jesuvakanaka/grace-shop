@@ -1,6 +1,7 @@
 // ZP-1155: the shapes the money screens read from the API, defined once. Daily Log, Debtors, Creditors and Reports
 // use these instead of `any`. Only the fields the screens show are listed; the API may send more.
 import type { ReportSale } from './report-totals';
+import { DEBT_TX } from './sales-ledger';
 import type { CashDayRecord, ClosingDayRecord } from './day-records';
 
 /** A row of GET /api/products. */
@@ -23,7 +24,6 @@ export interface DebtorAccount {
   id: number;
   customerName: string;
   phoneNumber?: string | null;
-  customerPhone?: string | null;
   outstandingBalance: number;
   status?: string;
   /** ZP-1150: sales linked to this account carry different phone numbers. */
@@ -57,6 +57,9 @@ export interface StockMovementRow {
   movementType: string;
   quantity: number;
   closingBalance: number;
+  /** The sale this movement belongs to, and its receipt number when one was entered. */
+  saleId?: number | null;
+  receipt?: string | null;
   notes?: string | null;
 }
 
@@ -75,6 +78,40 @@ export type ReportResult =
   | { type: 'creditors'; rows: CreditorAccount[] }
   | { type: 'closing'; record: ClosingDayRecord }
   | { type: 'ledger'; rows: StockMovementRow[] };
+
+/** By item number, counting numbers as numbers: 2 comes before 10. */
+export function byItemNumber<T extends { itemNumber: string }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => a.itemNumber.localeCompare(b.itemNumber, 'en', { numeric: true }));
+}
+
+/** The words for an account's status, never the stored code. */
+export function accountStatus(status: string | undefined): string {
+  return status === 'PAID' ? 'Paid' : status === 'PART_PAID' ? 'Part paid' : 'Owing';
+}
+
+/** One line of a customer's credit account (GET /api/debtors/:id). */
+export interface DebtorEntry {
+  id: number;
+  transactionDate: string;
+  transactionType: string;
+  amount: number;
+  referenceId?: number | null;
+  notes?: string | null;
+  createdBy?: string | null;
+}
+
+/** An account entry in words, and whether it adds to what the customer owes (+) or takes off it (−). */
+export function debtorEntryWords(entry: Pick<DebtorEntry, 'transactionType' | 'referenceId'>): { words: string; sign: '+' | '−' } {
+  const sale = entry.referenceId ? ` (Sale ${entry.referenceId})` : '';
+  switch (entry.transactionType) {
+    case 'PAYMENT': return { words: 'Payment received', sign: '−' };
+    case 'CREDIT_SALE': return { words: `Bought on credit${sale}`, sign: '+' };
+    case DEBT_TX.REFUND: return { words: `Refund taken off${sale}`, sign: '−' };
+    case DEBT_TX.REFUND_VOIDED: return { words: `Refund corrected, owed again${sale}`, sign: '+' };
+    case DEBT_TX.CANCELLED: return { words: `Sale cancelled${sale}`, sign: '−' };
+    default: return { words: 'Account change', sign: '+' };
+  }
+}
 
 /** The body is a JSON array. Throws `message` otherwise. */
 export function asList<T>(message: string) {

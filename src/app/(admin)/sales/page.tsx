@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { ShopToday } from '@/components/ShopToday';
 import SaleActions from '@/components/sales/SaleActions';
+import { receiptNumber, saleName } from '@/lib/sales-ledger';
 
 export default function SalesPage() {
   const [sales, setSales] = useState<any[]>([]);
@@ -53,7 +54,8 @@ export default function SalesPage() {
                   {s.paymentType}
                 </span>
               </div>
-              <p className="font-medium text-slate-900">{s.customerName || 'Walk-in'}</p>
+              <p className="font-medium text-slate-900">{s.customerName || 'Walk-in'}
+                <span className="block text-xs font-normal text-slate-600">{saleName(s.id, receiptNumber(s.externalRef))}</span></p>
               <div className="text-sm text-slate-600 space-y-0.5">
                 {s.items?.map((item: any) => (
                   <div key={item.id}>
@@ -87,7 +89,8 @@ export default function SalesPage() {
             {sales.map(s => (
               <tr key={s.id} className="border-t border-slate-200" data-testid="sales-log-row">
                 <td className="p-2 text-slate-500">{new Date(s.saleDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                <td className="p-2 text-slate-900">{s.customerName || 'Walk-in'}</td>
+                <td className="p-2 text-slate-900">{s.customerName || 'Walk-in'}
+                  <span className="block text-xs text-slate-600" data-testid="sales-log-row-ref">{saleName(s.id, receiptNumber(s.externalRef))}</span></td>
                 <td className="p-2 text-slate-700">
                   <div className="space-y-1">
                     {s.items?.map((item: any) => (

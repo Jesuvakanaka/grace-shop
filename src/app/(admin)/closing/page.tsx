@@ -2,7 +2,9 @@
 
 import { varianceWords } from '@/lib/variance-words';
 import { LiveMessage } from '@/components/LiveMessage';
-import React, { useState } from 'react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { closeQuestion, closedByOther, closingNeeds, countAgainMessage, typedCount } from '@/lib/closing-checks';
+import React, { useRef, useState } from 'react';
 import { useShopDate } from '@/components/useShopDay';
 import { ShopToday } from '@/components/ShopToday';
 import { useAuth } from '@/components/AuthProvider';
@@ -21,6 +23,9 @@ export default function DayClosingPage() {
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [message, setMessage] = useState('');
+  const [asking, setAsking] = useState(false);
+  /** Set while the day reloads after a refused save: the count that was refused (null when none was typed). */
+  const refusedCount = useRef<number | null | undefined>(undefined);
 
   // Form fields
   const [actualCountedCash, setActualCountedCash] = useState('');
@@ -37,8 +42,20 @@ export default function DayClosingPage() {
   // ZP-1153: only the record of the day selected now is shown, saved or signed off. A slow answer for an earlier
   // day is dropped, and a failed day clears the form instead of leaving the previous day's count in it.
   const closing = useLatestRecord<ClosingDayRecord>(date || null, loadClosing, LOAD_FAILED, {
-    onLoad: (d) => { fillForm(d); setActionError(''); setMessage(''); },
-    onFail: () => { fillForm(null); setMessage(''); },
+    onLoad: (d) => {
+      const refused = refusedCount.current;
+      refusedCount.current = undefined;
+      setMessage('');
+      if (refused !== undefined && d.status !== 'CLOSED') {
+        // ZP-1686: the figures moved while the owner was closing. Keep what was typed, except the count.
+        setActualCountedCash('');
+        setActionError(countAgainMessage(refused));
+        return;
+      }
+      fillForm(d);
+      setActionError(refused !== undefined ? closedByOther(d) : d.staleCount != null ? countAgainMessage(d.staleCount) : '');
+    },
+    onFail: () => { refusedCount.current = undefined; fillForm(null); setMessage(''); },
   });
   const data = closing.record;
   const loading = closing.loading;
@@ -46,6 +63,13 @@ export default function DayClosingPage() {
   /** The day the loaded record belongs to: the selected day once its record is in, otherwise none. */
   const loadedDay = data ? date : null;
   const fetchClosingData = () => { setActionError(''); setMessage(''); closing.reload(); };
+  /** The server refused because the day changed since it was loaded: load it again and say so. False for other errors. */
+  const figuresMoved = (err: unknown): boolean => {
+    if ((err as { status?: unknown } | null)?.status !== 409) return false;
+    refusedCount.current = typedCount(actualCountedCash);
+    closing.reload();
+    return true;
+  };
   const draftBody = (day: string) => JSON.stringify({
     dateStr: day,
     reviewed: data?.reviewed,
@@ -54,6 +78,10 @@ export default function DayClosingPage() {
     signOffName,
     closingNotes
   });
+
+  /** What is still missing before the day can be closed, or null. */
+  const needs = closingNeeds(actualCountedCash, signOffName);
+  const question = asking && loadedDay ? closeQuestion(loadedDay, data?.expectedClosingCash ?? 0, typedCount(actualCountedCash) ?? 0) : null;
 
   const handleSaveDraft = async () => {
     if (!loadedDay) return;
@@ -70,64 +98,39 @@ export default function DayClosingPage() {
       closing.replace(loadedDay, d);
       setMessage('Closing draft saved successfully!');
     } catch (err: unknown) {
-      setActionError(errorMessage(err, 'Failed to save closing draft'));
+      if (!figuresMoved(err)) setActionError(errorMessage(err, 'Failed to save closing draft'));
     } finally {
       setSaving(false);
     }
   };
 
-  const handleFinalize = async () => {
+  const handleFinalize = () => {
     if (!isOwner) {
       setActionError('Only owners can finalize the day closing.');
       return;
     }
     if (!loadedDay) return;
-    if (!actualCountedCash.trim() || !Number.isFinite(Number(actualCountedCash)) || Number(actualCountedCash) < 0) {
-      setActionError('Enter the cash counted, including zero for an empty till.');
-      return;
-    }
-    if (!signOffName.trim()) {
-      setActionError('Manager sign-off name is required to finalize.');
-      return;
-    }
+    if (needs) return;
     setActionError('');
     setMessage('');
+    setAsking(true);
+  };
+
+  /** The owner has read the figures and said yes: save the draft, then lock the day. */
+  const closeDay = async () => {
+    setAsking(false);
+    if (!loadedDay) return;
     setSaving(true);
     try {
-      // 1. First save draft to make sure latest values are stored
-      const draftRes = await fetch('/api/closing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: draftBody(loadedDay)
-      });
-      const draftData = await draftRes.json();
-      if (draftRes.status === 409) {
-        fetchClosingData();
-        throw new Error('Figures changed. Review the refreshed day and count again.');
-      }
-      if (!draftRes.ok) throw new Error(draftData.error || 'Failed to save closing state');
-
-      // 2. Finalize close
-      const closeRes = await fetch(`/api/closing/${draftData.id}/close`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          signOffName,
-          revision: draftData.updatedAt,
-          actualCountedCash: Number(actualCountedCash)
-        })
-      });
-      const closeData = await closeRes.json();
-      if (closeRes.status === 409) {
-        fetchClosingData();
-        throw new Error('Closing changed. Review the refreshed figures before signing.');
-      }
-      if (!closeRes.ok) throw new Error(closeData.error || 'Failed to finalize closing');
-
-      closing.replace(loadedDay, closeData);
+      const post = (url: string, body: string, fallback: string) =>
+        requestJson<ClosingDayRecord>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, fallback });
+      const draft = await post('/api/closing', draftBody(loadedDay), 'Failed to save closing state');
+      const closed = await post(`/api/closing/${draft.id}/close`,
+        JSON.stringify({ signOffName, revision: draft.updatedAt, actualCountedCash: Number(actualCountedCash) }), 'Failed to finalize closing');
+      closing.replace(loadedDay, closed);
       setMessage('Day closing locked and finalized!');
     } catch (err: unknown) {
-      setActionError(errorMessage(err, 'Failed to finalize closing'));
+      if (!figuresMoved(err)) setActionError(errorMessage(err, 'Failed to finalize closing'));
     } finally {
       setSaving(false);
     }
@@ -286,6 +289,8 @@ export default function DayClosingPage() {
               <input id="closing-actual-cash"
                 type="number"
                 step="0.01"
+                min="0"
+                inputMode="decimal"
                 className="input w-full"
                 value={actualCountedCash}
                 onChange={e => setActualCountedCash(e.target.value)}
@@ -346,7 +351,8 @@ export default function DayClosingPage() {
                   <button
                     type="button"
                     onClick={handleFinalize}
-                    disabled={saving || !loadedDay || !signOffName.trim() || !actualCountedCash.trim()}
+                    disabled={saving || !loadedDay || !!needs}
+                    aria-describedby={needs ? 'closing-needs' : undefined}
                     className="btn btn-danger flex-1"
                     data-testid="closing-close-button"
                   >
@@ -356,6 +362,10 @@ export default function DayClosingPage() {
               </div>
             )}
             
+            {!isClosed && isOwner && needs && (
+              <p id="closing-needs" className="text-sm text-slate-600" data-testid="closing-needs">{needs}</p>
+            )}
+
             {isClosed && (
               <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm text-center font-bold">
                 🔒 Day is closed and transaction editing is locked.
@@ -364,6 +374,16 @@ export default function DayClosingPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={question !== null}
+        title={question?.title ?? ''}
+        message={question?.message ?? ''}
+        confirmText="Close day"
+        variant="danger"
+        onConfirm={closeDay}
+        onCancel={() => setAsking(false)}
+      />
     </div>
   );
 }

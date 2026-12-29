@@ -17,8 +17,17 @@ export function ledgerDay(d: Date, cal: ShopCalendar): string {
 }
 
 /** Money as cents, so sums of Float columns do not drift. */
+/** DebtorTransaction types that change how much is owed for a linked sale (written by sale-refunds.ts). */
+export const DEBT_TX = { SALE: 'CREDIT_SALE', CANCELLED: 'CREDIT_CANCELLED', REFUND: 'CREDIT_REFUND', REFUND_VOIDED: 'CREDIT_REFUND_VOIDED' } as const
+
 export const toCents = (v: number) => Math.round(v * 100)
 export const fromCents = (c: number) => c / 100
+
+/** The receipt number typed for a sale, from its stored key; null when none was entered (or it is an import row). */
+export const receiptNumber = (externalRef: string | null | undefined): string | null =>
+  externalRef?.startsWith('receipt:') ? externalRef.slice('receipt:'.length) : null
+/** How a sale is named on every screen, for example "Sale 3 · Receipt 0042". */
+export const saleName = (id: number, receipt: string | null | undefined): string => `Sale ${id}${receipt ? ` · Receipt ${receipt}` : ''}`
 
 export interface LedgerSale {
   id: number

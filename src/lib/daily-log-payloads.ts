@@ -1,6 +1,7 @@
 // ZP-1155: what each Daily Log form sends. Pure, so the four submissions are tested without a browser. The server
 // still decides everything that matters (the day, stock, the account balance); these only shape the request.
 import type { ProductRow } from './report-records';
+import { retailPrice } from './sale-price';
 
 /** One request a Daily Log form makes. */
 export interface LogSubmission {
@@ -28,12 +29,30 @@ export interface SaleForm {
 
 export const EMPTY_SALE: SaleForm = { productId: '', quantity: '1', paymentType: 'CASH', account: '', customerName: '', customerPhone: '', notes: '', receipt: '' };
 
+/** What the customer pays: the retail price times the quantity, in whole cents. Null without a whole quantity. */
+export function saleTotal(product: Pick<ProductRow, 'sellingPriceUsd'>, quantity: string): { quantity: number; price: number; total: number } | null {
+  const n = Number(quantity);
+  if (!quantity.trim() || !Number.isSafeInteger(n) || n < 1) return null;
+  const price = retailPrice(product);
+  return { quantity: n, price, total: Math.round(price * 100) * n / 100 };
+}
+
+/** The products whose item number or name contains the words typed. The chosen product always stays in the list. */
+export function matchingProducts(products: ProductRow[], search: string, chosenId: string): ProductRow[] {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return products.filter((p) => {
+    const text = `${p.itemNumber} ${p.productName}`.toLowerCase();
+    return String(p.id) === chosenId || words.every((w) => text.includes(w));
+  });
+}
+
 /** The sale to post, or a reason it cannot be posted. The price is the product's USD selling price. */
 export function salePayload(form: SaleForm, products: ProductRow[], now: Date): LogSubmission | { invalid: string } {
   const prod = products.find((p) => p.id === Number(form.productId));
   if (!prod) return { invalid: 'Please select a product' };
-  const quantity = Number(form.quantity);
-  const totalAmount = prod.sellingPriceUsd * quantity;
+  const sum = saleTotal(prod, form.quantity);
+  if (!sum) return { invalid: 'Enter a whole number of pieces, 1 or more.' };
+  const { quantity, price, total: totalAmount } = sum;
   const isCredit = form.paymentType === 'CREDIT';
   return {
     url: '/api/sales',
@@ -49,7 +68,7 @@ export function salePayload(form: SaleForm, products: ProductRow[], now: Date): 
       creditAmount: isCredit ? totalAmount : 0,
       notes: form.notes || null,
       receiptRef: form.receipt.trim() || null,
-      items: [{ productId: prod.id, quantity, unitPrice: prod.sellingPriceUsd }],
+      items: [{ productId: prod.id, quantity, unitPrice: price }],
     },
   };
 }

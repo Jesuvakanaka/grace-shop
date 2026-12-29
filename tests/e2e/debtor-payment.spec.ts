@@ -33,7 +33,7 @@ test.describe('Debtor Payment using Real File Debtor', () => {
     await expect(page.getByText('Payment recorded successfully!')).toBeVisible({ timeout: 20000 });
 
     await expect(debtorRow.locator('[data-testid="debtor-row-balance"]')).toContainText('$38.78');
-    await expect(debtorRow).toContainText('PART_PAID');
+    await expect(debtorRow).toContainText('Part paid');
     await saveEvidenceScreenshot(page, testInfo, 'debtor-after-payment');
 
     await page.getByTestId('sidebar-cash').click();
