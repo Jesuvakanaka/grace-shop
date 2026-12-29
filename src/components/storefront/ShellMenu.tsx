@@ -8,7 +8,8 @@ import type { MenuModel } from "@/lib/storefront/menu-model";
 import { Wordmark } from "./Brand";
 import { cn } from "./cn";
 import { InstallAppRow } from "./InstallAppRow";
-import { ChevronDownIcon, CloseIcon, WhatsAppIcon, WhatsAppLogoIcon } from "./icons";
+import { SearchLink } from "./search/SearchLink";
+import { ChevronDownIcon, CloseIcon, SearchIcon, WhatsAppIcon, WhatsAppLogoIcon } from "./icons";
 import { SocialIcons } from "./SocialIcons";
 import type { NavItem, SocialLink } from "./types";
 import { VisitDetails } from "./VisitDetails";
@@ -32,6 +33,9 @@ const MenuContext = createContext<MenuModel | null>(null);
 export function ShellMenuProvider({ menu, children }: { menu: MenuModel; children: ReactNode }) {
   return <MenuContext.Provider value={menu}>{children}</MenuContext.Provider>;
 }
+
+/** ZP-1673: the search page, or null on a website without one. */
+export const useSearchHref = (): string | null => useContext(MenuContext)?.searchHref ?? null;
 
 // ----------------------------------------------------------------- dialog
 
@@ -121,6 +125,14 @@ function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigat
   const brand = useBrand();
   return (
     <>
+      {menu.searchHref ? (
+        <div className="px-6 pt-2">
+          <SearchLink href={menu.searchHref} onNavigate={onNavigate} className={rowClass}>
+            Search products
+            <SearchIcon className="h-[18px] w-[18px]" />
+          </SearchLink>
+        </div>
+      ) : null}
       <nav aria-labelledby="sf-menu-collections" className="px-6 pt-[18px]">
         <h2 id="sf-menu-collections" className="pb-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-brand-olive-700">
           Collections

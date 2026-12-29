@@ -1,7 +1,8 @@
 // ZP-975: add a product from a phone and put it on the business's websites in one step. Server only.
-import type { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma, type PrismaClient } from '@prisma/client'
 import type { Website } from '@/lib/business-context'
 import { insertProduct } from '@/lib/products'
+import { readSpecs, sameSpecs } from '@/lib/storefront-model/specs'
 import { imageUrlForKey } from '@/lib/storage/keys'
 import { publishProduct } from '@/lib/storefront-model/db'
 import { createCategory } from '@/lib/website/categories'
@@ -15,6 +16,8 @@ import type { NewWebsiteProduct } from './validate'
 export interface AddProductChoices {
   websites: { id: string; name: string; sells: 'fashion' | 'other' }[]
   categories: { id: number; name: string }[]
+  /** Brands and models used before, offered while typing so each is spelt one way. */
+  known: { brands: string[]; models: string[] }
 }
 export interface AddedProduct {
   id: number
@@ -24,11 +27,13 @@ export interface AddedProduct {
 }
 
 export async function addProductChoices(db: PrismaClient): Promise<AddProductChoices> {
-  const [websites, categories] = await Promise.all([
+  const [websites, categories, specs] = await Promise.all([
     myWebsites(db),
     db.category.findMany({ where: { published: true }, select: { id: true, name: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
+    db.product.findMany({ where: { specs: { not: Prisma.AnyNull } }, select: { specs: true }, orderBy: { id: 'desc' }, take: 2000 }),
   ])
-  return { websites: websites.map(({ id, name, sells }) => ({ id, name, sells })), categories }
+  const used = (k: 'brand' | 'model') => [...new Map(specs.map((s) => readSpecs(s.specs)?.[k]).filter((v): v is string => !!v).map((v) => [v.toLowerCase(), v])).values()].sort((a, b) => a.localeCompare(b)).slice(0, 200)
+  return { websites: websites.map(({ id, name, sells }) => ({ id, name, sells })), categories, known: { brands: used('brand'), models: used('model') } }
 }
 
 export const fieldError = (status: number, field: string, message: string, extra = {}) => new WebsiteError(status, message, { fieldErrors: { [field]: message }, ...extra })
@@ -67,10 +72,11 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
   const price = p.priceUsd ?? 0
   const added = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(975, 1)` // one new product at a time in this business
-    const same = await tx.product.findFirst({
+    // Two versions of one phone share a name and a photo: they are different products when their details differ.
+    const same = (await tx.product.findMany({
       where: { productName: p.name, imageUrl: imageUrlForKey(p.imageKeys[0]), createdBy: username, createdAt: { gt: new Date(Date.now() - RETRY_MINUTES * 60_000) } },
-      select: { id: true, itemNumber: true, sellingPriceUsd: true, openingQuantity: true },
-    })
+      select: { id: true, itemNumber: true, sellingPriceUsd: true, openingQuantity: true, specs: true },
+    })).find((x) => sameSpecs(readSpecs(x.specs), p.specs ?? null))
     if (same && same.sellingPriceUsd === price && same.openingQuantity === p.quantity && (!p.itemNumber || p.itemNumber === same.itemNumber)) return same
     if (same) throw fieldError(409, 'name', 'You added a product with this name and photo a few minutes ago. Open that one to change it, or use another name.', { productId: same.id })
     if (p.itemNumber && (await tx.product.findUnique({ where: { itemNumber: p.itemNumber }, select: { id: true } }))) {
@@ -83,7 +89,7 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
     await tx.product.update({
       where: { id },
       data: {
-        categoryId, publicDescription: p.description || null, sizes: p.sizes || null, priceDisplay: p.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE',
+        categoryId, publicDescription: p.description || null, sizes: p.sizes || null, ...(p.specs ? { specs: { ...p.specs } } : {}), priceDisplay: p.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE',
         imageUrl: imageUrlForKey(p.imageKeys[0]), images: { create: p.imageKeys.map((imageKey, i) => ({ imageKey, sortOrder: i, isPrimary: i === 0 })) },
       },
     })

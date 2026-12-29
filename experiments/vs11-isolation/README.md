@@ -53,6 +53,11 @@ saves a new product, its photos and its opening stock, and puts it on the chosen
 product sent twice on a bad connection is saved once. **Change product** (`website/products/[id]`, `edit-product.ts`) is the
 same form: a website follows the product until it is given a name, price or photos of its own. Neither asks for RMB or wholesale.
 
+**Electronics (ZP-1673)**: the owner may record brand, model, memory, storage, condition, warranty and what is in the box
+(`Product.specs`, `src/lib/storefront-model/specs.ts`; never guessed). A website that does not sell fashion has `/search`
+(`src/lib/storefront/search.ts`): words, those filters, price and order, all in the address. Each version of a phone is its own
+product with its own stock; its name gains the memory and storage when it does not say them. Side-by-side comparison is deferred.
+
 These details are kept in the business's own database, in the app's tables `Website` and `WebsiteOffer` (migration
 `20261229120000_business_websites`, `src/lib/websites/store.ts`). The address of each website is not there: the server
 supplies it, here from `real-fixture.ts`. The tables are empty and unused on a single-shop server, whose menu does not show
@@ -63,7 +68,7 @@ It needs a finished build made with the same setting, or the back office keeps V
 
 ```sh
 GRACE_MULTI_BUSINESS=true npx next build
-node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 47 checks, about 100 s; one waits 62 s
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 48 checks, about 100 s; one waits 62 s
 ```
 
 ## What it does not show

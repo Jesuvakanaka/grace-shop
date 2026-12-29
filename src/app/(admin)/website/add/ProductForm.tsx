@@ -6,15 +6,17 @@ import Link from 'next/link';
 import { LiveMessage } from '@/components/LiveMessage';
 import { Field, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
 import { CATEGORY_NAME_MAX, GALLERY_MAX_IMAGES, PUBLIC_DESCRIPTION_MAX, PUBLIC_NAME_MAX, SHORT_TEXT_MAX } from '@/lib/website/labels';
+import { CONDITIONS, RAM_SIZES, sizeLabel, SPEC_KEYS, SPEC_TEXT_MAX, STORAGE_SIZES } from '@/lib/storefront-model/specs';
 import type { AddedProduct, AddProductChoices } from '@/lib/websites/add-product';
 import type { ProductToEdit } from '@/lib/websites/edit-product';
 import { checkEditedProduct, checkNewProduct, countFromText, ITEM_NUMBER_MAX, priceFromText } from '@/lib/websites/validate';
 
 const NEW = 'new';
-const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', cost: '', itemNumber: '' };
+const NO_SPECS = { brand: '', model: '', ramGb: '', storageGb: '', condition: '', warranty: '', inBox: '' };
+const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', cost: '', itemNumber: '', specs: NO_SPECS };
 export type Form = typeof EMPTY;
 /** In the order they are on the screen: the first wrong one is brought into view. */
-const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price', quantity: 'add-quantity', categoryId: 'add-category', newCategory: 'add-new-category', websiteIds: 'add-websites', description: 'add-description', sizes: 'add-sizes', costUsd: 'add-cost', itemNumber: 'add-item-number' } as const;
+const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price', quantity: 'add-quantity', categoryId: 'add-category', newCategory: 'add-new-category', websiteIds: 'add-websites', 'specs.brand': 'add-brand', 'specs.model': 'add-model', 'specs.ramGb': 'add-ram', 'specs.storageGb': 'add-storage', 'specs.condition': 'add-condition', 'specs.warranty': 'add-warranty', 'specs.inBox': 'add-in-box', description: 'add-description', sizes: 'add-sizes', costUsd: 'add-cost', itemNumber: 'add-item-number' } as const;
 const MORE = ['description', 'sizes', 'costUsd', 'itemNumber'];
 
 // Phones often close the page while the camera is open, so what was typed is kept until it is saved.
@@ -23,7 +25,7 @@ const draftName = (id?: number) => (id ? `vyra.edit-product.${id}` : 'vyra.add-p
 function readDraft(name: string): Draft | null {
   try {
     const d = JSON.parse(sessionStorage.getItem(name) ?? 'null');
-    return d && Array.isArray(d.imageKeys) && Array.isArray(d.websiteIds) ? { ...EMPTY, ...d } : null;
+    return d && Array.isArray(d.imageKeys) && Array.isArray(d.websiteIds) ? { ...EMPTY, ...d, specs: { ...NO_SPECS, ...d.specs } } : null;
   } catch {
     return null;
   }
@@ -38,6 +40,7 @@ function keepDraft(name: string, form: Draft | null) {
 const formOf = (p: ProductToEdit['product']): Form => ({
   name: p.name, imageKeys: p.imageKeys, price: p.priceUsd === null ? '' : p.priceUsd.toFixed(2), hidePrice: p.hidePrice, quantity: String(p.quantity), category: p.categoryId === null ? '' : String(p.categoryId), newCategory: '',
   websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
+  specs: { ...NO_SPECS, ...Object.fromEntries(Object.entries(p.specs ?? {}).map(([k, v]) => [k, String(v)])) },
 });
 
 /** Adds a product, or changes `product`. */
@@ -62,6 +65,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   };
   const set = (patch: Partial<Form>, ...fields: string[]) => change((f) => ({ ...f, ...patch }), ...fields);
 
+  const spec = (k: keyof typeof NO_SPECS, v: string) => change((f) => ({ ...f, specs: { ...f.specs, [k]: v } }), `specs.${k}`);
+
   const showErrors = (all: Record<string, string>) => {
     setErrors(all);
     if (MORE.some((k) => all[k])) setMore(true);
@@ -79,6 +84,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
     const isNew = form.category === NEW;
     const typed = {
       name: form.name, imageKeys: form.imageKeys, hidePrice: form.hidePrice, websiteIds: form.websiteIds, description: form.description, sizes: form.sizes, itemNumber: form.itemNumber,
+      specs: { ...form.specs, ramGb: Number(form.specs.ramGb) || '', storageGb: Number(form.specs.storageGb) || '' },
       priceUsd: form.hidePrice && !form.price.trim() ? null : (priceFromText(form.price) ?? 0),
       quantity: countFromText(form.quantity),
       costUsd: form.cost.trim() ? (priceFromText(form.cost) ?? -1) : null,
@@ -104,6 +110,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
 
   const chosen = websites.filter((w) => form.websiteIds.includes(w.id));
   const fashion = (chosen.length ? chosen : websites).some((w) => w.sells === 'fashion');
+  // The facts stay on show once there are any, whichever websites are ticked.
+  const electronics = (chosen.length ? chosen : websites).some((w) => w.sells === 'other') || SPEC_KEYS.some((k) => form.specs[k]);
   const button = product ? 'Save changes' : !chosen.length ? 'Save, show it later' : chosen.length === 1 ? `Save and show on ${chosen[0].name}` : `Save and show on ${chosen.length} websites`;
 
   return (
@@ -194,6 +202,49 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
         {websites.length > 1 && <p className="text-xs text-slate-500">{product ? 'A website uses the name, price and photos above, unless you gave it its own.' : 'You can give each website its own name, price and photos later.'}</p>}
         <LiveMessage tone="error" className="mt-1 text-xs text-rose-700">{errors.websiteIds}</LiveMessage>
       </section>
+
+      {electronics && (
+        <section className="card space-y-4" aria-label="Details customers search by" data-testid="add-specs">
+          <div>
+            <h2 className="text-base font-medium text-slate-900">Phones, laptops and other electronics</h2>
+            <p className="text-xs text-slate-500">Customers search and filter by these. Fill in what fits and leave the rest empty. Only write what you are sure of.</p>
+          </div>
+          <Field id="add-brand" label="Brand" error={errors['specs.brand']}>
+            <input id="add-brand" aria-labelledby="add-brand-label" list="add-brands" autoComplete="off" className={errors['specs.brand'] ? 'input-error' : 'input'} maxLength={SPEC_TEXT_MAX.brand} placeholder="For example: Samsung" value={form.specs.brand} onChange={(e) => spec('brand', e.target.value)} />
+            <datalist id="add-brands">{choices.known.brands.map((b) => <option key={b} value={b} />)}</datalist>
+          </Field>
+          <Field id="add-model" label="Model" hint="Use the same model name for every version of it." error={errors['specs.model']}>
+            <input id="add-model" aria-labelledby="add-model-label" list="add-models" autoComplete="off" className={errors['specs.model'] ? 'input-error' : 'input'} maxLength={SPEC_TEXT_MAX.model} placeholder="For example: Galaxy A15" value={form.specs.model} onChange={(e) => spec('model', e.target.value)} />
+            <datalist id="add-models">{choices.known.models.map((m) => <option key={m} value={m} />)}</datalist>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="add-ram" label="Memory (RAM)" error={errors['specs.ramGb']}>
+              <select id="add-ram" aria-labelledby="add-ram-label" className="input" value={form.specs.ramGb} onChange={(e) => spec('ramGb', e.target.value)}>
+                <option value="">None</option>
+                {RAM_SIZES.map((n) => <option key={n} value={n}>{sizeLabel(n)}</option>)}
+              </select>
+            </Field>
+            <Field id="add-storage" label="Storage" error={errors['specs.storageGb']}>
+              <select id="add-storage" aria-labelledby="add-storage-label" className="input" value={form.specs.storageGb} onChange={(e) => spec('storageGb', e.target.value)}>
+                <option value="">None</option>
+                {STORAGE_SIZES.map((n) => <option key={n} value={n}>{sizeLabel(n)}</option>)}
+              </select>
+            </Field>
+          </div>
+          <Field id="add-condition" label="Condition" error={errors['specs.condition']}>
+            <select id="add-condition" aria-labelledby="add-condition-label" className="input" value={form.specs.condition} onChange={(e) => spec('condition', e.target.value)}>
+              <option value="">Not said</option>
+              {Object.entries(CONDITIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field id="add-warranty" label="Warranty" hint="Leave it empty if there is none." error={errors['specs.warranty']}>
+            <input id="add-warranty" aria-labelledby="add-warranty-label" className={errors['specs.warranty'] ? 'input-error' : 'input'} maxLength={SPEC_TEXT_MAX.warranty} placeholder="For example: 6 months, from our shop" value={form.specs.warranty} onChange={(e) => spec('warranty', e.target.value)} />
+          </Field>
+          <Field id="add-in-box" label="In the box" error={errors['specs.inBox']}>
+            <input id="add-in-box" aria-labelledby="add-in-box-label" className={errors['specs.inBox'] ? 'input-error' : 'input'} maxLength={SPEC_TEXT_MAX.inBox} placeholder="For example: Charger, cable, case" value={form.specs.inBox} onChange={(e) => spec('inBox', e.target.value)} />
+          </Field>
+        </section>
+      )}
 
       <section className="card" aria-label="More details">
         <button type="button" className="tap flex w-full items-center justify-between text-left font-medium text-slate-900" aria-expanded={more} aria-controls="add-more" onClick={() => setMore(!more)} data-testid="add-more-toggle">

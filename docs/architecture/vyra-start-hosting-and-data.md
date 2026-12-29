@@ -17,7 +17,7 @@ hosting, and applying the migration to any shared database, wait for the owner's
 
 ## Evidence (one machine, made-up data)
 
-- `real-app.test.ts`: two businesses and three websites on the real build, 47 checks on isolation, branding, the owner's
+- `real-app.test.ts`: two businesses and three websites on the real build, 48 checks on isolation, branding, the owner's
   screens and adding a product.
 - `scale-check.ts`: with 30 businesses, one was damaged and restored from its own backup in 1.2 s; all 71 tables and 7 photos
   matched, and the other business did not change. An empty business database is about 11 MB.

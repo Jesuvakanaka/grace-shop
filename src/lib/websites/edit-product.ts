@@ -1,9 +1,10 @@
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
-import type { PrismaClient } from '@prisma/client'
+import { Prisma, type PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
 import { lockLedger } from '@/lib/ledger-write'
 import { moveStock } from '@/lib/stock'
+import { readSpecs, type ProductSpecs } from '@/lib/storefront-model/specs'
 import { imageUrlForKey } from '@/lib/storage/keys'
 import { compareGalleryImages, publicPriceUsd } from '@/lib/storefront-model'
 import { ensurePrimaryImage, publishProduct } from '@/lib/storefront-model/db'
@@ -18,7 +19,7 @@ import type { EditedWebsiteProduct } from './validate'
 export interface ProductToEdit extends AddProductChoices {
   product: {
     id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
-    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; costUsd: number | null
+    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; costUsd: number | null; specs: ProductSpecs | null
     /** What a website shows differently from the product. */
     own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean }[]
   }
@@ -48,7 +49,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
     product: {
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
       hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '',
-      costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live).map((w) => w.id) : [],
+      costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live).map((w) => w.id) : [],
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
         if (!o || w.wholeCatalogue) return []
@@ -80,7 +81,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
       data: {
         ...(e.name === base.title ? {} : { productName: e.name, ...(p.publicName === null ? {} : { publicName: e.name }) }),
         sellingPriceUsd: unlessSame(p.sellingPriceUsd, e.priceUsd ?? 0), priceDisplay: e.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE', unitCostUsd: unlessSame(p.unitCostUsd, e.costUsd ?? 0),
-        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
+        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
       },
     })
     if (!same(e.imageKeys, base.imageKeys)) {

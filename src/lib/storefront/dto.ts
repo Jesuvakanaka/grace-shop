@@ -10,6 +10,7 @@
 import { isValidImageKey } from '@/lib/storage/keys'
 import { publicProductRef } from './product-ref'
 import { readSizeChart, type SizeChartRow } from '@/lib/storefront-model/size-chart'
+import { nameWithSizes, readSpecs, type ProductSpecs } from '@/lib/storefront-model/specs'
 import { toPreOrderInfo, type PreOrderInfo } from '@/lib/storefront-model/preorder'
 import { isValidPosterKey, isValidVideoKey, publicVideoUrl } from '@/lib/storage/video-keys'
 import { publicImageSrc, publicImageSrcSet } from './image-sizes'
@@ -100,6 +101,8 @@ export type PublicProduct = {
   fabric?: string | null
   care?: string | null
   sizeChart?: SizeChartRow[] | null
+  /** ZP-1673: brand, model, memory and so on, as the owner confirmed them; absent when there are none. */
+  specs?: ProductSpecs
 }
 
 export type PublicCategory = {
@@ -149,6 +152,8 @@ export type PublicProductRow = {
   care?: string | null
   /** JSON rows; read leniently (readSizeChart). */
   sizeChart?: unknown
+  /** JSON; read leniently (readSpecs). */
+  specs?: unknown
   category: { slug: string; name: string; published: boolean } | null
   images: { id: number; imageKey: string; alt: string | null; sortOrder: number; isPrimary: boolean }[]
   /** ZP-501: selected to build `video`; status and keys are never copied. */
@@ -197,7 +202,8 @@ function video(row: PublicProductRow['video']): PublicVideo | null {
 }
 
 export function toPublicProduct(row: PublicProductRow, options: ProductDtoOptions): PublicProduct {
-  const name = displayName(row)
+  const specs = readSpecs(row.specs)
+  const name = nameWithSizes(displayName(row), specs)
   const images = [...row.images]
     .sort(compareGalleryImages)
     .filter((i) => isValidImageKey(i.imageKey))
@@ -225,6 +231,7 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     fabric: text(row.fabric ?? null),
     care: text(row.care ?? null),
     sizeChart: readSizeChart(row.sizeChart),
+    ...(specs ? { specs } : {}),
   }
   if (options.includeItemNumber) dto.itemNumber = row.itemNumber
   return dto

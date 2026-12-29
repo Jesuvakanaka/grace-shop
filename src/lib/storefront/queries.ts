@@ -64,6 +64,7 @@ export const PRODUCT_SELECT = {
   fabric: true,
   care: true,
   sizeChart: true,
+  specs: true,
   category: { select: { slug: true, name: true, published: true } },
   images: { select: { id: true, imageKey: true, alt: true, sortOrder: true, isPrimary: true } },
   // ZP-501: the DTO keeps only { src, poster, width, height } of a READY video.

@@ -27,14 +27,14 @@ import { productAbsoluteUrl } from './product-route'
 import { getSiteBase } from './site-base'
 
 /** Every public piece, newest published first, from the cached catalogue. */
-async function newestFirst(): Promise<PublicProduct[]> {
+export const newestFirst = cache(async (): Promise<PublicProduct[]> => {
   const all: PublicProduct[] = []
   for (let page = 1; ; page++) {
     const result = await listPublishedProducts({ sort: 'newest', page, pageSize: MAX_PAGE_SIZE })
     all.push(...result.items)
     if (page >= result.pageCount) return all
   }
-}
+})
 
 /**
  * The ordered feed and its tabs, once per request (React cache). ZP-506: the
@@ -77,6 +77,7 @@ export async function loadFeed(input: { tab: unknown; offset?: number; limit?: n
   const ctx = {
     base,
     contacts: settings.contacts,
+    brand: settings.brand,
     productUrl: (slug: string) => productAbsoluteUrl({ slug, storefrontHosts, host }),
     rating: (slug: string) => reviews.products[slug]?.summary ?? null,
   }
@@ -95,6 +96,7 @@ export async function feedItemFor(product: PublicProduct, options: { preview: bo
   const item = toFeedItem(product, {
     base,
     contacts: settings.contacts,
+    brand: settings.brand,
     productUrl: (slug: string) => productAbsoluteUrl({ slug, storefrontHosts, host }),
     rating: (slug: string) => (options.preview ? null : (reviews.products[slug]?.summary ?? null)),
   })

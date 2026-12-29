@@ -540,6 +540,17 @@ function SheetLayout({
               </p>
             ) : null}
 
+            {extras?.specs?.length ? (
+              <dl aria-label="Product details" data-testid="product-specs" className="m-0 grid grid-cols-[auto_1fr] text-sm">
+                {extras.specs.map((s) => (
+                  <div key={s.label} className="col-span-2 grid grid-cols-subgrid gap-x-6 border-b border-brand-ink/10! py-2">
+                    <dt className="text-brand-ink-soft">{s.label}</dt>
+                    <dd className="m-0 min-w-0 break-words">{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+
             {buyCells.length > 0 ? <HowToBuy cells={buyCells} /> : null}
 
             {extras && (extras.description || extras.fabric || extras.care) ? <Description extras={extras} /> : null}

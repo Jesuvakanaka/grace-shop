@@ -419,6 +419,38 @@ test('an electronics website speaks of products, a fashion website of looks and 
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'fashion' })).status, 200); assert.match(await words(A2.host), /piece/i)
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'other' })).status, 200)
 })
+test('electronics: two versions of one phone, found by their details on their own website only', async () => {
+  assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'other' })).status, 200)
+  const key = await upload(A, '#101820')
+  const phone = (specs: object, priceUsd: number) => asOwner(A, ADD, 'POST', fresh([key], { name: 'Kite 7', priceUsd, websiteIds: ['a2'], specs: { brand: 'Kite', model: 'Kite 7', condition: 'used', warranty: '3 months', ...specs } }))
+  // The same name and photo within minutes: two products, because the details differ. The same one again is still one.
+  const [small, big, again] = [await phone({ ramGb: 6, storageGb: 128 }, 140), await phone({ ramGb: 8, storageGb: 256 }, 190), await phone({ ramGb: 8, storageGb: 256 }, 190)]
+  for (const r of [small, big, again]) assert.strictEqual(r.status, 201, r.text)
+  assert.notStrictEqual(added(small).id, added(big).id); assert.strictEqual(added(again).id, added(big).id)
+  const found = async (q: string, host = A2.host) => [...(await call(host, `/search${q}`)).text.matchAll(/data-testid="search-card"[\s\S]*?<\/a>/g)].map((m) => m[0])
+  const both = await found('?q=kite'); assert.strictEqual(both.length, 2)
+  const [one] = await found('?q=kite&ram=8'); assert.match(one, /Kite 7, 8\u00a0GB \/ 256\u00a0GB/); assert.match(one, /\$190/); assert.match(one, /Used/); assert.match(one, /Warranty: 3 months/)
+  assert.strictEqual((await found('?model=kite+7&storage=128&max=150')).length, 1); assert.strictEqual((await found('?q=kite&max=100')).length, 0)
+  // The shared link and the WhatsApp message say which one it is.
+  const page = await call(A2.host, new URL(added(big).shownOn[0].url).pathname)
+  assert.strictEqual(page.status, 200); assert.match(page.text, /Kite%207%2C%208%20GB%20%2F%20256%20GB/)
+  assert.doesNotMatch(one, />New</); assert.match(one, />Just in</) // a used phone is never called new
+  // No fashion product, nothing of the other business, no private detail; a fashion website has no search page.
+  const all = (await call(A2.host, '/search')).text
+  assert.doesNotMatch(all, /wrap dress/i); assert.doesNotMatch(all, B_ONLY); assert.doesNotMatch(all, /unitCost|costUsd|itemNumber/)
+  for (const host of [A1.host, B.shopHost]) { const r = await call(host, '/search'); assert.match(r.text, /can(&#x27;|')t be found|404/); assert.doesNotMatch(r.text, /Kite/) }
+  // Changing it: the details can be corrected and cleared; hidden, it is gone from the search.
+  const EDIT = `/api/website/edit-product/${added(big).id}`
+  const p = (JSON.parse((await asOwner(A, EDIT)).text) as { product: { specs: object; imageKeys: string[]; categoryId: number } }).product
+  assert.deepStrictEqual(p.specs, { brand: 'Kite', model: 'Kite 7', ramGb: 8, storageGb: 256, condition: 'used', warranty: '3 months' })
+  const { itemNumber: _, ...body } = fresh([key], { name: 'Kite 7', priceUsd: 190, websiteIds: ['a2'], categoryId: p.categoryId }) as Record<string, unknown>
+  const edit = (o: object) => asOwner(A, EDIT, 'PUT', { ...body, stockWas: body.quantity, ...o })
+  assert.strictEqual((await edit({ specs: { ...p.specs, ramGb: 12 } })).status, 200)
+  assert.strictEqual((await found('?q=kite&ram=12')).length, 1); assert.strictEqual((await found('?q=kite&ram=8')).length, 0)
+  assert.strictEqual((await edit({ specs: { ramGb: 5 } })).status, 400)
+  assert.strictEqual((await edit({ specs: { ...p.specs, ramGb: 12 }, websiteIds: [] })).status, 200); assert.strictEqual((await found('?q=kite')).length, 1)
+  assert.strictEqual((await edit({ specs: {}, websiteIds: ['a2'] })).status, 200); assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id: added(big).id } })).specs, null)
+})
 test('websites screen: a business with one website sets its name and number, and keeps its catalogue', async () => {
   const r = await asOwner(B, `${SITES}/b1`, 'PATCH', { tagline: 'Shirts made well', whatsappNumber: '+263770000033' })
   assert.strictEqual(r.status, 200, r.text)

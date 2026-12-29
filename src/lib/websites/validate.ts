@@ -1,6 +1,7 @@
 // ZP-975: checks for what an owner types about a website and its products. Pure; used by the screens and the API.
 import type { SiteOffer, WebsitePatch } from '@/lib/business-context'
 import { checkCharacters, validateSiteSettingsInput, type FieldErrors } from '@/lib/site-settings/validate'
+import { isCondition, isRam, isStorage, SPEC_KEYS, SPEC_TEXT_MAX, type ProductSpecs } from '@/lib/storefront-model/specs'
 import { isValidImageKey } from '@/lib/storage/keys'
 import { CATEGORY_NAME_MAX, GALLERY_MAX_IMAGES, PUBLIC_DESCRIPTION_MAX, PUBLIC_NAME_MAX, SHORT_TEXT_MAX } from '@/lib/website/labels'
 
@@ -114,8 +115,27 @@ export interface NewWebsiteProduct {
   description: string
   sizes: string
   costUsd: number | null
+  /** Absent: not sent, so kept as it is. */
+  specs?: ProductSpecs | null
   /** Empty: the app gives the next number. */
   itemNumber: string
+}
+
+/** The electronics facts. Errors are keyed `specs.<field>`; empty ones are simply left out. */
+function checkSpecs(v: unknown, errors: FieldErrors): ProductSpecs | null {
+  if (v === null) return null
+  if (!isBody(v)) { errors.specs = 'Expected the product details.'; return null }
+  const out: Record<string, unknown> = {}
+  for (const [k, x] of Object.entries(v)) {
+    if (x === null || x === '' || x === undefined) continue
+    if (k === 'brand' || k === 'model' || k === 'warranty' || k === 'inBox') {
+      const r = line(x, SPEC_TEXT_MAX[k], null)
+      if ('error' in r) errors[`specs.${k}`] = r.error
+      else if (r.value) out[k] = r.value.replace(/\s+/g, ' ')
+    } else if (k === 'ramGb' ? isRam(x) : k === 'storageGb' ? isStorage(x) : k === 'condition' && isCondition(x)) out[k] = x
+    else errors[(SPEC_KEYS as readonly string[]).includes(k) ? `specs.${k}` : 'specs'] = 'Choose one from the list.'
+  }
+  return Object.keys(out).length ? (out as ProductSpecs) : null
 }
 
 /** `partial`: a product that no website shows may be kept without a photo or a price (editing an unfinished one). */
@@ -136,6 +156,7 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     itemNumber: text('itemNumber', ITEM_NUMBER_MAX),
     imageKeys: [], websiteIds: [], quantity: 0, categoryId: null, hidePrice: body.hidePrice === true, priceUsd: null, costUsd: null,
   }
+  if (body.specs !== undefined) value.specs = checkSpecs(body.specs, errors)
   const loose = partial && Array.isArray(body.websiteIds) && !body.websiteIds.length
   const photos = photoKeys(body.imageKeys)
   if (loose && Array.isArray(body.imageKeys) && !body.imageKeys.length) value.imageKeys = []
@@ -158,7 +179,7 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     else errors.categoryId = 'Choose a category.'
   }
   if (value.categoryId === null && !value.newCategory && !errors.newCategory && value.websiteIds.length) errors.categoryId = 'Choose a category, so customers can find the product.'
-  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'costUsd', 'itemNumber'], errors, value)
+  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'costUsd', 'itemNumber', 'specs'], errors, value)
 }
 
 /** What was typed as a count: a whole number, or null when it is not one. */

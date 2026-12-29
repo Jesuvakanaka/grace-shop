@@ -14,6 +14,7 @@ import { preOrderTemplate } from '@/lib/storefront-model/preorder'
 import type { PublicCategory, PublicProduct, PublicVideo } from './dto'
 import { pickVideo } from './feed-media'
 import { SITE_ROUTES, sitePath, type SiteBase } from './paths'
+import type { Brand } from '@/lib/brand'
 import { productEnquiryHref } from './product-enquiry'
 
 /** Pieces rendered on the server; "load more" fetches this many at a time. */
@@ -201,12 +202,15 @@ export function slideIndexAt(scrollTop: number, slideHeight: number, count: numb
 
 export type FeedBadge = { kind: 'sold-out' | 'few-left' | 'new' | 'pre-order'; label: string }
 
-/** Sold out, else the pre-order label, else Few left, else New, else no tag. */
-export function feedBadge(p: Pick<PublicProduct, 'availability' | 'isNew'> & { preOrder?: PublicProduct['preOrder'] }): FeedBadge | null {
+/**
+ * Sold out, else the pre-order label, else Few left, else New, else no tag. A shop that does not sell fashion may sell
+ * used goods, where "New" would be a claim about the product, so there a new arrival is "Just in".
+ */
+export function feedBadge(p: Pick<PublicProduct, 'availability' | 'isNew'> & { preOrder?: PublicProduct['preOrder'] }, brand?: Pick<Brand, 'sells'>): FeedBadge | null {
   if (p.availability === 'SOLD_OUT') return { kind: 'sold-out', label: 'Sold out' }
   if (p.preOrder) return { kind: 'pre-order', label: p.preOrder.label }
   if (p.availability === 'FEW_LEFT') return { kind: 'few-left', label: 'Few left' }
-  if (p.isNew) return { kind: 'new', label: 'New' }
+  if (p.isNew) return { kind: 'new', label: brand?.sells === 'other' ? 'Just in' : 'New' }
   return null
 }
 
@@ -250,6 +254,8 @@ export type FeedItem = {
 export type FeedItemContext = {
   base: SiteBase
   contacts: WhatsAppContactSettings
+  /** The shop, when it is not VYRA. */
+  brand?: Pick<Brand, 'sells'>
   /** Absolute public product URL (productAbsoluteUrl), or null. */
   productUrl: (slug: string) => string | null
   /** ZP-508: the piece's approved-review summary, or null. */
@@ -269,7 +275,7 @@ export function toFeedItem(p: PublicProduct, ctx: FeedItemContext): FeedItem {
     name: p.name,
     category: p.category.name,
     price: formatPriceUsd(p.priceUsd) ?? ASK_FOR_PRICE,
-    badge: feedBadge(p),
+    badge: feedBadge(p, ctx.brand),
     soldOut,
     ...(p.preOrder ? { preOrder: p.preOrder } : {}),
     images: p.images.map((i) => ({ src: i.url, srcSet: i.srcSet, alt: i.alt })),

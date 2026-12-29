@@ -1,0 +1,93 @@
+// ZP-1673: electronics facts, and search and filters over them. Pure.
+import assert from 'node:assert'
+import { describe, it } from 'node:test'
+import { nameWithSizes, readSpecs, specRows } from '@/lib/storefront-model/specs'
+import type { PublicProduct } from '@/lib/storefront/dto'
+import { EMPTY_SEARCH, filterCount, parseSearch, search, searchString, shownCount, type SearchQuery } from '@/lib/storefront/search'
+import { checkNewProduct } from '@/lib/websites/validate'
+
+const p = (slug: string, name: string, priceUsd: number | null, specs?: PublicProduct['specs'], more: Partial<PublicProduct> = {}): PublicProduct => ({
+  slug, name, description: null, category: { slug: 'phones', name: 'Phones' }, colours: null, sizes: null, availability: 'IN_STOCK', images: [], isNew: false, featured: false, priceUsd, ...(specs ? { specs } : {}), ...more,
+})
+const shop = [
+  p('nova-256', 'Nova X, 8 GB / 256 GB', 219, { brand: 'Nova', model: 'Nova X', ramGb: 8, storageGb: 256, condition: 'new', warranty: '6 months' }),
+  p('nova-128', 'Nova X, 6 GB / 128 GB', 179, { brand: 'nova', model: 'nova x', ramGb: 6, storageGb: 128, condition: 'used' }),
+  p('kite-1tb', 'Kite 5, 8 GB / 1 TB', null, { brand: 'Kite', model: 'Kite 5', ramGb: 8, storageGb: 1024, condition: 'new' }),
+  p('gone', 'Kite 4', 90, { brand: 'Kite', model: 'Kite 4', ramGb: 4, storageGb: 64 }, { availability: 'SOLD_OUT' }),
+  p('charger', '30 W USB-C charger', 12, undefined, { category: { slug: 'chargers', name: 'Chargers' } }),
+]
+const find = (s: Partial<SearchQuery>) => search(shop, { ...EMPTY_SEARCH, ...s }).products.map((x) => x.slug)
+const facet = (s: Partial<SearchQuery>, f: string) => search(shop, { ...EMPTY_SEARCH, ...s }).facets.find((x) => x.facet === f)?.options.map((o) => [o.label, o.count])
+
+describe('electronics facts', () => {
+  it('two versions of one phone never look the same, and nothing is said twice', () => {
+    const s = { ramGb: 8, storageGb: 256 }
+    assert.equal(nameWithSizes('Nova X', s), 'Nova X, 8 GB / 256 GB')
+    for (const said of ['Nova X, 8 GB / 256 GB, new', 'Nova X 8GB RAM 256GB', 'Nova X 8/256GB', 'Nova X 8GB+256GB']) assert.equal(nameWithSizes(said, s), said)
+    assert.equal(nameWithSizes('Nova X 256GB', s), 'Nova X 256GB, 8 GB')
+    assert.equal(nameWithSizes('Nova X 128GB', { ramGb: 8 }), 'Nova X 128GB, 8 GB')
+    assert.equal(nameWithSizes('Nova X', { storageGb: 1024 }), 'Nova X, 1 TB')
+    assert.equal(nameWithSizes('Wrap dress', null), 'Wrap dress')
+  })
+  it('anything stored that is not a known fact is left out', () => {
+    assert.equal(readSpecs({ ramGb: 7, condition: 'toString', brand: ' ', cost: 4 }), null)
+    assert.deepEqual(readSpecs({ ramGb: 8, brand: ' Nova ', cost: 4 }), { ramGb: 8, brand: 'Nova' })
+    assert.equal(readSpecs([]), null)
+    assert.deepEqual(specRows({ storageGb: 2048, condition: 'refurbished' }), [{ label: 'Storage', value: '2 TB' }, { label: 'Condition', value: 'Refurbished' }])
+  })
+  it('the form\'s facts are checked field by field', () => {
+    const base = { name: 'X', imageKeys: ['products/' + 'a'.repeat(32) + '.webp'], priceUsd: 5, quantity: 1, categoryId: 1, websiteIds: [] }
+    const ok = checkNewProduct({ ...base, specs: { brand: ' Nova ', model: '', ramGb: 8, storageGb: '', condition: 'new' } })
+    assert.deepEqual(ok.ok && ok.value.specs, { brand: 'Nova', ramGb: 8, condition: 'new' })
+    const empty = checkNewProduct({ ...base, specs: { brand: '' } })
+    assert.equal(empty.ok && empty.value.specs, null)
+    const kept = checkNewProduct(base)
+    assert.ok(kept.ok && !('specs' in kept.value))
+    const bad = checkNewProduct({ ...base, specs: { ramGb: 7, condition: 'broken', brand: 'x'.repeat(41), secret: 1 } })
+    assert.deepEqual(!bad.ok && Object.keys(bad.errors).sort(), ['specs', 'specs.brand', 'specs.condition', 'specs.ramGb'])
+  })
+})
+
+describe('search on an electronics website', () => {
+  it('finds by name, brand, size and unit, however it is typed', () => {
+    assert.deepEqual(find({ q: 'nova' }), ['nova-256', 'nova-128'])
+    for (const q of ['novax 8gb', 'NOVA 8 GB', 'x nova 256', 'phones 256gb']) assert.deepEqual(find({ q }), ['nova-256'], q)
+    assert.deepEqual(find({ q: '30w' }), ['charger'])
+    assert.deepEqual(find({ q: 'usb-c charger' }), ['charger'])
+    assert.deepEqual(find({ q: '8gb' }), ['nova-256', 'kite-1tb'], '128 GB is not 8 GB')
+    assert.deepEqual(find({ q: 'zzz' }), [])
+    assert.deepEqual(find({ q: ' ,. ' }).length, 5)
+  })
+  it('filters together: any of one list, all of the lists; one brand spelt two ways is one brand', () => {
+    assert.deepEqual(find({ brand: ['nova'] }), ['nova-256', 'nova-128'])
+    assert.deepEqual(find({ ram: [8, 6], storage: [128] }), ['nova-128'])
+    assert.deepEqual(find({ model: ['nova x'], ram: [8] }), ['nova-256'])
+    assert.deepEqual(find({ condition: ['used'], brand: ['kite'] }), [])
+    assert.deepEqual(find({ warranty: true }), ['nova-256'])
+    assert.ok(!find({ available: true }).includes('gone'))
+  })
+  it('a hidden price never hints at itself', () => {
+    assert.ok(!find({ min: 0 }).includes('kite-1tb'))
+    assert.ok(!find({ max: 1_000_000 }).includes('kite-1tb'))
+    assert.deepEqual(find({ sort: 'price-asc' }), ['charger', 'nova-128', 'nova-256', 'kite-1tb', 'gone'])
+    assert.deepEqual(find({ sort: 'price-desc' }), ['nova-256', 'nova-128', 'charger', 'kite-1tb', 'gone'])
+    assert.deepEqual(find({ min: 200, max: 100 }), ['nova-128'], 'from and up to the wrong way round')
+  })
+  it('the counts say what a tick would give, and a tick can always be taken off', () => {
+    assert.deepEqual(facet({}, 'ram'), [['4 GB', 1], ['6 GB', 1], ['8 GB', 2]])
+    assert.deepEqual(facet({ brand: ['nova'] }, 'ram'), [['6 GB', 1], ['8 GB', 1]])
+    assert.deepEqual(facet({ brand: ['nova'] }, 'brand'), [['Kite', 2], ['Nova', 2]])
+    assert.deepEqual(facet({ ram: [4], storage: [128] }, 'ram'), [['6 GB', 1], ['4 GB', 0]].sort((a, b) => parseInt(a[0] as string) - parseInt(b[0] as string)))
+    assert.deepEqual(facet({}, 'storage'), [['64 GB', 1], ['128 GB', 1], ['256 GB', 1], ['1 TB', 1]])
+  })
+  it('a shared address gives the same search, and a strange one is harmless', () => {
+    const s: SearchQuery = { ...EMPTY_SEARCH, q: 'nova x', brand: ['nova'], model: ['nova x'], ram: [6, 8], storage: [1024], condition: ['new'], category: ['phones'], min: 10, max: 99.5, warranty: true, available: true, sort: 'price-asc' }
+    const back = Object.fromEntries([...new URLSearchParams(searchString(s))].reduce((m, [k, v]) => m.set(k, [...(m.get(k) ?? []), v]), new Map<string, string[]>()))
+    assert.deepEqual(parseSearch(back), s)
+    assert.equal(filterCount(s), 10)
+    assert.equal(searchString(EMPTY_SEARCH), '')
+    assert.deepEqual(parseSearch({ ram: ['7', 'x', '-1'], condition: '__proto__', sort: 'constructor', min: '-5', max: 'DROP', brand: ['', ' '], shown: '9999999' }), EMPTY_SEARCH)
+    assert.equal(shownCount({ shown: '9999999' }), 960)
+    assert.equal(shownCount({ shown: '48' }), 48)
+  })
+})

@@ -84,6 +84,8 @@ model Product {
   fabric              String?
   care                String?
   sizeChart           Json?
+  // ZP-1673: owner-confirmed electronics facts (src/lib/storefront-model/specs.ts). Public.
+  specs               Json?
   // ZP-507 "Love it" hearts: one per device and piece (ProductLove), never
   // below 0 (CHECK constraint in the migration). Public as `loves`.
   loveCount           Int          @default(0)

@@ -20,6 +20,8 @@ export const SITE_ROUTES = {
   newArrivals: '/new',
   about: '/about',
   visit: '/visit',
+  /** ZP-1673: search and filters (websites that do not sell fashion). */
+  search: '/search',
   privacy: '/privacy',
   product: (slug: string) => `/p/${encodeURIComponent(slug)}`,
   /** ZP-508: the one-time customer review form. */

@@ -61,7 +61,9 @@ import {
 } from "@/lib/storefront/one-view";
 import { Wordmark } from "../Brand";
 import { cn } from "../cn";
-import { ShellMenuDialog } from "../ShellMenu";
+import { SearchIcon } from "../icons";
+import { SearchLink } from "../search/SearchLink";
+import { ShellMenuDialog, useSearchHref } from "../ShellMenu";
 import type { NavItem, SocialLink } from "../types";
 import { CollectionSheet } from "./CollectionSheet";
 import { DetailsSheet } from "./DetailsSheet";
@@ -720,6 +722,7 @@ export function FlipFeed({
     } else openOverlay("visit");
   };
 
+  const searchHref = useSearchHref();
   const openMenu = () => dialogRef.current?.showModal();
   const openSheet = () => {
     const sheet = sheetRef.current;
@@ -902,6 +905,12 @@ export function FlipFeed({
           <h1 className={cn("m-0 flex items-center", !ownDrawing && "min-w-0 justify-center px-2")}>
             <Wordmark className="h-[18px] w-auto" title={pageTitle} />
           </h1>
+          <div className="pointer-events-none flex min-w-0 items-center justify-self-end">
+          {searchHref ? (
+            <SearchLink href={searchHref} label="Search products" className="sf-focus pointer-events-auto flex h-11 w-11 items-center justify-center rounded-[2px]">
+              <SearchIcon className="h-[22px] w-[22px]" />
+            </SearchLink>
+          ) : null}
           {tabs.length > 1 ? (
             <button
               ref={pillButton}
@@ -919,6 +928,7 @@ export function FlipFeed({
               <ChevronIcon direction="down" className="h-3.5 w-3.5 shrink-0" />
             </button>
           ) : null}
+          </div>
         </div>
 
         <div

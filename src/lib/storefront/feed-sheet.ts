@@ -20,6 +20,7 @@ import {
 import type { WhatsAppContactSettings } from '@/lib/site-settings/whatsapp'
 import { isValidSlug } from '@/lib/storefront-model/slug'
 import { chartForSizes, type SizeChartRow } from '@/lib/storefront-model/size-chart'
+import { specRows } from '@/lib/storefront-model/specs'
 import type { Availability } from '@/lib/storefront-model/rules'
 import type { PublicProduct, PublicReview } from './dto'
 import type { FeedItem } from './feed'
@@ -215,6 +216,8 @@ export type SheetExtras = {
   fit: string | null
   fabric: string | null
   care: string | null
+  /** ZP-1673: the electronics facts, label and value. Absent when there are none. */
+  specs?: { label: string; value: string }[]
   /** The size guide rows for this piece's sizes (its chart, else the default); null hides "Size guide". */
   sizeChart: SizeChartRow[] | null
   /** Distinct visits that asked about it on WhatsApp in the last 7 days (the social line shows it from 3). */
@@ -288,6 +291,7 @@ export function buildSheetExtras(
     fit: p.fit ?? null,
     fabric: p.fabric ?? null,
     care: p.care ?? null,
+    ...(p.specs ? { specs: specRows(p.specs) } : {}),
     sizeChart: chartForSizes({ piece: p.sizeChart ?? null, fallback: ctx.defaultSizeChart ?? null, sizes }),
     // Review: below SOCIAL_MIN the number never leaves the server (it is only shown from 3).
     asked: publicAsked(ctx.asked ?? 0),

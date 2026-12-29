@@ -83,6 +83,15 @@ export function MenuIcon({ className = "h-6 w-6" }: IconProps) {
   );
 }
 
+export function SearchIcon({ className = "h-5 w-5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
+      <circle {...line} cx="10.5" cy="10.5" r="6.5" />
+      <path {...line} d="M15.5 15.5L20.5 20.5" />
+    </svg>
+  );
+}
+
 export function CloseIcon({ className = "h-6 w-6" }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
