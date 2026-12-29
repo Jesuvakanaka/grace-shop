@@ -6,7 +6,7 @@
 // global symbol below before the app sees the request. Work with no business throws; it never falls back to a shop.
 // No Node imports here, so any module may use it.
 
-import { VYRA_BRAND, type Brand, type Sells } from './brand'
+import { VYRA_BRAND, type Brand, type Design, type Sells } from './brand'
 import type { SiteSettingsData } from './site-settings/schema'
 import type { SiteBackground } from './websites/colours'
 
@@ -40,12 +40,13 @@ export interface Website {
   whatsappNumber: string | null
   /** Which words the shop screens use: looks and pieces, or products. */
   sells: Sells
+  design: Design
   mainColour: string
   background: SiteBackground
   /** The business's only website: it shows the catalogue as it is, and has no offers of its own. */
   wholeCatalogue: boolean
 }
-export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells' | 'mainColour' | 'background'>>
+export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells' | 'design' | 'mainColour' | 'background'>>
 
 export interface Business {
   id: string

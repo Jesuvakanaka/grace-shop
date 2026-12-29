@@ -4,7 +4,7 @@
 // (the menu works out "today" in the browser, when Visit us is opened).
 // Every block is null/empty when its data is missing, never "TBC".
 // Tested in tests/storefront-menu-product.test.ts.
-import { shopWords, VYRA_BRAND } from '@/lib/brand'
+import { hasSearch, isTechnology, shopWords, VYRA_BRAND } from '@/lib/brand'
 import { buildWhatsAppLink } from '@/lib/site-settings/whatsapp'
 import { formatAverage, shopRatingLine, starsText, type RatingSummary } from '@/lib/reviews/aggregate'
 import type { PublicSiteSettings } from '@/lib/site-settings/dto'
@@ -94,8 +94,8 @@ export type MenuModel = {
   searchHref: string | null
   /** ZP-982: the customer's own list; null on VYRA's shop, and without a WhatsApp number to send it to. */
   listHref: string | null
-  /** The landing page with ?guide=1. */
-  guideHref: string
+  /** The landing page with ?guide=1; null on a website that is not a feed, which needs no guide. */
+  guideHref: string | null
   /** The staff sign-in page; null hides the link. */
   loginHref: string | null
   /** General-enquiry wa.me link; null hides the button. */
@@ -142,20 +142,21 @@ export function buildMenuModel(input: {
   const { settings, tabs, base } = input
   const to = (path: string) => sitePath(base, path)
   const homeHref = to(SITE_ROUTES.home)
+  const technology = isTechnology(settings.brand)
   return {
     homeHref,
     collections: tabs.map((t) => ({
       id: t.id,
-      label: t.label,
-      href: t.id === FEED_NEW_TAB ? homeHref : to(`/?${FEED_TAB_PARAM}=${encodeURIComponent(t.id)}`),
+      label: technology && t.id === FEED_NEW_TAB ? shopWords(settings.brand!, 'All pieces') : t.label,
+      href: technology ? to(t.id === FEED_NEW_TAB ? SITE_ROUTES.shop : SITE_ROUTES.collection(t.id)) : t.id === FEED_NEW_TAB ? homeHref : to(`/?${FEED_TAB_PARAM}=${encodeURIComponent(t.id)}`),
       count: t.count > 0 ? shopWords(settings.brand ?? VYRA_BRAND, looksLabel(t.count)) : null,
     })),
     about: menuAbout(settings),
     visit: buildStoreVisit(settings),
     mapHref: meaningfulText(settings.visit.mapUrl),
-    searchHref: settings.brand?.sells === 'other' ? to(SITE_ROUTES.search) : null,
+    searchHref: hasSearch(settings.brand) ? to(SITE_ROUTES.search) : null,
     listHref: settings.brand && buildWhatsAppLink(settings) ? to(SITE_ROUTES.list) : null,
-    guideHref: to(`/?${GUIDE_PARAM}=1`),
+    guideHref: technology ? null : to(`/?${GUIDE_PARAM}=1`),
     loginHref: menuLoginHref(base, input.adminHost),
     whatsappHref: buildWhatsAppLink(settings),
     // Same social list (labels, order) as the header and footer.

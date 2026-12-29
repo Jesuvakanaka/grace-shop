@@ -281,6 +281,8 @@ export function buildSheetExtras(
       whatsappNumber: ctx.contacts.whatsappNumber,
       enquiryTemplate: ctx.contacts.enquiryTemplate,
       generalEnquiryMessage: ctx.contacts.generalEnquiryMessage,
+      // Without it a sold-out product's message greets VYRA, whichever shop it is.
+      ...(ctx.contacts.shopName ? { shopName: ctx.contacts.shopName } : {}),
     },
     reviews: {
       summary: ctx.reviews?.summary ?? null,

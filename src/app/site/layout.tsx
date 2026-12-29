@@ -1,8 +1,10 @@
-import { brandTitle, isVyra } from "@/lib/brand";
+import { brandTitle, isTechnology, isVyra } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import { colourSheet } from "@/lib/websites/colours";
 import type { Metadata } from "next";
 import { SiteBaseProvider } from "@/components/storefront";
+import { CatalogueFooter } from "@/components/storefront/catalogue/CatalogueFooter";
+import { CatalogueHeader } from "@/components/storefront/catalogue/CatalogueHeader";
 import { SimpleTopBar } from "@/components/storefront/SimpleTopBar";
 import { StorefrontFrame } from "@/components/storefront/feed/StorefrontFrame";
 import { FeedViewProvider } from "@/components/storefront/feed/FeedView";
@@ -48,6 +50,7 @@ export default async function StorefrontLayout({
   const [shell, menu, feedView, pixel] = await Promise.all([getShellData(), getMenuData(), getFeedViewMode(), getStorefrontPixel()]);
   // ZP-975: a website's own colours, over the variables in globals.css. VYRA has none.
   const colours = colourSheet(currentBrand().colours);
+  const technology = isTechnology(currentBrand());
   const tree = (
     // ZP-543: first, so its inline script sets <html data-feed-view> before the feed is painted.
     <FeedViewProvider mode={feedView}>
@@ -66,7 +69,9 @@ export default async function StorefrontLayout({
                 Skip to content
               </a>
             }
-            header={<SimpleTopBar homeHref={shell.homeHref} />}
+            technology={technology}
+            header={technology ? <CatalogueHeader homeHref={shell.homeHref} links={menu.collections.map(({ label, href }) => ({ label, href }))} /> : <SimpleTopBar homeHref={shell.homeHref} />}
+            footer={technology ? <CatalogueFooter /> : null}
           >
             {children}
           </StorefrontFrame>

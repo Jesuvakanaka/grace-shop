@@ -1,18 +1,18 @@
 "use client";
 
 // ZP-1673: search, filters and results. What is chosen lives in the address; the server answers from its cached catalogue.
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useBrand } from "@/components/BrandProvider";
+import { isTechnology } from "@/lib/brand";
+import type { ProductCardData } from "@/lib/storefront/technology";
 import { EMPTY_SEARCH, FACETS, filterCount, parseSearch, SEARCH_SORTS, SEARCH_STEP, SEARCH_TEXT_MAX, searchString, type SearchQuery, type SearchResult, type SearchSort } from "@/lib/storefront/search";
 import { cn } from "../cn";
 import { CloseIcon, SearchIcon, WhatsAppLogoIcon } from "../icons";
-import { ImageFrame, StorefrontImg } from "../StorefrontImage";
-import { AddCardToList, ListPill } from "../list/ListButtons";
+import { ProductCard } from "../catalogue/ProductCard";
+import { ListPill } from "../list/ListButtons";
 import { rememberSearch, takeReturnPlace } from "./last-search";
 
-export type SearchCard = { slug: string; name: string; href: string; price: string; badge: string | null; facts: string; image: { src: string; srcSet: string; alt: string } | null };
 type Options = Omit<SearchResult, "products">;
 type Props = Options & {
   path: string;
@@ -20,8 +20,11 @@ type Props = Options & {
   shown: number;
   total: number;
   nothingToSell: boolean;
-  cards: SearchCard[];
+  cards: ProductCardData[];
   whatsappHref: string | null;
+  /** One category, or all products: a heading in place of the search box, which is in the page's header. */
+  title?: string;
+  intro?: string | null;
 };
 
 const TYPING_MS = 300;
@@ -33,7 +36,7 @@ const solid = "sf-focus inline-flex min-h-12 items-center justify-center gap-2 r
 const count = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
 const same = (a: SearchQuery, b: SearchQuery) => searchString(a) === searchString(b);
 
-export function SearchShop({ path, initial, shown, total, nothingToSell, cards, whatsappHref, ...options }: Props) {
+export function SearchShop({ path, initial, shown, total, nothingToSell, cards, whatsappHref, title, intro, ...options }: Props) {
   const router = useRouter();
   const brand = useBrand();
   const [query, setQuery] = useState(initial);
@@ -83,30 +86,39 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-5 sm:px-6">
-      <h1 className="sr-only">Search {brand.name}</h1>
-      <form role="search" action={path} onSubmit={(e) => { e.preventDefault(); go(query); (document.activeElement as HTMLElement | null)?.blur(); }}>
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-ink-soft" />
-          <input
-            type="search"
-            name="q"
-            aria-label="Search products"
-            placeholder="Name, brand or model"
-            autoComplete="off"
-            enterKeyHint="search"
-            maxLength={SEARCH_TEXT_MAX}
-            value={query.q}
-            onChange={(e) => go({ ...query, q: e.target.value }, TYPING_MS)}
-            className={cn(box, "min-h-12 pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden")}
-            data-testid="search-box"
-          />
-          {query.q ? (
-            <button type="button" aria-label="Clear the search words" className="sf-focus absolute right-0.5 top-0.5 flex h-11 w-11 items-center justify-center" onClick={() => go({ ...query, q: "" })}>
-              <CloseIcon className="h-5 w-5" />
-            </button>
-          ) : null}
-        </div>
-      </form>
+      {title ? (
+        <>
+          <h1 className="m-0 font-sans text-[26px] font-semibold leading-tight lg:text-[32px]">{title}</h1>
+          {intro ? <p className="m-0 mt-1.5 max-w-[65ch] text-sm leading-relaxed text-brand-ink-soft">{intro}</p> : null}
+        </>
+      ) : (
+        <>
+          <h1 className="sr-only">Search {brand.name}</h1>
+          <form role="search" action={path} onSubmit={(e) => { e.preventDefault(); go(query); (document.activeElement as HTMLElement | null)?.blur(); }}>
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-brand-ink-soft" />
+              <input
+                type="search"
+                name="q"
+                aria-label="Search products"
+                placeholder="Name, brand or model"
+                autoComplete="off"
+                enterKeyHint="search"
+                maxLength={SEARCH_TEXT_MAX}
+                value={query.q}
+                onChange={(e) => go({ ...query, q: e.target.value }, TYPING_MS)}
+                className={cn(box, "min-h-12 pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden")}
+                data-testid="search-box"
+              />
+              {query.q ? (
+                <button type="button" aria-label="Clear the search words" className="sf-focus absolute right-0.5 top-0.5 flex h-11 w-11 items-center justify-center" onClick={() => go({ ...query, q: "" })}>
+                  <CloseIcon className="h-5 w-5" />
+                </button>
+              ) : null}
+            </div>
+          </form>
+        </>
+      )}
 
       {nothingToSell ? (
         <Nothing title="No products here yet" text="Please come back soon, or ask us what we have." whatsappHref={whatsappHref} />
@@ -149,7 +161,7 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
             {cards.length ? (
               <>
                 <ul aria-busy={waiting} className={cn("m-0 mt-4 grid list-none grid-cols-2 gap-x-3 gap-y-6 p-0 transition-opacity sm:grid-cols-3 sm:gap-x-5 xl:grid-cols-4", waiting && "opacity-50")} data-testid="search-results">
-                  {cards.map((c, i) => <Card key={c.slug} card={c} eager={i < 4} />)}
+                  {cards.map((c, i) => <ProductCard key={c.slug} card={c} eager={i < 4} onOpen={title ? undefined : rememberSearch} />)}
                 </ul>
                 {total > cards.length ? (
                   <div className="mt-8 flex justify-center">
@@ -171,7 +183,7 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
         </div>
       )}
 
-      <ListPill className="fixed bottom-[max(env(safe-area-inset-bottom),16px)] right-4 z-30" />
+      {isTechnology(brand) ? null : <ListPill className="fixed bottom-[max(env(safe-area-inset-bottom),16px)] right-4 z-30" />}
 
       <dialog ref={dialog} aria-label="Filters" className="sf-dialog bg-brand-cream text-brand-ink" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="flex h-full flex-col">
@@ -191,23 +203,6 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
         </div>
       </dialog>
     </div>
-  );
-}
-
-function Card({ card, eager }: { card: SearchCard; eager: boolean }) {
-  return (
-    <li className="flex min-w-0 flex-col gap-2">
-      <Link href={card.href} prefetch={false} onClick={rememberSearch} className="sf-focus flex flex-1 flex-col gap-1 rounded-[2px] text-brand-ink" data-testid="search-card">
-        <ImageFrame ratio="4 / 5" className="rounded-[2px]">
-          {card.image ? <StorefrontImg image={card.image} eager={eager} highPriority={false} sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 46vw" /> : null}
-          {card.badge ? <span className="absolute left-2 top-2 rounded-[2px] bg-brand-cream-50 px-2 py-1 text-[11px] font-semibold leading-none text-brand-ink">{card.badge}</span> : null}
-        </ImageFrame>
-        <span className="mt-1 break-words text-[15px] leading-snug">{card.name.replace(/(\d) (GB|TB)\b/g, "$1\u00a0$2")}</span>
-        {card.facts ? <span className="text-[13px] leading-snug text-brand-ink-soft">{card.facts}</span> : null}
-        <span className="text-base font-semibold">{card.price}</span>
-      </Link>
-      <AddCardToList slug={card.slug} name={card.name} />
-    </li>
   );
 }
 

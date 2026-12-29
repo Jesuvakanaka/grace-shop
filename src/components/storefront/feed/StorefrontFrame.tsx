@@ -68,16 +68,21 @@ function useVisibleViewportHeight(active: boolean, pathname: string) {
 export function StorefrontFrame({
   skipLink,
   header,
+  footer = null,
+  technology = false,
   children,
 }: {
   skipLink: ReactNode;
   /** ZP-514: the simple top bar of the pages that are not the feed. */
   header: ReactNode;
+  /** ZP-1673: the Technology design has a footer, and its home page is an ordinary page. */
+  footer?: ReactNode;
+  technology?: boolean;
   children: ReactNode;
 }) {
   const segment = useSelectedLayoutSegment();
   const pathname = usePathname();
-  const home = isFeedFrame({ segment, pathname });
+  const home = !technology && isFeedFrame({ segment, pathname });
   const frameRef = useVisibleViewportHeight(home, pathname);
   if (home) {
     return (
@@ -97,12 +102,13 @@ export function StorefrontFrame({
     // FEED_PAGE_ATTR; .sf-page:has([data-feed-page]) (globals.css) then makes this
     // the full-screen feed frame and hides the header and footer, in the server
     // HTML too. A /p/<unknown> 404 has no feed, so it keeps them.
-    <div ref={frameRef} className="sf-page flex min-h-screen flex-col bg-brand-cream text-brand-ink">
+    <div ref={frameRef} data-design={technology ? "technology" : undefined} className="sf-page flex min-h-screen flex-col bg-brand-cream text-brand-ink">
       {skipLink}
       <div className="sf-page-chrome">{header}</div>
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         {children}
       </main>
+      {footer}
     </div>
   );
 }

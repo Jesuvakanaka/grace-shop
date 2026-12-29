@@ -12,6 +12,7 @@ import type { Website } from '@/lib/business-context';
 import type { WebsiteProduct } from '@/lib/websites/service';
 import { checkWebsitePatch, SITE_NAME_MAX, SITE_TAGLINE_MAX } from '@/lib/websites/validate';
 import { ColourPicker } from './ColourPicker';
+import { DesignPicker } from './DesignPicker';
 import { OfferSheet } from './OfferSheet';
 
 type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number };
@@ -144,7 +145,7 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
   );
 }
 
-const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells, mainColour: s.mainColour, background: s.background });
+const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells, design: s.design, mainColour: s.mainColour, background: s.background });
 
 function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: (s: Website) => void }) {
   const toast = useToast();
@@ -206,6 +207,7 @@ function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: 
           <option value="other">Other products</option>
         </select>
       </Field>
+      <DesignPicker value={form.design} colours={form} error={errors.design} onChange={(design) => set({ design })} />
       <ColourPicker name={form.name} sells={form.sells} value={form} errors={errors} onChange={set} />
       <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={saving || uploading} data-testid="site-save">{saving ? 'Saving…' : 'Save'}</button>
     </form>

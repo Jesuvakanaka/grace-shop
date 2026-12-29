@@ -1,4 +1,6 @@
-import { shopWords } from "@/lib/brand";
+import { ProductsPage } from "@/components/storefront/catalogue/ProductsPage";
+import { newestFirst } from "@/lib/storefront/feed-data";
+import { isTechnology, shopWords } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -11,7 +13,7 @@ import { routeMetadata } from "@/lib/storefront/route-metadata";
 // (?c= behaviour), with its own title, description, canonical and share
 // picture (the collection's hero picture, else its first piece's photo).
 // Unknown or unpublished slug -> 404.
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { slug } = await props.params;
@@ -30,5 +32,10 @@ export default async function CollectionPage(props: Props) {
   const { slug } = await props.params;
   const category = await getPublishedCategory(slug);
   if (!category) notFound();
+  if (isTechnology(currentBrand())) {
+    const products = (await newestFirst()).filter((p) => p.category.slug === category.slug);
+    if (!products.length) notFound();
+    return <ProductsPage path={SITE_ROUTES.collection(category.slug)} title={category.name} intro={category.description} products={products} params={await props.searchParams} />;
+  }
   return <FeedRoute route={{ route: "collection", slug: category.slug }} />;
 }

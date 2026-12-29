@@ -575,6 +575,21 @@ body {
   min-height: 0;
 }
 
+/* ZP-1673: the Technology design: plain letters and soft corners, in the parts it shares with the other design too. */
+/* A new page starts below the header that stays on top. */
+html:has([data-design="technology"]) {
+  scroll-padding-top: 130px;
+}
+[data-design="technology"] {
+  --font-serif: var(--font-sans);
+}
+[data-design="technology"] :is(h1, h2, h3) {
+  letter-spacing: 0;
+}
+[data-design="technology"] .rounded-\[2px\] {
+  border-radius: 8px;
+}
+
 /* ZP-507: the heart's small pop when it is loved (none with reduced motion: motion-safe: in LoveButton). */
 @keyframes sf-heart-pop {
   0% {

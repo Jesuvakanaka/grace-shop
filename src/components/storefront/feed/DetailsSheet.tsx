@@ -678,7 +678,7 @@ const sectionLabel = "text-[11px] font-medium uppercase tracking-[0.16em] text-b
  * guide" (an inline table of the piece's sizes; only when there is a chart)
  * and the fit note. Hidden parts leave no gap.
  */
-function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string }) {
+export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string }) {
   const { colour, size, setColour, setSize } = useEnquiry();
   const [guide, setGuide] = useState(false);
   const tableId = useId();
@@ -797,7 +797,7 @@ function BuyIcon({ kind }: { kind: HowToBuyCell["kind"] }) {
 }
 
 /** "How to buy": Reserve on WhatsApp · Pay in store · Collect in store (only the cells with data). */
-function HowToBuy({ cells }: { cells: HowToBuyCell[] }) {
+export function HowToBuy({ cells }: { cells: HowToBuyCell[] }) {
   return (
     <ul
       aria-label="How to buy"

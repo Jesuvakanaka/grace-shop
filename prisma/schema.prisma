@@ -640,6 +640,12 @@ enum WebsiteBackground {
   TINT
 }
 
+// IMMERSIVE: one full screen for each product. TECHNOLOGY: search, categories and a page with the facts.
+enum WebsiteDesign {
+  IMMERSIVE
+  TECHNOLOGY
+}
+
 model Website {
   id             String       @id // short, fixed key, e.g. "main"
   name           String
@@ -648,6 +654,7 @@ model Website {
   // Null: the business's number in SiteSettings.
   whatsappNumber String?
   sells          WebsiteSells @default(FASHION) // which words the shop screens use
+  design         WebsiteDesign @default(IMMERSIVE)
   // Its colours; every shade is worked out from these two (src/lib/websites/colours.ts).
   mainColour     String            @default("#5f7a1f") // "#rrggbb", lower case (a database check)
   background     WebsiteBackground @default(CREAM)

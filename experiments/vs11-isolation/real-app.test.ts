@@ -504,6 +504,31 @@ test('electronics: two versions of one phone, found by their details on their ow
   assert.strictEqual((await edit({ specs: { ...p.specs, ramGb: 12 }, websiteIds: [] })).status, 200); assert.strictEqual((await found('?q=kite')).length, 1)
   assert.strictEqual((await edit({ specs: {}, websiteIds: ['a2'] })).status, 200); assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id: added(big).id } })).specs, null)
 })
+test('each website has its own design: pages to search on one, the feed on the other, and the owner can change it', async () => {
+  const get = async (host: string, path: string) => (await call(host, path)).text
+  const feed = /data-feed-page/, shop = /data-testid="shop-header"/
+  for (const path of ['/', '/shop', '/new', '/collections', '/visit', '/list', '/privacy', '/collections/phones']) { const t = await get(A2.host, path); assert.match(t, shop, path); assert.doesNotMatch(t, feed, path); assert.doesNotMatch(t, /wrap dress/i, path); assert.doesNotMatch(t, B_ONLY, path) }
+  for (const host of [A1.host, B.shopHost]) { const t = await get(host, '/'); assert.match(t, feed); assert.doesNotMatch(t, shop) }
+  const slug = /data-testid="search-card"[^>]*href="(\/p\/[^"]+)"|href="(\/p\/[^"]+)"[^>]*data-testid="search-card"/.exec(await get(A2.host, '/shop'))!
+  const own = slug[1] ?? slug[2], page = await get(A2.host, own)
+  assert.match(page, /data-testid="product-page"/); assert.doesNotMatch(page, feed); assert.match(page, /wa\.me\//); assert.doesNotMatch(page, /unitCost|costUsd|itemNumber|currentQuantity|Hi VYRA/)
+  // Links made for the other design lead to the same thing; a product or category of the other website does not open.
+  const moved = async (path: string) => { const r = await call(A2.host, path); return [r.status, r.headers.location] }
+  assert.deepStrictEqual(await moved(`/?d=${own.slice(3)}`), [307, own]); assert.deepStrictEqual(await moved('/?c=phones'), [307, '/collections/phones'])
+  assert.match(await get(A2.host, '/collections/dresses'), /can(&#x27;|')t be found|404|moved on/); assert.doesNotMatch(await get(A2.host, '/collections/dresses'), /wrap dress/i)
+  // Only its owner changes it, only to a design there is, and the other website stays as it is.
+  assert.strictEqual((await asOwner(B, `${SITES}/a2`, 'PATCH', { design: 'immersive' })).status, 404); assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { design: 'classic' })).status, 400)
+  const saved = await asOwner(A, `${SITES}/a2`, 'PATCH', { design: 'immersive' }); assert.strictEqual(saved.status, 200, saved.text); assert.strictEqual(JSON.parse(saved.text).site.design, 'immersive')
+  assert.match(await get(A2.host, '/'), feed); assert.match(await get(A2.host, own), feed); assert.match(await get(A1.host, '/'), feed)
+  assert.strictEqual((await asOwner(A, `${SITES}/a1`, 'PATCH', { design: 'technology' })).status, 200)
+  const fashion = await get(A1.host, '/'); assert.match(fashion, shop); assert.match(await get(A1.host, '/search?q=wrap+dress'), /data-testid="search-card"[\s\S]*wrap dress/i); assert.match(fashion, /pieces/); only(fashion, A_ONLY, B_ONLY, 'A1')
+  // A business with one website: its owner's preview of an unpublished product works in this design too.
+  assert.strictEqual((await asOwner(B, `${SITES}/b1`, 'PATCH', { design: 'technology' })).status, 200)
+  const made = JSON.parse((await asOwner(B, '/api/website/products/5/preview-token', 'POST', {})).text), token = made.token ?? new URL(made.url, 'http://x').searchParams.get('preview')
+  const draft = await get(B.shopHost, `/p/draft-b?preview=${token}`); assert.match(draft, /Secret draft B/); assert.match(draft, /data-testid="product-page"/); assert.match(draft, /Preview, not public/)
+  assert.doesNotMatch(await get(B.shopHost, '/p/draft-b'), /Secret draft B/); assert.strictEqual((await asOwner(B, `${SITES}/b1`, 'PATCH', { design: 'immersive' })).status, 200)
+  for (const [id, design] of [['a1', 'immersive'], ['a2', 'technology']]) assert.strictEqual((await asOwner(A, `${SITES}/${id}`, 'PATCH', { design })).status, 200)
+})
 test('a customer\'s list is answered only from the website it is on, and nothing about stock or cost is told', async () => {
   const manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
   const id = Object.entries(manifest.node).find(([, v]) => v.exportedName === 'loadListAction')?.[0]

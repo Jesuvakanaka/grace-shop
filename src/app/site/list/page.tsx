@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ListPage } from "@/components/storefront/list/ListPage";
-import { isVyra } from "@/lib/brand";
+import { hasSearch, isVyra } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import { SITE_ROUTES, sitePath } from "@/lib/storefront/paths";
 import { getShellData } from "@/lib/storefront/shell";
@@ -16,5 +16,5 @@ export default async function Page() {
   if (isVyra(brand)) notFound();
   const shell = await getShellData();
   const { whatsappNumber, enquiryTemplate, generalEnquiryMessage } = shell.settings.contacts;
-  return <ListPage contacts={{ whatsappNumber, enquiryTemplate, generalEnquiryMessage, shopName: brand.name }} moreHref={sitePath(shell.base, brand.sells === "other" ? SITE_ROUTES.search : SITE_ROUTES.home)} />;
+  return <ListPage contacts={{ whatsappNumber, enquiryTemplate, generalEnquiryMessage, shopName: brand.name }} moreHref={sitePath(shell.base, hasSearch(brand) ? SITE_ROUTES.search : SITE_ROUTES.home)} />;
 }

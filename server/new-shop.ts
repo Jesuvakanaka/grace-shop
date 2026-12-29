@@ -24,7 +24,7 @@ async function main() {
     const made = await db.$transaction(async (tx) => {
       if (await tx.user.count() || await tx.website.count()) return false
       await tx.user.create({ data: { username: shop.owner.username.trim(), fullName: shop.owner.fullName.trim(), password: hash, role: 'OWNER' } })
-      await tx.website.createMany({ data: shop.websites.map((w, sortOrder) => ({ id: w.id, name: w.name.trim(), tagline: w.tagline?.trim() ?? '', sells: w.sells === 'other' ? 'OTHER' as const : 'FASHION' as const, wholeCatalogue: shop.websites.length === 1, sortOrder, updatedBy: 'set-up' })) })
+      await tx.website.createMany({ data: shop.websites.map((w, sortOrder) => ({ id: w.id, name: w.name.trim(), tagline: w.tagline?.trim() ?? '', sells: w.sells === 'other' ? 'OTHER' as const : 'FASHION' as const, design: w.sells === 'other' ? 'TECHNOLOGY' as const : 'IMMERSIVE' as const, wholeCatalogue: shop.websites.length === 1, sortOrder, updatedBy: 'set-up' })) })
       return true
     }, { isolationLevel: 'Serializable' })
     console.log(made ? `${shop.id}: ready, with ${shop.websites.length} website(s) and the owner's login.` : `${shop.id} is already set up. Nothing was changed.`)

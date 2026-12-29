@@ -1,3 +1,9 @@
+import { redirect } from "next/navigation";
+import { CatalogueHome } from "@/components/storefront/catalogue/CatalogueHome";
+import { isTechnology } from "@/lib/brand";
+import { currentBrand } from "@/lib/business-context";
+import { isValidSlug } from "@/lib/storefront-model/slug";
+import { SHEET_PARAM } from "@/lib/storefront/feed-sheet";
 import { FlipFeed } from "@/components/storefront/feed/FlipFeed";
 import { buildWhatsAppLink } from "@/lib/site-settings/whatsapp";
 import { FEED_TAB_PARAM } from "@/lib/storefront/feed";
@@ -20,6 +26,13 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 export default async function StorefrontHome({ searchParams }: Props) {
   const [query, shell] = await Promise.all([searchParams, getShellData()]);
+  if (isTechnology(currentBrand())) {
+    // A link shared while the website had the other design still leads to its product or category.
+    const [product, category] = [query[SHEET_PARAM], query[FEED_TAB_PARAM]];
+    if (isValidSlug(product)) redirect(sitePath(shell.base, SITE_ROUTES.product(product)));
+    if (shell.categories.some((c) => c.slug === category)) redirect(sitePath(shell.base, SITE_ROUTES.collection(category as string)));
+    return <CatalogueHome />;
+  }
   const { tab, tabs, page } = await loadFeed({ tab: query[FEED_TAB_PARAM], offset: 0 });
   const to = (path: string) => sitePath(shell.base, path);
 

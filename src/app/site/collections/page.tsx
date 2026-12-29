@@ -1,4 +1,5 @@
-import { shopWords } from "@/lib/brand";
+import { CategoriesPage } from "@/components/storefront/catalogue/InfoPages";
+import { isTechnology, shopWords } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
@@ -11,5 +12,6 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default function CollectionsPage() {
+  if (isTechnology(currentBrand())) return <CategoriesPage />;
   return <FeedRoute route={{ route: "collections" }} />;
 }

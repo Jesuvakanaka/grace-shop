@@ -22,8 +22,11 @@ const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', w
     need((await p.getByTestId('site-colours').textContent()).includes(`--color-brand-olive:${n === 'style' ? '#8a2442' : '#1d5fd1'}`), `${name} has its own colours`)
     need(await p.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 200), null, { timeout: 20000 }).then(() => true), `${name} shows photos`); await shot(`1-${n}`)
   }
+  await p.goto(at('tech')); await p.getByTestId('home-categories').getByRole('link', { name: /Phones/ }).click(); await p.waitForURL(/collections/)
+  await p.getByTestId('search-card').filter({ hasText: 'Kite 7, 8' }).first().click(); await p.getByTestId('product-page').waitFor()
+  need(await p.getByTestId('versions').getByRole('link').count() === 3, 'a phone shows its other versions'); await shot('1-product')
   await p.goto(`${at('tech')}/search?q=nova&ram=8`); await p.getByTestId('list-add-card').first().click()
-  await p.getByTestId('list-pill').click(); const href = await p.getByTestId('list-send').getAttribute('href')
+  await p.getByTestId('shop-list').click(); const href = await p.getByTestId('list-send').getAttribute('href')
   need(href.startsWith('https://wa.me/12025550144?text=') && decodeURIComponent(href).includes(`https://tech---${base.hostname}/p/`), 'the WhatsApp message goes to the made-up number and links back here'); await shot('2-list')
   await p.goto(at('office')); await p.locator('input[type=password]').waitFor(); await shot('3-login')
   const signIn = async (password) => { await p.locator('input:not([type=password])').first().fill(USER); await p.locator('input[type=password]').fill(password); await p.keyboard.press('Enter') }

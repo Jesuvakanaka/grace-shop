@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
+import { ProductPage as CatalogueProduct } from "@/components/storefront/catalogue/ProductPage";
+import { isTechnology } from "@/lib/brand";
+import { loadSheetExtras } from "@/lib/storefront/feed-sheet-data";
 import { FlipFeed } from "@/components/storefront/feed/FlipFeed";
 import { PixelViewContent } from "@/components/storefront/PixelViewContent";
 import { getStorefrontPixel } from "@/lib/marketing/pixel-request";
@@ -121,8 +124,9 @@ export default async function ProductPage(props: Props) {
     preview ? Promise.resolve(null) : getReviewsIndex(),
   ]);
 
+  const technology = isTechnology(currentBrand());
   // The feed: New in, loaded through this look (it is always in it); an owner preview shows just this look.
-  const feed = preview
+  const feed = technology ? null : preview
     ? {
         tab: FEED_NEW_TAB,
         tabs: [{ id: FEED_NEW_TAB, label: FEED_NEW_TAB_LABEL, count: 1 }],
@@ -166,38 +170,48 @@ export default async function ProductPage(props: Props) {
   // ZP-1200: the Pixel's ViewContent, only for a public piece and only when the pixel gate passes (the layout loads the Pixel itself).
   const pixel = preview ? null : await getStorefrontPixel();
 
+  const note = preview ? (
+    // A slim strip over the top of the feed; taps go through to the top bar under it.
+    <p
+      role="note"
+      className="pointer-events-none fixed inset-x-0 top-0 z-40 m-0 truncate bg-brand-ink/90 px-3 py-1 text-center text-[11px] leading-tight text-brand-cream"
+    >
+      <span className="font-semibold uppercase tracking-[0.12em]">Preview, not public</span> · link valid 30 min · enquiry links
+      work once published
+    </p>
+  ) : null;
+  const extras = previewExtras ?? (technology ? await loadSheetExtras(product.slug) : null);
+  if (technology && !extras) notFound(); // hidden a moment ago
+
   const page = (
     <>
       {jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} /> : null}
-      {/* The piece in the HTML (crawlers, link previews, no JS); the sheet shows the same once hydrated. */}
-      <section aria-labelledby="piece-summary-title" className="sr-only">
-        <h2 id="piece-summary-title">{product.name}</h2>
-        {product.category.name ? <p>{product.category.name}</p> : null}
-        <p>{price}</p>
-        {product.description ? <p>{product.description}</p> : null}
-      </section>
-      {preview ? (
-        // A slim strip over the top of the feed; taps go through to the top bar under it.
-        <p
-          role="note"
-          className="pointer-events-none fixed inset-x-0 top-0 z-40 m-0 truncate bg-brand-ink/90 px-3 py-1 text-center text-[11px] leading-tight text-brand-cream"
-        >
-          <span className="font-semibold uppercase tracking-[0.12em]">Preview, not public</span> · link valid 30 min · enquiry links
-          work once published
-        </p>
-      ) : null}
-      <FlipFeed
-        key={`p:${product.slug}:${preview ? "preview" : "public"}`}
-        tabs={feed.tabs}
-        initialTab={feed.tab}
-        initialItems={feed.items}
-        initialNextOffset={feed.nextOffset}
-        initialTotal={feed.total}
-        links={{ visit: to(SITE_ROUTES.visit), call: telHref(settings.contacts.phone), home: to(SITE_ROUTES.home) }}
-        hasWhatsApp={buildWhatsAppLink(settings) !== null}
-        menu={{ nav: shell.nav, whatsappHref: shell.whatsappHref, social: shell.social, current: shell.homeHref }}
-        landing={{ slug: product.slug, mode: preview ? "preview" : "product", extras: previewExtras }}
-      />
+      {note}
+      {feed === null ? (
+        <CatalogueProduct product={product} item={await feedItemFor(product, { preview })} extras={extras!} preview={preview} />
+      ) : (
+        <>
+          {/* The piece in the HTML (crawlers, link previews, no JS); the sheet shows the same once hydrated. */}
+          <section aria-labelledby="piece-summary-title" className="sr-only">
+            <h2 id="piece-summary-title">{product.name}</h2>
+            {product.category.name ? <p>{product.category.name}</p> : null}
+            <p>{price}</p>
+            {product.description ? <p>{product.description}</p> : null}
+          </section>
+          <FlipFeed
+            key={`p:${product.slug}:${preview ? "preview" : "public"}`}
+            tabs={feed.tabs}
+            initialTab={feed.tab}
+            initialItems={feed.items}
+            initialNextOffset={feed.nextOffset}
+            initialTotal={feed.total}
+            links={{ visit: to(SITE_ROUTES.visit), call: telHref(settings.contacts.phone), home: to(SITE_ROUTES.home) }}
+            hasWhatsApp={buildWhatsAppLink(settings) !== null}
+            menu={{ nav: shell.nav, whatsappHref: shell.whatsappHref, social: shell.social, current: shell.homeHref }}
+            landing={{ slug: product.slug, mode: preview ? "preview" : "product", extras: previewExtras }}
+          />
+        </>
+      )}
     </>
   );
   return pixel ? (
