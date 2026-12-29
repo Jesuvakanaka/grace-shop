@@ -123,7 +123,14 @@ export async function approveDraft(
   })
 
   if (!opts.publish) return { productId, published: false, slug: null }
-  const result = await publishProduct(db, productId, { publish: true })
+  let result: Awaited<ReturnType<typeof publishProduct>>
+  try {
+    result = await publishProduct(db, productId, { publish: true })
+  } catch (error) {
+    // ZP-991: the product is saved; its website's plan has no room for it.
+    if (error instanceof WebsiteError && error.extra.planFull) return { productId, published: false, slug: null, missing: [error.message] }
+    throw error
+  }
   if (!result.ok) return { productId, published: false, slug: null, missing: result.missing }
   return { productId, published: result.published, slug: result.slug }
 }

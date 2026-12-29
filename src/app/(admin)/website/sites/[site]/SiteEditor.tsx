@@ -8,6 +8,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { LiveMessage } from '@/components/LiveMessage';
 import { useToast } from '@/components/Toast';
 import { Field, OwnersOnly, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
+import type { Design } from '@/lib/brand';
 import type { Website } from '@/lib/business-context';
 import type { WebsiteProduct } from '@/lib/websites/service';
 import { checkWebsitePatch, SITE_NAME_MAX, SITE_TAGLINE_MAX } from '@/lib/websites/validate';
@@ -15,12 +16,13 @@ import { ColourPicker } from './ColourPicker';
 import { DesignPicker } from './DesignPicker';
 import { OfferSheet } from './OfferSheet';
 
-type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number };
+type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number; designs: Design[] };
 type Errors = Record<string, string>;
 
 export function SiteEditor({ siteId, openProduct, search }: { siteId: string; openProduct: number | null; search: string }) {
   const { isOwner, loading: authLoading } = useAuth();
   const [site, setSite] = useState<Website | null>(null);
+  const [designs, setDesigns] = useState<Design[]>([]);
   const [products, setProducts] = useState<WebsiteProduct[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(1);
@@ -42,6 +44,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
     setError(r.ok ? null : r.data.error || 'Could not load this website.');
     if (!r.ok) return;
     setSite(r.data.site);
+    setDesigns(r.data.designs);
     setTotal(r.data.total);
     setPageSize(r.data.pageSize);
     const wanted = r.data.products.find((p) => p.id === toOpen.current);
@@ -72,7 +75,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
         <h1 className="break-words text-2xl font-bold">{site.name}</h1>
         <a href={`https://${site.host}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center break-all text-sm text-slate-600 underline">{site.host}</a>
       </div>
-      <Details key={site.id} site={site} url={url} onSaved={setSite} />
+      <Details key={site.id} site={site} designs={designs} url={url} onSaved={setSite} />
 
       <section className="card mt-5" aria-labelledby="products-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -147,7 +150,7 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
 
 const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells, design: s.design, mainColour: s.mainColour, background: s.background });
 
-function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: (s: Website) => void }) {
+function Details({ site, designs, url, onSaved }: { site: Website; designs: Design[]; url: string; onSaved: (s: Website) => void }) {
   const toast = useToast();
   const router = useRouter();
   const [form, setForm] = useState(formOf(site));
@@ -224,7 +227,7 @@ function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: 
           <option value="other">Other products</option>
         </select>
       </Field>
-      <DesignPicker value={form.design} colours={form} error={errors.design} onChange={(design) => set({ design })} />
+      <DesignPicker value={form.design} saved={site.design} inPlan={designs} colours={form} error={errors.design} onChange={(design) => set({ design })} />
       <ColourPicker name={form.name} sells={form.sells} value={form} errors={errors} onChange={set} />
       <div>
         <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={tryLook} data-testid="site-try">See it with your products</button>

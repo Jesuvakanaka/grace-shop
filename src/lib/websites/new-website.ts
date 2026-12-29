@@ -2,14 +2,14 @@
 // has a list of its own, so the first one gets a list of exactly what it showed until now. Server only.
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { compareGalleryImages, publicPriceUsd } from '@/lib/storefront-model'
-import { writeOffer } from './store'
+import { putOffer } from './store'
 
 export interface NewWebsite { id: string; name: string; tagline?: string; sells: 'fashion' | 'other' }
 
 async function giveOwnList(tx: Prisma.TransactionClient, websiteId: string): Promise<number> {
   const products = await tx.product.findMany({ where: { published: true }, include: { images: true } })
   for (const p of products) {
-    await writeOffer(tx, websiteId, { productId: p.id, title: p.publicName ?? p.productName, priceUsd: publicPriceUsd(p), imageKeys: [...p.images].sort(compareGalleryImages).map((i) => i.imageKey), live: true }, 'set-up')
+    await putOffer(tx, websiteId, { productId: p.id, title: p.publicName ?? p.productName, priceUsd: publicPriceUsd(p), imageKeys: [...p.images].sort(compareGalleryImages).map((i) => i.imageKey), live: true }, 'set-up')
   }
   await tx.website.update({ where: { id: websiteId }, data: { wholeCatalogue: false, updatedBy: 'set-up' } })
   return products.length

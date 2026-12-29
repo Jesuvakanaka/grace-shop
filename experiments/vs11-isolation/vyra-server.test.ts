@@ -154,6 +154,7 @@ test('Vyra writes down payments and trials: a late website goes offline and come
   assert.match(plan('jaca', 'main', 'trial', 'vyra').out, new RegExp(`trial until ${day(13)}`)); assert.match(plan('jaca', 'main', 'trial', 'vyra').out, /had its free trial/)
   const db = openDb(url(DBS[0])); assert.strictEqual(await db.servicePlanChange.count(), 1)
   await db.servicePlan.update({ where: { service: 'website:style' }, data: { paidUntil: new Date(day(-9)) } }); assert.deepStrictEqual(await status(), [503, 200, 200]); assert.match((await call(A.style, '/')).text, /Msasa Style.*closed for now/)
+  assert.match(plan('price', 'plus', '12', 'second').out, /USD 252\.00 for 12/); assert.match(plan('msasa', 'style', 'plan', 'gold', 'vyra').out, /essential, plus or premium/); assert.match(plan('msasa', 'style', 'plan', 'plus', 'vyra').out, /OFFLINE.*Plus/)
   const list = plan('list').out; assert.match(list, /msasa style: OFFLINE \| .* \| day 9/); assert.match(list, /msasa tech: online, no end date/); assert.match(list, /jaca main: online \| trial/)
   assert.strictEqual((await signIn(A.office, 'first-owner-password')).status, 200)
   assert.match(plan('msasa', 'style', 'extend', day(3), 'Payment is being looked into', 'vyra').out, /online/); assert.deepStrictEqual(await status(), [200, 200, 200]); await db.$disconnect()

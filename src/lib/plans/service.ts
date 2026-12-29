@@ -5,9 +5,10 @@ import type { Prisma, PrismaClient, ServicePlanChangeKind } from '@prisma/client
 import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } from '@/lib/shop-day'
 import { WebsiteError } from '@/lib/website/error'
 import { canKeep, KEPT_DAYS, NO_PLAN, planState, STUDIO, TRIAL_DAYS, TRIAL_KEPT_DAYS, websiteService, type Plan } from './stages'
+import { isTier, rank, tierOf, tierOn, type Chosen, type Tier } from './tiers'
 
 type Db = PrismaClient | Prisma.TransactionClient
-export type StoredPlan = Plan & { hold: string | null; noticeOn: string | null }
+export type StoredPlan = Plan & Chosen & { hold: string | null; noticeOn: string | null }
 
 /** Today in Zimbabwe, for every business. */
 export const planDay = (now = new Date()): string => new Date(now.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10)
@@ -15,9 +16,9 @@ const key = (d: Date | null): string | null => (d ? storedShopDay(d) : null)
 const date = (d: string | null): Date | null => (d ? shopDayDate(d) : null)
 
 export async function readPlans(db: Db): Promise<Map<string, StoredPlan>> {
-  return new Map((await db.servicePlan.findMany()).map((p) => [p.service, { paidUntil: key(p.paidUntil), trial: p.trial, stoppedOn: key(p.stoppedOn), hold: p.hold, noticeOn: key(p.noticeOn) }]))
+  return new Map((await db.servicePlan.findMany()).map((p) => [p.service, { paidUntil: key(p.paidUntil), trial: p.trial, stoppedOn: key(p.stoppedOn), hold: p.hold, noticeOn: key(p.noticeOn), tier: isTier(p.tier) ? p.tier : null, nextTier: isTier(p.nextTier) ? p.nextTier : null, nextFrom: key(p.nextFrom) }]))
 }
-const EMPTY: StoredPlan = { ...NO_PLAN, hold: null, noticeOn: null }
+const EMPTY: StoredPlan = { ...NO_PLAN, hold: null, noticeOn: null, tier: null, nextTier: null, nextFrom: null }
 
 export async function websiteIsOnline(db: Db, websiteId: string, today = planDay()): Promise<boolean> {
   const p = await db.servicePlan.findUnique({ where: { service: websiteService(websiteId) } })
@@ -40,8 +41,8 @@ async function change(db: PrismaClient, service: string, actor: string, make: (n
     const now = (await readPlans(tx)).get(service) ?? EMPTY
     const c = await make(now, tx)
     if (!c) return now
-    const { paidUntil, trial, stoppedOn, hold, noticeOn } = c.plan
-    await tx.servicePlan.update({ where: { service }, data: { paidUntil: date(paidUntil), trial, stoppedOn: date(stoppedOn), hold, noticeOn: date(noticeOn) } })
+    const { paidUntil, trial, stoppedOn, hold, noticeOn, tier, nextTier, nextFrom } = c.plan
+    await tx.servicePlan.update({ where: { service }, data: { paidUntil: date(paidUntil), trial, stoppedOn: date(stoppedOn), hold, noticeOn: date(noticeOn), tier, nextTier, nextFrom: date(nextFrom) } })
     await tx.servicePlanChange.create({ data: { service, kind: c.kind, reference: c.reference ?? null, paidUntil: date(paidUntil), note: c.note ?? null, actor } })
     return c.plan
   })
@@ -79,6 +80,18 @@ export const pay = (db: PrismaClient, service: string, until: string, reference:
     }
     needLater(until, now, today)
     return { kind: 'PAID', reference, note, plan: { ...now, paidUntil: until, trial: false, stoppedOn: null, noticeOn: null } }
+  })
+}
+
+/** The plan the owner agreed to. A bigger one counts now; a smaller one from the day after the last paid day. */
+export const choosePlan = (db: PrismaClient, service: string, tier: Tier, actor: string, today = planDay()) => {
+  needWebsite(service)
+  return change(db, service, actor, (now) => {
+    const has = tierOn(now, today)
+    if (has === tier && (now.nextTier === null || now.nextTier === tier)) return null
+    const later = has !== null && rank(tier) < rank(has) && !now.trial && now.paidUntil !== null && now.paidUntil >= today ? addShopDays(now.paidUntil, 1) : null
+    if (later && now.nextTier === tier && now.nextFrom === later) return null
+    return { kind: 'PLAN', note: `${tierOf(tier).name}${later ? ` from ${later}` : ''}`, plan: { ...now, ...(later ? { tier: has, nextTier: tier, nextFrom: later } : { tier, nextTier: null, nextFrom: null }) } }
   })
 }
 

@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient, TeamChangeKind, User } from '@prisma/client'
 import { isTeamRole, type TeamRole } from '@/lib/access'
 import { hashPassword } from '@/lib/auth'
 import { normalizePhone } from '@/lib/marketing/consent'
+import { needPlaceInTeam } from '@/lib/plans/usage'
 import { validateNewPassword } from '@/lib/password-policy'
 import { WebsiteError } from '@/lib/website/error'
 
@@ -50,6 +51,8 @@ export async function invite(db: PrismaClient, d: { fullName?: unknown; phone?: 
   const known = await db.user.findFirst({ where: { phone }, select: { fullName: true, active: true } })
   if (known) throw field('phone', known.active ? `${known.fullName} has this number and is in your team already.` : `${known.fullName} had this number. Let them back in below.`, 409)
   const token = await db.$transaction(async (tx) => {
+    await tx.teamInvite.updateMany({ where: { userId: null, phone, usedAt: null, withdrawnAt: null }, data: { withdrawnAt: new Date() } })
+    await needPlaceInTeam(tx)
     const t = await makeLink(tx, { userId: null, fullName, phone, role }, actor)
     await log(tx, 'INVITED', { userId: null, person: fullName, role }, actor)
     return t
@@ -111,6 +114,7 @@ export async function letBack(db: PrismaClient, id: number, actor: string): Prom
   await db.$transaction(async (tx) => {
     const user = await person(tx, id)
     if (user.active) return
+    await needPlaceInTeam(tx)
     await tx.user.update({ where: { id }, data: { active: true } })
     await log(tx, 'RETURNED', { userId: id, person: user.fullName, role: user.role }, actor)
   })

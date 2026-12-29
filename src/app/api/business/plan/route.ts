@@ -7,17 +7,18 @@ import { currentBusiness } from '@/lib/business-context'
 import prisma from '@/lib/db'
 import { keep, planDay, readPlans, stop } from '@/lib/plans/service'
 import { NO_PLAN, STUDIO, websiteService, type OwnerPlans } from '@/lib/plans/stages'
+import { planUse } from '@/lib/plans/usage'
 import { badRequest, errorResponse, notFound, readJson } from '@/lib/website/http'
 import { readWebsites } from '@/lib/websites/store'
 
 async function ownerPlans(hosts: Record<string, string>): Promise<OwnerPlans> {
-  const [plans, websites] = await Promise.all([readPlans(prisma), readWebsites(prisma, hosts)])
+  const [plans, websites, use] = await Promise.all([readPlans(prisma), readWebsites(prisma, hosts), planUse(prisma)])
   const of = (service: string) => { const { paidUntil, trial, stoppedOn } = plans.get(service) ?? NO_PLAN; return { paidUntil, trial, stoppedOn } }
   const contact = (process.env.VYRA_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '')
   return {
     today: planDay(), contact: contact || null,
     websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, plan: of(websiteService(w.id)) })),
-    studioOff: !!plans.get(STUDIO)?.stoppedOn,
+    studioOff: !!plans.get(STUDIO)?.stoppedOn, use,
   }
 }
 

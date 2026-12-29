@@ -186,8 +186,9 @@ export async function bulkPublish(db: PrismaClient, ids: readonly number[], publ
       const r: PublishResult = await publishProduct(db, id, { publish })
       results.push(r.ok ? { id, ok: true, published: r.published, slug: r.slug } : { id, ok: false, missing: r.missing })
     } catch (error) {
-      const message = error instanceof Error && error.message === 'Product not found' ? 'Product not found' : CONFLICT_MESSAGE
-      if (message !== 'Product not found') console.error('[website] bulk publish failed for', id, error instanceof Error ? error.message : error)
+      const full = error instanceof WebsiteError && error.extra.planFull ? error.message : null // ZP-991
+      const message = full ?? (error instanceof Error && error.message === 'Product not found' ? 'Product not found' : CONFLICT_MESSAGE)
+      if (!full && message !== 'Product not found') console.error('[website] bulk publish failed for', id, error instanceof Error ? error.message : error)
       results.push({ id, ok: false, error: message })
     }
   }

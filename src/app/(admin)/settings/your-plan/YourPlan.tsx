@@ -7,7 +7,8 @@ import { LiveMessage } from '@/components/LiveMessage';
 import { useToast } from '@/components/Toast';
 import { send } from '@/components/websites-ui';
 import { canKeep, STUDIO, type OwnerPlans } from '@/lib/plans/stages';
-import { planWords, stopWords, type PlanWords } from '@/lib/plans/words';
+import { fullness, MOST_OFF, TIERS, type Use } from '@/lib/plans/tiers';
+import { dayText, planWords, stopWords, type PlanWords } from '@/lib/plans/words';
 
 const TONE: Record<PlanWords['tone'], string> = { good: 'badge-success', soon: 'bg-amber-100 text-amber-900', bad: 'bg-rose-100 text-rose-800' };
 
@@ -17,6 +18,37 @@ function VyraButton({ contact, about, primary }: { contact: string | null; about
     <a href={`https://wa.me/${contact}?text=${encodeURIComponent(`Hello Vyra, this is about ${about}. `)}`} target="_blank" rel="noopener" className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} min-h-12 w-full`}>
       Message Vyra on WhatsApp<span className="sr-only"> (opens in a new tab)</span>
     </a>
+  );
+}
+
+const BAR = { fine: 'bg-brand-olive', filling: 'bg-amber-500', almost: 'bg-amber-600', full: 'bg-rose-600' };
+/** `counts`: being full is normal here, for example one helper of one. */
+function Gauge({ label, use, unit = '', full, counts }: { label: string; use: Use; unit?: string; full: string; counts?: boolean }) {
+  const state = fullness(use), n = (x: number) => x.toLocaleString('en');
+  return (
+    <div className="flex w-full flex-col gap-1">
+      <p className="m-0 flex justify-between gap-3 text-sm text-slate-800"><span>{label}</span><span className="shrink-0">{n(use.used)} of {n(use.limit)}{unit}</span></p>
+      <div className="h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden="true"><div className={`h-full rounded-full ${counts ? BAR.fine : BAR[state]}`} style={{ width: `${Math.min(100, (use.used / use.limit) * 100)}%` }} /></div>
+      {state === 'full' ? <p className="m-0 text-sm text-slate-700">{counts ? '' : 'Full. '}{full}</p> : state !== 'fine' && !counts && <p className="m-0 text-sm text-slate-700">{state === 'almost' ? 'Almost full.' : 'Filling up.'}</p>}
+    </div>
+  );
+}
+
+function Compare() {
+  const n = (x: number) => x.toLocaleString('en');
+  return (
+    <details className="card" data-testid="plan-compare">
+      <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold text-slate-900">What each plan includes</summary>
+      <div className="flex flex-col gap-4 pt-2">
+        {TIERS.map((t) => (
+          <div key={t.tier} className="border-t border-slate-200 pt-3">
+            <h3 className="m-0 text-base font-semibold text-slate-900">{t.name}: ${t.monthlyUsd} a month</h3>
+            <p className="m-0 mt-1 text-sm text-slate-700">{n(t.limits.products)} products, {t.limits.people === 1 ? 'one person' : `${t.limits.people} people`} besides you, {t.limits.storageGb} GB of photos and videos, about {n(t.limits.visits)} visits a month. {t.limits.designs.includes('immersive') ? 'Every design.' : 'Technology and Classic designs.'}</p>
+          </div>
+        ))}
+        <p className="m-0 border-t border-slate-200 pt-3 text-sm text-slate-600">The price is for each website. Pay 3, 6 or 12 months at once for 5%, 10% or 15% less. A second website of the same business costs 20% less. Together it is never more than {MOST_OFF}% less. Domain names, set-up help and AI photos are paid separately.</p>
+      </div>
+    </details>
   );
 }
 
@@ -72,7 +104,7 @@ export function YourPlan() {
           <LiveMessage tone="error" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</LiveMessage>
           {!plans && (error ? <button type="button" className="btn btn-secondary min-h-12" onClick={load}>Try again</button> : <p role="status" className="text-sm text-slate-600">Loading…</p>)}
           {plans?.websites.map((w) => {
-            const words = planWords(w.plan, plans.today);
+            const words = planWords(w.plan, plans.today), mine = plans.use.websites[w.service];
             return (
               <section key={w.service} className="card flex flex-col items-start gap-3" data-testid={`plan-${w.service}`} aria-label={w.name}>
                 <div>
@@ -81,6 +113,13 @@ export function YourPlan() {
                 </div>
                 <span className={`badge ${TONE[words.tone]}`} data-testid="plan-title">{words.title}</span>
                 <p className="m-0 text-sm text-slate-800" data-testid="plan-text">{words.text}</p>
+                {mine && (mine.tier || mine.products) && (
+                  <div className="flex w-full flex-col gap-2 border-t border-slate-200 pt-3" data-testid="plan-tier">
+                    {mine.tier && <p className="m-0 text-sm text-slate-800"><strong>{mine.tier} plan</strong>{mine.next ? `. From ${dayText(mine.next.from)}: ${mine.next.tier}.` : ''}</p>}
+                    {mine.products && <Gauge label="Products on show" use={mine.products} full="You can still save products. To show another one, take one off first or ask Vyra for a bigger plan." />}
+                    {!mine.designOk && <p className="m-0 text-sm text-slate-800">Your website keeps its design. If you change to another, you cannot go back to this one on your plan.</p>}
+                  </div>
+                )}
                 {words.needsPayment && <VyraButton contact={plans.contact} about={`the plan for ${w.name}`} primary />}
                 {w.plan.stoppedOn
                   ? canKeep(w.plan, plans.today) && <button type="button" className="btn btn-primary min-h-12 w-full" onClick={() => act(w.service, 'keep', `${w.name} stays online`)} disabled={saving} data-testid={`plan-keep-${w.service}`}>{words.title === 'Offline' ? 'Put it back online' : 'Keep it online'}</button>
@@ -88,6 +127,18 @@ export function YourPlan() {
               </section>
             );
           })}
+          {plans && (plans.use.people || plans.use.storageGb || plans.use.visits) && (
+            <section className="card flex flex-col gap-3" data-testid="plan-use" aria-label="What you use">
+              <div>
+                <h2 className="m-0 text-base font-semibold text-slate-900">What you use</h2>
+                {several && <p className="m-0 mt-0.5 text-sm text-slate-600">Your websites together.</p>}
+              </div>
+              {plans.use.people && <Gauge label="People besides you" use={plans.use.people} full="Everybody you have stays. To add somebody, remove one first or ask Vyra for a bigger plan." counts />}
+              {plans.use.storageGb && <Gauge label="Photos and videos" use={plans.use.storageGb} unit=" GB" full="Your photos stay. Vyra will talk to you about it." />}
+              {plans.use.visits && <Gauge label="Visits this month" use={plans.use.visits} full="Your websites stay open and nothing extra is charged. Vyra will talk to you about it." />}
+            </section>
+          )}
+          {plans && plans.websites.length > 0 && <Compare />}
           {plans && (
             <section className="card flex flex-col items-start gap-3" data-testid="plan-studio" aria-label="AI photos">
               <h2 className="m-0 text-base font-semibold text-slate-900">AI photos</h2>

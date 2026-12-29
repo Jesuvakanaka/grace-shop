@@ -11,7 +11,8 @@ const DESIGNS: { value: Design; name: string; text: string }[] = [
   { value: 'classic', name: 'Classic', text: 'A large photo at the top, then tall photos in rows and a page for each product. Good for clothes, shoes, bags and things for the home.' },
 ];
 
-export function DesignPicker({ value, colours, error, onChange }: { value: Design; colours: SiteColours; error?: string; onChange: (design: Design) => void }) {
+export function DesignPicker({ value, saved, inPlan, colours, error, onChange }: { value: Design; saved: Design; inPlan: readonly Design[]; colours: SiteColours; error?: string; onChange: (design: Design) => void }) {
+  const goneAfter = value !== saved && !inPlan.includes(saved);
   return (
     <fieldset className="min-w-0" data-testid="site-design">
       <legend className="p-0 text-sm font-medium text-slate-700">Design</legend>
@@ -22,11 +23,12 @@ export function DesignPicker({ value, colours, error, onChange }: { value: Desig
             <span className="min-w-0">
               <span className="block font-semibold text-slate-900">{d.name}{d.value === value && ' ✓'}</span>
               <span className="mt-0.5 block text-sm text-slate-600">{d.text}</span>
+              {!inPlan.includes(d.value) && <span className="mt-1 block text-sm font-medium text-amber-800">{d.value === saved ? 'You have this design now. It is part of the Plus plan.' : 'Part of the Plus plan. You can look at it with your products first.'}</span>}
             </span>
           </button>
         ))}
       </div>
-      <p className="m-0 mt-2 text-xs text-slate-500">Your products, prices and photos stay the same. You can change back at any time.</p>
+      <p className="m-0 mt-2 text-xs text-slate-500">Your products, prices and photos stay the same. {goneAfter ? 'To change back later you need the Plus plan.' : 'You can change back at any time.'}</p>
       <p className="m-0 mt-1 text-xs text-rose-700" role="alert">{error}</p>
     </fieldset>
   );

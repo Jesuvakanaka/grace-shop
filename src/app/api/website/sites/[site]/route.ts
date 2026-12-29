@@ -1,9 +1,10 @@
 // ZP-975: one website of the business. OWNER only; 404 on a single-shop server.
-//   GET ?q=&page=1&showing=1 -> { site, products, total, pageSize }
+//   GET ?q=&page=1&showing=1 -> { site, products, total, pageSize, designs } (designs: those in its plan)
 //   PATCH { name?, tagline?, logoKey?, whatsappNumber?, sells?, design?, mainColour?, background? } -> { site } | 400 { error, fieldErrors }
 import { NextResponse } from 'next/server'
 import { authorize, OWNER_ONLY } from '@/lib/api-auth'
 import prisma from '@/lib/db'
+import { designsFor } from '@/lib/plans/usage'
 import { errorResponse, readJson } from '@/lib/website/http'
 import { listWebsiteProducts, saveWebsite } from '@/lib/websites/service'
 import { checkWebsitePatch } from '@/lib/websites/validate'
@@ -18,7 +19,8 @@ export async function GET(request: Request, { params }: Ctx) {
   if (!Number.isInteger(page) || page < 1 || page > 10_000) return NextResponse.json({ error: 'Invalid page' }, { status: 400 })
   try {
     const q = (query.get('q') ?? '').trim().slice(0, 100)
-    return NextResponse.json(await listWebsiteProducts(prisma, (await params).site, { q, page, showing: query.get('showing') === '1' }))
+    const { site } = await params, found = await listWebsiteProducts(prisma, site, { q, page, showing: query.get('showing') === '1' })
+    return NextResponse.json({ ...found, designs: await designsFor(prisma, site) })
   } catch (error) {
     return errorResponse(error, 'read website')
   }

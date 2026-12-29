@@ -14,7 +14,7 @@ import sharp from 'sharp'
 import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
-import { hold, noteNotice, pay, planDay, release, startTrial } from '../../src/lib/plans/service'
+import { choosePlan, hold, noteNotice, pay, planDay, release, startTrial } from '../../src/lib/plans/service'
 import { addShopDays, shopDayDate } from '../../src/lib/shop-day'
 
 const [A, B] = REAL
@@ -118,9 +118,9 @@ test('photos: signed in at B, a photo only A has is not found', async () => {
   assert.notStrictEqual((await call(B.adminHost, `/_next/image?url=${encodeURIComponent(`/api/images/${hash}`)}&w=640&q=75`)).status, 200)
 })
 test('visitor reports: today\'s numbers are the shop\'s own', async () => {
-  const day = new Date(), id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  const at = new Date(), day = shopDayDate(planDay()), id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
   const columns = await db.a.$queryRaw<{ column_name: string }[]>`SELECT column_name FROM information_schema.columns WHERE table_name = 'AnalyticsEvent' AND is_nullable = 'NO' AND column_default IS NULL`
-  const values: Record<string, unknown> = { id: id(1), eventId: id(1), visitId: id(2), deviceId: id(3), type: 'visit_start', day, occurredAt: day, receivedAt: day, at: day, page: 'home', deviceClass: 'mobile', source: 'direct', visitSeq: 1, hour: 10, props: {} }
+  const values: Record<string, unknown> = { id: id(1), eventId: id(1), visitId: id(2), deviceId: id(3), type: 'visit_start', day, occurredAt: at, receivedAt: at, at, page: 'home', deviceClass: 'mobile', source: 'direct', visitSeq: 1, hour: 10, props: {} }
   const data = Object.fromEntries(columns.map((c) => { assert.ok(c.column_name in values, `fixture needs ${c.column_name}`); return [c.column_name, values[c.column_name]] }))
   await db.a.analyticsEvent.create({ data: data as never })
   const visits = async (b: typeof A) => JSON.parse((await call(b.adminHost, '/api/insights?range=today', { cookie: cookie[b.id] })).text)
@@ -739,6 +739,60 @@ test('who only adds products cannot reach a website, credits or money; a manager
   for (const url of ['/api/products', '/api/dashboard', '/api/sales?date=2026-01-01', '/api/debtors']) assert.strictEqual((await as(v, url)).status, 200, url)
   assert.strictEqual((await as(v, '/api/expenses', 'POST', { amount: 1 })).status, 403); assert.strictEqual((await as(v, one)).status, 403)
   assert.strictEqual((await as(m, one, 'DELETE')).status, 200); assert.deepStrictEqual(await db.a.studioAccount.findUnique({ where: { id: 1 } }), credits)
+})
+test('a plan that is full refuses one more and hides nothing; the other website and business do not change', async () => {
+  const PLAN = '/api/business/plan', today = planDay(), a1 = 'website:a1', mine = async () => JSON.parse((await asOwner(A, PLAN, 'GET')).text).use
+  const imageKey = (await db.a.productImage.findFirstOrThrow()).imageKey, was = await db.a.website.findUniqueOrThrow({ where: { id: 'a1' } }), category = (await db.a.category.findFirstOrThrow({ where: { published: true } })).id
+  const add = (name: string, websiteIds: string[]) => asOwner(A, '/api/website/add-product', 'POST', { name, imageKeys: [imageKey], priceUsd: 5, quantity: 1, categoryId: category, websiteIds })
+  const shown = () => db.a.websiteOffer.count({ where: { websiteId: 'a1', live: true, product: { published: true } } })
+  try {
+    assert.deepStrictEqual((await mine()).websites[a1], { tier: null, next: null, products: null, designOk: true }) // nothing chosen: as before
+    await choosePlan(db.a, a1, 'essential', 'vyra', today)
+    const need = 148 - (await shown())
+    await db.a.product.createMany({ data: Array.from({ length: need }, (_, i) => ({ itemNumber: `FILL-${i}`, productName: `Fill ${i}`, slug: `fill-${i}`, published: true, publishedAt: new Date(), categoryId: category })) })
+    await db.a.websiteOffer.createMany({ data: (await db.a.product.findMany({ where: { itemNumber: { startsWith: 'FILL-' } }, select: { id: true } })).map((p) => ({ websiteId: 'a1', productId: p.id, title: 'Fill', imageKeys: [imageKey] })) })
+    // Two places left, five people adding at once: two get in, and nothing of the others is half saved.
+    const products = await db.a.product.count(), r = await Promise.all(['v', 'w', 'x', 'y', 'z'].map((n) => add(`Last place ${n}`, ['a1']))); assert.deepStrictEqual(r.map((x) => x.status).sort(), [201, 201, 409, 409, 409], r.map((x) => x.text).join('\n')); assert.match(r.find((x) => x.status === 409)!.text, /room for 150/)
+    assert.strictEqual(await db.a.product.count(), products + 2); assert.strictEqual(await shown(), 150); assert.deepStrictEqual((await mine()).websites[a1].products, { used: 150, limit: 150 })
+    // Elsewhere it goes on: kept without a website, on the other website, and the products already there can be changed.
+    assert.strictEqual((await add('Kept for later', [])).status, 201); assert.strictEqual((await add('On the other', ['a2'])).status, 201)
+    const other = await db.a.product.findFirstOrThrow({ where: { productName: 'On the other' } }), on = await db.a.product.findFirstOrThrow({ where: { productName: { startsWith: 'Last place' } } })
+    const offer = (id: number, live: boolean) => asOwner(A, `${SITES}/a1/products/${id}`, 'PUT', { title: 'Changed', priceUsd: 6, imageKeys: [imageKey], live })
+    assert.strictEqual((await offer(other.id, true)).status, 409); assert.strictEqual((await offer(on.id, true)).status, 200); assert.strictEqual((await call(A1.host, `/p/${on.slug}`)).status, 200)
+    assert.strictEqual((await offer(on.id, false)).status, 200); assert.strictEqual((await offer(other.id, true)).status, 200)
+    // Hidden everywhere and published again: it needs a place again.
+    const again = (action: string) => asOwner(A, '/api/website/products/bulk', 'POST', { action, ids: [other.id] }); assert.strictEqual((await again('unpublish')).status, 200); assert.strictEqual((await offer(on.id, true)).status, 200)
+    const full = JSON.parse((await again('publish')).text); assert.deepStrictEqual([full.succeeded, full.failed], [0, 1]); assert.match(full.results[0].error, /room for 150/)
+    // Designs: what is there stays; a change to one outside the plan does not go through.
+    const design = (d: string) => asOwner(A, `${SITES}/a1`, 'PATCH', { design: d }); await db.a.website.update({ where: { id: 'a1' }, data: { design: 'IMMERSIVE' } }); assert.strictEqual((await mine()).websites[a1].designOk, false); assert.deepStrictEqual(JSON.parse((await asOwner(A, `${SITES}/a1`, 'GET')).text).designs, ['technology', 'classic']); assert.strictEqual((await design('immersive')).status, 200)
+    assert.strictEqual((await design('classic')).status, 200); const no = await design('immersive'); assert.strictEqual(no.status, 409); assert.match(no.text, /Plus plan/)
+    // A bigger plan counts at once; a smaller one from the day after the last paid day.
+    await pay(db.a, a1, addShopDays(today, 9), 'T-1', 'USD 30.00', 'vyra'); assert.strictEqual((await choosePlan(db.a, a1, 'plus', 'vyra')).tier, 'plus'); assert.strictEqual((await again('publish')).status, 200); assert.strictEqual(await shown(), 151)
+    const less = await choosePlan(db.a, a1, 'essential', 'vyra'); assert.deepStrictEqual([less.tier, less.nextTier, less.nextFrom], ['plus', 'essential', addShopDays(today, 10)]); assert.deepStrictEqual((await mine()).websites[a1].next, { tier: 'Essential', from: addShopDays(today, 10) })
+    const lines = await db.a.servicePlanChange.count(); await choosePlan(db.a, a1, 'essential', 'vyra'); assert.strictEqual(await db.a.servicePlanChange.count(), lines); assert.strictEqual((await choosePlan(db.a, a1, 'plus', 'vyra')).nextTier, null)
+    // Its day came with too many products: all stay on show.
+    await db.a.servicePlan.update({ where: { service: a1 }, data: { nextTier: 'essential', nextFrom: shopDayDate(today) } }); assert.deepStrictEqual((await mine()).websites[a1].products, { used: 151, limit: 150 }); assert.strictEqual((await call(A1.host, '/p/fill-0')).status, 200)
+    assert.deepStrictEqual(JSON.parse((await asOwner(B, PLAN, 'GET')).text).use.people, null)
+  } finally {
+    await db.a.servicePlan.deleteMany(); await db.a.website.update({ where: { id: 'a1' }, data: { design: was.design } })
+    const mineToo = { OR: [{ itemNumber: { startsWith: 'FILL-' } }, { productName: { startsWith: 'Last place' } }, { productName: { in: ['Kept for later', 'On the other'] } }] }
+    await db.a.stockMovement.deleteMany({ where: { product: mineToo } }); await db.a.product.deleteMany({ where: mineToo })
+  }
+})
+test('people by plan: the websites\u2019 places together; one more is refused, and nobody is put out', async () => {
+  const send = (body: object) => asOwner(A, TEAM, 'POST', body), invite = (n: number) => send({ action: 'invite', fullName: `Place ${n}`, phone: `07755502${String(n).padStart(2, '0')}`, role: 'VIEWER' })
+  const now = await db.a.user.findMany({ where: { active: true, role: { not: 'OWNER' } } })
+  try {
+    await db.a.teamInvite.updateMany({ data: { withdrawnAt: new Date() } }); await db.a.user.updateMany({ where: { id: { in: now.slice(1).map((u) => u.id) } }, data: { active: false } })
+    await choosePlan(db.a, 'website:a1', 'essential', 'vyra'); assert.strictEqual((await invite(1)).status, 200, 'one website without a plan: no limit')
+    await choosePlan(db.a, 'website:a2', 'plus', 'vyra') // 1 + 3
+    assert.deepStrictEqual((await Promise.all([2, 3, 4, 5].map(invite))).map((r) => r.status).sort(), [200, 200, 409, 409])
+    const use = JSON.parse((await asOwner(A, '/api/business/plan', 'GET')).text).use; assert.deepStrictEqual([use.people, use.visits.limit, use.storageGb.limit], [{ used: 4, limit: 4 }, 20000, 20]); assert.ok(use.visits.used >= 1)
+    // The same person again takes no second place; somebody let back needs one.
+    const open = await db.a.teamInvite.findFirstOrThrow({ where: { usedAt: null, withdrawnAt: null } }); assert.strictEqual((await send({ action: 'invite', fullName: 'Same', phone: open.phone, role: 'VIEWER' })).status, 200)
+    const back = await send({ action: 'let-back', userId: now[1].id }); assert.strictEqual(back.status, 409); assert.match(back.text, /4 people besides you/)
+    await db.a.user.updateMany({ where: { id: { in: now.map((u) => u.id) } }, data: { active: true } }); assert.strictEqual((await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).status, 200)
+  } finally { await db.a.servicePlan.deleteMany(); await db.a.teamInvite.updateMany({ data: { withdrawnAt: new Date() } }); await db.a.user.updateMany({ where: { id: { in: now.map((u) => u.id) } }, data: { active: true } }) }
 })
 test('websites screen: 1,000 products come in pages, and search finds one', async () => {
   await db.a.product.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ itemNumber: `BULK-${String(i).padStart(4, '0')}`, productName: `Bulk piece ${i}` })) })

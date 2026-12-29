@@ -1929,6 +1929,9 @@ model ServicePlan {
   stoppedOn DateTime? @db.Date // the day the owner asked to stop
   hold      String? // why Vyra must keep everything, whatever the date
   noticeOn  DateTime? @db.Date // when Vyra wrote to the owner that keeping it ends
+  tier      String? // essential, plus or premium (src/lib/plans/tiers.ts); null: no limits
+  nextTier  String? // a smaller plan, from the day below
+  nextFrom  DateTime? @db.Date
   updatedAt DateTime  @default(now()) @updatedAt
 }
 
@@ -1941,6 +1944,7 @@ enum ServicePlanChangeKind {
   HELD
   RELEASED
   NOTICE
+  PLAN // another plan, or a smaller one from a later day
 }
 
 // Never edited or removed (a database trigger).

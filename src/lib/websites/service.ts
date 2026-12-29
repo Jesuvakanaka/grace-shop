@@ -2,6 +2,7 @@
 import { connection } from 'next/server'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { currentBusiness, multiBusiness, type SiteOffer, type Website, type WebsitePatch } from '@/lib/business-context'
+import { needDesign } from '@/lib/plans/usage'
 import { readSiteSettings, updateSiteSettings } from '@/lib/site-settings/db'
 import { getImageStorage } from '@/lib/storage/images'
 import { compareGalleryImages, imageKeyFromImageUrl, publicPriceUsd } from '@/lib/storefront-model'
@@ -56,6 +57,7 @@ export async function listWebsites(db: PrismaClient): Promise<(Website & { showi
 
 export async function saveWebsite(db: PrismaClient, siteId: string, patch: WebsitePatch, username: string): Promise<Website> {
   const site = await websiteById(db, siteId)
+  if (patch.design) await needDesign(db, siteId, patch.design)
   if (patch.logoKey) await needPictures([patch.logoKey], 'logoKey')
   const { whatsappNumber, ...own } = patch
   if (site.wholeCatalogue) {

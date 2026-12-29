@@ -2,6 +2,7 @@
 // The days are agreed in the VS11 offer: overdue 1-7 it stays online, 8-30 it is offline, 31-90 it is stored. From day 91 Vyra
 // may write to the owner and look at whether it can go. Nothing here, or anywhere else, removes anything.
 import { addShopDays, shopDayDate } from '@/lib/shop-day'
+import type { PlanUse } from './usage'
 
 export const GRACE_DAYS = 7
 export const PAUSED_DAYS = 30
@@ -54,4 +55,5 @@ export interface OwnerPlans {
   contact: string | null
   websites: { service: string; name: string; host: string; plan: Plan }[]
   studioOff: boolean
+  use: PlanUse
 }

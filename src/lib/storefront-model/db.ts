@@ -2,6 +2,7 @@
 // Rules are in ./slug and ./rules; this file only applies them atomically.
 // See docs/storefront/data-model.md.
 import type { Prisma, PrismaClient } from '@prisma/client'
+import { needPlaceToPublish } from '@/lib/plans/usage'
 import { imageUrlForKey } from '@/lib/storage/keys'
 import { planSlugChange, slugify, uniqueSlug } from './slug'
 import {
@@ -169,6 +170,7 @@ export function publishProduct(
 
     let slug = product.slug
     if (options.publish) {
+      if (!product.published) await needPlaceToPublish(tx, productId)
       const missing = getPublishReadiness(product).missing.filter((m) => m !== 'slug')
       if (missing.length > 0) return { ok: false, missing }
       slug = await ensureSlugIn(tx, productId)

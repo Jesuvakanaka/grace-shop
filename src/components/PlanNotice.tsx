@@ -9,6 +9,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { useBrand } from '@/components/BrandProvider';
 import { send } from '@/components/websites-ui';
 import type { OwnerPlans } from '@/lib/plans/stages';
+import { fullness } from '@/lib/plans/tiers';
 import { planWords } from '@/lib/plans/words';
 
 export function PlanNotice() {
@@ -20,13 +21,21 @@ export function PlanNotice() {
     if (wanted) send<OwnerPlans>('/api/business/plan').then((r) => { if (r.ok) setPlans(r.data); });
   }, [wanted]);
   const urgent = (plans?.websites ?? []).map((w) => ({ ...w, words: planWords(w.plan, plans!.today) })).filter((w) => w.words.urgent);
-  if (!wanted || !urgent.length) return null;
+  // ZP-991: a website that can soon show no more products. The offer promises this at 90%.
+  const full = (plans?.websites ?? []).flatMap((w) => { const p = plans!.use.websites[w.service]?.products; return p && ['almost', 'full'].includes(fullness(p)) ? [{ ...w, ...p }] : []; });
+  if (!wanted || !(urgent.length || full.length)) return null;
   return (
     <div className="space-y-2" data-testid="plan-notice">
       {urgent.map((w) => (
         <Link key={w.service} href="/settings/your-plan" className={`block min-h-11 rounded-xl border px-4 py-3 text-sm ${w.words.tone === 'bad' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           <strong className="block">{w.name}: {w.words.title.toLowerCase()}</strong>
           <span className="mt-0.5 block">{w.words.short} <span className="underline">See your plan</span></span>
+        </Link>
+      ))}
+      {full.map((w) => (
+        <Link key={w.service} href="/settings/your-plan" className="block min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong className="block">{w.name}: {w.used >= w.limit ? 'full' : 'almost full'}</strong>
+          <span className="mt-0.5 block">It shows {w.used.toLocaleString('en')} products of {w.limit.toLocaleString('en')} in its plan. <span className="underline">See your plan</span></span>
         </Link>
       ))}
     </div>

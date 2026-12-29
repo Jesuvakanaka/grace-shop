@@ -3,6 +3,7 @@
 import type { Prisma, PrismaClient, WebsiteBackground, WebsiteDesign } from '@prisma/client'
 import type { Brand, Design } from '@/lib/brand'
 import type { SiteOffer, Website, WebsitePatch } from '@/lib/business-context'
+import { needPlaceOn } from '@/lib/plans/usage'
 import type { SiteBackground } from './colours'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -29,7 +30,13 @@ export async function readOffers(db: Db, websiteId: string, where: { live?: bool
   return rows.map((o) => ({ ...o, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd) }))
 }
 
-export async function writeOffer(db: Db, websiteId: string, { productId, ...data }: SiteOffer, updatedBy: string): Promise<void> {
+/** Inside a transaction when `live`: the plan's last place is given once. */
+export async function writeOffer(db: Db, websiteId: string, offer: SiteOffer, updatedBy: string): Promise<void> {
+  if (offer.live) await needPlaceOn(db, websiteId, offer.productId)
+  await putOffer(db, websiteId, offer, updatedBy)
+}
+/** Whatever the plan says: only for what a website shows already. */
+export async function putOffer(db: Db, websiteId: string, { productId, ...data }: SiteOffer, updatedBy: string): Promise<void> {
   await db.websiteOffer.upsert({
     where: { websiteId_productId: { websiteId, productId } },
     create: { websiteId, productId, ...data, updatedBy },

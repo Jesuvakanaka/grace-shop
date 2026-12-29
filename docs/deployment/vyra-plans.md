@@ -21,15 +21,39 @@ Only on a server with several businesses. Grace Shop has no plans. Each website 
 The owner's screen is More, "Your plan". `VYRA_SUPPORT_WHATSAPP` (Vyra's own number) puts a WhatsApp button there; without it the
 screen says to speak to Vyra.
 
+## Essential, Plus and Premium (ZP-991)
+
+| | Essential $15 | Plus $30 | Premium $50 |
+| -- | -- | -- | -- |
+| Products on show | 150 | 500 | 1,500 |
+| People besides the owner | 1 | 3 | 5 |
+| Photos and videos | 5 GB | 15 GB | 30 GB |
+| Visits a month, about | 5,000 | 15,000 | 30,000 |
+| Designs | Technology, Classic | all | all |
+
+- The price is for one website for a month. 3, 6 or 12 months at once cost 5, 10 or 15% less, a second website of the same business
+  20% less; together never more than 30%. `src/lib/plans/tiers.ts` holds the numbers.
+- **A full plan refuses one more product, person or design, and nothing else.** Nothing is hidden, nobody is put out and nothing is
+  charged. Storage and visits are only counted. The owner sees a warning from 70%, and on Home from 90%.
+- Products count for each website. People, storage and visits count for the websites of the business together (engineering choice);
+  if one of them has no plan, there is no limit.
+- A website keeps the design it has on a smaller plan, but cannot come back to it after a change.
+- A trial shows up to 20 products and has every design. A website with no plan written down has no limits.
+- A bigger plan counts at once, so check the money first; the part of the month is worked out by hand. A smaller plan begins the
+  day after the last paid day.
+
 ## For Vyra
 There is no online payment. Check the money first, then write it down (`server/plans.ts` has every form):
 
     npx tsx server/plans.ts list
     npx tsx server/plans.ts msasa style paid 2027-01-31 ECO-88121 "USD 30.00" tendai
 
+    npx tsx server/plans.ts price plus 12 second
+    npx tsx server/plans.ts msasa style plan plus tendai
+
 - `list` shows every website of every business. Look at it each morning: nobody is written to automatically yet.
 - The same payment reference counts once. With another date or amount it is refused.
 - `extend` gives days without a payment, for example while one is looked into. `hold` keeps everything whatever the date.
 - Every change is in `ServicePlanChange`, which the database lets nobody edit.
 
-Not here yet: taking payments, invoices, automatic messages, prices by plan, the 20 products of a trial.
+Not here yet: taking payments, invoices, automatic messages, the price of a part month.

@@ -10,8 +10,9 @@ import type { ImageStorage } from '@/lib/storage/images'
 import { imageKeyFromFileName, isValidImageKey } from '@/lib/storage/keys'
 import type { VideoStorage } from '@/lib/storage/videos'
 import { CONDITIONS, readSpecs, sizeLabel } from '@/lib/storefront-model/specs'
-import { readPlans } from '@/lib/plans/service'
+import { planDay, readPlans } from '@/lib/plans/service'
 import { websiteService } from '@/lib/plans/stages'
+import { tierOf, tierOn } from '@/lib/plans/tiers'
 import { readWebsites } from '@/lib/websites/store'
 import type { ZipFile } from '@/lib/zip'
 
@@ -87,7 +88,7 @@ export async function readBusiness(db: PrismaClient, actor: string, media: boole
     }))
     table('websites', ['Website', 'Address', 'Words under the name', 'WhatsApp', 'Sells', 'Design', 'Main colour'], websites.map((w) => [w.name, w.host, w.tagline, w.whatsappNumber, w.sells === 'other' ? 'Other products' : 'Clothes and fashion', word(w.design), w.mainColour]))
     const plans = await readPlans(tx)
-    table('plan', ['Website', 'Paid until', 'Free trial', 'You stopped it on'], websites.map((w) => { const p = plans.get(websiteService(w.id)); return [w.name, p?.paidUntil, p?.trial ?? false, p?.stoppedOn] }))
+    table('plan', ['Website', 'Plan', 'Paid until', 'Free trial', 'You stopped it on'], websites.map((w) => { const p = plans.get(websiteService(w.id)); const tier = p && tierOn(p, planDay()); return [w.name, tier ? tierOf(tier).name : null, p?.paidUntil, p?.trial ?? false, p?.stoppedOn] }))
     table('website-products', ['Website', 'Item number', 'Name shown', 'Price shown USD', 'Shown', 'Page'], websites.flatMap((w) => {
       const page = (id: number) => { const s = products.find((p) => p.id === id)?.slug; return s ? `https://${w.host}/p/${s}` : '' }
       return w.wholeCatalogue
