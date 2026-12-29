@@ -10,10 +10,13 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npx prisma generate && npm run build && rm -rf node_modules/@next/swc-* .next/standalone .next/cache
 
+# psql and pg_dump are for server/backup.ts; Debian's own are version 15 and the database is 16.
 FROM node:24-bookworm-slim
 WORKDIR /app
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg fonts-dejavu-core \
+  && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg fonts-dejavu-core postgresql-common \
+  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+  && apt-get install -y --no-install-recommends postgresql-client-16 \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --system --gid 1001 vyra && useradd --system --uid 1001 --gid vyra --home-dir /app vyra
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 GRACE_MULTI_BUSINESS=true PORT=8080 HOME=/tmp NPM_CONFIG_CACHE=/tmp/.npm NPM_CONFIG_UPDATE_NOTIFIER=false

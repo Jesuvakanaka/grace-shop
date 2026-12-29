@@ -27,6 +27,7 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
   screens and adding a product.
 - `scale-check.ts`: with 30 businesses, one was damaged and restored from its own backup in 1.2 s; all 71 tables and 7 photos
   matched, and the other business did not change. An empty business database is about 11 MB.
+- `server/backup.ts` saves one business and brings it back, tested on the real server program: docs/deployment/vyra-backup.md.
 - 30 databases read at once: 3 connections each used 90 of Postgres's 100; 1 each used 30 and was no slower. That was reads only,
   so the server starts with 3 each; lower it, or add a connection pooler, before about 25 active businesses.
 - Migrations run per database, about 1.4 s each when there is nothing to do. Releases need a loop that stops and reports
@@ -44,7 +45,7 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
 
 - Medusa 2 + Mercur has not been compared by a working test. Nothing here depends on it.
 - Google against other hosts (ZP-976) and the pilot cost sheet (ZP-1671). Cost estimate: see the plan linked from ZP-975.
-- A backup of the lasting database has not been restored as a test, and the release has not run on Google yet.
+- The release has not run on Google yet, so bringing one business back from Google's own backups is written down but not tried.
 - Scheduled jobs, scripts and AI or Meta keys still work for one business per server (ZP-1666).
 - One program holds every database login, so a break-in to the program itself would reach every business.
 - Behaviour under real load.

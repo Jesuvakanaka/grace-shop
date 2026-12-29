@@ -2,7 +2,8 @@
 // and a start again with everything kept. Needs `GRACE_MULTI_BUSINESS=true npm run build` and Postgres on this machine.
 import assert from 'node:assert'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -145,8 +146,54 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true }); await start(); assert.deepStrictEqual([await shown(T.shop), await shown(T.second)], [1, 0]); assert.match((await call(T.second, '/')).text, /Tino Wear/)
   await db.$disconnect()
 })
-test('one business\'s database going away does not stop the other', async () => {
-  const db = openDb(ADMIN); await db.$executeRawUnsafe(`DROP DATABASE ${DBS[1]} WITH (FORCE)`); await db.$disconnect()
-  const gone = await call(B.main, '/'); assert.strictEqual(gone.status, 503); assert.match(gone.text, /not available right now/)
+/** Every row, sequence, trigger and index of a business, and every photo: any difference shows. */
+async function everything(dbName: string, folder: string): Promise<Record<string, string>> {
+  const db = openDb(url(dbName)), out: Record<string, string> = {}
+  for (const { t } of await db.$queryRaw<{ t: string }[]>`SELECT tablename::text AS t FROM pg_tables WHERE schemaname = 'public'`) out[t] = (await db.$queryRawUnsafe<{ h: string }[]>(`SELECT count(*) || md5(coalesce(string_agg(x::text, '|' ORDER BY x::text), '')) AS h FROM public."${t}" x`))[0].h
+  out.shape = JSON.stringify([await db.$queryRaw`SELECT sequencename::text AS s, last_value::text AS v FROM pg_sequences WHERE schemaname = 'public' ORDER BY 1`, await db.$queryRaw`SELECT tgname::text AS t, tgrelid::regclass::text AS r FROM pg_trigger WHERE NOT tgisinternal AND tgrelid::regclass::text NOT LIKE 'before_restore%' ORDER BY 1, 2`, await db.$queryRaw`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1`, await db.$queryRaw`SELECT conname::text AS c, pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace = 'public'::regnamespace ORDER BY 1, 2`])
+  await db.$disconnect()
+  for (const f of (await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => [])).filter((f) => f.isFile())) out[f.name] = createHash('sha256').update(await readFile(path.join(f.parentPath, f.name))).digest('hex')
+  return out
+}
+const backup = (...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', 'server/backup.ts', ...args], { cwd: ROOT, env, encoding: 'utf8' }); assert.doesNotMatch(r.stdout + r.stderr, /pppp/, 'no login is shown'); return { code: r.status, out: r.stdout + r.stderr } }
+test('a damaged business is brought back from its own backup, photos too, and no other business changes', async () => {
+  const kept = path.join(photos, 'kept-a'), a = path.join(photos, 'a'), others = async () => [await everything(DBS[1], path.join(photos, 'b')), await everything(DBS[2], path.join(photos, 't'))]
+  const saved = backup('save', 'msasa', kept); assert.strictEqual(saved.code, 0, saved.out); assert.match(saved.out, /1 photos and videos/); assert.doesNotMatch(saved.out, /LOOK AT THIS/)
+  assert.match(backup('save', 'msasa', kept).out, /exists already/); assert.match(backup('check', kept).out, /Whole\. A backup of msasa/)
+  const db = openDb(url(DBS[0])), was = await everything(DBS[0], a), rest = await others()
+  // The accident: prices wrong, a product gone, a photo lost, another damaged. The shop stays open.
+  const photo = (await readdir(path.join(a, 'products')))[0]
+  await db.$executeRawUnsafe('TRUNCATE "Product" CASCADE'); await db.$executeRawUnsafe(`UPDATE "User" SET "fullName" = 'Wrong'`); await rm(path.join(a, 'products', photo))
+  assert.doesNotMatch((await call(A.tech, '/api/public/products?x=1')).text, /Kite 9/)
+  // What must be refused changes nothing.
+  const hurt = await everything(DBS[0], a)
+  assert.match(backup('restore', 'msasa', kept).out, /not empty\. Nothing was changed/); assert.match(backup('restore', 'jaca', kept, '--replace').out, /backup of msasa, not of jaca/)
+  const file = path.join(kept, 'database.sql'), sql = await readFile(file, 'utf8'), list = path.join(kept, 'backup.json'), json = await readFile(list, 'utf8')
+  await writeFile(file, sql.replace('Kite 9', 'Kite 8')); assert.match(backup('restore', 'msasa', kept, '--replace').out, /damaged: database\.sql/); await writeFile(file, sql)
+  assert.deepStrictEqual(await everything(DBS[0], a), hurt)
+  // The load itself goes wrong at the very end: a table that is not what the list says. All of it is undone.
+  await writeFile(list, json.replace(/("User": ")\d+:/, '$17:')); const undone = backup('restore', 'msasa', kept, '--replace'); assert.strictEqual(undone.code, 1); assert.match(undone.out, /NOT brought back.*User is not what was saved/); await writeFile(list, json)
+  const { [photo]: photoBack, ...data } = await everything(DBS[0], a); assert.deepStrictEqual(data, hurt); assert.strictEqual(photoBack, was[photo], 'only the photo is back')
+  const back = backup('restore', 'msasa', kept, '--replace'); assert.strictEqual(back.code, 0, back.out); assert.match(back.out, /kept in the same database, under the name before_restore_\d{14}/)
+  assert.deepStrictEqual(await everything(DBS[0], a), was); assert.deepStrictEqual(await others(), rest)
+  const aside = /before_restore_\d{14}/.exec(back.out)![0]; assert.strictEqual((await db.$queryRawUnsafe<{ n: string }[]>(`SELECT min("fullName") AS n FROM ${aside}."User"`))[0].n, 'Wrong'); await db.$disconnect()
+  assert.strictEqual(run('server/migrate.ts').code, 0)
+  // A shop that was brought back can be saved, and brought back again.
+  const next = path.join(photos, 'kept-a2'); assert.strictEqual(backup('save', 'msasa', next).code, 0); const twice = backup('restore', 'msasa', next, '--replace'); assert.strictEqual(twice.code, 0, twice.out); assert.deepStrictEqual(await everything(DBS[0], a), was)
+  await stop(); await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true }); await start()
+  const { status, cookie } = await signIn(A.office, 'first-owner-password'); assert.strictEqual(status, 200)
+  assert.match((await call(A.tech, '/api/public/products')).text, /Kite 9/); assert.strictEqual((await call(A.office, `/api/images/${photo}`, { cookie })).status, 200)
+  // It works on as before: the next product gets a number of its own.
+  const add = await call(A.office, '/api/website/add-product', { cookie, body: JSON.stringify({ name: 'Kite 10', imageKeys: [`products/${photo}`], priceUsd: 249, quantity: 1, newCategory: 'Phones', websiteIds: ['tech'] }) }); assert.strictEqual(add.status, 201, add.text)
+})
+test('one business\'s database going away does not stop the other, and it comes back on an empty database', async () => {
+  const kept = path.join(photos, 'kept-t'), t = path.join(photos, 't'), was = await everything(DBS[2], t); assert.strictEqual(backup('save', 'tino', kept).code, 0)
+  const db = openDb(ADMIN); await db.$executeRawUnsafe(`DROP DATABASE ${DBS[2]} WITH (FORCE)`); await db.$disconnect(); await rm(t, { recursive: true })
+  const gone = await call(T.shop, '/'); assert.strictEqual(gone.status, 503); assert.match(gone.text, /not available right now/)
   assert.strictEqual((await call(A.style, '/')).status, 200); assert.doesNotMatch(log, /grace_ci_only/)
+  // Everything of this business is lost: the database and all photos.
+  assert.match(run('server/new-database.ts', { VYRA_DB_ADMIN: url('postgres', 'vs11_spike_srv_admin', 'admin') }).out, /tino: database made/)
+  const back = backup('restore', 'tino', kept); assert.strictEqual(back.code, 0, back.out); assert.doesNotMatch(back.out, /kept in the same database/); assert.deepStrictEqual(await everything(DBS[2], t), was)
+  await stop(); await start(); assert.match((await call(T.shop, '/api/public/products')).text, /Sample product/)
+  const { cookie } = await signIn(T.office, 'third-owner-password'), zip = await call(T.office, '/api/studio/archive', { cookie }); assert.strictEqual(zip.status, 200)
 })
