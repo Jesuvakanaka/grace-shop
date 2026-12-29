@@ -41,6 +41,7 @@ interface Product {
   id: number;
   itemNumber: string;
   productName: string;
+  publicName?: string | null;
   imageUrl: string | null;
   unitCostRmb: number;
   unitCostUsd: number;
@@ -61,6 +62,8 @@ export default function ProductsPage() {
   const hasWebsites = useHasWebsites();
   const router = useRouter();
   const edit = (p: Product) => (hasWebsites ? router.push(`/website/products/${p.id}`) : openEditModal(p));
+  // One name for the owner: the one customers see, which is also the one the change screen shows.
+  const nameOf = (p: Product) => (hasWebsites && p.publicName) || p.productName;
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -370,7 +373,7 @@ export default function ProductsPage() {
   };
 
   const filtered = products.filter(p =>
-    (p.productName?.toLowerCase().includes(search.toLowerCase()) ||
+    (nameOf(p).toLowerCase().includes(search.toLowerCase()) ||
     p.itemNumber?.includes(search)) &&
     (!needsDetailsOnly || missingFor(p).length > 0) &&
     matchesWebsiteFilter(p)
@@ -390,7 +393,7 @@ export default function ProductsPage() {
     setSelected(allVisibleSelected ? new Set() : new Set(filtered.map(p => p.id)));
   const labelFor = (id: number) => {
     const p = products.find(x => x.id === id);
-    return p ? `${p.itemNumber} ${p.productName}` : `#${id}`;
+    return p ? `${p.itemNumber} ${nameOf(p)}` : `#${id}`;
   };
 
   const runBulk = async (body: Record<string, unknown>) => {
@@ -589,7 +592,7 @@ export default function ProductsPage() {
         <>
           <div className="card table-container" data-testid="product-table">
           {/* Mobile card list */}
-          <div className="md:hidden space-y-2 p-2">
+          <div className={`md:hidden space-y-2 p-2 ${hasWebsites ? '-mx-5 -my-3' : ''}`}>
             {isOwner && filtered.length > 0 && (
               <label className="flex items-center gap-2 px-2 text-sm text-slate-600">
                 <input type="checkbox" checked={allVisibleSelected} onChange={toggleAllVisible} data-testid="select-all-mobile" />
@@ -621,12 +624,12 @@ export default function ProductsPage() {
                   </label>
                 )}
                 {p.imageUrl ? (
-                  <ProductPicture src={p.imageUrl} alt={p.productName} size={56} className="rounded-lg shrink-0" />
+                  <ProductPicture src={p.imageUrl} alt={nameOf(p)} size={56} className="rounded-lg shrink-0" />
                 ) : (
                   <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0">📦</div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className="font-medium text-slate-900 truncate">{p.productName}</p>
+                  <p className={`font-medium text-slate-900 ${hasWebsites ? 'break-words' : 'truncate'}`}>{nameOf(p)}</p>
                   <p className="text-sm text-slate-500">#{p.itemNumber} · {formatCurrency(p.sellingPriceUsd)}</p>
                   {!hasWebsites && (
                     <p className="text-xs text-slate-500" data-testid="product-wholesale">
@@ -696,7 +699,7 @@ export default function ProductsPage() {
                   )}
                   <td className="p-2">
                     {p.imageUrl ? (
-                      <ProductPicture src={p.imageUrl} alt={p.productName} size={48} className="rounded" />
+                      <ProductPicture src={p.imageUrl} alt={nameOf(p)} size={48} className="rounded" />
                     ) : (
                       <div className="w-10 h-10 bg-brand-cream-100 rounded flex items-center justify-center text-slate-500 text-xs">
                         No img
@@ -705,7 +708,7 @@ export default function ProductsPage() {
                   </td>
                   <td className="p-2">{p.itemNumber}</td>
                   <td className="p-2">
-                    {p.productName}
+                    {nameOf(p)}
                     {needsDetailsBadge(p) && <div className="mt-1">{needsDetailsBadge(p)}</div>}
                   </td>
                   {!hasWebsites && <td className="text-right p-2">{p.unitCostRmb}</td>}
@@ -765,7 +768,7 @@ export default function ProductsPage() {
         <div className="fixed inset-0 bg-brand-ink/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className={`card p-4 sm:p-6 w-full ${editingProduct && isOwner ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-y-auto`}>
             <h2 className="text-xl font-bold mb-4">
-              {hasWebsites && editingProduct ? editingProduct.productName : editingProduct ? 'Edit Product' : 'Add Product'}
+              {hasWebsites && editingProduct ? nameOf(editingProduct) : editingProduct ? 'Edit Product' : 'Add Product'}
             </h2>
             
             <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</LiveMessage>
@@ -1040,7 +1043,7 @@ export default function ProductsPage() {
           <div className="card p-6 w-full max-w-md shadow-2xl">
             <h2 className="text-2xl mb-4 text-rose-700">Delete Product?</h2>
             <p className="text-slate-700 mb-4">
-              Are you sure you want to delete <strong>{deleteConfirm.productName}</strong> (Item #{deleteConfirm.itemNumber})?
+              Are you sure you want to delete <strong>{nameOf(deleteConfirm)}</strong> (Item #{deleteConfirm.itemNumber})?
             </p>
             <p className="text-sm text-slate-500 mb-6">
               This action cannot be undone. Stock movements and sales referencing this product may be affected.

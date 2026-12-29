@@ -104,7 +104,7 @@ function toWebsiteProduct(p: Prisma.ProductGetPayload<{ select: typeof SELECT }>
   const own = gallery.length ? gallery : main ? [main] : []
   const price = publicPriceUsd(p)
   return {
-    id: p.id, itemNumber: p.itemNumber, name: p.productName, stock: p.currentQuantity,
+    id: p.id, itemNumber: p.itemNumber, name: p.publicName ?? p.productName, stock: p.currentQuantity,
     ready: p.published && !!p.slug && !!p.category?.published, needs: whatItNeeds(p, own.length),
     photoKeys: [...new Set([...own, ...(offer?.imageKeys ?? [])])],
     offer, start: { title: p.publicName ?? p.productName, priceUsd: price, imageKeys: own },
