@@ -641,9 +641,11 @@ enum WebsiteBackground {
 }
 
 // IMMERSIVE: one full screen for each product. TECHNOLOGY: search, categories and a page with the facts.
+// CLASSIC: a front photo, tall photos and the same pages.
 enum WebsiteDesign {
   IMMERSIVE
   TECHNOLOGY
+  CLASSIC
 }
 
 model Website {

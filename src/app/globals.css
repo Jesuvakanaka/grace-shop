@@ -65,6 +65,8 @@
   --color-slate-950: #121210;
 
   --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
+  /* Titles of the shop's ordinary pages; the Classic design changes it. */
+  --font-head: var(--font-sans);
   --font-serif: var(--font-cormorant), ui-serif, Georgia, "Times New Roman", serif;
 }
 
@@ -577,7 +579,7 @@ body {
 
 /* ZP-1673: the Technology design: plain letters and soft corners, in the parts it shares with the other design too. */
 /* A new page starts below the header that stays on top. */
-html:has([data-design="technology"]) {
+html:has([data-design]) {
   scroll-padding-top: 130px;
 }
 [data-design="technology"] {
@@ -588,6 +590,22 @@ html:has([data-design="technology"]) {
 }
 [data-design="technology"] .rounded-\[2px\] {
   border-radius: 8px;
+}
+/* The Classic design: the same pages with the brand letters in the titles. Figures stand on the line, as in "Size 38". */
+[data-design="classic"] {
+  --font-head: var(--font-serif);
+}
+[data-design="classic"] .font-head {
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums;
+}
+/* These letters are small for their size. */
+[data-design="classic"] h2.font-head {
+  font-size: 26px;
+  line-height: 1.2;
+}
+[data-design="classic"] footer h2.font-head {
+  font-size: 21px;
 }
 
 /* ZP-507: the heart's small pop when it is loved (none with reduced motion: motion-safe: in LoveButton). */

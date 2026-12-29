@@ -1,12 +1,14 @@
 'use client';
 
 // ZP-1673: how the website is laid out. Two small drawings in the website's own colours, made for a phone first.
+import type { ReactNode } from 'react';
 import type { Design } from '@/lib/brand';
 import { colourStyle, type SiteColours } from '@/lib/websites/colours';
 
 const DESIGNS: { value: Design; name: string; text: string }[] = [
   { value: 'immersive', name: 'Immersive', text: 'One big photo fills the screen. Customers swipe to the next. Good for clothes and fashion.' },
   { value: 'technology', name: 'Technology', text: 'A search box, categories, and a page with every detail of a product. Good for phones and electronics.' },
+  { value: 'classic', name: 'Classic', text: 'A large photo at the top, then tall photos in rows and a page for each product. Good for clothes, shoes, bags and things for the home.' },
 ];
 
 export function DesignPicker({ value, colours, error, onChange }: { value: Design; colours: SiteColours; error?: string; onChange: (design: Design) => void }) {
@@ -16,7 +18,7 @@ export function DesignPicker({ value, colours, error, onChange }: { value: Desig
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {DESIGNS.map((d) => (
           <button key={d.value} type="button" aria-pressed={d.value === value} onClick={() => onChange(d.value)} data-testid={`design-${d.value}`} className={`tap flex min-h-11 items-start gap-3 rounded-lg border-2 bg-white p-3 text-left ${d.value === value ? 'border-slate-900!' : 'border-slate-200!'}`}>
-            <span aria-hidden className="block w-[72px] shrink-0 overflow-hidden rounded-md border border-slate-200" style={colourStyle(colours)}>{d.value === 'immersive' ? <Immersive /> : <Technology />}</span>
+            <span aria-hidden className="block w-[72px] shrink-0 overflow-hidden rounded-md border border-slate-200" style={colourStyle(colours)}>{DRAWINGS[d.value]}</span>
             <span className="min-w-0">
               <span className="block font-semibold text-slate-900">{d.name}{d.value === value && ' ✓'}</span>
               <span className="mt-0.5 block text-sm text-slate-600">{d.text}</span>
@@ -62,3 +64,22 @@ const Technology = () => (
     ))}
   </svg>
 );
+
+const Classic = () => (
+  <svg viewBox="0 0 72 120" className="block w-full">
+    <rect width="72" height="120" fill={cream} />
+    <rect x="22" y="5" width="28" height="3.500" rx="1.700" fill={ink} />
+    <rect y="13" width="72" height="46" fill={shade} />
+    <path d="M30 20l3 4h6l3-4 5 3-5 9 6 27H24l6-27-5-9z" fill={main} />
+    <rect x="14" y="64" width="44" height="4" rx="2" fill={ink} />
+    <rect x="24" y="72" width="24" height="7" fill={main} />
+    {[6, 38].map((x) => (
+      <g key={x}>
+        <rect x={x} y="86" width="28" height="26" fill={shade} />
+        <rect x={x} y="115" width="18" height="2.500" rx="1.200" fill={ink} opacity=".6" />
+      </g>
+    ))}
+  </svg>
+);
+
+const DRAWINGS: Record<Design, ReactNode> = { immersive: <Immersive />, technology: <Technology />, classic: <Classic /> };

@@ -517,11 +517,14 @@ test('each website has its own design: pages to search on one, the feed on the o
   assert.deepStrictEqual(await moved(`/?d=${own.slice(3)}`), [307, own]); assert.deepStrictEqual(await moved('/?c=phones'), [307, '/collections/phones'])
   assert.match(await get(A2.host, '/collections/dresses'), /can(&#x27;|')t be found|404|moved on/); assert.doesNotMatch(await get(A2.host, '/collections/dresses'), /wrap dress/i)
   // Only its owner changes it, only to a design there is, and the other website stays as it is.
-  assert.strictEqual((await asOwner(B, `${SITES}/a2`, 'PATCH', { design: 'immersive' })).status, 404); assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { design: 'classic' })).status, 400)
+  assert.strictEqual((await asOwner(B, `${SITES}/a2`, 'PATCH', { design: 'immersive' })).status, 404); assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { design: 'modern' })).status, 400)
   const saved = await asOwner(A, `${SITES}/a2`, 'PATCH', { design: 'immersive' }); assert.strictEqual(saved.status, 200, saved.text); assert.strictEqual(JSON.parse(saved.text).site.design, 'immersive')
   assert.match(await get(A2.host, '/'), feed); assert.match(await get(A2.host, own), feed); assert.match(await get(A1.host, '/'), feed)
   assert.strictEqual((await asOwner(A, `${SITES}/a1`, 'PATCH', { design: 'technology' })).status, 200)
   const fashion = await get(A1.host, '/'); assert.match(fashion, shop); assert.match(await get(A1.host, '/search?q=wrap+dress'), /data-testid="search-card"[\s\S]*wrap dress/i); assert.match(fashion, /pieces/); only(fashion, A_ONLY, B_ONLY, 'A1')
+  assert.strictEqual((await asOwner(A, `${SITES}/a1`, 'PATCH', { design: 'classic' })).status, 200)
+  for (const path of ['/', '/shop', '/collections/dresses', '/p/piece-1', '/search', '/visit', '/list']) { const t = await get(A1.host, path); assert.match(t, /data-design="classic"/, path); assert.match(t, shop, path); assert.doesNotMatch(t, feed, path); only(t, A_ONLY, B_ONLY, path) }
+  assert.match(await get(A1.host, '/'), /data-testid="home-cover"/); assert.doesNotMatch(await get(A2.host, '/'), /data-design="classic"/)
   // A business with one website: its owner's preview of an unpublished product works in this design too.
   assert.strictEqual((await asOwner(B, `${SITES}/b1`, 'PATCH', { design: 'technology' })).status, 200)
   const made = JSON.parse((await asOwner(B, '/api/website/products/5/preview-token', 'POST', {})).text), token = made.token ?? new URL(made.url, 'http://x').searchParams.get('preview')

@@ -1,7 +1,7 @@
 // ZP-1673: the Technology design: what its pages are worked out from, and who gets it.
 import { describe, test } from 'node:test'
 import assert from 'node:assert'
-import { hasSearch, isTechnology, VYRA_BRAND } from '@/lib/brand'
+import { hasPages, hasSearch, VYRA_BRAND, type Design } from '@/lib/brand'
 import { brandOf } from '@/lib/websites/store'
 import { checkWebsitePatch } from '@/lib/websites/validate'
 import type { PublicProduct } from '@/lib/storefront/dto'
@@ -59,19 +59,21 @@ test('a card carries only what it shows', () => {
 })
 
 describe('who has which design', () => {
-  test('VYRA keeps the feed and has no search page', () => { assert.strictEqual(isTechnology(VYRA_BRAND), false); assert.strictEqual(hasSearch(VYRA_BRAND), false) })
+  test('VYRA keeps the feed and has no search page', () => { assert.strictEqual(hasPages(VYRA_BRAND), false); assert.strictEqual(hasSearch(VYRA_BRAND), false) })
   test('the design is separate from what is sold', () => {
-    assert.ok(hasSearch({ design: 'technology', sells: 'fashion' })); assert.ok(hasSearch({ design: 'immersive', sells: 'other' })); assert.ok(!hasSearch({ design: 'immersive', sells: 'fashion' }))
+    for (const design of ['technology', 'classic'] as const) assert.ok(hasSearch({ design, sells: 'fashion' })); assert.ok(hasSearch({ design: 'immersive', sells: 'other' })); assert.ok(!hasSearch({ design: 'immersive', sells: 'fashion' }))
   })
   test('only a known design is accepted', () => {
     assert.deepStrictEqual(checkWebsitePatch({ design: 'technology' }), { ok: true, value: { design: 'technology' } })
-    for (const design of ['classic', 'TECHNOLOGY', null, 1]) assert.strictEqual(checkWebsitePatch({ design }).ok, false)
+    assert.deepStrictEqual(checkWebsitePatch({ design: 'classic' }), { ok: true, value: { design: 'classic' } })
+    for (const design of ['modern', 'TECHNOLOGY', null, 1]) assert.strictEqual(checkWebsitePatch({ design }).ok, false)
   })
   test('its menu leads to pages, and has no guide to the feed', () => {
     const site = { id: 'x', host: 'x', name: 'Shop', tagline: '', logoKey: null, whatsappNumber: null, sells: 'other', design: 'technology', mainColour: '#111111', background: 'white', wholeCatalogue: false } as const
     const tabs = [{ id: 'new', label: 'New in', count: 3 }, { id: 'phones', label: 'Phones', count: 3 }]
-    const menu = (design: 'immersive' | 'technology') => buildMenuModel({ settings: toPublicSiteSettings(SITE_SETTINGS_DEFAULTS, brandOf({ ...site, design })), tabs, base: '' })
+    const menu = (design: Design) => buildMenuModel({ settings: toPublicSiteSettings(SITE_SETTINGS_DEFAULTS, brandOf({ ...site, design })), tabs, base: '' })
     assert.deepStrictEqual(menu('technology').collections.map((c) => [c.label, c.href]), [['All products', '/shop'], ['Phones', '/collections/phones']]); assert.strictEqual(menu('technology').guideHref, null)
+    assert.deepStrictEqual(menu('classic'), menu('technology'))
     assert.deepStrictEqual(menu('immersive').collections.map((c) => c.href), ['/', '/?c=phones']); assert.ok(menu('immersive').guideHref)
   })
 })

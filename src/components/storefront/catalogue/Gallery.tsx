@@ -2,6 +2,8 @@
 
 // ZP-1673: the photos of a product: swipe or tap the small ones; tap the big one to look closely.
 import { useEffect, useRef, useState } from "react";
+import { useBrand } from "@/components/BrandProvider";
+import { isClassic } from "@/lib/brand";
 import { track } from "@/lib/analytics/client";
 import type { PublicVideo } from "@/lib/storefront";
 import { photoProps } from "@/lib/storefront/tracking";
@@ -12,6 +14,9 @@ import { ImageFrame, StorefrontImg } from "../StorefrontImage";
 type Photo = { src: string; srcSet: string; alt: string };
 
 export function Gallery({ slug, name, photos, video }: { slug: string; name: string; photos: Photo[]; video: PublicVideo | null }) {
+  // Classic shops show clothes and shoes worn or standing: a tall frame wastes no room around them.
+  const classic = isClassic(useBrand());
+  const ratio = classic ? "4 / 5" : "1 / 1";
   const strip = useRef<HTMLUListElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [at, setAt] = useState(0);
@@ -43,7 +48,7 @@ export function Gallery({ slug, name, photos, video }: { slug: string; name: str
   };
   const big = photos[Math.min(at, photos.length - 1)];
 
-  if (!total) return <ImageFrame ratio="1 / 1" className="rounded-[2px]" />;
+  if (!total) return <ImageFrame ratio={ratio} className="rounded-[2px]" />;
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="gallery">
       <div className="relative">
@@ -56,15 +61,15 @@ export function Gallery({ slug, name, photos, video }: { slug: string; name: str
           {photos.map((p, i) => (
             <li key={p.src} className="w-full shrink-0 snap-center">
               <button type="button" onClick={() => open(i)} aria-label={`Look closely at photo ${i + 1} of ${photos.length}`} className="sf-focus block w-full cursor-zoom-in">
-                <ImageFrame ratio="1 / 1">
-                  <StorefrontImg image={p} eager={i === 0} fit="contain" className="bg-white" sizes="(min-width: 1024px) 560px, 100vw" />
+                <ImageFrame ratio={ratio}>
+                  <StorefrontImg image={p} eager={i === 0} fit="contain" className={classic ? "bg-brand-cream" : "bg-white"} sizes="(min-width: 1024px) 560px, 100vw" />
                 </ImageFrame>
               </button>
             </li>
           ))}
           {video ? (
             <li className="w-full shrink-0 snap-center">
-              <ImageFrame ratio="1 / 1">
+              <ImageFrame ratio={ratio}>
                 <video controls playsInline muted preload="none" poster={video.poster} src={video.src} aria-label={`Video of ${name}`} onPlay={() => track("video_start", { slug })} className="absolute inset-0 h-full w-full bg-white object-contain" />
               </ImageFrame>
             </li>

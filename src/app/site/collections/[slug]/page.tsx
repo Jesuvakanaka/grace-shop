@@ -1,6 +1,6 @@
 import { ProductsPage } from "@/components/storefront/catalogue/ProductsPage";
 import { newestFirst } from "@/lib/storefront/feed-data";
-import { isTechnology, shopWords } from "@/lib/brand";
+import { hasPages, shopWords } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -32,7 +32,7 @@ export default async function CollectionPage(props: Props) {
   const { slug } = await props.params;
   const category = await getPublishedCategory(slug);
   if (!category) notFound();
-  if (isTechnology(currentBrand())) {
+  if (hasPages(currentBrand())) {
     const products = (await newestFirst()).filter((p) => p.category.slug === category.slug);
     if (!products.length) notFound();
     return <ProductsPage path={SITE_ROUTES.collection(category.slug)} title={category.name} intro={category.description} products={products} params={await props.searchParams} />;

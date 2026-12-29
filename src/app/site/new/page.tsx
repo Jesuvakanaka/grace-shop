@@ -1,4 +1,4 @@
-import { isTechnology, shopWords } from "@/lib/brand";
+import { hasPages, shopWords } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { ProductsPage } from "@/components/storefront/catalogue/ProductsPage";
@@ -15,6 +15,6 @@ export function generateMetadata(): Promise<Metadata> {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function NewPage({ searchParams }: Props) {
-  if (isTechnology(currentBrand())) return <ProductsPage path={SITE_ROUTES.newArrivals} title={"New in"} products={(await newestFirst()).filter((p) => p.isNew)} params={await searchParams} />;
+  if (hasPages(currentBrand())) return <ProductsPage path={SITE_ROUTES.newArrivals} title={"New in"} products={(await newestFirst()).filter((p) => p.isNew)} params={await searchParams} />;
   return <FeedRoute route={{ route: "new" }} />;
 }

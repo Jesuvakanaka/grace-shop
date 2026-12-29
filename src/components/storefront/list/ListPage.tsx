@@ -64,7 +64,7 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
 
   return (
     <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
-      <h1 ref={heading} tabIndex={-1} className="m-0 font-sans text-2xl font-medium outline-none">Your list</h1>
+      <h1 ref={heading} tabIndex={-1} className="m-0 font-head text-2xl font-medium outline-none">Your list</h1>
       <div aria-live="polite">
         {gone ? <p className="m-0 mt-3 rounded-[2px] bg-brand-cream-50 px-4 py-3 text-sm">{gone === 1 ? "One product is not on this website any more, so we took it off your list." : `${gone} products are not on this website any more, so we took them off your list.`}</p> : null}
         {removed ? (

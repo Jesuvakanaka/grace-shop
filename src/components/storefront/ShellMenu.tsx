@@ -2,7 +2,7 @@
 
 import { guideTitle } from "@/lib/storefront/feed-guide";
 import { useBrand } from "@/components/BrandProvider";
-import { isTechnology } from "@/lib/brand";
+import { hasPages } from "@/lib/brand";
 import Link from "next/link";
 import { createContext, useContext, useId, useState, type ReactNode, type RefObject } from "react";
 import type { MenuModel } from "@/lib/storefront/menu-model";
@@ -138,7 +138,7 @@ function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigat
       ) : null}
       <nav aria-labelledby="sf-menu-collections" className="px-6 pt-[18px]">
         <h2 id="sf-menu-collections" className="pb-1.5 text-[11px] font-medium uppercase tracking-[0.2em] text-brand-olive-700">
-          {isTechnology(brand) ? "Products" : "Collections"}
+          {hasPages(brand) ? "Products" : "Collections"}
         </h2>
         <ul className="flex flex-col">
           {menu.collections.map((c) => (

@@ -11,7 +11,7 @@ export interface Brand {
   logoKey?: string | null
   /** What the shop sells. Fashion (the default, and VYRA) speaks of looks and pieces; any other shop of products. */
   sells?: Sells
-  /** How the website is laid out. Immersive (the default, and VYRA): one full screen for each product. Technology: a shop to search in. */
+  /** How the website is laid out. Immersive (the default, and VYRA): one full screen for each product. Technology: a shop to search in. Classic: a shop to look through. */
   design?: Design
   /** A website's own colours. Without them: the app's green and cream. */
   colours?: SiteColours
@@ -19,13 +19,17 @@ export interface Brand {
   trying?: true
 }
 export type Sells = 'fashion' | 'other'
-export type Design = 'immersive' | 'technology'
+export const DESIGNS = ['immersive', 'technology', 'classic'] as const
+export type Design = (typeof DESIGNS)[number]
 
 export const VYRA_BRAND: Brand = Object.freeze({ name: 'VYRA', tagline: 'Wear different.' })
 
 export const isTechnology = (brand: Pick<Brand, 'design'> | null | undefined): boolean => brand?.design === 'technology'
+export const isClassic = (brand: Pick<Brand, 'design'> | null | undefined): boolean => brand?.design === 'classic'
+/** Ordinary pages with a header (src/components/storefront/catalogue), and not the full-screen feed. */
+export const hasPages = (brand: Pick<Brand, 'design'> | null | undefined): boolean => isTechnology(brand) || isClassic(brand)
 /** A search page: on every website but a fashion one that shows one product at a time. */
-export const hasSearch = (brand: Pick<Brand, 'design' | 'sells'> | null | undefined): boolean => brand?.sells === 'other' || isTechnology(brand)
+export const hasSearch = (brand: Pick<Brand, 'design' | 'sells'> | null | undefined): boolean => brand?.sells === 'other' || hasPages(brand)
 
 /** VYRA keeps its drawn wordmark, mark and icons (public/brand). */
 export const isVyra = (brand: Brand): boolean => brand.name === VYRA_BRAND.name

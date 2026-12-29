@@ -1,7 +1,7 @@
 import { shownTagline } from "@/lib/storefront/shell-model";
 import { currentBrand } from "@/lib/business-context";
 import { AboutPage as About } from "@/components/storefront/catalogue/InfoPages";
-import { isTechnology } from "@/lib/brand";
+import { hasPages } from "@/lib/brand";
 import type { Metadata } from "next";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
 import { SITE_ROUTES } from "@/lib/storefront/paths";
@@ -23,6 +23,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function AboutPage() {
-  if (isTechnology(currentBrand())) return <About />;
+  if (hasPages(currentBrand())) return <About />;
   return <FeedRoute route={{ route: "about" }} />;
 }

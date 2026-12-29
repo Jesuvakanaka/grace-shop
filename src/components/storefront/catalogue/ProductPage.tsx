@@ -19,7 +19,7 @@ import { Gallery } from "./Gallery";
 import { productGrid, unbroken } from "./look";
 import { ProductCard } from "./ProductCard";
 
-const h2 = "m-0 font-sans text-xl font-semibold";
+const h2 = "m-0 font-head text-xl font-semibold";
 const crumb = "sf-focus inline-flex min-h-11 items-center rounded-[2px] text-sm text-brand-ink-soft underline decoration-brand-ink/25 underline-offset-4 hover:text-brand-ink";
 const REVIEWS = 3;
 
@@ -58,7 +58,7 @@ export async function ProductPage({ product, item, extras, preview }: { product:
             <div className="flex min-w-0 flex-col gap-6">
               <div className="flex flex-col gap-2">
                 {item.badge ? <p className="m-0"><span className="inline-block rounded-[2px] bg-brand-ink px-2 py-1 text-xs font-semibold leading-none text-brand-cream-50">{item.badge.label}</span></p> : null}
-                <h1 className="m-0 break-words font-sans text-[26px] font-semibold leading-tight lg:text-[34px]">{unbroken(product.name)}</h1>
+                <h1 className="m-0 break-words font-head text-[26px] font-semibold leading-tight lg:text-[34px]">{unbroken(product.name)}</h1>
                 <p className="m-0 text-2xl font-semibold"><span className="sr-only">Price: </span>{item.price}</p>
                 {summary && item.rating ? <a href="#reviews" className="sf-focus inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4" aria-label={item.rating.label}>{item.rating.text}</a> : null}
                 <Facts product={product} />

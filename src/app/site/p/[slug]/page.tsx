@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { ProductPage as CatalogueProduct } from "@/components/storefront/catalogue/ProductPage";
-import { isTechnology } from "@/lib/brand";
+import { hasPages } from "@/lib/brand";
 import { loadSheetExtras } from "@/lib/storefront/feed-sheet-data";
 import { FlipFeed } from "@/components/storefront/feed/FlipFeed";
 import { PixelViewContent } from "@/components/storefront/PixelViewContent";
@@ -124,9 +124,9 @@ export default async function ProductPage(props: Props) {
     preview ? Promise.resolve(null) : getReviewsIndex(),
   ]);
 
-  const technology = isTechnology(currentBrand());
+  const pages = hasPages(currentBrand());
   // The feed: New in, loaded through this look (it is always in it); an owner preview shows just this look.
-  const feed = technology ? null : preview
+  const feed = pages ? null : preview
     ? {
         tab: FEED_NEW_TAB,
         tabs: [{ id: FEED_NEW_TAB, label: FEED_NEW_TAB_LABEL, count: 1 }],
@@ -180,8 +180,8 @@ export default async function ProductPage(props: Props) {
       work once published
     </p>
   ) : null;
-  const extras = previewExtras ?? (technology ? await loadSheetExtras(product.slug) : null);
-  if (technology && !extras) notFound(); // hidden a moment ago
+  const extras = previewExtras ?? (pages ? await loadSheetExtras(product.slug) : null);
+  if (pages && !extras) notFound(); // hidden a moment ago
 
   const page = (
     <>

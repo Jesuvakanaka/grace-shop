@@ -14,7 +14,7 @@ import { VisitDetails } from "../VisitDetails";
 import { TrackLink } from "./TrackLink";
 
 const page = "mx-auto flex max-w-[720px] flex-col gap-5 px-4 pb-16 pt-8 sm:px-6 lg:pt-12";
-const h1 = "m-0 font-sans text-[28px] font-semibold leading-tight lg:text-[36px]";
+const h1 = "m-0 font-head text-[28px] font-semibold leading-tight lg:text-[36px]";
 const text = "m-0 whitespace-pre-line text-base leading-relaxed text-brand-ink-soft";
 const outline = "sf-focus inline-flex min-h-12 items-center justify-center gap-2 rounded-[2px] border border-brand-ink/30! bg-white px-5 text-[15px] font-medium text-brand-ink hover:border-brand-ink!";
 

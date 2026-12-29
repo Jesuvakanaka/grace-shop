@@ -2,6 +2,7 @@
 
 import { usePathname, useSelectedLayoutSegment } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
+import type { Design } from "@/lib/brand";
 import { frameHeightFix } from "@/lib/storefront/feed";
 import { FEED_PAGE_ATTR, isFeedFrame } from "@/lib/storefront/product-landing";
 
@@ -69,20 +70,21 @@ export function StorefrontFrame({
   skipLink,
   header,
   footer = null,
-  technology = false,
+  design,
   children,
 }: {
   skipLink: ReactNode;
   /** ZP-514: the simple top bar of the pages that are not the feed. */
   header: ReactNode;
-  /** ZP-1673: the Technology design has a footer, and its home page is an ordinary page. */
+  /** ZP-1673: the designs with ordinary pages have a footer. */
   footer?: ReactNode;
-  technology?: boolean;
+  /** Set for a design with ordinary pages, its home page too. */
+  design?: Design;
   children: ReactNode;
 }) {
   const segment = useSelectedLayoutSegment();
   const pathname = usePathname();
-  const home = !technology && isFeedFrame({ segment, pathname });
+  const home = !design && isFeedFrame({ segment, pathname });
   const frameRef = useVisibleViewportHeight(home, pathname);
   if (home) {
     return (
@@ -102,7 +104,7 @@ export function StorefrontFrame({
     // FEED_PAGE_ATTR; .sf-page:has([data-feed-page]) (globals.css) then makes this
     // the full-screen feed frame and hides the header and footer, in the server
     // HTML too. A /p/<unknown> 404 has no feed, so it keeps them.
-    <div ref={frameRef} data-design={technology ? "technology" : undefined} className="sf-page flex min-h-screen flex-col bg-brand-cream text-brand-ink">
+    <div ref={frameRef} data-design={design} className="sf-page flex min-h-screen flex-col bg-brand-cream text-brand-ink">
       {skipLink}
       <div className="sf-page-chrome">{header}</div>
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">

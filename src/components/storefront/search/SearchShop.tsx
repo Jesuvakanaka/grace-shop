@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useBrand } from "@/components/BrandProvider";
-import { isTechnology } from "@/lib/brand";
+import { hasPages, shopWords } from "@/lib/brand";
 import type { ProductCardData } from "@/lib/storefront/technology";
 import { EMPTY_SEARCH, FACETS, filterCount, parseSearch, SEARCH_SORTS, SEARCH_STEP, SEARCH_TEXT_MAX, searchString, type SearchQuery, type SearchResult, type SearchSort } from "@/lib/storefront/search";
 import { cn } from "../cn";
@@ -33,12 +33,12 @@ const label = "text-[13px] font-medium text-brand-ink";
 const box = "sf-focus min-h-11 w-full rounded-[2px] border border-brand-ink/25! bg-white px-3 text-base text-brand-ink";
 const outline = "sf-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-[2px] border border-brand-ink/25! bg-white px-4 text-sm font-medium text-brand-ink hover:border-brand-ink!";
 const solid = "sf-focus inline-flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-brand-ink px-6 text-sm font-medium text-brand-cream-50";
-const count = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
 const same = (a: SearchQuery, b: SearchQuery) => searchString(a) === searchString(b);
 
 export function SearchShop({ path, initial, shown, total, nothingToSell, cards, whatsappHref, title, intro, ...options }: Props) {
   const router = useRouter();
   const brand = useBrand();
+  const count = (n: number) => `${n} ${shopWords(brand, n === 1 ? "piece" : "pieces")}`;
   const [query, setQuery] = useState(initial);
   const [prices, setPrices] = useState({ min: initial.min === null ? "" : String(initial.min), max: initial.max === null ? "" : String(initial.max) });
   const [busy, startTransition] = useTransition();
@@ -88,7 +88,7 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
     <div className="mx-auto w-full max-w-[1200px] px-4 pb-16 pt-5 sm:px-6">
       {title ? (
         <>
-          <h1 className="m-0 font-sans text-[26px] font-semibold leading-tight lg:text-[32px]">{title}</h1>
+          <h1 className="m-0 font-head text-[26px] font-semibold leading-tight lg:text-[32px]">{title}</h1>
           {intro ? <p className="m-0 mt-1.5 max-w-[65ch] text-sm leading-relaxed text-brand-ink-soft">{intro}</p> : null}
         </>
       ) : (
@@ -183,7 +183,7 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
         </div>
       )}
 
-      {isTechnology(brand) ? null : <ListPill className="fixed bottom-[max(env(safe-area-inset-bottom),16px)] right-4 z-30" />}
+      {hasPages(brand) ? null : <ListPill className="fixed bottom-[max(env(safe-area-inset-bottom),16px)] right-4 z-30" />}
 
       <dialog ref={dialog} aria-label="Filters" className="sf-dialog bg-brand-cream text-brand-ink" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="flex h-full flex-col">

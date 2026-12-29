@@ -10,7 +10,7 @@ import { VisitDetails } from "../VisitDetails";
 import { TrackLink } from "./TrackLink";
 
 const link = "sf-focus inline-flex min-h-11 items-center rounded-[2px] text-sm text-brand-ink underline decoration-brand-ink/30 underline-offset-4 hover:decoration-brand-ink";
-const title = "m-0 mb-1 font-sans text-base font-semibold";
+const title = "m-0 mb-1 font-head text-base font-semibold";
 
 export async function CatalogueFooter() {
   const [shell, menu] = await Promise.all([getShellData(), getMenuData()]);

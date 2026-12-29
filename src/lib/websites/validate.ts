@@ -1,4 +1,5 @@
 // ZP-975: checks for what an owner types about a website and its products. Pure; used by the screens and the API.
+import { DESIGNS, type Design } from '@/lib/brand'
 import type { SiteOffer, WebsitePatch } from '@/lib/business-context'
 import { checkCharacters, validateSiteSettingsInput, type FieldErrors } from '@/lib/site-settings/validate'
 import { isCondition, isRam, isStorage, SPEC_KEYS, SPEC_TEXT_MAX, type ProductSpecs } from '@/lib/storefront-model/specs'
@@ -63,7 +64,7 @@ export function checkWebsitePatch(body: unknown): Checked<WebsitePatch> {
     else errors.sells = 'Choose what this website sells.'
   }
   if ('design' in body) {
-    if (body.design === 'immersive' || body.design === 'technology') value.design = body.design
+    if (DESIGNS.includes(body.design as Design)) value.design = body.design as Design
     else errors.design = 'Choose a design.'
   }
   if ('mainColour' in body) {

@@ -1,6 +1,6 @@
 import { currentBrand } from "@/lib/business-context";
 import { VisitPage as Visit } from "@/components/storefront/catalogue/InfoPages";
-import { isTechnology } from "@/lib/brand";
+import { hasPages } from "@/lib/brand";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { FeedRoute } from "@/components/storefront/feed/FeedRoute";
@@ -40,7 +40,7 @@ export default async function VisitPage() {
   return (
     <>
       {jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} /> : null}
-      {isTechnology(currentBrand()) ? <Visit /> : <FeedRoute route={{ route: "visit" }} />}
+      {hasPages(currentBrand()) ? <Visit /> : <FeedRoute route={{ route: "visit" }} />}
     </>
   );
 }
