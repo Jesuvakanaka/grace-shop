@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { hashPassword, verifyPassword } from '@/lib/auth';
 import { authorize } from '@/lib/api-auth';
-import { multiBusiness } from '@/lib/business-context';
+import { currentBusiness, multiBusiness } from '@/lib/business-context';
 import { signedInResponse } from '@/lib/session-cookie';
+import { signInLimit, waitWords } from '@/lib/sign-in-limit';
 import { validatePasswordChange } from '@/lib/password-policy';
 
 export async function POST(request: Request) {
@@ -33,11 +34,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
+    const attempt = multiBusiness() ? signInLimit.take(currentBusiness()?.id ?? '', user.username, request.headers) : null;
+    if (attempt && !attempt.ok) {
+      return NextResponse.json({ error: waitWords(attempt.seconds) }, { status: 429, headers: { 'retry-after': String(attempt.seconds) } });
+    }
     const currentOk = await verifyPassword(body.currentPassword as string, user.password);
     if (!currentOk) {
       return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
     }
 
+    attempt?.right();
     const data = { password: await hashPassword(body.newPassword as string) };
     if (multiBusiness()) {
       // ZP-1552: other phones signed in with the old password are out; this one gets a new session.

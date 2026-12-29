@@ -9,6 +9,10 @@ Only on a server with several businesses. Grace Shop keeps its two roles and its
 - `TeamChange` keeps who changed what. It cannot be edited or erased.
 - The owner cannot be removed or changed in the app.
 
+## Wrong passwords (ZP-1647)
+
+`src/lib/sign-in-limit.ts`: one person from one address has 5 wrong tries, then 1 a minute. A right password starts it afresh. There are wider limits for one person from all addresses and for one address. A refusal says how long to wait. The counts are in memory, so a restart clears them, and two running programs count apart. Somebody with very many addresses could still keep an owner waiting; then use `server/new-login.ts` only after the attack, because the new password meets the same limit. The address is the last one in `X-Forwarded-For`, as Cloud Run writes it; behind a load balancer change `clientKey` first.
+
 ## An owner who lost the password
 
 First call the number Vyra already has for this owner, and be sure it is them. Then:
@@ -21,4 +25,4 @@ Send the link to that number only. The old password works until a new one is cho
 
 ## Not built
 
-A second step at sign-in, a limit on sign-in tries (ZP-1647), limits on the number of people by plan (ZP-991), changing the owner, and reading the `TeamChange` list in the app.
+A second step at sign-in (ZP-1647), limits on the number of people by plan (ZP-991), changing the owner, and reading the `TeamChange` list in the app.

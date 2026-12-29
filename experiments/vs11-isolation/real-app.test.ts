@@ -713,6 +713,13 @@ test('a removed person is out at once, a new role counts at once, and the owner 
   // The other business has no such person, and nobody with this number.
   assert.strictEqual((await act({ action: 'remove', userId: 999999 })).status, 404); assert.strictEqual((await act({ action: 'remove', userId: p.id }, B)).status, 404); assert.strictEqual((await call(A.adminHost, '/api/auth/session', { cookie: asCookie(own) })).status, 200)
 })
+test('wrong passwords are slowed down at one business only, and nothing tells which names exist', async () => {
+  const sign = (b: typeof A, username: string, password: string, ip = '203.0.113.5') => call(b.adminHost, '/api/auth/login', { json: { username, password }, headers: { 'x-forwarded-for': ip } })
+  const tries = await Promise.all(Array.from({ length: 12 }, () => sign(A, 'owner', 'wrong'))); assert.strictEqual(tries.filter((r) => r.status === 401).length, 5); assert.strictEqual(tries.filter((r) => r.status === 429).length, 7)
+  const no = await sign(A, 'owner', A.password); assert.strictEqual(no.status, 429); assert.match(no.text, /Wait a minute/); assert.ok(Number(no.headers['retry-after']) > 0)
+  assert.strictEqual((await sign(A, 'owner', A.password, '203.0.113.6')).status, 200); assert.strictEqual((await sign(B, 'owner', B.password)).status, 200); assert.strictEqual((await asOwner(A, '/api/products', 'GET')).status, 200)
+  const nobody = await Promise.all(Array.from({ length: 7 }, () => sign(A, 'no-such-name', 'wrong'))); assert.deepStrictEqual([nobody.filter((r) => r.status === 401).length, new Set(nobody.filter((r) => r.status === 401).map((r) => r.text)).size], [5, 1]); assert.strictEqual(nobody.find((r) => r.status === 401)!.text, tries.find((r) => r.status === 401)!.text)
+})
 test('who only adds products cannot reach a website, credits or money; a manager can, but not the plan or the team', async () => {
   const c = await helper('CREATOR', 'creator', '0775550020'), m = await helper('MANAGER', 'manager', '0775550021'), v = await helper('VIEWER', 'viewer', '0775550022')
   const as = (p: { cookie: string }, url: string, method = 'GET', json?: unknown) => call(A.adminHost, url, { cookie: p.cookie, method, json })

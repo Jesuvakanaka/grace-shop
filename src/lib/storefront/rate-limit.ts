@@ -44,6 +44,17 @@ export class TokenBucketLimiter {
     }
     return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((1 - bucket.tokens) / this.refillPerMs / 1000)) }
   }
+
+  /** Undo one take. */
+  giveBack(key: string): void {
+    const bucket = this.buckets.get(key)
+    if (bucket) bucket.tokens = Math.min(this.capacity, bucket.tokens + 1)
+  }
+
+  /** Start this key afresh. */
+  forget(key: string): void {
+    this.buckets.delete(key)
+  }
 }
 
 /**
