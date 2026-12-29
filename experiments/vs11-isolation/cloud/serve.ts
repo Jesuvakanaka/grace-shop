@@ -4,6 +4,7 @@
 //   https://office---<host>   the owner's back office
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { openDb } from '../fixture'
 import { REAL } from '../real-fixture'
 import { startRealApp } from '../real-server'
 
@@ -25,7 +26,15 @@ a{display:block;background:#fff;border:1px solid #cfc7b2;border-radius:6px;paddi
 <p>You can change anything. After a time without visitors, it goes back to how it started.</p></main></body></html>`
 
 const secret = () => randomBytes(32).toString('hex') // new at every start: nothing to keep, nothing in the repository
-void startRealApp(JSON.parse(readFileSync(process.env.VYRA_DEMO_STATE ?? '/demo/state.json', 'utf8')), PORT, {
+const state = JSON.parse(readFileSync(process.env.VYRA_DEMO_STATE ?? '/demo/state.json', 'utf8'))
+/** The release's own check signs in as the made-up helper, with a password made for that release. */
+async function checkLogin() {
+  if (!process.env.VYRA_DEMO_CHECK_HASH) return
+  const db = openDb(state.businessUrls.a)
+  await db.user.update({ where: { username: 'helper' }, data: { password: process.env.VYRA_DEMO_CHECK_HASH } })
+  await db.$disconnect()
+}
+void checkLogin().then(() => startRealApp(state, PORT, {
   listen: '0.0.0.0',
   env: { GRACE_ENV: 'demo', JWT_SECRET: secret(), MARKETING_TOKEN_KEY: secret(), LOVES_HASH_SECRET: secret() },
   other: (req, res) => {
@@ -35,7 +44,7 @@ void startRealApp(JSON.parse(readFileSync(process.env.VYRA_DEMO_STATE ?? '/demo/
     if (url === '/' && req.headers.host?.toLowerCase().replace(/:\d+$/, '') === HOST) return void res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'no-store' }).end(PAGE)
     res.writeHead(404, { 'content-type': 'text/plain' }).end('Not Found')
   },
-}).then(({ server }) => {
+})).then(({ server }) => {
   server.prependListener('request', (_, res) => res.setHeader('x-robots-tag', 'noindex, nofollow'))
   process.once('SIGTERM', () => process.exit(0))
   console.log(`Vyra test copy on ${HOST}`)

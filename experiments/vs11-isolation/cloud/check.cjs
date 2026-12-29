@@ -1,6 +1,7 @@
 // Opens the test copy as a customer and as the owner, on a phone. node check.cjs <address of the front page> [folder for pictures]
 //   VYRA_DEMO_PASSWORD  optional: without it, only the refusal of a wrong login is checked
-const { chromium } = require('playwright')
+const { chromium } = (() => { try { return require('playwright') } catch { return require('playwright-core') } })()
+const USER = process.env.VYRA_DEMO_USER ?? 'owner'
 const base = new URL(process.argv[2]), out = process.argv[3]
 const at = (n) => `${base.protocol}//${n}---${base.host}`
 const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', what) }
@@ -24,12 +25,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', w
   await p.getByTestId('list-pill').click(); const href = await p.getByTestId('list-send').getAttribute('href')
   need(href.startsWith('https://wa.me/12025550144?text=') && decodeURIComponent(href).includes(`https://tech---${base.hostname}/p/`), 'the WhatsApp message goes to the made-up number and links back here'); await shot('2-list')
   await p.goto(at('office')); await p.locator('input[type=password]').waitFor(); await shot('3-login')
-  const signIn = async (password) => { await p.locator('input:not([type=password])').first().fill('owner'); await p.locator('input[type=password]').fill(password); await p.keyboard.press('Enter') }
+  const signIn = async (password) => { await p.locator('input:not([type=password])').first().fill(USER); await p.locator('input[type=password]').fill(password); await p.keyboard.press('Enter') }
   for (const known of ['made-up-password-a', 'wrong']) need((await p.request.post(`${at('office')}/api/auth/login`, { data: { username: 'owner', password: known }, headers: { origin: at('office') } })).status() === 401, `the login "${known}" is refused`)
   if (process.env.VYRA_DEMO_PASSWORD) {
     await signIn(process.env.VYRA_DEMO_PASSWORD); await p.waitForFunction(() => !document.querySelector('input[type=password]')); await shot('4-office')
-    await p.goto(`${at('office')}/products`); await p.getByTestId('add-product').waitFor(); await shot('5-products')
-    await p.goto(`${at('office')}/website`); await p.getByText('Msasa Tech').first().waitFor(); await shot('6-websites')
+    need((await p.request.get(`${at('office')}/api/products`)).status() === 200, `the ${USER} is signed in`)
+    await p.goto(`${at('office')}/products`); await p.getByText('Kite 7').first().waitFor(); await shot('5-products')
+    if (USER === 'owner') { await p.goto(`${at('office')}/website`); await p.getByText('Msasa Tech').first().waitFor(); await shot('6-websites') }
   }
   need(!errors.length, `no page errors ${errors.join(' | ')}`)
   await browser.close()

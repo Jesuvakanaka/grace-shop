@@ -66,12 +66,20 @@ jobs:
           gcloud auth configure-docker africa-south1-docker.pkg.dev --quiet
           docker push --quiet "${IMAGE}:${GITHUB_SHA}"
 
+      # A new throwaway password for the made-up helper on every release, so the check below can sign in. Only its hash is sent.
+      - name: Make the check's login
+        run: |
+          set -euo pipefail
+          PASSWORD="$(openssl rand -hex 24)"; echo "::add-mask::${PASSWORD}"
+          HASH="$(docker run --rm -e P="${PASSWORD}" "${IMAGE}:${GITHUB_SHA}" node -e 'console.log(require("bcryptjs").hashSync(process.env.P, 11))')"
+          { echo "VYRA_DEMO_PASSWORD=${PASSWORD}"; echo "CHECK_HASH=${HASH}"; } >> "${GITHUB_ENV}"
+
       - name: Deploy
         run: |
           set -euo pipefail
           gcloud run deploy "${SERVICE}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" \
             --image="${IMAGE}:${GITHUB_SHA}" --service-account="${RUNTIME_SERVICE_ACCOUNT}" \
-            --set-env-vars="VYRA_DEMO_HOST=${DEMO_HOST}" --clear-secrets --clear-cloudsql-instances \
+            --set-env-vars="VYRA_DEMO_HOST=${DEMO_HOST},VYRA_DEMO_CHECK_HASH=${CHECK_HASH}" --clear-secrets --clear-cloudsql-instances \
             --port=8080 --startup-probe=httpGet.path=/api/health,httpGet.port=8080,periodSeconds=5,timeoutSeconds=3,failureThreshold=24 \
             --min-instances=0 --max-instances=1 --memory=2Gi --cpu=1 --cpu-boost --allow-unauthenticated --quiet
           REVISION="$(gcloud run services describe "${SERVICE}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --format='value(status.latestReadyRevisionName)')"
@@ -83,9 +91,10 @@ jobs:
       - name: Open it as a customer, on a phone
         run: |
           set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/check" && cd "${RUNNER_TEMP}/check"
-          npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.56.1 > /dev/null && npx playwright install --with-deps chromium > /dev/null
-          mkdir pictures && NODE_PATH="${PWD}/node_modules" node "${GITHUB_WORKSPACE}/experiments/vs11-isolation/cloud/check.cjs" "https://${DEMO_HOST}" pictures
+          mkdir -p "${RUNNER_TEMP}/check/pictures" && cd "${RUNNER_TEMP}/check"
+          npm init -y > /dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-audit --no-fund playwright-core@1.56.1 > /dev/null
+          CHROME="$(command -v google-chrome || command -v chromium)" VYRA_DEMO_USER=helper NODE_PATH="${PWD}/node_modules" \
+            node "${GITHUB_WORKSPACE}/experiments/vs11-isolation/cloud/check.cjs" "https://${DEMO_HOST}" pictures
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
