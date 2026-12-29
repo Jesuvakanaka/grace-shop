@@ -167,7 +167,7 @@ export default function CreditorsPage() {
                   <p className="text-sm text-slate-600">{c.description || 'No description'}</p>
                   <p className="text-xs text-slate-500">{c.phoneNumber || 'No phone'}</p>
                 </div>
-                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase shrink-0 ${
+                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap shrink-0 ${
                   c.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                   c.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                 }`}>
@@ -215,7 +215,7 @@ export default function CreditorsPage() {
                   {formatCurrency(c.outstandingBalance)}
                 </td>
                 <td className="p-2 text-center">
-                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap ${
                     c.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                     c.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                   }`}>

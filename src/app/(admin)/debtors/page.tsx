@@ -108,7 +108,7 @@ export default function DebtorsPage() {
                   <p className="font-medium text-slate-900">#{d.id} · {d.customerName}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</p>
                   <p className="text-sm text-slate-500">{d.phoneNumber || 'No phone'}</p>
                 </div>
-                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase shrink-0 ${
+                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap shrink-0 ${
                   d.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                   d.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
                 }`}>
@@ -155,7 +155,7 @@ export default function DebtorsPage() {
                   {formatCurrency(d.outstandingBalance)}
                 </td>
                 <td className="p-2 text-center">
-                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap ${
                     d.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                     d.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
                   }`}>
