@@ -1,0 +1,115 @@
+// ZP-975: change a product and where it is shown, in one step. Server only.
+// A website follows the product's name, price and photos until the owner gives it its own.
+import type { PrismaClient } from '@prisma/client'
+import type { SiteOffer } from '@/lib/business-context'
+import { lockLedger } from '@/lib/ledger-write'
+import { moveStock } from '@/lib/stock'
+import { imageUrlForKey } from '@/lib/storage/keys'
+import { compareGalleryImages, publicPriceUsd } from '@/lib/storefront-model'
+import { ensurePrimaryImage, publishProduct } from '@/lib/storefront-model/db'
+import { WebsiteError } from '@/lib/website/http'
+import { describeMissing } from '@/lib/website/labels'
+import { revalidateStorefront } from '@/lib/website/revalidate'
+import { addProductChoices, categoryFor, fieldError, shownOn, type AddedProduct, type AddProductChoices } from './add-product'
+import { myWebsites, needPictures } from './service'
+import { writeOffer } from './store'
+import type { EditedWebsiteProduct } from './validate'
+
+export interface ProductToEdit extends AddProductChoices {
+  product: {
+    id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
+    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; costUsd: number | null
+    /** What a website shows differently from the product. */
+    own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean }[]
+  }
+}
+
+const read = async (db: Pick<PrismaClient, 'product'>, id: number) => {
+  const p = await db.product.findUnique({ where: { id }, include: { images: true, websiteOffers: true } })
+  if (!p) throw new WebsiteError(404, 'Product not found')
+  const offers: SiteOffer[] = p.websiteOffers.map((o) => ({ productId: id, title: o.title, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd), imageKeys: o.imageKeys, live: o.live }))
+  return { p, base: { title: p.publicName ?? p.productName, priceUsd: publicPriceUsd(p), imageKeys: [...p.images].sort(compareGalleryImages).map((i) => i.imageKey) }, offers: new Map(offers.map((o, i) => [p.websiteOffers[i].websiteId, o])) }
+}
+/** The form shows cents; an older amount with more decimals stays as it is until it is changed. */
+const unlessSame = (old: number, typed: number) => (Math.round(old * 100) === Math.round(typed * 100) ? old : typed)
+const same = (a: string[], b: string[]) => a.length === b.length && a.every((k, i) => k === b[i])
+
+export async function productToEdit(db: PrismaClient, id: number): Promise<ProductToEdit> {
+  const websites = await myWebsites(db)
+  const choices = await addProductChoices(db)
+  await ensurePrimaryImage(db, id).catch(() => { throw new WebsiteError(404, 'Product not found') }) // a picture from before galleries
+  const { p, base, offers } = await read(db, id)
+  if (p.categoryId && !choices.categories.some((c) => c.id === p.categoryId)) {
+    const c = await db.category.findUnique({ where: { id: p.categoryId }, select: { id: true, name: true } })
+    if (c) choices.categories.push({ id: c.id, name: `${c.name} (hidden)` })
+  }
+  return {
+    ...choices,
+    product: {
+      id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
+      hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '',
+      costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live).map((w) => w.id) : [],
+      own: websites.flatMap((w) => {
+        const o = offers.get(w.id)
+        if (!o || w.wholeCatalogue) return []
+        const own = { websiteId: w.id, title: o.title === base.title ? null : o.title, price: o.priceUsd === base.priceUsd ? null : { usd: o.priceUsd }, photos: !same(o.imageKeys, base.imageKeys) }
+        return own.title || own.price || own.photos ? [own] : []
+      }),
+    },
+  }
+}
+
+export async function editProduct(db: PrismaClient, id: number, e: EditedWebsiteProduct, username: string): Promise<AddedProduct> {
+  const websites = await myWebsites(db)
+  if (!e.websiteIds.every((x) => websites.some((w) => w.id === x))) throw fieldError(400, 'websiteIds', 'One of these websites is not there any more. Choose again.')
+  const before = await read(db, id)
+  await needPictures(e.imageKeys.filter((k) => !before.base.imageKeys.includes(k)), 'imageKeys')
+  // Its category may be hidden for now: the product keeps it, and shows again when the category does.
+  const keeps = !e.newCategory && e.categoryId === before.p.categoryId
+  const categoryId = keeps ? e.categoryId : await categoryFor(db, e)
+  const itemNumber = await db.$transaction(async (tx) => {
+    await lockLedger(tx)
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${id} FOR UPDATE`
+    const { p, base, offers } = await read(tx, id)
+    if (e.quantity !== e.stockWas) {
+      if (p.currentQuantity !== e.stockWas) throw fieldError(409, 'quantity', `The stock changed to ${p.currentQuantity} while you were here, perhaps by a sale. Check the number again.`, { quantity: p.currentQuantity })
+      await moveStock(tx, { productId: id, movementDate: new Date(), movementType: 'ADJUSTMENT', quantity: 0, targetQuantity: e.quantity, notes: `Stock set to ${e.quantity} when changing the product`, createdBy: username })
+    }
+    await tx.product.update({
+      where: { id },
+      data: {
+        ...(e.name === base.title ? {} : { productName: e.name, ...(p.publicName === null ? {} : { publicName: e.name }) }),
+        sellingPriceUsd: unlessSame(p.sellingPriceUsd, e.priceUsd ?? 0), priceDisplay: e.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE', unitCostUsd: unlessSame(p.unitCostUsd, e.costUsd ?? 0),
+        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
+      },
+    })
+    if (!same(e.imageKeys, base.imageKeys)) {
+      await tx.productImage.deleteMany({ where: { productId: id, imageKey: { notIn: e.imageKeys } } })
+      await tx.productImage.updateMany({ where: { productId: id }, data: { isPrimary: false } })
+      for (const [i, imageKey] of e.imageKeys.entries()) {
+        await tx.productImage.upsert({ where: { productId_imageKey: { productId: id, imageKey } }, create: { productId: id, imageKey, sortOrder: i, isPrimary: i === 0 }, update: { sortOrder: i, isPrimary: i === 0 } })
+      }
+      if (e.imageKeys.length) await tx.product.update({ where: { id }, data: { imageUrl: imageUrlForKey(e.imageKeys[0]) } })
+    }
+    const now = { title: e.name, priceUsd: e.hidePrice ? null : e.priceUsd, imageKeys: e.imageKeys }
+    for (const w of websites) {
+      if (w.wholeCatalogue) continue
+      const o = offers.get(w.id)
+      // Hidden before and not shown now: which websites had it is remembered for when it is published again.
+      const live = e.websiteIds.length || p.published ? e.websiteIds.includes(w.id) : !!o?.live
+      if (!o && !live) continue
+      const next: SiteOffer = !o ? { productId: id, ...now, live } : {
+        productId: id, live, title: o.title === base.title ? now.title : o.title, priceUsd: o.priceUsd === base.priceUsd ? now.priceUsd : o.priceUsd,
+        imageKeys: same(o.imageKeys, base.imageKeys) && now.imageKeys.length ? now.imageKeys : o.imageKeys,
+      }
+      await writeOffer(tx, w.id, next, username)
+    }
+    if (e.websiteIds.length) {
+      const r = await publishProduct(tx, id, { publish: true })
+      if (!r.ok) throw new WebsiteError(400, `${describeMissing(r.missing)} first.`)
+    } else if (p.published && websites.some((w) => w.wholeCatalogue)) await publishProduct(tx, id, { publish: false })
+    return p.itemNumber
+  })
+  revalidateStorefront()
+  return { id, itemNumber, shownOn: await shownOn(db, id, websites) }
+}

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { ProductPicture } from '@/components/ProductPicture';
@@ -55,7 +56,11 @@ interface Product {
 
 export default function ProductsPage() {
   const { isOwner } = useAuth();
+  // ZP-975: a business with its own websites adds and changes products on simpler screens (/website/add, /website/products).
+  // What is left here for it is the list, and the extras: video, measurements, reviews, AI help.
   const hasWebsites = useHasWebsites();
+  const router = useRouter();
+  const edit = (p: Product) => (hasWebsites ? router.push(`/website/products/${p.id}`) : openEditModal(p));
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -171,7 +176,8 @@ export default function ProductsPage() {
         const q = new URLSearchParams(window.location.search);
         const id = Number(q.get('edit'));
         const target = Array.isArray(d) && id ? (d as Product[]).find(p => p.id === id) : undefined;
-        if (target) { openEditModal(target); setCapture({ open: true, field: q.get('field') }); }
+        if (target && hasWebsites && !q.get('field') && !q.get('more')) router.replace(`/website/products/${target.id}`);
+        else if (target) { openEditModal(target); setCapture({ open: !q.get('more'), field: q.get('field') }); }
       })
       .catch(() => setLoading(false));
   };
@@ -345,7 +351,7 @@ export default function ProductsPage() {
   };
 
   // "Needs details" is shown to owners only: they are the ones who can fix it.
-  const missingFor = (p: Product) => (isOwner ? getMissingProductDetails(p) : []);
+  const missingFor = (p: Product) => (isOwner ? getMissingProductDetails(p).filter(m => !(hasWebsites && m === 'wholesale price')) : []);
   const needsDetailsCount = isOwner ? products.filter(p => missingFor(p).length > 0).length : 0;
 
   const websiteOf = (p: Product) => (isOwner ? website.get(p.id) : undefined);
@@ -471,12 +477,12 @@ export default function ProductsPage() {
   };
 
   // Owners also get the select checkbox, Website and Actions columns.
-  const desktopColumnCount = isOwner ? 14 : 11;
+  const desktopColumnCount = (isOwner ? 14 : 11) - (hasWebsites ? 5 : 0);
 
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Product / Stock Master</h1>
+        <h1 className="text-2xl font-bold">{hasWebsites ? 'Products' : 'Product / Stock Master'}</h1>
         {isOwner && (
           hasWebsites ? (
             <Link href="/website/add" className="btn btn-primary" data-testid="add-product">Add Product</Link>
@@ -595,8 +601,8 @@ export default function ProductsPage() {
                 key={p.id}
                 className="list-row"
                 data-item-number={p.itemNumber}
-                onClick={() => isOwner && openEditModal(p)}
-                onKeyDown={(e) => e.key === 'Enter' && isOwner && openEditModal(p)}
+                onClick={() => isOwner && edit(p)}
+                onKeyDown={(e) => e.key === 'Enter' && isOwner && edit(p)}
                 role={isOwner ? 'button' : undefined}
                 tabIndex={isOwner ? 0 : undefined}
               >
@@ -622,10 +628,12 @@ export default function ProductsPage() {
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-slate-900 truncate">{p.productName}</p>
                   <p className="text-sm text-slate-500">#{p.itemNumber} · {formatCurrency(p.sellingPriceUsd)}</p>
-                  <p className="text-xs text-slate-500" data-testid="product-wholesale">
-                    Wholesale {formatWholesale(p.wholesalePriceUsd)}
-                    {p.wholesaleMinQuantity != null && ` · min ${p.wholesaleMinQuantity}`}
-                  </p>
+                  {!hasWebsites && (
+                    <p className="text-xs text-slate-500" data-testid="product-wholesale">
+                      Wholesale {formatWholesale(p.wholesalePriceUsd)}
+                      {p.wholesaleMinQuantity != null && ` · min ${p.wholesaleMinQuantity}`}
+                    </p>
+                  )}
                   {needsDetailsBadge(p)}
                   {websiteBadge(p) && <div className="mt-1">{websiteBadge(p)}</div>}
                   <span className="sr-only" data-testid="product-selling-price-rmb">{p.sellingPriceRmb}</span>
@@ -660,13 +668,13 @@ export default function ProductsPage() {
                 <th className="text-left p-2 w-16">Image</th>
                 <th className="text-left p-2">Item #</th>
                 <th className="text-left p-2">Product Name</th>
-                <th className="text-right p-2">Unit Cost (RMB)</th>
+                {!hasWebsites && <th className="text-right p-2">Unit Cost (RMB)</th>}
                 <th className="text-right p-2">Unit Cost (USD)</th>
-                <th className="text-right p-2">Selling (RMB)</th>
+                {!hasWebsites && <th className="text-right p-2">Selling (RMB)</th>}
                 <th className="text-right p-2">Selling (USD)</th>
-                <th className="text-right p-2">Wholesale (USD)</th>
-                <th className="text-right p-2">Wholesale Min Qty</th>
-                <th className="text-right p-2">Opening Qty</th>
+                {!hasWebsites && <th className="text-right p-2">Wholesale (USD)</th>}
+                {!hasWebsites && <th className="text-right p-2">Wholesale Min Qty</th>}
+                {!hasWebsites && <th className="text-right p-2">Opening Qty</th>}
                 <th className="text-right p-2">Current Stock</th>
                 {isOwner && <th className="text-left p-2">Website</th>}
                 {isOwner && <th className="text-center p-2">Actions</th>}
@@ -700,13 +708,13 @@ export default function ProductsPage() {
                     {p.productName}
                     {needsDetailsBadge(p) && <div className="mt-1">{needsDetailsBadge(p)}</div>}
                   </td>
-                  <td className="text-right p-2">{p.unitCostRmb}</td>
+                  {!hasWebsites && <td className="text-right p-2">{p.unitCostRmb}</td>}
                   <td className="text-right p-2">{formatCurrency(p.unitCostUsd)}</td>
-                  <td className="text-right p-2" data-testid="product-selling-price-rmb">{p.sellingPriceRmb}</td>
+                  {!hasWebsites && <td className="text-right p-2" data-testid="product-selling-price-rmb">{p.sellingPriceRmb}</td>}
                   <td className="text-right p-2" data-testid="product-selling-price-usd">{formatCurrency(p.sellingPriceUsd)}</td>
-                  <td className="text-right p-2" data-testid="product-wholesale-price-usd">{formatWholesale(p.wholesalePriceUsd)}</td>
-                  <td className="text-right p-2" data-testid="product-wholesale-min-qty">{p.wholesaleMinQuantity ?? '—'}</td>
-                  <td className="text-right p-2" data-testid="product-opening-quantity">{p.openingQuantity}</td>
+                  {!hasWebsites && <td className="text-right p-2" data-testid="product-wholesale-price-usd">{formatWholesale(p.wholesalePriceUsd)}</td>}
+                  {!hasWebsites && <td className="text-right p-2" data-testid="product-wholesale-min-qty">{p.wholesaleMinQuantity ?? '—'}</td>}
+                  {!hasWebsites && <td className="text-right p-2" data-testid="product-opening-quantity">{p.openingQuantity}</td>}
                   <td className="text-right p-2 font-bold" data-testid="product-current-stock" data-stock={p.currentQuantity}>
                     {p.currentQuantity}
                   </td>
@@ -724,7 +732,7 @@ export default function ProductsPage() {
                     <td className="text-center p-2 space-x-1">
                       <button 
                         className="btn btn-sm btn-secondary"
-                        onClick={() => openEditModal(p)}
+                        onClick={() => edit(p)}
                       >
                         Edit
                       </button>
@@ -757,12 +765,18 @@ export default function ProductsPage() {
         <div className="fixed inset-0 bg-brand-ink/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className={`card p-4 sm:p-6 w-full ${editingProduct && isOwner ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-y-auto`}>
             <h2 className="text-xl font-bold mb-4">
-              {editingProduct ? 'Edit Product' : 'Add Product'}
+              {hasWebsites && editingProduct ? editingProduct.productName : editingProduct ? 'Edit Product' : 'Add Product'}
             </h2>
             
             <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm mb-4">{error}</LiveMessage>
             
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {hasWebsites && editingProduct && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={`/website/products/${editingProduct.id}`} className="btn btn-primary btn-sm">Name, price, stock and photos</Link>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setShowModal(false); resetForm(); }}>Close</button>
+              </div>
+            )}
+            {!hasWebsites && <form onSubmit={handleSubmit} className="space-y-4">
               {/* Image Upload */}
               <div>
                 <label className="label">Product Image</label>
@@ -912,11 +926,6 @@ export default function ProductsPage() {
                       onChange={e => setFormData(prev => ({ ...prev, sellingPriceUsd: e.target.value }))}
                       data-testid="product-form-retail-price"
                     />
-                    {hasWebsites && (
-                      <p className="mt-1 text-xs text-slate-500">
-                        If you have more than one website, each keeps its own price. <Link href="/website/sites" className="link-btn">Your websites</Link>
-                      </p>
-                    )}
                   </div>
                   <div>
                     <label className="label" htmlFor="product-form-stock">Stock on hand</label>
@@ -994,7 +1003,7 @@ export default function ProductsPage() {
                   {saving ? 'Saving...' : 'Save'}
                 </button>
               </div>
-            </form>
+            </form>}
 
             {/* ZP-1129: the capture conversation, owner only, for saved products (a new product is saved as an unpublished draft first). */}
             {editingProduct && isOwner && (

@@ -50,7 +50,8 @@ The owner sets all this from a phone at **Website > Your websites** (`src/app/(a
 each website's name, short line, logo, WhatsApp number and what it sells (which picks the shop's words), and for each
 product whether it shows, its name, price and photos. **Add product** (`website/add`, `src/lib/websites/add-product.ts`)
 saves a new product, its photos and its opening stock, and puts it on the chosen websites, all or nothing. The same
-product sent twice on a bad connection is saved once.
+product sent twice on a bad connection is saved once. **Change product** (`website/products/[id]`, `edit-product.ts`) is the
+same form: a website follows the product until it is given a name, price or photos of its own. Neither asks for RMB or wholesale.
 
 These details are kept in the business's own database, in the app's tables `Website` and `WebsiteOffer` (migration
 `20261229120000_business_websites`, `src/lib/websites/store.ts`). The address of each website is not there: the server
@@ -62,7 +63,7 @@ It needs a finished build made with the same setting, or the back office keeps V
 
 ```sh
 GRACE_MULTI_BUSINESS=true npx next build
-node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 44 checks, about 100 s; one waits 62 s
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 47 checks, about 100 s; one waits 62 s
 ```
 
 ## What it does not show
@@ -70,7 +71,6 @@ node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 44 chec
 - A preview of a website before saving, a description, address or opening hours per website, or adding a website or its address.
 - Protection when two people edit the same thing at once: the last save wins.
 - Each shop's own colours, or search and filters for electronics (brand, memory, storage).
-- Product editing made for an outside shop: that form still asks for a cost in RMB and a wholesale price.
 - The Marketing and AI Studio texts, which still name VYRA.
 - Visitor reports, reviews and videos per website. They are per business.
 - Scheduled jobs and scripts, which still use the one database in `DATABASE_URL`.

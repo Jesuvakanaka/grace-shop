@@ -16,19 +16,19 @@ import { OfferSheet } from './OfferSheet';
 type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number };
 type Errors = Record<string, string>;
 
-export function SiteEditor({ siteId, openProduct }: { siteId: string; openProduct: number | null }) {
+export function SiteEditor({ siteId, openProduct, search }: { siteId: string; openProduct: number | null; search: string }) {
   const { isOwner, loading: authLoading } = useAuth();
   const [site, setSite] = useState<Website | null>(null);
   const [products, setProducts] = useState<WebsiteProduct[]>([]);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(1);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(search);
   const [showing, setShowing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<WebsiteProduct | null>(null);
   const latest = useRef(0);
-  const toOpen = useRef(openProduct); // from "Change this product": the newest product, so it is on the first page
+  const toOpen = useRef(openProduct); // from a link that also searches for it
   const url = `/api/website/sites/${encodeURIComponent(siteId)}`;
 
   const load = useCallback(async (page: number) => {

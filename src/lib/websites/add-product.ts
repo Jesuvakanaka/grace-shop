@@ -1,5 +1,6 @@
 // ZP-975: add a product from a phone and put it on the business's websites in one step. Server only.
 import type { Prisma, PrismaClient } from '@prisma/client'
+import type { Website } from '@/lib/business-context'
 import { insertProduct } from '@/lib/products'
 import { imageUrlForKey } from '@/lib/storage/keys'
 import { publishProduct } from '@/lib/storefront-model/db'
@@ -30,9 +31,9 @@ export async function addProductChoices(db: PrismaClient): Promise<AddProductCho
   return { websites: websites.map(({ id, name, sells }) => ({ id, name, sells })), categories }
 }
 
-const fieldError = (status: number, field: string, message: string, extra = {}) => new WebsiteError(status, message, { fieldErrors: { [field]: message }, ...extra })
+export const fieldError = (status: number, field: string, message: string, extra = {}) => new WebsiteError(status, message, { fieldErrors: { [field]: message }, ...extra })
 
-async function categoryFor(db: PrismaClient, p: NewWebsiteProduct): Promise<number | null> {
+export async function categoryFor(db: PrismaClient, p: Pick<NewWebsiteProduct, 'newCategory' | 'categoryId'>): Promise<number | null> {
   if (p.newCategory) {
     // Typed again after a failed save, or already there: use it.
     const same = await db.category.findFirst({ where: { name: { equals: p.newCategory, mode: 'insensitive' } }, select: { id: true, published: true } })
@@ -95,7 +96,12 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
   })
   revalidateStorefront()
   // Read back, not assumed: a repeated send may have chosen other websites than the one that was saved.
-  const { published, slug, websiteOffers } = await db.product.findUniqueOrThrow({ where: { id: added.id }, select: { published: true, slug: true, websiteOffers: { where: { live: true }, select: { websiteId: true } } } })
-  const on = published ? websites.filter((w) => w.wholeCatalogue || websiteOffers.some((o) => o.websiteId === w.id)) : []
-  return { id: added.id, itemNumber: added.itemNumber, shownOn: on.map((w) => ({ id: w.id, name: w.name, url: `https://${w.host}/p/${slug}`, wholeCatalogue: w.wholeCatalogue })) }
+  return { ...added, shownOn: await shownOn(db, added.id, websites) }
+}
+
+/** The websites that show a product now. */
+export async function shownOn(db: PrismaClient, productId: number, websites: Website[]): Promise<AddedProduct['shownOn']> {
+  const { published, category, slug, websiteOffers } = await db.product.findUniqueOrThrow({ where: { id: productId }, select: { published: true, category: { select: { published: true } }, slug: true, websiteOffers: { where: { live: true }, select: { websiteId: true } } } })
+  const on = published && category?.published ? websites.filter((w) => w.wholeCatalogue || websiteOffers.some((o) => o.websiteId === w.id)) : []
+  return on.map((w) => ({ id: w.id, name: w.name, url: `https://${w.host}/p/${slug}`, wholeCatalogue: w.wholeCatalogue }))
 }

@@ -366,6 +366,53 @@ test('add a product: a business with one website shows it straight from its cata
   assert.strictEqual(r.status, 201, r.text); assert.deepStrictEqual(added(r).shownOn.map((w) => w.url), [`https://${B.shopHost}/p/oxford-shirt`])
   assert.strictEqual((await call(B.shopHost, '/p/oxford-shirt')).status, 200); assert.strictEqual(await db.b.websiteOffer.count(), 0)
 })
+const EDIT = '/api/website/edit-product'
+const opened = async (b: typeof A, id: number) => { const r = await asOwner(b, `${EDIT}/${id}`); assert.strictEqual(r.status, 200, r.text); return JSON.parse(r.text).product as Record<string, never> & { own: object[]; websiteIds: string[]; imageKeys: string[]; quantity: number } }
+/** What the form sends for a product as it was opened. */
+const formOf = ({ id: _id, own: _own, itemNumber: _n, ...p }: Awaited<ReturnType<typeof opened>>, o: object = {}) => ({ ...p, stockWas: p.quantity, ...o })
+test('change a product: websites follow it, except where they have their own name, price or photos', async () => {
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([await upload(A, '#5a5a11')], { name: 'Canvas bag', priceUsd: 20, websiteIds: ['a1', 'a2'] })))
+  const before = await opened(A, id); assert.deepStrictEqual([before.websiteIds, before.own], [['a1', 'a2'], []])
+  assert.strictEqual((await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', offer({ title: 'Canvas bag', priceUsd: 26, imageKeys: before.imageKeys }))).status, 200)
+  const photo = await upload(A, '#11115a')
+  const r = await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id), { name: 'Canvas tote', priceUsd: 22, imageKeys: [photo, ...before.imageKeys], quantity: 7 }))
+  assert.strictEqual(r.status, 200, r.text)
+  const at = async (host: string) => { const p = (await shopItems(host)).find((x) => x.name === 'Canvas tote')!; return [p.priceUsd, p.images[0].url.includes(photo.split('/').pop()!.slice(0, 32))] }
+  assert.deepStrictEqual([await at(A1.host), await at(A2.host)], [[22, true], [26, true]])
+  assert.deepStrictEqual((await opened(A, id)).own, [{ websiteId: 'a2', title: null, price: { usd: 26 }, photos: false }])
+  assert.deepStrictEqual((await db.a.stockMovement.findMany({ where: { productId: id }, orderBy: { id: 'asc' } })).map((m) => [m.movementType, m.quantity, m.closingBalance]), [['OPENING_BALANCE', 4, 4], ['ADJUSTMENT', 3, 7]])
+  // A sale while the form is open: a price change goes through and leaves the stock; a new count is asked again.
+  const open = await opened(A, id)
+  await db.a.product.update({ where: { id }, data: { currentQuantity: 5 } })
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(open, { priceUsd: 23 }))).status, 200)
+  assert.strictEqual((await opened(A, id)).quantity, 5)
+  const clash = await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(open, { quantity: 9, priceUsd: 50 }))
+  assert.strictEqual(clash.status, 409); assert.match(clash.text, /changed to 5/); assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).sellingPriceUsd, 23)
+  // Off one website, then off both.
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id), { websiteIds: ['a1'] }))).status, 200)
+  const slug = (await db.a.product.findUniqueOrThrow({ where: { id } })).slug
+  assert.deepStrictEqual([(await call(A1.host, `/p/${slug}`)).status, (await call(A2.host, `/p/${slug}`)).status], [200, 404])
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id), { websiteIds: [] }))).status, 200)
+  assert.strictEqual((await call(A1.host, `/p/${slug}`)).status, 404)
+})
+test('change a product: opening and saving with no change changes nothing but the time and the name of who saved', async () => {
+  for (const [b, d] of [[A, db.a], [B, db.b]] as const) for (const { id } of await d.product.findMany({ select: { id: true } })) {
+    const all = async () => JSON.stringify(await d.product.findUniqueOrThrow({ where: { id }, include: { images: { orderBy: { id: 'asc' } }, stockMovements: true, websiteOffers: { orderBy: { websiteId: 'asc' } } } }), (k, v) => (['updatedAt', 'updatedBy'].includes(k) ? undefined : v))
+    const p = await opened(b, id), before = await all()
+    const r = await asOwner(b, `${EDIT}/${id}`, 'PUT', formOf(p)); assert.strictEqual(r.status, 200, `${b.id} ${id}: ${r.text}`)
+    assert.strictEqual(await all(), before, `${b.id} ${id}`)
+  }
+})
+test('change a product: only its owner, and a business with one website can hide and show it', async () => {
+  const p = await opened(B, 1)
+  assert.strictEqual((await asOwner(B, `${EDIT}/999999`)).status, 404)
+  assert.strictEqual((await call(B.adminHost, `${EDIT}/1`)).status, 401); assert.strictEqual((await call(B.adminHost, `${EDIT}/1`, { cookie: cookie.a })).status, 401)
+  const staff = (await call(B.adminHost, '/api/auth/login', { json: { username: 'helper', password: B.password } })).headers['set-cookie']![0].split(';')[0]
+  assert.strictEqual((await call(B.adminHost, `${EDIT}/1`, { method: 'PUT', cookie: staff, json: formOf(p) })).status, 403)
+  assert.strictEqual((await asOwner(B, `${EDIT}/1`, 'PUT', formOf(p, { websiteIds: ['a1'] }))).status, 400)
+  assert.strictEqual((await asOwner(B, `${EDIT}/1`, 'PUT', formOf(p, { websiteIds: [] }))).status, 200); assert.strictEqual((await call(B.shopHost, '/p/piece-1')).status, 404)
+  assert.strictEqual((await asOwner(B, `${EDIT}/1`, 'PUT', formOf(p))).status, 200); assert.strictEqual((await call(B.shopHost, '/p/piece-1')).status, 200)
+})
 test('an electronics website speaks of products, a fashion website of looks and pieces', async () => {
   const words = async (host: string) => (await call(host, '/shop')).text + (await call(host, '/new')).text + (await call(host, '/')).text
   const odd = /.{0,40}(\blooks?\b(?! up|-)|\bpieces?\b(?!-)).{0,40}/i.exec(await words(A2.host)); assert.strictEqual(odd?.[0], undefined); assert.match(await words(A1.host), /piece/i)

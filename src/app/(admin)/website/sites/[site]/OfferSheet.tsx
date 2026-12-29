@@ -60,7 +60,7 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
         ) : (
           <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
             No website can show this product yet. {product.needs}{' '}
-            <Link href={`/products?edit=${product.id}`} className="link-btn">Open this product</Link>
+            <Link href={`/website/products/${product.id}`} className="link-btn">Open this product</Link>
           </p>
         )}
         <Field id="offer-title" label="Name on this website" error={errors.title}>

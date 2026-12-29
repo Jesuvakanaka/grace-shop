@@ -118,7 +118,8 @@ export interface NewWebsiteProduct {
   itemNumber: string
 }
 
-export function checkNewProduct(body: unknown): Checked<NewWebsiteProduct> {
+/** `partial`: a product that no website shows may be kept without a photo or a price (editing an unfinished one). */
+export function checkNewProduct(body: unknown, partial = false): Checked<NewWebsiteProduct> {
   if (!isBody(body)) return { ok: false, errors: { _form: 'Expected the product details.' } }
   const errors: FieldErrors = {}
   const text = (field: 'name' | 'newCategory' | 'description' | 'sizes' | 'itemNumber', max: number, required: string | null = null, multiline = false): string => {
@@ -135,11 +136,13 @@ export function checkNewProduct(body: unknown): Checked<NewWebsiteProduct> {
     itemNumber: text('itemNumber', ITEM_NUMBER_MAX),
     imageKeys: [], websiteIds: [], quantity: 0, categoryId: null, hidePrice: body.hidePrice === true, priceUsd: null, costUsd: null,
   }
+  const loose = partial && Array.isArray(body.websiteIds) && !body.websiteIds.length
   const photos = photoKeys(body.imageKeys)
-  if ('error' in photos) errors.imageKeys = 'Add at least one photo.'
+  if (loose && Array.isArray(body.imageKeys) && !body.imageKeys.length) value.imageKeys = []
+  else if ('error' in photos) errors.imageKeys = 'Add at least one photo.'
   else value.imageKeys = photos.value
   if (isPrice(body.priceUsd)) value.priceUsd = body.priceUsd
-  else if (body.priceUsd != null || !value.hidePrice) errors.priceUsd = PRICE_ERROR
+  else if (body.priceUsd != null || !(value.hidePrice || loose)) errors.priceUsd = PRICE_ERROR
   if (body.costUsd != null) {
     if (body.costUsd === 0 || isPrice(body.costUsd)) value.costUsd = body.costUsd
     else errors.costUsd = 'Enter the cost in numbers, for example 8.50, or leave it empty.'
@@ -161,4 +164,19 @@ export function checkNewProduct(body: unknown): Checked<NewWebsiteProduct> {
 /** What was typed as a count: a whole number, or null when it is not one. */
 export function countFromText(text: string): number | null {
   return /^\d{1,7}$/.test(text.trim()) ? Number(text) : null
+}
+
+/** The same for a product that is already there. Its item number is fixed. */
+export type EditedWebsiteProduct = NewWebsiteProduct & {
+  /** The stock the owner saw. Stock changes only when they typed another number. */
+  stockWas: number
+}
+
+export function checkEditedProduct(body: unknown): Checked<EditedWebsiteProduct> {
+  if (!isBody(body)) return { ok: false, errors: { _form: 'Expected the product details.' } }
+  const { stockWas, ...rest } = body
+  const r = checkNewProduct(rest, true)
+  if (!r.ok) return r
+  if (!Number.isInteger(stockWas)) return { ok: false, errors: { quantity: 'Open the product again.' } }
+  return { ok: true, value: { ...r.value, stockWas: stockWas as number } }
 }
