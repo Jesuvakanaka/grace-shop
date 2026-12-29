@@ -62,7 +62,7 @@ It needs a finished build made with the same setting, or the back office keeps V
 
 ```sh
 GRACE_MULTI_BUSINESS=true npx next build
-node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 43 checks, about 100 s; one waits 62 s
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 44 checks, about 100 s; one waits 62 s
 ```
 
 ## What it does not show
