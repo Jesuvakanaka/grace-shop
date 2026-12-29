@@ -17,6 +17,8 @@ import { writeOffer } from './store'
 import type { EditedWebsiteProduct } from './validate'
 
 export interface ProductToEdit extends AddProductChoices {
+  /** Never sold or reviewed, so it can go for good. */
+  canDelete: boolean
   product: {
     id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
     categoryId: number | null; websiteIds: string[]; description: string; sizes: string; costUsd: number | null; specs: ProductSpecs | null
@@ -46,6 +48,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
   }
   return {
     ...choices,
+    canDelete: !(await hasHistory(db, id)),
     product: {
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
       hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '',
@@ -58,6 +61,40 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
       }),
     },
   }
+}
+
+/** Past sales, stock taken by them and customers' reviews must keep their product. Its opening stock and corrections may go with it. */
+async function hasHistory(db: Pick<PrismaClient, 'saleItem' | 'stockMovement' | 'review'>, productId: number): Promise<boolean> {
+  const found = await Promise.all([
+    db.saleItem.findFirst({ where: { productId }, select: { id: true } }),
+    db.stockMovement.findFirst({ where: { productId, movementType: { notIn: ['OPENING_BALANCE', 'ADJUSTMENT'] } }, select: { id: true } }),
+    db.review.findFirst({ where: { productId }, select: { id: true } }),
+  ])
+  return found.some(Boolean)
+}
+
+/** For good: only a product added by mistake or never sold. The picture files stay, because another product may use them. */
+export async function deleteProduct(db: PrismaClient, id: number): Promise<void> {
+  await db.$transaction(async (tx) => {
+    await lockLedger(tx) // no sale can slip in between the check and the delete
+    if (!(await tx.product.findUnique({ where: { id }, select: { id: true } }))) throw new WebsiteError(404, 'Product not found')
+    if (await hasHistory(tx, id)) throw new WebsiteError(409, 'This product has been sold or reviewed, so it stays in your records. You can take it off your websites instead.', { sold: true })
+    await tx.stockMovement.deleteMany({ where: { productId: id } })
+    await tx.product.delete({ where: { id } })
+  })
+  revalidateStorefront()
+}
+
+/** Off every website, with everything else kept. */
+export async function hideProduct(db: PrismaClient, id: number, username: string): Promise<void> {
+  const websites = await myWebsites(db)
+  await db.$transaction(async (tx) => {
+    const p = await tx.product.findUnique({ where: { id }, select: { published: true } })
+    if (!p) throw new WebsiteError(404, 'Product not found')
+    await tx.websiteOffer.updateMany({ where: { productId: id, live: true }, data: { live: false, updatedBy: username } })
+    if (p.published && websites.some((w) => w.wholeCatalogue)) await publishProduct(tx, id, { publish: false })
+  })
+  revalidateStorefront()
 }
 
 export async function editProduct(db: PrismaClient, id: number, e: EditedWebsiteProduct, username: string): Promise<AddedProduct> {

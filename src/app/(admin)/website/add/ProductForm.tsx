@@ -38,6 +38,8 @@ function keepDraft(name: string, form: Draft | null) {
   } catch { /* private browsing: nothing is kept */ }
 }
 
+export const forgetDraft = (id: number) => keepDraft(draftName(id), null);
+
 const formOf = (p: ProductToEdit['product']): Form => ({
   name: p.name, imageKeys: p.imageKeys, price: p.priceUsd === null ? '' : p.priceUsd.toFixed(2), hidePrice: p.hidePrice, quantity: String(p.quantity), category: p.categoryId === null ? '' : String(p.categoryId), newCategory: '',
   websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',

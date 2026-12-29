@@ -336,7 +336,7 @@ export default function ProductsPage() {
     if (!deleteConfirm) return;
     
     try {
-      const res = await fetch(`/api/products/${deleteConfirm.id}`, {
+      const res = await fetch(`/api/${hasWebsites ? 'website/edit-product' : 'products'}/${deleteConfirm.id}`, {
         method: 'DELETE'
       });
       
@@ -1046,7 +1046,7 @@ export default function ProductsPage() {
               Are you sure you want to delete <strong>{nameOf(deleteConfirm)}</strong> (Item #{deleteConfirm.itemNumber})?
             </p>
             <p className="text-sm text-slate-500 mb-6">
-              This action cannot be undone. Stock movements and sales referencing this product may be affected.
+              This action cannot be undone. {hasWebsites ? 'A product that has been sold stays in your records and cannot be deleted.' : 'Stock movements and sales referencing this product may be affected.'}
             </p>
             <div className="flex justify-end space-x-2">
               <button 

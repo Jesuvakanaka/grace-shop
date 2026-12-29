@@ -413,6 +413,25 @@ test('change a product: only its owner, and a business with one website can hide
   assert.strictEqual((await asOwner(B, `${EDIT}/1`, 'PUT', formOf(p, { websiteIds: [] }))).status, 200); assert.strictEqual((await call(B.shopHost, '/p/piece-1')).status, 404)
   assert.strictEqual((await asOwner(B, `${EDIT}/1`, 'PUT', formOf(p))).status, 200); assert.strictEqual((await call(B.shopHost, '/p/piece-1')).status, 200)
 })
+test('delete a product: one never sold goes for good; a sold one keeps its sales and leaves the websites', async () => {
+  const key = await upload(A, '#334455'), make = async (name: string) => { const r = await asOwner(A, ADD, 'POST', fresh([key], { name, websiteIds: ['a1', 'a2'] })); assert.strictEqual(r.status, 201, r.text); return added(r).id }
+  const [never, sold] = [await make('Mistake dress'), await make('Sold dress')]
+  const shown = async (name: string) => Promise.all([A1.host, A2.host].map(async (h) => (await call(h, '/api/public/products')).text.includes(name)))
+  assert.deepStrictEqual(await shown('Mistake dress'), [true, true])
+  const sale = await asOwner(A, '/api/sales', 'POST', { saleDate: new Date().toISOString(), paymentType: 'CASH', cashAmount: 30, creditAmount: 0, items: [{ productId: sold, quantity: 1, unitPrice: 30 }] }); assert.ok(sale.status < 300, sale.text)
+  const can = async (id: number) => (JSON.parse((await asOwner(A, `${EDIT}/${id}`)).text) as { canDelete: boolean }).canDelete
+  assert.deepStrictEqual([await can(never), await can(sold)], [true, false])
+  assert.strictEqual((await call(A.adminHost, `${EDIT}/${never}`, { method: 'DELETE' })).status, 401)
+  assert.strictEqual((await asOwner(B, `${EDIT}/${never}`, 'DELETE')).status, 404); assert.strictEqual((await asOwner(A, `${EDIT}/${never}?from=x`, 'DELETE')).status, 400)
+  assert.strictEqual((await asOwner(A, `${EDIT}/${never}`, 'DELETE')).status, 200); assert.deepStrictEqual(await shown('Mistake dress'), [false, false])
+  assert.strictEqual(await db.a.stockMovement.count({ where: { productId: never } }), 0); assert.strictEqual(await db.a.websiteOffer.count({ where: { productId: never } }), 0)
+  assert.strictEqual((await asOwner(A, `${EDIT}/${never}`, 'DELETE')).status, 404)
+  assert.deepStrictEqual(await shown('Sold dress'), [true, true], 'a photo and a category shared with the deleted one are untouched')
+  const no = await asOwner(A, `${EDIT}/${sold}`, 'DELETE'); assert.strictEqual(no.status, 409); assert.match(no.text, /stays in your records/)
+  const kept = () => db.a.product.findUniqueOrThrow({ where: { id: sold }, select: { currentQuantity: true, _count: { select: { saleItems: true, stockMovements: true } } } }), before = await kept()
+  assert.strictEqual((await asOwner(A, `${EDIT}/${sold}?from=websites`, 'DELETE')).status, 200); assert.deepStrictEqual(await shown('Sold dress'), [false, false]); assert.deepStrictEqual(await kept(), before)
+  assert.deepStrictEqual((await opened(A, sold)).websiteIds, [])
+})
 test('an electronics website speaks of products, a fashion website of looks and pieces', async () => {
   const words = async (host: string) => (await call(host, '/shop')).text + (await call(host, '/new')).text + (await call(host, '/')).text
   const odd = /.{0,40}(\blooks?\b(?! up|-)|\bpieces?\b(?!-)).{0,40}/i.exec(await words(A2.host)); assert.strictEqual(odd?.[0], undefined); assert.match(await words(A1.host), /piece/i)
