@@ -20,7 +20,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', w
     const r = await p.goto(at(n)); need(r.status() === 200 && /noindex/.test(r.headers()['x-robots-tag'] ?? ''), `${name} opens and is kept out of search engines`)
     await tip(); need((await p.content()).includes(name), `${name} carries its own name`)
     need((await p.getByTestId('site-colours').textContent()).includes(`--color-brand-olive:${n === 'style' ? '#8a2442' : '#1d5fd1'}`), `${name} has its own colours`)
-    need(await p.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 200), null, { timeout: 20000 }).then(() => true), `${name} shows photos`); await shot(`1-${n}`)
+    need(await p.waitForFunction(() => [...document.images].some((i) => i.complete && i.naturalWidth > 100 && i.clientWidth > 100), null, { timeout: 20000 }).then(() => true), `${name} shows photos`); await shot(`1-${n}`)
   }
   await p.goto(at('tech')); await p.getByTestId('home-categories').getByRole('link', { name: /Phones/ }).click(); await p.waitForURL(/collections/)
   await p.getByTestId('search-card').filter({ hasText: 'Kite 7, 8' }).first().click(); await p.getByTestId('product-page').waitFor()
