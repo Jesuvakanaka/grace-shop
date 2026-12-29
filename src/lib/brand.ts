@@ -17,6 +17,10 @@ export interface Brand {
   colours?: SiteColours
   /** The owner is trying these looks; they are not saved and customers do not see them (src/lib/websites/look.ts). */
   trying?: true
+  /** The website is private: only its owner sees it. */
+  notOpen?: true
+  /** The website has a page about paying and exchanges. */
+  terms?: true
 }
 export type Sells = 'fashion' | 'other'
 export const DESIGNS = ['immersive', 'technology', 'classic'] as const

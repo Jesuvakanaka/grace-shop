@@ -45,8 +45,12 @@ export interface Website {
   background: SiteBackground
   /** The business's only website: it shows the catalogue as it is, and has no offers of its own. */
   wholeCatalogue: boolean
+  /** False while it is private: only its owner can look at it. */
+  open: boolean
+  /** How customers pay, get their things and change them, in the owner's words. */
+  terms: string
 }
-export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells' | 'design' | 'mainColour' | 'background'>>
+export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells' | 'design' | 'mainColour' | 'background' | 'terms'>>
 
 export interface Business {
   id: string

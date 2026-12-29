@@ -38,6 +38,7 @@ export async function CatalogueFooter() {
             {menu.whatsappHref ? <li><TrackLink type="whatsapp_enquire" screen="other" href={menu.whatsappHref} className={link}>Chat on WhatsApp</TrackLink></li> : null}
             {call ? <li><TrackLink type="call" screen="other" href={call} className={link}>Call {shell.phone}</TrackLink></li> : null}
             {menu.about ? <li><Link href={to(SITE_ROUTES.about)} className={link}>About us</Link></li> : null}
+            {brand.terms ? <li><Link href={to(SITE_ROUTES.terms)} className={link}>Paying and exchanges</Link></li> : null}
             <li><Link href={to(SITE_ROUTES.privacy)} className={link}>Privacy</Link></li>
           </ul>
         </div>

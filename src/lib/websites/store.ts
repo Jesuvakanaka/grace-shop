@@ -13,13 +13,13 @@ export async function readWebsites(db: Db, hosts: Record<string, string>): Promi
   const rows = await db.website.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
   return rows
     .filter((w) => Object.hasOwn(hosts, w.id))
-    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, design, mainColour, background, wholeCatalogue }) => ({
+    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, design, mainColour, background, wholeCatalogue, openedAt, terms }) => ({
       id, host: hosts[id], name, tagline, logoKey, whatsappNumber, sells: sells === 'OTHER' ? 'other' : 'fashion', design: design.toLowerCase() as Design, mainColour,
-      background: background.toLowerCase() as SiteBackground, wholeCatalogue,
+      background: background.toLowerCase() as SiteBackground, wholeCatalogue, open: openedAt !== null, terms,
     }))
 }
 
-export const brandOf = (w: Website): Brand => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey, sells: w.sells, design: w.design, colours: { mainColour: w.mainColour, background: w.background } })
+export const brandOf = (w: Website): Brand => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey, sells: w.sells, design: w.design, colours: { mainColour: w.mainColour, background: w.background }, ...(w.open ? {} : { notOpen: true as const }), ...(w.terms.trim() ? { terms: true as const } : {}) })
 
 export async function writeWebsite(db: Db, id: string, { sells, design, background, ...rest }: WebsitePatch, updatedBy: string): Promise<void> {
   await db.website.update({ where: { id }, data: { ...rest, ...(sells ? { sells: sells === 'other' ? 'OTHER' : 'FASHION' } : {}), ...(design ? { design: design.toUpperCase() as WebsiteDesign } : {}), ...(background ? { background: background.toUpperCase() as WebsiteBackground } : {}), updatedBy } })

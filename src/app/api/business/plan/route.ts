@@ -17,7 +17,7 @@ async function ownerPlans(hosts: Record<string, string>): Promise<OwnerPlans> {
   const contact = (process.env.VYRA_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '')
   return {
     today: planDay(), contact: contact || null,
-    websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, plan: of(websiteService(w.id)) })),
+    websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, open: w.open, plan: of(websiteService(w.id)) })),
     studioOff: !!plans.get(STUDIO)?.stoppedOn, use,
   }
 }

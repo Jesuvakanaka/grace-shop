@@ -813,6 +813,52 @@ test('a plan that is full refuses one more and hides nothing; the other website 
     await db.a.stockMovement.deleteMany({ where: { product: mineToo } }); await db.a.product.deleteMany({ where: mineToo })
   }
 })
+test('a private website: only its owner sees it, it opens when nothing is missing, and the free trial starts that day', async () => {
+  const OPEN = `${SITES}/a2/open`, today = planDay()
+  const was = await db.a.website.findUniqueOrThrow({ where: { id: 'a2' } }), slug = (await db.a.websiteOffer.findFirstOrThrow({ where: { websiteId: 'a2', live: true }, include: { product: true } })).product.slug
+  const state = async () => JSON.parse((await asOwner(A, OPEN, 'GET')).text), open = () => asOwner(A, OPEN, 'POST', { action: 'open' })
+  const journal = await db.a.servicePlanChange.count()
+  try {
+    await db.a.website.update({ where: { id: 'a2' }, data: { openedAt: null, openedBy: null } }); await db.a.servicePlan.deleteMany()
+    // Nobody finds it: no page, list, picture or map, and not through the back office's own address either.
+    for (const p of ['/', `/p/${slug}`, '/api/public/products', '/sitemap.xml', '/terms', '/?look=made-up']) { const r = await call(A2.host, p); assert.ok([503, 303].includes(r.status), `${p} ${r.status}`); assert.doesNotMatch(r.text, /Nova X|USB-C/); if (r.status === 503) { assert.match(r.text, /opens soon/); assert.match(String(r.headers['x-robots-tag']), /noindex/); assert.match(String(r.headers['cache-control']), /no-store/) } }
+    assert.strictEqual((await call(A.adminHost, '/api/public/products')).status, 404); const out = await call(A.adminHost, '/site/shop'); assert.strictEqual(out.status, 303); assert.strictEqual(out.headers.location, `https://${A1.host}/shop`)
+    assert.strictEqual((await call(A1.host, '/')).status, 200)
+    const first = await state(); assert.deepStrictEqual([first.open, first.numberTested, first.terms, first.seen, first.plan], [false, false, false, false, 'none']); assert.ok(first.products > 0)
+    const no = await open(); assert.strictEqual(no.status, 409); assert.strictEqual(JSON.parse(no.text).missing.length, 4)
+    // The owner's private look; the link is only for this website, and it is written down that it was seen.
+    const link = new URL(JSON.parse((await asOwner(A, `${SITES}/a2/look`, 'POST', {})).text).url); assert.strictEqual(link.host, A2.host)
+    const go = await call(A2.host, link.pathname + link.search), mine = go.headers['set-cookie']![0].split(';')[0]; assert.strictEqual(go.status, 303)
+    const page = await call(A2.host, '/', { cookie: mine }); assert.strictEqual(page.status, 200); assert.match(page.text, /It is not open yet/); assert.strictEqual((await call(A2.host, '/api/public/products', { cookie: mine })).status, 200); assert.strictEqual((await call(A2.host, '/')).status, 503)
+    const other = new URL(JSON.parse((await asOwner(A, `${SITES}/a1/look`, 'POST', {})).text).url), wrong = await call(A1.host, other.pathname + other.search); assert.strictEqual((await call(A2.host, '/', { cookie: wrong.headers['set-cookie']![0].split(';')[0] })).status, 503)
+    assert.strictEqual((await state()).seen, true)
+    // The number that was tested, and no other.
+    assert.strictEqual((await asOwner(A, OPEN, 'POST', { action: 'arrived', number: '+263770000000' })).status, 409); assert.strictEqual(JSON.parse((await asOwner(A, OPEN, 'POST', { action: 'arrived', number: first.number })).text).numberTested, true)
+    assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { whatsappNumber: '+263771112223' })).status, 200); assert.strictEqual((await state()).numberTested, false); await asOwner(A, OPEN, 'POST', { action: 'arrived', number: '+263771112223' })
+    const words = 'Pay with EcoCash.\nExchange <b>within</b> 7 days.'; assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { terms: 'x'.repeat(2001) })).status, 400); assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { terms: words })).status, 200)
+    assert.strictEqual((await call(B.adminHost, OPEN, { cookie: cookie.b, json: { action: 'open' } })).status, 404); assert.strictEqual((await call(A.adminHost, OPEN, { json: { action: 'open' } })).status, 401)
+    const m = await helper('MANAGER', 'opener', '0775550040'); assert.strictEqual((await call(A.adminHost, OPEN, { cookie: m.cookie })).status, 200); assert.strictEqual((await call(A.adminHost, OPEN, { cookie: m.cookie, json: { action: 'open' } })).status, 403)
+    // This business had its free trial before, so it needs a plan; then it opens once, however often it is asked.
+    assert.match((await open()).text, /needs a plan/); assert.strictEqual(await db.a.servicePlanChange.count(), journal, 'being private uses no day')
+    await pay(db.a, 'website:a2', addShopDays(today, 30), 'OPEN-1', 'USD 15.00', 'vyra'); assert.strictEqual((await call(A2.host, '/')).status, 503, 'paid, and still private')
+    const all = await Promise.all([open(), open(), open()]); assert.deepStrictEqual(all.map((r) => r.status), [200, 200, 200], all.map((r) => r.text).join('\n')); assert.strictEqual(JSON.parse(all[0].text).open, true)
+    assert.deepStrictEqual((await db.a.servicePlanChange.findMany({ orderBy: { id: 'asc' }, skip: journal })).map((c) => c.kind), ['PAID', 'OPENED'])
+    assert.strictEqual((await call(A2.host, '/')).status, 200); assert.strictEqual((await call(A.adminHost, '/api/public/products')).status, 200)
+    const terms = await call(A2.host, '/terms'); assert.strictEqual(terms.status, 200); assert.match(terms.text, /Pay with EcoCash/); assert.match(terms.text, /&lt;b&gt;within/); assert.match((await call(A2.host, '/')).text, /Paying and exchanges/); assert.strictEqual((await call(A1.host, '/terms')).status, 404); assert.strictEqual((await call(B.shopHost, '/terms')).status, 404)
+    // The other business never had a trial: its 14 days start on the day it opens, with at most 20 products.
+    const b = `${SITES}/b1/open`, openB = () => asOwner(B, b, 'POST', { action: 'open' }), number = JSON.parse((await asOwner(B, b, 'GET')).text).number
+    await db.b.website.update({ where: { id: 'b1' }, data: { openedAt: null, seenAt: new Date(), terms: 'Cash.', testedNumber: number } }); assert.strictEqual((await call(B.shopHost, '/')).status, 503)
+    const category = (await db.b.category.findFirstOrThrow({ where: { published: true } })).id
+    await db.b.product.createMany({ data: Array.from({ length: 21 }, (_, i) => ({ itemNumber: `TRY-${i}`, productName: 'Try', slug: `try-${i}`, published: true, publishedAt: new Date(), categoryId: category })) })
+    assert.match((await openB()).text, /up to 20 products/); await db.b.product.deleteMany({ where: { itemNumber: { startsWith: 'TRY-' } } })
+    assert.strictEqual(JSON.parse((await asOwner(B, b, 'GET')).text).plan, 'trial'); const opened = await openB(); assert.strictEqual(opened.status, 200, opened.text)
+    const plan = await db.b.servicePlan.findUniqueOrThrow({ where: { service: 'website:b1' } }); assert.deepStrictEqual([plan.trial, plan.paidUntil], [true, shopDayDate(addShopDays(today, 13))]); assert.deepStrictEqual((await db.b.servicePlanChange.findMany({ where: { service: 'website:b1' }, orderBy: { id: 'desc' }, take: 2 })).map((c) => c.kind), ['OPENED', 'TRIAL'])
+    assert.strictEqual((await call(B.shopHost, '/')).status, 200)
+  } finally {
+    await db.b.product.deleteMany({ where: { itemNumber: { startsWith: 'TRY-' } } }); await db.a.servicePlan.deleteMany(); await db.b.servicePlan.deleteMany(); await db.b.website.updateMany({ data: { openedAt: new Date(), terms: '' } })
+    await db.a.website.updateMany({ data: { openedAt: new Date() } }); await db.a.website.update({ where: { id: 'a2' }, data: { whatsappNumber: was.whatsappNumber, terms: '' } })
+  }
+})
 test('people by plan: the websites\u2019 places together; one more is refused, and nobody is put out', async () => {
   const send = (body: object) => asOwner(A, TEAM, 'POST', body), invite = (n: number) => send({ action: 'invite', fullName: `Place ${n}`, phone: `07755502${String(n).padStart(2, '0')}`, role: 'VIEWER' })
   const now = await db.a.user.findMany({ where: { active: true, role: { not: 'OWNER' } } })

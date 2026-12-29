@@ -670,6 +670,12 @@ model Website {
   // Its colours; every shade is worked out from these two (src/lib/websites/colours.ts).
   mainColour     String            @default("#5f7a1f") // "#rrggbb", lower case (a database check)
   background     WebsiteBackground @default(CREAM)
+  // ZP-1675: null while it is private: only its owner sees it (src/lib/websites/opening.ts).
+  openedAt       DateTime?
+  openedBy       String?
+  seenAt         DateTime? // when the owner first looked at it privately
+  testedNumber   String? // the WhatsApp number a test message reached
+  terms          String       @default("") // paying, collecting, exchanges: the owner's own words
   // True: shows every published product as it is, with no offers of its own (a business's only website).
   wholeCatalogue Boolean      @default(false)
   sortOrder      Int          @default(0)
@@ -1950,6 +1956,7 @@ enum ServicePlanChangeKind {
   RELEASED
   NOTICE
   PLAN // another plan, or a smaller one from a later day
+  OPENED // a private website is open to customers
 }
 
 // Never edited or removed (a database trigger).

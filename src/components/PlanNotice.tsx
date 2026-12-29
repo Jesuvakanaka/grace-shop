@@ -20,16 +20,23 @@ export function PlanNotice() {
   useEffect(() => {
     if (wanted) send<OwnerPlans>('/api/business/plan').then((r) => { if (r.ok) setPlans(r.data); });
   }, [wanted]);
-  const urgent = (plans?.websites ?? []).map((w) => ({ ...w, words: planWords(w.plan, plans!.today) })).filter((w) => w.words.urgent);
+  const waiting = (plans?.websites ?? []).filter((w) => !w.open);
+  const urgent = (plans?.websites ?? []).filter((w) => w.open).map((w) => ({ ...w, words: planWords(w.plan, plans!.today) })).filter((w) => w.words.urgent);
   // ZP-991: a website that can soon show no more products. The offer promises this at 90%.
   const full = (plans?.websites ?? []).flatMap((w) => { const p = plans!.use.websites[w.service]?.products; return p && ['almost', 'full'].includes(fullness(p)) ? [{ ...w, ...p }] : []; });
-  if (!wanted || !(urgent.length || full.length)) return null;
+  if (!wanted || !(urgent.length || full.length || waiting.length)) return null;
   return (
     <div className="space-y-2" data-testid="plan-notice">
       {urgent.map((w) => (
         <Link key={w.service} href="/settings/your-plan" className={`block min-h-11 rounded-xl border px-4 py-3 text-sm ${w.words.tone === 'bad' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           <strong className="block">{w.name}: {w.words.title.toLowerCase()}</strong>
           <span className="mt-0.5 block">{w.words.short} <span className="underline">See your plan</span></span>
+        </Link>
+      ))}
+      {waiting.map((w) => (
+        <Link key={w.service} href={`/website/sites/${w.service.replace('website:', '')}`} className="block min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="notice-private">
+          <strong className="block">{w.name} is still private</strong>
+          <span className="mt-0.5 block">Customers cannot see it yet. <span className="underline">Get it ready</span></span>
         </Link>
       ))}
       {full.map((w) => (

@@ -25,6 +25,8 @@ export const SITE_ROUTES = {
   /** ZP-982: the customer's own list (every website but VYRA's). */
   list: '/list',
   privacy: '/privacy',
+  /** ZP-980: paying and exchanges, on a website whose owner wrote it. */
+  terms: '/terms',
   product: (slug: string) => `/p/${encodeURIComponent(slug)}`,
   /** ZP-508: the one-time customer review form. */
   review: (token: string) => `/review/${encodeURIComponent(token)}`,

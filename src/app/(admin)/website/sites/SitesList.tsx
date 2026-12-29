@@ -51,6 +51,7 @@ export function SitesList() {
                 <Picture imageKey={s.logoKey} size={56} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-slate-900">{s.name}</span>
+                  {!s.open && <span className="badge badge-warning my-1">Private: get it ready</span>}
                   <span className="block truncate text-sm text-slate-500">{s.host}</span>
                   <span className="block text-sm text-slate-600">{s.showing} {s.showing === 1 ? 'product' : 'products'} on show</span>
                 </span>

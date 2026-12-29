@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 import { send } from '@/components/websites-ui';
 import { canKeep, STUDIO, type OwnerPlans } from '@/lib/plans/stages';
 import { fullness, MOST_OFF, TIERS, type Use } from '@/lib/plans/tiers';
-import { dayText, planWords, stopWords, type PlanWords } from '@/lib/plans/words';
+import { dayText, planWords, privateWords, stopWords, type PlanWords } from '@/lib/plans/words';
 
 const TONE: Record<PlanWords['tone'], string> = { good: 'badge-success', soon: 'bg-amber-100 text-amber-900', bad: 'bg-rose-100 text-rose-800' };
 
@@ -104,7 +104,7 @@ export function YourPlan() {
           <LiveMessage tone="error" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</LiveMessage>
           {!plans && (error ? <button type="button" className="btn btn-secondary min-h-12" onClick={load}>Try again</button> : <p role="status" className="text-sm text-slate-600">Loading…</p>)}
           {plans?.websites.map((w) => {
-            const words = planWords(w.plan, plans.today), mine = plans.use.websites[w.service];
+            const words = w.open ? planWords(w.plan, plans.today) : privateWords(w.plan, plans.today), mine = plans.use.websites[w.service];
             return (
               <section key={w.service} className="card flex flex-col items-start gap-3" data-testid={`plan-${w.service}`} aria-label={w.name}>
                 <div>
@@ -123,7 +123,7 @@ export function YourPlan() {
                 {words.needsPayment && <VyraButton contact={plans.contact} about={`the plan for ${w.name}`} primary />}
                 {w.plan.stoppedOn
                   ? canKeep(w.plan, plans.today) && <button type="button" className="btn btn-primary min-h-12 w-full" onClick={() => act(w.service, 'keep', `${w.name} stays online`)} disabled={saving} data-testid={`plan-keep-${w.service}`}>{words.title === 'Offline' ? 'Put it back online' : 'Keep it online'}</button>
-                  : words.title !== 'Offline' && stopping(w.service, w.name, `${stopWords(w.plan, plans.today)} Your products, stock and sales stay${several ? ', and your other website does not change' : ''}. Stopping costs nothing.`, 'Stop this website', `${w.name} will stop`)}
+                  : words.title !== 'Offline' && w.open && stopping(w.service, w.name, `${stopWords(w.plan, plans.today)} Your products, stock and sales stay${several ? ', and your other website does not change' : ''}. Stopping costs nothing.`, 'Stop this website', `${w.name} will stop`)}
               </section>
             );
           })}

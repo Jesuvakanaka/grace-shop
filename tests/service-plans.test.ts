@@ -1,7 +1,7 @@
 // ZP-1558, ZP-992: the days of a website that is not paid for, or that its owner stops.
 import assert from 'node:assert'
 import { test } from 'node:test'
-import { closedPage } from '../src/lib/plans/closed-page'
+import { doorPage } from '../src/lib/websites/front-door'
 import { canKeep, NO_PLAN, planState, type Plan } from '../src/lib/plans/stages'
 import { planWords, stopWords } from '../src/lib/plans/words'
 import { addShopDays } from '../src/lib/shop-day'
@@ -36,5 +36,5 @@ test('the words give the right last day, and never say that something will be re
   assert.match(stopWords(paid, on(-9)), /until the end of 31 January 2027/); assert.match(stopWords(paid, on(3)), /offline now/)
 })
 test('the page for customers shows the name safely and does not say why', () => {
-  const page = closedPage('<b>Msasa</b> & Co', 'red;x'); assert.match(page, /&#60;b&#62;Msasa/); assert.doesNotMatch(page, /<b>|red;x|paid|payment/i)
+  const page = doorPage('<b>Msasa</b> & Co', 'red;x', ['This shop is closed for now.']); assert.match(page, /&#60;b&#62;Msasa/); assert.doesNotMatch(page, /<b>|red;x|paid|payment/i)
 })

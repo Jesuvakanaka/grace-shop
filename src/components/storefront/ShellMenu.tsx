@@ -5,6 +5,8 @@ import { useBrand } from "@/components/BrandProvider";
 import { hasPages } from "@/lib/brand";
 import Link from "next/link";
 import { createContext, useContext, useId, useState, type ReactNode, type RefObject } from "react";
+import { useSiteBase } from "@/components/storefront/SiteBase";
+import { SITE_ROUTES, sitePath } from "@/lib/storefront/paths";
 import type { MenuModel } from "@/lib/storefront/menu-model";
 import { Wordmark } from "./Brand";
 import { cn } from "./cn";
@@ -126,6 +128,7 @@ export function ShellMenuDialog({
 
 function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigate: () => void; section: "about" | "visit" | null }) {
   const brand = useBrand();
+  const base = useSiteBase();
   return (
     <>
       {menu.searchHref ? (
@@ -197,6 +200,12 @@ function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigat
               </a>
             ) : null}
           </Disclosure>
+        ) : null}
+
+        {brand.terms ? (
+          <Link href={sitePath(base, SITE_ROUTES.terms)} onClick={onNavigate} className={rowClass}>
+            Paying and exchanges
+          </Link>
         ) : null}
 
         {menu.listHref ? (

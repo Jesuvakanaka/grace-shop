@@ -53,7 +53,7 @@ export interface OwnerPlans {
   today: string
   /** Vyra's WhatsApp number, digits only; null when none is set. */
   contact: string | null
-  websites: { service: string; name: string; host: string; plan: Plan }[]
+  websites: { service: string; name: string; host: string; open: boolean; plan: Plan }[]
   studioOff: boolean
   use: PlanUse
 }

@@ -70,8 +70,15 @@ test('updates stop at the first database that fails, then finish; set-up runs on
   assert.match(shop('tino', [{ id: 'x', name: 'X', sells: 'other' }], 'third-owner-password').out, /VYRA_DIRECTORY: none/); assert.match(shop('tino', [], 'third-owner-password').out, /ready, with 0 website/)
   assert.strictEqual(shop('jaca', [{ id: 'main', name: 'Jacaranda Menswear', sells: 'fashion' }], 'second-owner-password').code, 0)
 })
+const run2 = (file: string, ...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', file, ...args], { cwd: ROOT, env, encoding: 'utf8' }); return r.stdout + r.stderr }
+/** As if every owner had opened their websites. The way to open one is tested in real-app.test.ts. */
+async function openAll() { for (const name of DBS) { const db = openDb(url(name)); await db.website.updateMany({ where: { openedAt: null }, data: { openedAt: new Date() } }); await db.$disconnect() } }
 test('empty shops open with their own names; unknown addresses show nothing', async () => {
   await start()
+  // New websites are private, and their trial starts when the owner opens them, not by a script.
+  for (const h of [A.style, A.tech, B.main]) { const r = await call(h, '/'); assert.strictEqual(r.status, 503); assert.match(r.text, /opens soon/) }
+  const plans = (...args: string[]) => run2('server/plans.ts', ...args); assert.match(plans('list'), /msasa style: PRIVATE for 0 day\(s\) \|/); assert.match(plans('jaca', 'main', 'trial', 'vyra'), /starts by itself when the owner opens it/)
+  await openAll()
   assert.match((await call(A.style, '/')).text, /Msasa Style/); assert.match((await call(A.tech, '/')).text, /Msasa Tech/); assert.match((await call(B.main, '/')).text, /Jacaranda Menswear/)
   assert.doesNotMatch((await call(B.main, '/')).text, /Msasa|VYRA/)
   for (const host of ['other.example', 'localhost', '']) assert.strictEqual((await call(host, '/')).status, 404)
@@ -134,7 +141,7 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   const website = (w: object) => spawnSync(process.execPath, ['--import', 'tsx', 'server/new-website.ts', 'tino', JSON.stringify(w)], { cwd: ROOT, env, encoding: 'utf8' })
   const main = { id: 'main', name: 'Tino Phones', sells: 'other' }; assert.match(website(main).stderr, /no address/)
   await stop(); directory({ main: T.shop }); assert.match(website(main).stdout, /Tino Phones is made/); assert.match(website(main).stdout, /has this website already/)
-  await start(); cookie = await signedIn(); assert.match((await call(T.shop, '/')).text, /Tino Phones/); assert.doesNotMatch((await call(T.shop, '/api/public/products')).text, /Sample product/)
+  await start(); cookie = await signedIn(); assert.strictEqual((await call(T.shop, '/')).status, 503); await openAll(); assert.match((await call(T.shop, '/')).text, /Tino Phones/); assert.doesNotMatch((await call(T.shop, '/api/public/products')).text, /Sample product/)
   const id = (await db.product.findFirstOrThrow({ orderBy: { id: 'asc' } })).id, at = `/api/website/edit-product/${id}`
   const put = (body: object) => new Promise<number>((resolve, reject) => { const b = JSON.stringify(body); http.request({ host: '127.0.0.1', port: PORT, path: at, method: 'PUT', headers: { host: T.office, cookie, origin: `https://${T.office}`, 'x-forwarded-proto': 'https', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': Buffer.byteLength(b) } }, (res) => { res.resume().on('end', () => resolve(res.statusCode!)) }).on('error', reject).end(b) })
   const p = JSON.parse((await call(T.office, at, { cookie })).text).product
@@ -143,7 +150,7 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   assert.strictEqual(await shown(T.shop), 1)
   // A second website: the first shows what it did, the new one starts empty.
   await stop(); directory({ main: T.shop, two: T.second }); assert.match(website({ id: 'two', name: 'Tino Wear', sells: 'fashion' }).stdout, /first website keeps its 1 product/)
-  await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true }); await start(); assert.deepStrictEqual([await shown(T.shop), await shown(T.second)], [1, 0]); assert.match((await call(T.second, '/')).text, /Tino Wear/)
+  await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true }); await start(); assert.strictEqual((await call(T.second, '/')).status, 503); await openAll(); assert.deepStrictEqual([await shown(T.shop), await shown(T.second)], [1, 0]); assert.match((await call(T.second, '/')).text, /Tino Wear/)
   await db.$disconnect()
 })
 test('Vyra writes down payments and trials: a late website goes offline and comes back, the others stay', async () => {

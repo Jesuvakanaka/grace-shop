@@ -56,4 +56,6 @@ There is no online payment. Check the money first, then write it down (`server/p
 - `extend` gives days without a payment, for example while one is looked into. `hold` keeps everything whatever the date.
 - Every change is in `ServicePlanChange`, which the database lets nobody edit.
 
+A new website is private and uses no day of its plan or trial: see `vyra-opening.md`. `list` says for how many days it has been private.
+
 Not here yet: taking payments, invoices, automatic messages, the price of a part month.

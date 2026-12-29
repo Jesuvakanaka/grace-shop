@@ -32,7 +32,7 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
   const store = new AsyncLocalStorage<Business>()
   ;(globalThis as Record<symbol, unknown>)[BUSINESS_STORE] = store
   // After the settings above: these read them when they load. The app's own client is used, so a business has one pool.
-  const [{ default: next }, { prisma }, { brandOf, readWebsites }, { lookFor, withLook }, { answerIfClosed }] = await Promise.all([import('next'), import('../src/lib/db'), import('../src/lib/websites/store'), import('../src/lib/websites/look'), import('../src/lib/plans/closed-page')])
+  const [{ default: next }, { prisma }, { brandOf, readWebsites }, { withLook }, { frontDoor }] = await Promise.all([import('next'), import('../src/lib/db'), import('../src/lib/websites/store'), import('../src/lib/websites/look'), import('../src/lib/websites/front-door')])
   const app = (next as unknown as (o: object) => { prepare(): Promise<void>; close(): Promise<void>; getRequestHandler(): (q: http.IncomingMessage, s: http.ServerResponse) => Promise<void> })({ dev: false, dir: ROOT, quiet: true })
   await app.prepare()
   const handle = app.getRequestHandler()
@@ -50,10 +50,9 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
     const own = websites.find((w) => w.wholeCatalogue)
     const site = websites.find((w) => w.host === host && !w.wholeCatalogue)
     if (host !== entry.office && !websites.some((w) => w.host === host)) return void res.writeHead(404, { 'content-type': 'text/plain' }).end('Not Found') // an address with no website yet
-    const here = websites.find((w) => w.host === host)
-    if (here && host !== entry.office && (await store.run(business, () => answerIfClosed(prisma, here, res)))) return
-    const tried = here ? await store.run(business, () => lookFor({ url, cookie: req.headers.cookie }, here)) : { look: null }
-    if ('redirect' in tried) return void res.writeHead(303, tried.redirect).end()
+    const here = host === entry.office ? null : websites.find((w) => w.host === host)!
+    const tried = await store.run(business, () => frontDoor(prisma, { url, cookie: req.headers.cookie }, here, websites, res))
+    if (!tried) return
     await store.run({
       ...business, brand: own ? withLook(brandOf(own), tried.look) : business.brand, storefrontHosts: site ? [host] : business.storefrontHosts,
       ...(site ? { site: { id: site.id, brand: withLook(brandOf(site), tried.look), settings: site.whatsappNumber ? { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber } : {} } } : {}),

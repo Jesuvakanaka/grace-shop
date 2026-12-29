@@ -69,7 +69,7 @@ describe('who has which design', () => {
     for (const design of ['modern', 'TECHNOLOGY', null, 1]) assert.strictEqual(checkWebsitePatch({ design }).ok, false)
   })
   test('its menu leads to pages, and has no guide to the feed', () => {
-    const site = { id: 'x', host: 'x', name: 'Shop', tagline: '', logoKey: null, whatsappNumber: null, sells: 'other', design: 'technology', mainColour: '#111111', background: 'white', wholeCatalogue: false } as const
+    const site = { id: 'x', host: 'x', name: 'Shop', tagline: '', logoKey: null, whatsappNumber: null, sells: 'other', design: 'technology', mainColour: '#111111', background: 'white', wholeCatalogue: false, open: true, terms: '' } as const
     const tabs = [{ id: 'new', label: 'New in', count: 3 }, { id: 'phones', label: 'Phones', count: 3 }]
     const menu = (design: Design) => buildMenuModel({ settings: toPublicSiteSettings(SITE_SETTINGS_DEFAULTS, brandOf({ ...site, design })), tabs, base: '' })
     assert.deepStrictEqual(menu('technology').collections.map((c) => [c.label, c.href]), [['All products', '/shop'], ['Phones', '/collections/phones']]); assert.strictEqual(menu('technology').guideHref, null)

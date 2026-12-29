@@ -15,7 +15,7 @@ async function main() {
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try {
     const r = await addWebsite(db, w)
-    console.log(!r.made ? `${id}: has this website already. Nothing was changed.` : `${id}: ${w.name.trim()} is made.${r.kept ? ` The first website keeps its ${r.kept} product(s).` : ''} The owner chooses what the new one shows.`)
+    console.log(!r.made ? `${id}: has this website already. Nothing was changed.` : `${id}: ${w.name.trim()} is made.${r.kept ? ` The first website keeps its ${r.kept} product(s).` : ''} It is private: the owner chooses what it shows, and opens it.`)
   } finally { await db.$disconnect() }
 }
 main().catch((e: unknown) => { console.error(e instanceof Error && !e.name.startsWith('PrismaClient') ? e.message : 'The database refused.'); process.exit(1) })

@@ -34,6 +34,12 @@ export function planWords(p: Plan, today: string): PlanWords {
   return { tone: 'bad', title: 'Offline', short: since, text: `${since} Customers see a short note that the shop is closed for now. ${kept} ${back}`, urgent: true, needsPayment: !canKeep(p, today) }
 }
 
+/** A website its owner has not opened yet. */
+export function privateWords(p: Plan, today: string): PlanWords {
+  const paid = p.paidUntil !== null && planState(p, today).online
+  return { tone: 'soon', title: 'Private', short: '', urgent: false, needsPayment: false, text: `Only you can see it. ${paid ? `Paid until ${dayText(p.paidUntil!)}.` : 'Nothing runs or is charged until you open it.'}` }
+}
+
 /** What happens if the owner stops it today. */
 export function stopWords(p: Plan, today: string): string {
   const s = planState({ ...p, stoppedOn: today }, today)

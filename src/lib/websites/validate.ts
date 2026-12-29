@@ -9,6 +9,7 @@ import { isBackground, isColour } from './colours'
 
 export const SITE_NAME_MAX = 40
 export const SITE_TAGLINE_MAX = 80
+export const SITE_TERMS_MAX = 2000
 export const OFFER_PRICE_MAX = 1_000_000
 export const ITEM_NUMBER_MAX = 40
 export const STOCK_MAX = 1_000_000
@@ -49,6 +50,11 @@ export function checkWebsitePatch(body: unknown): Checked<WebsitePatch> {
     if ('error' in r) errors.tagline = r.error
     else value.tagline = r.value
   }
+  if ('terms' in body) {
+    const r = line(body.terms, SITE_TERMS_MAX, null, true)
+    if ('error' in r) errors.terms = r.error
+    else value.terms = r.value
+  }
   if ('logoKey' in body) {
     if (body.logoKey === null || isValidImageKey(body.logoKey)) value.logoKey = body.logoKey
     else errors.logoKey = 'Upload the logo again.'
@@ -76,7 +82,7 @@ export function checkWebsitePatch(body: unknown): Checked<WebsitePatch> {
     if (isBackground(body.background)) value.background = body.background
     else errors.background = 'Choose a background.'
   }
-  return result(body, ['name', 'tagline', 'logoKey', 'whatsappNumber', 'sells', 'design', 'mainColour', 'background'], errors, value)
+  return result(body, ['name', 'tagline', 'logoKey', 'whatsappNumber', 'sells', 'design', 'mainColour', 'background', 'terms'], errors, value)
 }
 
 const isPrice = (v: unknown): v is number => typeof v === 'number' && v > 0 && v <= OFFER_PRICE_MAX && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6

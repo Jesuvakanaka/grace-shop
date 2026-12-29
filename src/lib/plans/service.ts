@@ -99,11 +99,31 @@ export const choosePlan = (db: PrismaClient, service: string, tier: Tier, actor:
 export const startTrial = (db: PrismaClient, service: string, actor: string, today = planDay()) => {
   needWebsite(service)
   return change(db, service, actor, async (now, tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(992, 1)`
     if (await tx.servicePlanChange.findFirst({ where: { kind: 'TRIAL' } })) throw new Error('This business has had its free trial.')
+    if (await tx.website.findFirst({ where: { id: service.slice('website:'.length), openedAt: null } })) throw new Error('This website is still private. Its trial starts by itself when the owner opens it.')
     if (now.paidUntil) throw new Error('This website is paid for already.')
     return { kind: 'TRIAL', plan: { ...now, paidUntil: addShopDays(today, TRIAL_DAYS - 1), trial: true, stoppedOn: null } }
   })
 }
+
+export type TrialState = 'paid' | 'trial' | 'none'
+/** How a private website is paid when it opens: a plan that runs, the business's one free trial, or nothing yet. */
+export async function trialState(db: Db, service: string): Promise<TrialState> {
+  const p = (await readPlans(db)).get(service)
+  if (p?.paidUntil && planState(p, planDay()).online) return 'paid'
+  return p?.paidUntil || (await db.servicePlanChange.findFirst({ where: { kind: 'TRIAL' } })) ? 'none' : 'trial'
+}
+/** `open` opens the website and says whether it did; its first day is then the first day of the trial, when it has no plan. */
+export const startOnOpening = (db: PrismaClient, service: string, actor: string, open: (tx: Prisma.TransactionClient) => Promise<boolean>, today = planDay()) =>
+  change(db, service, actor, async (now, tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(992, 1)` // one trial, also when two websites open at the same moment
+    if (!(await open(tx))) return null
+    if (now.paidUntil) return { kind: 'OPENED', plan: now }
+    const plan = { ...now, paidUntil: addShopDays(today, TRIAL_DAYS - 1), trial: true, stoppedOn: null }
+    await tx.servicePlanChange.create({ data: { service, kind: 'TRIAL', paidUntil: date(plan.paidUntil), actor } })
+    return { kind: 'OPENED', plan }
+  })
 
 /** More days without a payment, for example while a payment is looked into. A trial stays a trial. */
 export const extend = (db: PrismaClient, service: string, until: string, why: string, actor: string, today = planDay()) => {

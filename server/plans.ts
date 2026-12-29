@@ -40,7 +40,8 @@ async function main() {
     let failed = false
     for (const b of businesses) {
       // One business that cannot be read must not hide the others.
-      await withDb(b, async (db) => { const plans = await readPlans(db); for (const w of Object.keys(b.websites)) console.log(`${b.id} ${w}: ${line(plans.get(websiteService(w)), today)}`) }).catch(() => { failed = true; console.log(`${b.id}: COULD NOT BE READ`) })
+      await withDb(b, async (db) => { const plans = await readPlans(db), rows = new Map((await db.website.findMany({ select: { id: true, openedAt: true, createdAt: true } })).map((x) => [x.id, x]))
+        for (const w of Object.keys(b.websites)) { const row = rows.get(w), days = row && !row.openedAt ? Math.floor((Date.now() - row.createdAt.getTime()) / 86_400_000) : null; console.log(`${b.id} ${w}: ${!row ? 'NOT MADE YET' : days !== null ? `PRIVATE for ${days} day(s)${days >= 30 ? ', ask the owner how it is going' : ''} | ` : ''}${row ? line(plans.get(websiteService(w)), today) : ''}`) } }).catch(() => { failed = true; console.log(`${b.id}: COULD NOT BE READ`) })
     }
     if (failed) process.exitCode = 1
     return

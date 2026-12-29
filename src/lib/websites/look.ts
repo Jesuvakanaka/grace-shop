@@ -51,6 +51,10 @@ export async function lookFor(req: { url: string; cookie?: string }, website: { 
     // The address with the token is never shown as a page, so it is not passed on to another website.
     return { redirect: { location: '/', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'set-cookie': `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? LOOK_SECONDS : 0}${secure}` } }
   }
-  const kept = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w.-]+)`).exec(req.cookie ?? '')?.[1]
-  return { look: kept ? await readLook(kept, website.id) : null }
+  return { look: await lookKept(req.cookie, website.id) }
+}
+/** The look this visitor was given for this website, or null. */
+export async function lookKept(cookie: string | undefined, websiteId: string): Promise<Look | null> {
+  const kept = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w.-]+)`).exec(cookie ?? '')?.[1]
+  return kept ? readLook(kept, websiteId) : null
 }

@@ -17,7 +17,8 @@ export const rank = (t: Tier): number => TIERS.findIndex((x) => x.tier === t)
 
 const NONE: Limits = { products: null, storageGb: null, visits: null, people: null, designs: ALL }
 /** The offer gives a trial 20 products and every design, and says nothing about the rest. */
-const TRIAL: Limits = { ...NONE, products: 20 }
+export const TRIAL_PRODUCTS = 20
+const TRIAL: Limits = { ...NONE, products: TRIAL_PRODUCTS }
 
 export interface Chosen { tier: Tier | null; nextTier: Tier | null; nextFrom: string | null }
 /** A smaller plan begins by itself on its day. */

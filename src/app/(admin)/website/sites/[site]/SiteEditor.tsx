@@ -11,9 +11,10 @@ import { Field, OwnersOnly, Picture, priceLabel, send, UploadButton } from '@/co
 import type { Design } from '@/lib/brand';
 import type { Website } from '@/lib/business-context';
 import type { WebsiteProduct } from '@/lib/websites/service';
-import { checkWebsitePatch, SITE_NAME_MAX, SITE_TAGLINE_MAX } from '@/lib/websites/validate';
+import { checkWebsitePatch, SITE_NAME_MAX, SITE_TAGLINE_MAX, SITE_TERMS_MAX } from '@/lib/websites/validate';
 import { ColourPicker } from './ColourPicker';
 import { DesignPicker } from './DesignPicker';
+import { GetReady, JustOpened } from './GetReady';
 import { OfferSheet } from './OfferSheet';
 
 type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number; designs: Design[] };
@@ -31,6 +32,9 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<WebsiteProduct | null>(null);
+  const [justOpened, setJustOpened] = useState(false);
+  const [lookLink, setLookLink] = useState<string | null>(null);
+  const toast = useToast();
   const latest = useRef(0);
   const toOpen = useRef(openProduct); // from a link that also searches for it
   const url = `/api/website/sites/${encodeURIComponent(siteId)}`;
@@ -75,6 +79,13 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
         <h1 className="break-words text-2xl font-bold">{site.name}</h1>
         <a href={`https://${site.host}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center break-all text-sm text-slate-600 underline">{site.host}</a>
       </div>
+      {site.open && justOpened && <div className="mb-6"><JustOpened site={site} /></div>}
+      {!site.open && (
+        <div className="mb-6">
+          <GetReady site={site} url={url} onOpened={() => { setJustOpened(true); load(1); }} onLook={async () => setLookLink(await openLook(url, {}, toast.error))} />
+          {lookLink && <a href={lookLink} target="_blank" rel="noopener noreferrer" className="link-btn inline-flex min-h-11 items-center">Open it</a>}
+        </div>
+      )}
       <Details key={site.id} site={site} designs={designs} url={url} onSaved={setSite} />
 
       <section className="card mt-5" aria-labelledby="products-title">
@@ -148,7 +159,22 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
   );
 }
 
-const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells, design: s.design, mainColour: s.mainColour, background: s.background });
+// The page is opened at once and filled when the link is there: a phone blocks a page that opens later. Gives the link when it was blocked.
+async function openLook(url: string, look: object, failed: (message: string) => void): Promise<string | null> {
+  const page = window.open('about:blank', '_blank');
+  const r = await send<{ url: string }>(`${url}/look`, 'POST', look);
+  if (!r.ok) {
+    page?.close();
+    failed(r.data.error || 'Could not open the website. Try again.');
+    return null;
+  }
+  if (!page) return r.data.url;
+  page.opener = null;
+  page.location.replace(r.data.url);
+  return null;
+}
+
+const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells, design: s.design, mainColour: s.mainColour, background: s.background, terms: s.terms });
 
 function Details({ site, designs, url, onSaved }: { site: Website; designs: Design[]; url: string; onSaved: (s: Website) => void }) {
   const toast = useToast();
@@ -164,19 +190,10 @@ function Details({ site, designs, url, onSaved }: { site: Website; designs: Desi
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
   };
 
-  // The page is opened at once and filled when the link is there: a phone blocks a page that opens later.
   const tryLook = async () => {
     setLink(null);
-    const page = window.open('about:blank', '_blank');
     const { sells, design, mainColour, background } = form;
-    const r = await send<{ url: string }>(`${url}/look`, 'POST', { sells, design, mainColour, background });
-    if (!r.ok) {
-      page?.close();
-      toast.error(r.data.error || 'Could not open the website. Try again.');
-    } else if (page) {
-      page.opener = null;
-      page.location.replace(r.data.url);
-    } else setLink(r.data.url);
+    setLink(await openLook(url, { sells, design, mainColour, background }, toast.error));
   };
 
   const save = async (e: FormEvent) => {
@@ -226,6 +243,9 @@ function Details({ site, designs, url, onSaved }: { site: Website; designs: Desi
           <option value="fashion">Clothes and fashion</option>
           <option value="other">Other products</option>
         </select>
+      </Field>
+      <Field id="site-terms" label="Paying and exchanges" hint="How customers pay, collect or get a delivery, and change something that does not fit or work. It gets a page of its own on your website." error={errors.terms}>
+        <textarea id="site-terms" aria-labelledby="site-terms-label" className={errors.terms ? 'input-error' : 'input'} rows={5} maxLength={SITE_TERMS_MAX} placeholder={'For example:\nPay with EcoCash, card or cash.\nCollect at our shop, or ask us about delivery.\nExchange within 7 days with your receipt.'} value={form.terms} aria-invalid={!!errors.terms} onChange={(e) => set({ terms: e.target.value })} />
       </Field>
       <DesignPicker value={form.design} saved={site.design} inPlan={designs} colours={form} error={errors.design} onChange={(design) => set({ design })} />
       <ColourPicker name={form.name} sells={form.sells} value={form} errors={errors} onChange={set} />

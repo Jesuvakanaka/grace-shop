@@ -64,8 +64,8 @@ export async function setupReal(): Promise<State & { logos: Logos }> {
     if (biz.id === 'a') await post(db, 'FUND', 500, 'made-up-payment', 'fixture')
     // The websites as the app keeps them. A business with one website shows its catalogue as it is, so it has no offers.
     await db.$executeRaw`
-      INSERT INTO "Website" (id, name, tagline, "whatsappNumber", sells, design, "wholeCatalogue", "updatedAt")
-      SELECT site_key, name, tagline, ${biz.sites.length ? Prisma.sql`whatsapp` : null}, ${Prisma.raw(`CASE site_key WHEN 'a2' THEN 'OTHER' ELSE 'FASHION' END::"WebsiteSells", CASE site_key WHEN 'a2' THEN 'TECHNOLOGY' ELSE 'IMMERSIVE' END::"WebsiteDesign"`)}, ${!biz.sites.length}, now() FROM vs11_site`
+      INSERT INTO "Website" (id, name, tagline, "whatsappNumber", sells, design, "wholeCatalogue", "openedAt", "updatedAt")
+      SELECT site_key, name, tagline, ${biz.sites.length ? Prisma.sql`whatsapp` : null}, ${Prisma.raw(`CASE site_key WHEN 'a2' THEN 'OTHER' ELSE 'FASHION' END::"WebsiteSells", CASE site_key WHEN 'a2' THEN 'TECHNOLOGY' ELSE 'IMMERSIVE' END::"WebsiteDesign"`)}, ${!biz.sites.length}, now(), now() FROM vs11_site`
     for (const key of biz.sites.length ? biz.sites.map((s) => s.key) : ['b1']) await db.website.update({ where: { id: key }, data: { logoKey: state.logos[key === 'b1' ? 'b' : key] } })
     if (biz.sites.length) await db.$executeRaw`
       INSERT INTO "WebsiteOffer" ("websiteId", "productId", title, "priceUsd", "imageKeys", live, "updatedAt") SELECT site_key, product_id, title, price_usd, ARRAY[image_key], live, now() FROM vs11_offer`
