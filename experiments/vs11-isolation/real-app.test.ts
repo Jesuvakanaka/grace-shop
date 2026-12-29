@@ -379,7 +379,7 @@ test('change a product: websites follow it, except where they have their own nam
   assert.strictEqual(r.status, 200, r.text)
   const at = async (host: string) => { const p = (await shopItems(host)).find((x) => x.name === 'Canvas tote')!; return [p.priceUsd, p.images[0].url.includes(photo.split('/').pop()!.slice(0, 32))] }
   assert.deepStrictEqual([await at(A1.host), await at(A2.host)], [[22, true], [26, true]])
-  assert.deepStrictEqual((await opened(A, id)).own, [{ websiteId: 'a2', title: null, price: { usd: 26 }, photos: false }])
+  const now = await opened(A, id); assert.deepStrictEqual(now.own, [{ websiteId: 'a2', title: null, price: { usd: 26 }, photos: false, imageKeys: now.imageKeys }])
   assert.deepStrictEqual((await db.a.stockMovement.findMany({ where: { productId: id }, orderBy: { id: 'asc' } })).map((m) => [m.movementType, m.quantity, m.closingBalance]), [['OPENING_BALANCE', 4, 4], ['ADJUSTMENT', 3, 7]])
   // A sale while the form is open: a price change goes through and leaves the stock; a new count is asked again.
   const open = await opened(A, id)

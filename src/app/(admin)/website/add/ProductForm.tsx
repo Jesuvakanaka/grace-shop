@@ -1,14 +1,15 @@
 'use client';
 
 // ZP-975: the form for adding or changing a product and choosing the websites that show it.
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { LiveMessage } from '@/components/LiveMessage';
 import { Field, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
 import { CATEGORY_NAME_MAX, GALLERY_MAX_IMAGES, PUBLIC_DESCRIPTION_MAX, PUBLIC_NAME_MAX, SHORT_TEXT_MAX } from '@/lib/website/labels';
-import { CONDITIONS, RAM_SIZES, sizeLabel, SPEC_KEYS, SPEC_TEXT_MAX, STORAGE_SIZES } from '@/lib/storefront-model/specs';
+import { CONDITIONS, RAM_SIZES, readSpecs, sizeLabel, SPEC_KEYS, SPEC_TEXT_MAX, STORAGE_SIZES } from '@/lib/storefront-model/specs';
 import type { AddedProduct, AddProductChoices } from '@/lib/websites/add-product';
 import type { ProductToEdit } from '@/lib/websites/edit-product';
+import { ProductPreview } from './ProductPreview';
 import { checkEditedProduct, checkNewProduct, countFromText, ITEM_NUMBER_MAX, priceFromText } from '@/lib/websites/validate';
 
 const NEW = 'new';
@@ -57,6 +58,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const [more, setMore] = useState(!!(product || form.description || form.sizes || form.cost || form.itemNumber));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const change = (next: (f: Form) => Form, ...fields: string[]) => {
     setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas }); return n; });
@@ -78,13 +81,14 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
     });
   };
 
+  const specs = { ...form.specs, ramGb: Number(form.specs.ramGb) || '', storageGb: Number(form.specs.storageGb) || '' };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (saving || uploading) return;
     const isNew = form.category === NEW;
     const typed = {
       name: form.name, imageKeys: form.imageKeys, hidePrice: form.hidePrice, websiteIds: form.websiteIds, description: form.description, sizes: form.sizes, itemNumber: form.itemNumber,
-      specs: { ...form.specs, ramGb: Number(form.specs.ramGb) || '', storageGb: Number(form.specs.storageGb) || '' },
+      specs,
       priceUsd: form.hidePrice && !form.price.trim() ? null : (priceFromText(form.price) ?? 0),
       quantity: countFromText(form.quantity),
       costUsd: form.cost.trim() ? (priceFromText(form.cost) ?? -1) : null,
@@ -115,7 +119,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const button = product ? 'Save changes' : !chosen.length ? 'Save, show it later' : chosen.length === 1 ? `Save and show on ${chosen[0].name}` : `Save and show on ${chosen.length} websites`;
 
   return (
-    <form onSubmit={save} noValidate className="space-y-5" data-testid="add-form">
+    <form ref={formRef} onSubmit={save} noValidate className="space-y-5" data-testid="add-form">
       <div>
         <h1 className="text-2xl font-bold">{product ? 'Change product' : 'Add a product'}</h1>
         {product && <p className="mt-1 text-sm text-slate-500">Item number {product.itemNumber}</p>}
@@ -272,6 +276,21 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       </section>
 
       <LiveMessage tone="error" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700" data-testid="add-problem">{problem}</LiveMessage>
+      <button type="button" className="btn btn-secondary min-h-12 w-full" disabled={uploading} onClick={() => setPreviewing(true)} data-testid="add-preview">See how it will look</button>
+      {previewing && (
+        <ProductPreview
+          input={{
+            name: form.name, imageKeys: form.imageKeys, priceUsd: priceFromText(form.price), hidePrice: form.hidePrice, quantity: countFromText(form.quantity), description: form.description, sizes: form.sizes, specs: readSpecs(specs), isNew: !product,
+            category: form.category === NEW ? form.newCategory : (categories.find((c) => String(c.id) === form.category)?.name.replace(/ \(hidden\)$/, '') ?? ''),
+          }}
+          sites={chosen.length ? chosen : websites}
+          shown={chosen.length > 0}
+          own={(id) => { const o = product?.own.find((x) => x.websiteId === id); return o && { title: o.title, price: o.price, imageKeys: o.photos ? o.imageKeys : null }; }}
+          saveLabel={product ? 'Save changes' : 'Save'}
+          onSave={() => formRef.current?.requestSubmit()}
+          onClose={() => setPreviewing(false)}
+        />
+      )}
       <button id="add-save" type="submit" className="btn btn-primary min-h-12 w-full" disabled={saving || uploading} data-testid="add-save">
         <span className="min-w-0 break-words">{saving ? 'Saving…' : uploading ? 'Waiting for the photos…' : button}</span>
       </button>

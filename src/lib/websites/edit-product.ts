@@ -21,7 +21,7 @@ export interface ProductToEdit extends AddProductChoices {
     id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
     categoryId: number | null; websiteIds: string[]; description: string; sizes: string; costUsd: number | null; specs: ProductSpecs | null
     /** What a website shows differently from the product. */
-    own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean }[]
+    own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean; imageKeys: string[] }[]
   }
 }
 
@@ -53,7 +53,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
         if (!o || w.wholeCatalogue) return []
-        const own = { websiteId: w.id, title: o.title === base.title ? null : o.title, price: o.priceUsd === base.priceUsd ? null : { usd: o.priceUsd }, photos: !same(o.imageKeys, base.imageKeys) }
+        const own = { websiteId: w.id, title: o.title === base.title ? null : o.title, price: o.priceUsd === base.priceUsd ? null : { usd: o.priceUsd }, photos: !same(o.imageKeys, base.imageKeys), imageKeys: o.imageKeys }
         return own.title || own.price || own.photos ? [own] : []
       }),
     },
