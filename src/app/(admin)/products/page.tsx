@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { addsProducts } from '@/lib/access';
 import { useAuth } from '@/components/AuthProvider';
 import { ProductPicture } from '@/components/ProductPicture';
 import { QuantityPill } from '@/components/ui/QuantityPill';
@@ -56,7 +57,9 @@ interface Product {
 }
 
 export default function ProductsPage() {
-  const { isOwner } = useAuth();
+  const { isOwner, user } = useAuth();
+  // ZP-1552: with several businesses, somebody who only adds products may add and correct them.
+  const mayEdit = addsProducts(user?.role);
   // ZP-975: a business with its own websites adds and changes products on simpler screens (/website/add, /website/products).
   // What is left here for it is the list, and the extras: video, measurements, reviews, AI help.
   const hasWebsites = useHasWebsites();
@@ -480,13 +483,13 @@ export default function ProductsPage() {
   };
 
   // Owners also get the select checkbox, Website and Actions columns.
-  const desktopColumnCount = (isOwner ? 14 : 11) - (hasWebsites ? 5 : 0);
+  const desktopColumnCount = (isOwner ? 14 : mayEdit ? 12 : 11) - (hasWebsites ? 5 : 0);
 
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">{hasWebsites ? 'Products' : 'Product / Stock Master'}</h1>
-        {isOwner && (
+        {mayEdit && (
           hasWebsites ? (
             <Link href="/website/add" className="btn btn-primary" data-testid="add-product">Add Product</Link>
           ) : (
@@ -604,10 +607,10 @@ export default function ProductsPage() {
                 key={p.id}
                 className="list-row"
                 data-item-number={p.itemNumber}
-                onClick={() => isOwner && edit(p)}
-                onKeyDown={(e) => e.key === 'Enter' && isOwner && edit(p)}
-                role={isOwner ? 'button' : undefined}
-                tabIndex={isOwner ? 0 : undefined}
+                onClick={() => mayEdit && edit(p)}
+                onKeyDown={(e) => e.key === 'Enter' && mayEdit && edit(p)}
+                role={mayEdit ? 'button' : undefined}
+                tabIndex={mayEdit ? 0 : undefined}
               >
                 {isOwner && (
                   // The label gives the checkbox a 44px tap area without moving it.
@@ -680,7 +683,7 @@ export default function ProductsPage() {
                 {!hasWebsites && <th className="text-right p-2">Opening Qty</th>}
                 <th className="text-right p-2">Current Stock</th>
                 {isOwner && <th className="text-left p-2">Website</th>}
-                {isOwner && <th className="text-center p-2">Actions</th>}
+                {mayEdit && <th className="text-center p-2">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -731,7 +734,7 @@ export default function ProductsPage() {
                       )}
                     </td>
                   )}
-                  {isOwner && (
+                  {mayEdit && (
                     <td className="text-center p-2 space-x-1">
                       <button 
                         className="btn btn-sm btn-secondary"
@@ -739,12 +742,12 @@ export default function ProductsPage() {
                       >
                         Edit
                       </button>
-                      <button 
+                      {isOwner && <button 
                         className="btn btn-sm btn-danger"
                         onClick={() => setDeleteConfirm(p)}
                       >
                         Delete
-                      </button>
+                      </button>}
                     </td>
                   )}
                 </tr>

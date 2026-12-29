@@ -266,7 +266,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
               <input id="add-sizes" aria-labelledby="add-sizes-label" className={errors.sizes ? 'input-error' : 'input'} maxLength={SHORT_TEXT_MAX} placeholder="For example: S, M, L" value={form.sizes} aria-invalid={!!errors.sizes} onChange={(e) => set({ sizes: e.target.value }, 'sizes')} />
             </Field>
           )}
-          <Field id="add-cost" label="What one cost you (US$)" hint="Only you see this. It is used to work out your profit." error={errors.costUsd}>
+          <Field id="add-cost" label="What one cost you (US$)" hint="Customers never see this. It is used to work out your profit." error={errors.costUsd}>
             <input id="add-cost" aria-labelledby="add-cost-label" inputMode="decimal" className={errors.costUsd ? 'input-error' : 'input'} placeholder="0.00" value={form.cost} aria-invalid={!!errors.costUsd} onChange={(e) => set({ cost: e.target.value }, 'costUsd')} />
           </Field>
           {!product && (

@@ -9,6 +9,7 @@ import { badRequest, errorResponse, readJson } from '@/lib/website/http'
 import { parseIdParam } from '@/lib/website/validation'
 import { deleteProduct, editProduct, hideProduct, productToEdit } from '@/lib/websites/edit-product'
 import { myWebsites } from '@/lib/websites/service'
+import { forCreator, needNoWebsite } from '@/lib/websites/creator'
 import { checkEditedProduct } from '@/lib/websites/validate'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -19,7 +20,9 @@ export async function GET(request: Request, { params }: Ctx) {
   const id = parseIdParam((await params).id)
   if (!id) return badRequest('Invalid product id')
   try {
-    return NextResponse.json(await productToEdit(prisma, id))
+    const found = await productToEdit(prisma, id)
+    needNoWebsite(auth.session.role, found.product.websiteIds)
+    return NextResponse.json(forCreator(auth.session.role, found))
   } catch (error) {
     return errorResponse(error, 'read product to edit')
   }
@@ -33,6 +36,7 @@ export async function PUT(request: Request, { params }: Ctx) {
   const checked = checkEditedProduct(await readJson(request))
   if (!checked.ok) return NextResponse.json({ error: 'Please fix the highlighted fields', fieldErrors: checked.errors }, { status: 400 })
   try {
+    if (auth.session.role === 'CREATOR') needNoWebsite(auth.session.role, [...checked.value.websiteIds, ...(await productToEdit(prisma, id)).product.websiteIds])
     return NextResponse.json({ product: await editProduct(prisma, id, checked.value, auth.session.username) })
   } catch (error) {
     return errorResponse(error, 'edit product')

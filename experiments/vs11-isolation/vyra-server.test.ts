@@ -158,6 +158,16 @@ test('Vyra writes down payments and trials: a late website goes offline and come
   assert.strictEqual((await signIn(A.office, 'first-owner-password')).status, 200)
   assert.match(plan('msasa', 'style', 'extend', day(3), 'Payment is being looked into', 'vyra').out, /online/); assert.deepStrictEqual(await status(), [200, 200, 200]); await db.$disconnect()
 })
+test('an owner who lost the password gets a link from Vyra; it opens only their own business', async () => {
+  const link = (...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', 'server/new-login.ts', ...args], { cwd: ROOT, env, encoding: 'utf8' }); assert.doesNotMatch(r.stdout + r.stderr, /pppp/); return { code: r.status, out: r.stdout + r.stderr } }
+  const before = await signIn(T.office, 'third-owner-password'); assert.strictEqual(before.status, 200)
+  assert.match(link('tino').out, /^Use:/); assert.match(link('tino', 'nobody', '0775550031', 'vyra').out, /nobody with that sign-in name/)
+  const db = openDb(url(DBS[2])), username = (await db.user.findFirstOrThrow({ where: { role: 'OWNER' } })).username, made = link('tino', username, '077 555 0031', 'Vyra desk'); assert.strictEqual(made.code, 0, made.out); assert.match(made.out, /\+263775550031/)
+  const token = new RegExp(`https://${T.office}/join#([\\w-]{32})`).exec(made.out)![1], join = (host: string) => call(host, '/api/auth/join', { body: JSON.stringify({ token, phone: '0775550031', password: 'third-owner-password' }) })
+  assert.strictEqual((await join(A.office)).status, 404); await db.$executeRaw`SELECT pg_sleep(1.1)`; assert.strictEqual((await join(T.office)).status, 200); assert.strictEqual((await join(T.office)).status, 404)
+  assert.strictEqual((await call(T.office, '/api/auth/session', { cookie: before.cookie })).status, 401); assert.strictEqual((await signIn(T.office, 'third-owner-password')).status, 200)
+  assert.deepStrictEqual((await db.teamChange.findMany({ orderBy: { id: 'asc' } })).map((c) => c.kind), ['NEW_LINK', 'NEW_PASSWORD']); await db.$disconnect()
+})
 /** Every row, sequence, trigger and index of a business, and every photo: any difference shows. */
 async function everything(dbName: string, folder: string): Promise<Record<string, string>> {
   const db = openDb(url(dbName)), out: Record<string, string> = {}

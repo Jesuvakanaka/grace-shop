@@ -1,5 +1,6 @@
 'use client';
 
+import { mayOpen, roleName } from '@/lib/access';
 import { isVyra } from '@/lib/brand';
 import { OfficeMark } from '@/components/ShopBrand';
 import { useBrand } from '@/components/BrandProvider';
@@ -33,6 +34,7 @@ const navItems: { label: string; href: string; icon: string; testId: string; own
   // ZP-1200: the Marketing hub (hidden when GRACE_MARKETING_HUB is "false").
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'sidebar-marketing', ownerOnly: true, marketing: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'sidebar-exchange-rate', ownerOnly: true },
+  { label: 'Your team', href: '/settings/team', icon: '🧑‍🤝‍🧑', testId: 'sidebar-team', ownerOnly: true, manyBusinesses: true },
   { label: 'Your plan', href: '/settings/your-plan', icon: '🗓️', testId: 'sidebar-your-plan', ownerOnly: true, manyBusinesses: true },
   { label: 'Download your data', href: '/settings/your-data', icon: '💾', testId: 'sidebar-your-data', ownerOnly: true, manyBusinesses: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'sidebar-change-password' },
@@ -45,10 +47,10 @@ interface SidebarProps {
 export function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, isOwner, isTheOwner, logout } = useAuth();
   const brand = useBrand();
   const marketingOn = useMarketingEnabled();
-  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.manyBusinesses && isVyra(brand)));
+  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && !isOwner) && !(item.manyBusinesses && !isTheOwner) && mayOpen(user?.role ?? '', item.href) && !(item.marketing && !marketingOn) && !(item.manyBusinesses && isVyra(brand)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
@@ -113,7 +115,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-medium text-slate-900 truncate">{user?.fullName || 'User'}</p>
-            <p className="text-xs text-slate-500">{user?.role || 'STAFF'}</p>
+            <p className="text-xs text-slate-500">{isVyra(brand) ? user?.role || 'STAFF' : roleName(user?.role ?? '')}</p>
           </div>
         </div>
         <button

@@ -18,10 +18,15 @@ model User {
   username  String   @unique
   password  String // bcrypt hashed
   fullName  String
-  role      String   @default("STAFF") // OWNER or STAFF
+  role      String   @default("STAFF") // OWNER or STAFF; with several businesses also MANAGER, CREATOR, VIEWER (src/lib/access.ts)
   active    Boolean  @default(true)
+  phone     String?
+  // Sessions made before this moment are over. Checked only on a server with several businesses.
+  sessionsFrom DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  invites TeamInvite[]
 }
 
 // ─── Settings ──────────────────────────────────────────────────────────────────
@@ -1950,4 +1955,43 @@ model ServicePlanChange {
   createdAt DateTime              @default(now())
 
   @@unique([service, reference])
+}
+
+// ZP-1552: a link that lets one person choose their password (src/lib/team). The link itself is not kept, only its hash.
+model TeamInvite {
+  id          Int       @id @default(autoincrement())
+  tokenHash   String    @unique
+  userId      Int? // set: a new password for somebody who is in the team already
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName    String
+  phone       String // the person must type this number again to use the link
+  role        String
+  expiresAt   DateTime
+  wrongTries  Int       @default(0)
+  usedAt      DateTime?
+  withdrawnAt DateTime?
+  createdBy   String
+  createdAt   DateTime  @default(now())
+}
+
+enum TeamChangeKind {
+  INVITED
+  JOINED
+  WITHDRAWN
+  ROLE
+  REMOVED
+  RETURNED
+  NEW_LINK
+  NEW_PASSWORD
+}
+
+// Never edited or removed (a database trigger).
+model TeamChange {
+  id        Int            @id @default(autoincrement())
+  kind      TeamChangeKind
+  userId    Int? // no relation: the record outlives the person
+  person    String
+  role      String
+  actor     String
+  createdAt DateTime       @default(now())
 }

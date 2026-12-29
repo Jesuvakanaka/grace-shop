@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { verifyPassword } from '@/lib/auth';
+import { multiBusiness } from '@/lib/business-context';
 import { signedInResponse } from '@/lib/session-cookie';
 
 export async function POST(request: Request) {
@@ -18,9 +19,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Username and password are required' }, { status: 400 });
     }
 
-    const user = await prisma.user.findUnique({
+    let user = await prisma.user.findUnique({
       where: { username },
     });
+    // ZP-1552: names chosen from an invitation are in small letters, and a phone likes to begin with a capital.
+    if (!user && multiBusiness() && typeof username === 'string') user = await prisma.user.findUnique({ where: { username: username.trim().toLowerCase() } });
 
     if (!user || !user.active) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });

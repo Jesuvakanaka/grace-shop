@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { hasActions, mayOpen } from '@/lib/access';
+import { useAuth } from '@/components/AuthProvider';
 
 function HomeIcon({ active }: { active: boolean }) {
   return (
@@ -37,7 +39,7 @@ function MoreIcon({ active }: { active: boolean }) {
 
 const MONEY_PATHS = ['/cash', '/debtors', '/creditors', '/expenses'];
 const STOCK_PATHS = ['/products', '/stock-ledger'];
-const MORE_PATHS = ['/closing', '/reports', '/import', '/import/history', '/sales', '/settings/exchange-rate', '/settings/password', '/settings/your-data', '/settings/your-plan', '/daily-log', '/insights'];
+const MORE_PATHS = ['/closing', '/reports', '/import', '/import/history', '/sales', '/settings/exchange-rate', '/settings/password', '/settings/your-data', '/settings/your-plan', '/settings/team', '/daily-log', '/insights'];
 
 interface BottomNavProps {
   onActionClick: () => void;
@@ -46,6 +48,7 @@ interface BottomNavProps {
 
 export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
   const pathname = usePathname();
+  const role = useAuth().user?.role ?? '';
 
   const isHome = pathname === '/';
   const isStock = STOCK_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
@@ -66,17 +69,17 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
       data-testid="bottom-nav"
     >
       <div className="flex items-end justify-around px-2 pt-2 pb-2 max-w-lg mx-auto">
-        <Link href="/" className={tabClass(isHome)} aria-current={isHome ? 'page' : undefined} data-testid="bottom-nav-home">
+        {mayOpen(role, '/') && <Link href="/" className={tabClass(isHome)} aria-current={isHome ? 'page' : undefined} data-testid="bottom-nav-home">
           <HomeIcon active={isHome} />
           <span>Home</span>
-        </Link>
+        </Link>}
 
         <Link href="/products" className={tabClass(isStock)} aria-current={isStock ? 'page' : undefined} data-testid="bottom-nav-stock">
           <StockIcon active={isStock} />
           <span>Stock</span>
         </Link>
 
-        <button
+        {hasActions(role) && <button
           type="button"
           onClick={onActionClick}
           className="max-lg:min-h-11 flex flex-col items-center -mt-5"
@@ -88,12 +91,12 @@ export function BottomNav({ onActionClick, onMoreClick }: BottomNavProps) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
           </span>
-        </button>
+        </button>}
 
-        <Link href="/cash" className={tabClass(isMoney)} aria-current={isMoney ? 'page' : undefined} data-testid="bottom-nav-money">
+        {mayOpen(role, '/cash') && <Link href="/cash" className={tabClass(isMoney)} aria-current={isMoney ? 'page' : undefined} data-testid="bottom-nav-money">
           <MoneyIcon active={isMoney} />
           <span>Money</span>
-        </Link>
+        </Link>}
 
         <button type="button" onClick={onMoreClick} className={tabClass(isMore)} data-testid="bottom-nav-more">
           <MoreIcon active={isMore} />

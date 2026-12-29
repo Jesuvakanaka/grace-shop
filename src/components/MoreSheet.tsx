@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { mayOpen, roleName } from '@/lib/access';
 import { isVyra } from '@/lib/brand';
 import { useAuth } from '@/components/AuthProvider';
 import { useBrand } from '@/components/BrandProvider';
@@ -22,6 +23,7 @@ const moreItems: { label: string; href: string; icon: string; testId: string; ow
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'more-nav-marketing', ownerOnly: true, marketing: true },
   { label: 'Import Data', href: '/import', icon: '📥', testId: 'more-nav-import', ownerOnly: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'more-nav-exchange-rate', ownerOnly: true },
+  { label: 'Your team', href: '/settings/team', icon: '🧑‍🤝‍🧑', testId: 'more-nav-team', ownerOnly: true, manyBusinesses: true },
   { label: 'Your plan', href: '/settings/your-plan', icon: '🗓️', testId: 'more-nav-your-plan', ownerOnly: true, manyBusinesses: true },
   { label: 'Download your data', href: '/settings/your-data', icon: '💾', testId: 'more-nav-your-data', ownerOnly: true, manyBusinesses: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'more-nav-change-password' },
@@ -33,10 +35,10 @@ interface MoreSheetProps {
 }
 
 export function MoreSheet({ open, onClose }: MoreSheetProps) {
-  const { user } = useAuth();
+  const { user, isOwner, isTheOwner, logout } = useAuth();
   const brand = useBrand();
   const marketingOn = useMarketingEnabled();
-  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.manyBusinesses && isVyra(brand)));
+  const visible = moreItems.filter((item) => !(item.ownerOnly && !isOwner) && !(item.manyBusinesses && !isTheOwner) && mayOpen(user?.role ?? '', item.href) && !(item.marketing && !marketingOn) && !(item.manyBusinesses && isVyra(brand)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
@@ -75,6 +77,13 @@ export function MoreSheet({ open, onClose }: MoreSheetProps) {
             ) : null}
           </Link>
         ))}
+        {/* ZP-1552: a phone that several people use. Today's single shop signs out from the computer's menu. */}
+        {!isVyra(brand) && user && (
+          <button type="button" onClick={() => { onClose(); logout(); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-slate-700 hover:bg-slate-50 active:bg-slate-100" data-testid="more-sign-out">
+            <span className="text-xl" aria-hidden="true">🚪</span>
+            <span className="min-w-0"><span className="block font-medium">Sign out</span><span className="block break-words text-sm text-slate-500">{user.fullName} · {roleName(user.role)}</span></span>
+          </button>
+        )}
       </div>
     </Sheet>
   );

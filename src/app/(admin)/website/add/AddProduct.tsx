@@ -4,13 +4,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
+import { addsProducts } from '@/lib/access';
 import { OwnersOnly, Picture, priceLabel, send } from '@/components/websites-ui';
 import type { AddedProduct, AddProductChoices } from '@/lib/websites/add-product';
 import { priceFromText } from '@/lib/websites/validate';
 import { ProductForm, type Form } from './ProductForm';
 
 export function AddProduct({ from }: { from: string | null }) {
-  const { isOwner, loading: authLoading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const mayAdd = addsProducts(user?.role);
+  const prepares = user?.role === 'CREATOR';
   const [choices, setChoices] = useState<AddProductChoices | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ product: AddedProduct; form: Form; noWebsite: boolean } | null>(null);
@@ -22,14 +25,14 @@ export function AddProduct({ from }: { from: string | null }) {
   }, []);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch on mount
-    if (isOwner) load();
-  }, [isOwner, load]);
+    if (mayAdd) load();
+  }, [mayAdd, load]);
 
-  if (!authLoading && !isOwner) return <OwnersOnly />;
+  if (!authLoading && !mayAdd) return <OwnersOnly />;
   const site = choices?.websites.find((w) => w.id === from);
   return (
     <div className="max-w-2xl p-4 md:p-6">
-      <Link href={site ? `/website/sites/${site.id}` : '/website/sites'} className="mb-2 inline-flex min-h-11 items-center text-sm text-slate-600 hover:text-slate-900">‹ {site ? site.name : 'Your websites'}</Link>
+      <Link href={prepares ? '/products' : site ? `/website/sites/${site.id}` : '/website/sites'} className="mb-2 inline-flex min-h-11 items-center text-sm text-slate-600 hover:text-slate-900">‹ {prepares ? 'Products' : site ? site.name : 'Your websites'}</Link>
       {error && (
         <div className="card text-rose-700" role="alert">
           {error} <button type="button" className="link-btn" onClick={load}>Try again</button>
@@ -48,6 +51,7 @@ export function AddProduct({ from }: { from: string | null }) {
 
 export function Done({ product, form, edited = false, noWebsite = false, onAnother }: { noWebsite?: boolean; product: AddedProduct; form: Form; edited?: boolean; onAnother: () => void }) {
   const title = useRef<HTMLHeadingElement>(null);
+  const prepares = useAuth().user?.role === 'CREATOR';
   useEffect(() => { title.current?.focus(); }, []);
   const on = product.shownOn;
   return (
@@ -60,7 +64,7 @@ export function Done({ product, form, edited = false, noWebsite = false, onAnoth
           <p className="text-xs text-slate-500">Item number {product.itemNumber}</p>
         </div>
       </div>
-      <p className="text-slate-900">{on.length ? `Saved. Customers can see it now on ${on.map((w) => w.name).join(' and ')}.` : noWebsite ? 'Saved. It is in your products.' : 'Saved. No website shows it yet. Change it here when you are ready, and choose a website.'}</p>
+      <p className="text-slate-900">{on.length ? `Saved. Customers can see it now on ${on.map((w) => w.name).join(' and ')}.` : prepares ? 'Saved. The owner or a manager can now put it on a website.' : noWebsite ? 'Saved. It is in your products.' : 'Saved. No website shows it yet. Change it here when you are ready, and choose a website.'}</p>
       <div className="space-y-3">
         {on.map((w) => (
           <a key={w.id} href={w.url} target="_blank" rel="noopener" className="btn btn-secondary min-h-12 w-full">See it on {w.name}</a>

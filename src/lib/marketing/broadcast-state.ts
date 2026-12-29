@@ -5,6 +5,7 @@
 //   SENDING -> SENT | FAILED (finish) | CANCELLED (stop)
 //   FAILED -> SENDING (retry the failed ones only) | CANCELLED
 //   REJECTED -> DRAFT (edit)
+import type { Role } from '@/lib/access'
 import { WebsiteError } from '@/lib/website/http'
 
 export const BROADCAST_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SENDING', 'SENT', 'FAILED', 'CANCELLED', 'REJECTED'] as const
@@ -14,7 +15,7 @@ export const BROADCAST_OWNER_ACTIONS = ['submit', 'approve', 'reject', 'send', '
 export type BroadcastAction = (typeof BROADCAST_OWNER_ACTIONS)[number] | 'edit' | 'finish'
 
 export interface StateBroadcast { status: string; approvedBy: string | null; approvedAt: Date | null }
-export interface BroadcastActor { username: string; role: 'OWNER' | 'STAFF' | 'SYSTEM' }
+export interface BroadcastActor { username: string; role: Role | 'SYSTEM' }
 
 export interface BroadcastTransition {
   status: BroadcastStatus

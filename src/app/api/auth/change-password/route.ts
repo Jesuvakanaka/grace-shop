@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { hashPassword, verifyPassword } from '@/lib/auth';
 import { authorize } from '@/lib/api-auth';
+import { multiBusiness } from '@/lib/business-context';
+import { signedInResponse } from '@/lib/session-cookie';
 import { validatePasswordChange } from '@/lib/password-policy';
 
 export async function POST(request: Request) {
@@ -36,10 +38,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
     }
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password: await hashPassword(body.newPassword as string) },
-    });
+    const data = { password: await hashPassword(body.newPassword as string) };
+    if (multiBusiness()) {
+      // ZP-1552: other phones signed in with the old password are out; this one gets a new session.
+      const changed = await prisma.user.update({ where: { id: user.id }, data: { ...data, sessionsFrom: new Date(Math.floor(Date.now() / 1000) * 1000) } });
+      return await signedInResponse(changed);
+    }
+    await prisma.user.update({ where: { id: user.id }, data });
 
     return NextResponse.json({ message: 'Password changed' });
   } catch {

@@ -659,6 +659,80 @@ test('AI photos off: nothing new is made and no credit is used; websites, credit
     assert.strictEqual((await asOwner(A, PLAN, 'POST', { service: 'studio', action: 'keep' })).status, 200); assert.strictEqual(JSON.parse((await asOwner(A, '/api/studio/credits', 'GET')).text).balance.off, false)
   } finally { await db.a.servicePlan.deleteMany() }
 })
+const TEAM = '/api/business/team'
+const asCookie = (r: Reply) => r.headers['set-cookie']![0].split(';')[0]
+/** Invites somebody at A and opens their link: their own session. */
+async function helper(role: string, username: string, phone: string): Promise<{ id: number; cookie: string }> {
+  const made = await asOwner(A, TEAM, 'POST', { action: 'invite', fullName: `Made up ${username}`, phone, role }); assert.strictEqual(made.status, 200, made.text)
+  const token = JSON.parse(made.text).link.url.split('#')[1]
+  const r = await call(A.adminHost, '/api/auth/join', { json: { token, phone, username, password: 'a made up sentence' } }); assert.strictEqual(r.status, 200, r.text)
+  return { id: JSON.parse(r.text).user.id, cookie: asCookie(r) }
+}
+test('an invitation: for one phone number, once, for three days, and only at its own business', async () => {
+  const invite = async (o: object = {}) => { const r = await asOwner(A, TEAM, 'POST', { action: 'invite', fullName: 'Tariro Made Up', phone: '077 555 0001', role: 'STAFF', ...o }); return { ...r, link: JSON.parse(r.text).link as { url: string; phone: string } } }
+  const join = (token: string, o: object = {}, host = A.adminHost) => call(host, '/api/auth/join', { json: { token, phone: '0775550001', username: 'Tariro', password: 'a made up sentence', ...o } })
+  for (const [wrong, field] of [[{ fullName: ' ' }, 'fullName'], [{ phone: '12' }, 'phone'], [{ role: 'OWNER' }, 'role'], [{ role: 'x' }, 'role']] as const) { const r = await invite(wrong); assert.strictEqual(r.status, 400); assert.ok(JSON.parse(r.text).fieldErrors[field]) }
+  const first = await invite(), token = first.link.url.split('#')[1]; assert.strictEqual(first.link.phone, '+263775550001'); assert.ok(first.link.url.startsWith(`https://${A.adminHost}/join#`))
+  // Nobody can read the link again: not in the list, not in the database.
+  assert.ok(!(await asOwner(A, TEAM, 'GET')).text.includes(token)); assert.ok(!JSON.stringify(await db.a.teamInvite.findMany()).includes(token))
+  assert.strictEqual((await join(token, {}, B.adminHost)).status, 404); assert.strictEqual((await call(A1.host, '/join')).status, 404); assert.strictEqual((await call(A1.host, '/api/auth/join', { json: { token } })).status, 404)
+  assert.strictEqual((await call(A.adminHost, '/join')).status, 200)
+  const seen = JSON.parse((await call(A.adminHost, '/api/auth/join', { json: { token } })).text); assert.deepStrictEqual(seen, { fullName: 'Tariro Made Up', role: 'STAFF', username: null })
+  // What they typed wrong does not use up the link; a wrong number does, at the fifth try.
+  assert.strictEqual((await join(token, { username: 'owner' })).status, 409); assert.strictEqual((await join(token, { password: 'short' })).status, 400); assert.strictEqual((await join(token, { username: 'a b' })).status, 400)
+  for (let i = 0; i < 5; i++) assert.strictEqual((await join(token, { phone: '0775550009' })).status, 400)
+  assert.strictEqual((await join(token)).status, 404)
+  // A second link ends the first; both at once make one person.
+  const old = (await invite()).link.url.split('#')[1], now = (await invite()).link.url.split('#')[1]; assert.strictEqual((await join(old)).status, 404)
+  const both = await Promise.all([join(now), join(now, { username: 'tariro2' }), join(now, { username: 'tariro3' })]); assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 404, 404])
+  assert.strictEqual(await db.a.user.count({ where: { phone: '+263775550001' } }), 1); assert.strictEqual((await join(now)).status, 404); assert.strictEqual((await invite()).status, 409)
+  // Too old, and taken back.
+  const late = (await invite({ phone: '0775550002' })).link.url.split('#')[1]; await db.a.teamInvite.updateMany({ where: { phone: '+263775550002' }, data: { expiresAt: new Date(Date.now() - 1000) } }); assert.strictEqual((await join(late, { phone: '0775550002' })).status, 404)
+  const back = await invite({ phone: '0775550003' }), id = JSON.parse(back.text).team.invites.find((i: { phone: string }) => i.phone === '+263775550003').id; assert.strictEqual((await asOwner(A, TEAM, 'POST', { action: 'withdraw', inviteId: id })).status, 200); assert.strictEqual((await join(back.link.url.split('#')[1], { phone: '0775550003' })).status, 404)
+  await assert.rejects(db.a.$executeRaw`DELETE FROM "TeamChange"`, /never edited/); assert.strictEqual(await db.b.user.count({ where: { phone: { not: null } } }), 0)
+})
+test('a removed person is out at once, a new role counts at once, and the owner stays', async () => {
+  const p = await helper('STAFF', 'rudo', '0775550010'), me = () => call(A.adminHost, '/api/auth/session', { cookie: p.cookie }), act = (body: object, b = A) => asOwner(b, TEAM, 'POST', body)
+  const sell = () => call(A.adminHost, '/api/sales?date=2026-01-01', { cookie: p.cookie }); assert.strictEqual((await sell()).status, 200)
+  assert.strictEqual((await call(A.adminHost, TEAM, { cookie: p.cookie })).status, 403); assert.strictEqual((await call(A.adminHost, TEAM, { cookie: p.cookie, json: { action: 'role', userId: p.id, role: 'MANAGER' } })).status, 403)
+  assert.strictEqual((await act({ action: 'role', userId: p.id, role: 'CREATOR' })).status, 200); assert.strictEqual((await sell()).status, 403); assert.match((await me()).text, /CREATOR/)
+  assert.strictEqual((await act({ action: 'remove', userId: p.id })).status, 200); assert.strictEqual((await me()).status, 401); assert.strictEqual((await call(A.adminHost, '/api/products', { cookie: p.cookie })).status, 401)
+  const signIn = (password: string) => call(A.adminHost, '/api/auth/login', { json: { username: ' Rudo', password } }); assert.strictEqual((await signIn('a made up sentence')).status, 401)
+  assert.strictEqual((await act({ action: 'new-link', userId: p.id })).status, 409)
+  // Back again: they sign in anew; the session from before stays over.
+  assert.strictEqual((await act({ action: 'let-back', userId: p.id })).status, 200); assert.strictEqual((await me()).status, 401); const again = await signIn('a made up sentence'); assert.strictEqual(again.status, 200)
+  // A new password by link ends the sessions of the old one.
+  await db.a.$executeRaw`SELECT pg_sleep(1.1)`
+  const link = JSON.parse((await act({ action: 'new-link', userId: p.id })).text).link.url.split('#')[1], r = await call(A.adminHost, '/api/auth/join', { json: { token: link, phone: '+263 77 555 0010', username: 'other', password: 'another made up one' } }); assert.strictEqual(r.status, 200, r.text); assert.match(r.text, /"rudo"/)
+  assert.strictEqual((await call(A.adminHost, '/api/auth/session', { cookie: asCookie(again) })).status, 401); assert.strictEqual((await call(A.adminHost, '/api/auth/session', { cookie: asCookie(r) })).status, 200); assert.strictEqual((await signIn('a made up sentence')).status, 401)
+  // Their own change of password: this phone stays in, others are out.
+  await db.a.$executeRaw`SELECT pg_sleep(1.1)`
+  const own = await call(A.adminHost, '/api/auth/change-password', { cookie: asCookie(r), json: { currentPassword: 'another made up one', newPassword: 'a third made up one' } }); assert.strictEqual(own.status, 200, own.text); assert.strictEqual((await call(A.adminHost, '/api/auth/session', { cookie: asCookie(own) })).status, 200); assert.strictEqual((await call(A.adminHost, '/api/auth/session', { cookie: asCookie(r) })).status, 401)
+  const owner = (await db.a.user.findFirstOrThrow({ where: { role: 'OWNER' } })).id
+  for (const body of [{ action: 'remove', userId: owner }, { action: 'role', userId: owner, role: 'STAFF' }, { action: 'new-link', userId: owner, phone: '0775550011' }]) assert.strictEqual((await act(body)).status, 409)
+  // The other business has no such person, and nobody with this number.
+  assert.strictEqual((await act({ action: 'remove', userId: 999999 })).status, 404); assert.strictEqual((await act({ action: 'remove', userId: p.id }, B)).status, 404); assert.strictEqual((await call(A.adminHost, '/api/auth/session', { cookie: asCookie(own) })).status, 200)
+})
+test('who only adds products cannot reach a website, credits or money; a manager can, but not the plan or the team', async () => {
+  const c = await helper('CREATOR', 'creator', '0775550020'), m = await helper('MANAGER', 'manager', '0775550021'), v = await helper('VIEWER', 'viewer', '0775550022')
+  const as = (p: { cookie: string }, url: string, method = 'GET', json?: unknown) => call(A.adminHost, url, { cookie: p.cookie, method, json })
+  const imageKey = (await db.a.productImage.findFirstOrThrow()).imageKey, credits = await db.a.studioAccount.findUnique({ where: { id: 1 } })
+  const piece = (websiteIds: string[]) => ({ name: 'Prepared piece', imageKeys: [imageKey], priceUsd: 12, quantity: 2, newCategory: 'Prepared', websiteIds })
+  assert.deepStrictEqual(JSON.parse((await as(c, '/api/website/add-product')).text).websites, [])
+  assert.strictEqual((await as(c, '/api/website/add-product', 'POST', piece(['a1']))).status, 403); assert.strictEqual(await db.a.product.count({ where: { publicName: 'Prepared piece' } }), 0)
+  const made = await as(c, '/api/website/add-product', 'POST', piece([])); assert.strictEqual(made.status, 201, made.text); const id = JSON.parse(made.text).product.id, one = `/api/website/edit-product/${id}`
+  const edit = { ...piece([]), stockWas: 2, priceUsd: 13, categoryId: (await db.a.product.findUniqueOrThrow({ where: { id } })).categoryId, newCategory: undefined }
+  assert.strictEqual((await as(c, one, 'PUT', edit)).status, 200); assert.strictEqual((await as(c, one, 'PUT', { ...edit, websiteIds: ['a1'] })).status, 403); assert.strictEqual((await as(c, one, 'DELETE')).status, 403)
+  for (const [url, method, json] of [['/api/website/sites/a1/products', 'POST', {}], ['/api/website/products/bulk', 'POST', { ids: [id], action: 'publish' }], ['/api/capture', 'POST', {}], ['/api/studio/credits', 'GET'], ['/api/sales', 'GET'], ['/api/cash', 'GET'], ['/api/dashboard', 'GET'], [TEAM, 'GET']] as const) assert.ok([403, 404, 405].includes((await as(c, url, method, json)).status), url)
+  // The manager puts it on a website; from then on it is not the creator's to change.
+  assert.strictEqual((await as(m, one, 'PUT', { ...edit, websiteIds: ['a1'] })).status, 200); assert.match((await call(A1.host, '/api/public/products')).text, /Prepared piece/)
+  for (const method of ['GET', 'PUT']) assert.strictEqual((await as(c, one, method, method === 'PUT' ? edit : undefined)).status, 403)
+  for (const url of [TEAM, '/api/business/plan', '/api/business/export', '/api/marketing/contacts/export']) assert.strictEqual((await as(m, url)).status, 403, url)
+  assert.strictEqual((await as(m, '/api/studio/credits', 'PATCH', { monthlyLimit: null })).status, 403); assert.strictEqual((await as(m, '/api/studio/credits')).status, 200); assert.strictEqual((await as(m, '/api/debtors')).status, 200)
+  for (const url of ['/api/products', '/api/dashboard', '/api/sales?date=2026-01-01', '/api/debtors']) assert.strictEqual((await as(v, url)).status, 200, url)
+  assert.strictEqual((await as(v, '/api/expenses', 'POST', { amount: 1 })).status, 403); assert.strictEqual((await as(v, one)).status, 403)
+  assert.strictEqual((await as(m, one, 'DELETE')).status, 200); assert.deepStrictEqual(await db.a.studioAccount.findUnique({ where: { id: 1 } }), credits)
+})
 test('websites screen: 1,000 products come in pages, and search finds one', async () => {
   await db.a.product.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ itemNumber: `BULK-${String(i).padStart(4, '0')}`, productName: `Bulk piece ${i}` })) })
   const get = async (query: string) => { const t = Date.now(), r = await asOwner(A, `${SITES}/a1?${query}`); return { ...JSON.parse(r.text) as { products: { id: number; itemNumber: string }[]; total: number }, ms: Date.now() - t } }

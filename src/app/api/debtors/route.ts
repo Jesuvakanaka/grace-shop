@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { accountsForReview, getAllDebtors, createDebtor } from '@/lib/debtors';
+import { runsShop } from '@/lib/access';
 import { authorize } from '@/lib/api-auth';
 
 export async function GET(request: Request) {
   const auth = await authorize(request);
   if (!auth.ok) return auth.response;
   try {
-    const debtors = auth.session.role === 'OWNER' ? await accountsForReview() : await getAllDebtors();
+    const debtors = runsShop(auth.session.role) ? await accountsForReview() : await getAllDebtors();
     return NextResponse.json(debtors);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

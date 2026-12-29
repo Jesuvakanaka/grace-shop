@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getSession } from '@/lib/auth';
+import { liveSession } from '@/lib/live-session';
 import prisma from '@/lib/db';
 
 export async function GET(request: Request) {
   try {
-    const session = await getSession(request);
+    const session = await liveSession(request);
     if (!session) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }

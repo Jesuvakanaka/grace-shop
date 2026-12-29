@@ -247,7 +247,8 @@ describe('ADMIN_PAGE_SECTIONS stays in sync with the admin pages', () => {
     const appDir = path.join(__dirname, '..', 'src', 'app');
     const stray = fs
       .readdirSync(appDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && !['api', 'site'].includes(d.name) && !d.name.startsWith('('))
+      // `join` (ZP-1552) is for people who cannot sign in yet; it is 404 on a single shop and on every website.
+      .filter((d) => d.isDirectory() && !['api', 'site', 'join'].includes(d.name) && !d.name.startsWith('('))
       .map((d) => d.name);
     assert.deepStrictEqual(stray, []);
     assert.ok(!fs.existsSync(path.join(appDir, 'page.tsx')), 'the admin dashboard belongs in (admin)/page.tsx');

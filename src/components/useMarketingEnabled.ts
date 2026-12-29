@@ -5,11 +5,11 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 
 export function useMarketingEnabled(): boolean {
-  const { isOwner } = useAuth();
+  const { isTheOwner } = useAuth();
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (!isTheOwner) return;
     let cancelled = false;
     fetch('/api/marketing/status')
       .then((r) => {
@@ -19,7 +19,7 @@ export function useMarketingEnabled(): boolean {
     return () => {
       cancelled = true;
     };
-  }, [isOwner]);
+  }, [isTheOwner]);
 
-  return isOwner && enabled;
+  return isTheOwner && enabled;
 }

@@ -1,4 +1,5 @@
 // VYRA Marketing hub (ZP-1200): the post status machine. Pure, no database.
+import type { Role } from '@/lib/access'
 import { WebsiteError } from '@/lib/website/http'
 import { getChannel } from './channels'
 
@@ -33,7 +34,7 @@ export interface StatePost {
 
 export interface Actor {
   username: string
-  role: 'OWNER' | 'STAFF' | 'SYSTEM'
+  role: Role | 'SYSTEM'
 }
 
 export interface TransitionOpts {

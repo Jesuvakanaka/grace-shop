@@ -3,6 +3,7 @@
 // ZP-1666: the business's Studio credits on the "Add with AI" screens. Nothing shows on a single-shop server.
 import { useCallback, useEffect, useState } from 'react';
 import { LiveMessage } from '@/components/LiveMessage';
+import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
 import { send } from '@/components/websites-ui';
 import { LISTING_CREDITS, PHOTO_CREDITS, quote, type StudioBalance } from '@/lib/studio/prices';
@@ -31,6 +32,7 @@ const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', t
 
 export function StudioCredits({ balance: b, onChange }: { balance: StudioBalance; onChange: (b: StudioBalance) => void }) {
   const toast = useToast();
+  const { isTheOwner } = useAuth();
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState(b.monthlyLimit === null ? '' : String(b.monthlyLimit));
   const [error, setError] = useState('');
@@ -61,14 +63,14 @@ export function StudioCredits({ balance: b, onChange }: { balance: StudioBalance
       {open && (
         <div className="mt-3 space-y-4 border-t border-slate-200 pt-3 text-sm">
           <p className="m-0 text-slate-700">A description uses {LISTING_CREDITS} credits and a photo {PHOTO_CREDITS}. You pay only for what is made. To add credits, ask Vyra. You can always add products yourself, without credits.</p>
-          <div>
+          {isTheOwner && <div>
             <label className="label" htmlFor="studio-limit">Most credits to use in a month (optional)</label>
             <div className="flex gap-2">
               <input id="studio-limit" className="input min-h-12 min-w-0 flex-1" inputMode="numeric" placeholder="No limit" value={limit} aria-invalid={!!error} onChange={(e) => { setLimit(e.target.value); setError(''); }} />
               <button type="button" className="btn btn-secondary min-h-12" onClick={save} disabled={saving} data-testid="studio-limit-save">{saving ? 'Saving…' : 'Save'}</button>
             </div>
             <LiveMessage tone="error" className="mt-1 text-xs text-rose-700">{error}</LiveMessage>
-          </div>
+          </div>}
           <div>
             <h3 className="m-0 text-sm font-semibold">Latest</h3>
             {b.recent.length === 0 ? <p className="m-0 mt-1 text-slate-500">Nothing yet.</p> : (

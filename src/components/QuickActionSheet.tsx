@@ -24,9 +24,9 @@ const actions = [
 ];
 
 export function QuickActionSheet({ open, onClose }: QuickActionSheetProps) {
-  const { isOwner } = useAuth();
+  const { isOwner, user } = useAuth();
   const hasWebsites = useHasWebsites();
-  const shown = !isOwner ? actions : hasWebsites ? [addProduct, { ...addStock, label: 'Add with AI', description: 'AI photos, or your own finished photos', icon: '✨' }, ...actions] : [addStock, ...actions];
+  const shown = user?.role === 'CREATOR' ? [{ ...addProduct, description: 'Photos, price and how many you have' }] : !isOwner ? actions : hasWebsites ? [addProduct, { ...addStock, label: 'Add with AI', description: 'AI photos, or your own finished photos', icon: '✨' }, ...actions] : [addStock, ...actions];
   return (
     <Sheet open={open} onClose={onClose} title="Quick action">
       <div className="space-y-2">

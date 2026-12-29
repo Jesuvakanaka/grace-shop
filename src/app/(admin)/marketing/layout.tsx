@@ -12,7 +12,7 @@ import { HubStatusContext, Loading, MarketingTabs, type HubStatusDto } from '@/c
 import { quickOnlyAllows } from '@/lib/marketing/quick-only';
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
-  const { isOwner, loading } = useAuth();
+  const { isTheOwner, loading } = useAuth();
   const [status, setStatus] = useState<HubStatusDto | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'off'>('loading');
   const pathname = usePathname() ?? '';
@@ -31,15 +31,15 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
   }, []);
 
   useEffect(() => {
-    if (isOwner) load();
-  }, [isOwner, load]);
+    if (isTheOwner) load();
+  }, [isTheOwner, load]);
 
   useEffect(() => {
     if (hidden) router.replace('/marketing/quick');
   }, [hidden, router]);
 
   if (loading) return <Loading />;
-  if (!isOwner) return <EmptyState icon="🔒" title="Owner only" description="Marketing is only for the owner." />;
+  if (!isTheOwner) return <EmptyState icon="🔒" title="Owner only" description="Marketing is only for the owner." />;
   if (state === 'loading') return <Loading />;
   if (state === 'off') return <EmptyState icon="📣" title="Marketing is switched off" description="The Marketing hub is turned off on this server." />;
   if (hidden) return <Loading what="Opening Quick post…" />;

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getSession, ROLES, type Role, type Session } from '@/lib/auth';
+import { mayCall } from '@/lib/access';
+import { ROLES, type Role, type Session } from '@/lib/auth';
+import { liveSession } from '@/lib/live-session';
 
 export const OWNER_ONLY: readonly Role[] = ['OWNER'];
 export const ANY_ROLE: readonly Role[] = ROLES;
@@ -22,7 +24,7 @@ export type AuthResult =
 export async function authorize(request: Request, roles: readonly Role[] = ANY_ROLE): Promise<AuthResult> {
   let raw;
   try {
-    raw = await getSession(request);
+    raw = await liveSession(request);
   } catch (error) {
     console.error('[auth] session verification unavailable:', error instanceof Error ? error.message : error);
     return { ok: false, response: NextResponse.json({ error: 'Server misconfigured' }, { status: 500 }) };
@@ -31,7 +33,9 @@ export async function authorize(request: Request, roles: readonly Role[] = ANY_R
   if (!raw) {
     return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   }
-  if (!(roles as readonly string[]).includes(raw.role)) {
+  // ZP-1552: OWNER and STAFF by the route's own rule; the other roles by the one list in access.ts.
+  const allowed = (ROLES as readonly string[]).includes(raw.role) ? (roles as readonly string[]).includes(raw.role) : mayCall(raw.role, request.method, new URL(request.url).pathname);
+  if (!allowed) {
     return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
   }
   return { ok: true, session: raw as Session };

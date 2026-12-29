@@ -1,6 +1,7 @@
 'use client';
 
 import { OfficeMark } from '@/components/ShopBrand';
+import { homeOf, mayOpen } from '@/lib/access';
 import { isVyra } from '@/lib/brand';
 import { useBrand } from '@/components/BrandProvider';
 import { useAuth } from '@/components/AuthProvider';
@@ -10,11 +11,19 @@ import { MoreSheet } from '@/components/MoreSheet';
 import { QuickActionSheet } from '@/components/QuickActionSheet';
 import { LoginPage } from '@/components/LoginPage';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const brand = useBrand();
+  // ZP-1552: a page that is not for this person; everybody's own first page instead of an empty one.
+  const pathname = usePathname();
+  const router = useRouter();
+  const allowed = !user || mayOpen(user.role, pathname);
+  const start = user && !allowed && pathname === '/' ? homeOf(user.role) : null;
+  useEffect(() => { if (start) router.replace(start); }, [start, router]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
 
@@ -50,7 +59,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 overflow-auto lg:pb-0 pb-nav">
-          {children}
+          {allowed ? children : start ? null : (
+            <div className="p-4 md:p-6">
+              <div className="card max-w-lg" data-testid="not-for-you">
+                <h1 className="m-0 text-xl font-bold text-slate-900">This page is not for you</h1>
+                <p className="mt-1 text-sm text-slate-600">If you need it, ask the owner to change what you may do.</p>
+                <Link href={homeOf(user.role)} className="btn btn-primary mt-4 min-h-12 w-full">Go back</Link>
+              </div>
+            </div>
+          )}
         </main>
 
         <BottomNav

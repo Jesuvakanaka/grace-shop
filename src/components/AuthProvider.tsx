@@ -2,6 +2,9 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { runsShop } from '@/lib/access';
+import { isVyra } from '@/lib/brand';
+import { useBrand } from '@/components/BrandProvider';
 
 interface User {
   id: number;
@@ -15,7 +18,10 @@ interface AuthContextType {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** The owner, or a manager who runs the shop for them (only with several businesses). */
   isOwner: boolean;
+  /** Only the owner: the team, the plan, marketing. */
+  isTheOwner: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -24,6 +30,7 @@ const AuthContext = createContext<AuthContextType>({
   login: async () => {},
   logout: async () => {},
   isOwner: false,
+  isTheOwner: false,
 });
 
 export function useAuth() {
@@ -59,6 +66,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     checkSession();
   }, [checkSession]);
 
+  // ZP-1552: an owner can remove somebody or change what they may do. Every new page asks again, so the menus follow and a
+  // removed person sees the sign-in page. Without internet, nothing changes.
+  const severalBusinesses = !isVyra(useBrand());
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (!severalBusinesses || !signedIn) return;
+    let current = true;
+    fetch('/api/auth/session').then(async (res) => {
+      const next = res.ok ? ((await res.json()) as { user: User }).user : null;
+      if (current && (next || res.status === 401)) setUser((was) => (was && next && was.role === next.role && was.fullName === next.fullName ? was : next));
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [severalBusinesses, signedIn, pathname]);
+
   // Redirect authenticated users away from /login (which isn't a real route)
   useEffect(() => {
     if (user && pathname === '/login') {
@@ -88,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isOwner: user?.role === 'OWNER' }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, isOwner: runsShop(user?.role), isTheOwner: user?.role === 'OWNER' }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,9 +1,11 @@
 import * as bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
+import type { Role } from './access'
 import { businessKey } from './business-key'
 import { currentShopKey } from './shop-key'
 
-export type Role = 'OWNER' | 'STAFF'
+export type { Role }
+/** The two kinds every server has. The others are decided in ./access.ts. */
 export const ROLES: readonly Role[] = ['OWNER', 'STAFF']
 
 export interface Session {
@@ -57,7 +59,7 @@ export async function createToken(userId: number, username: string, role: string
     .sign(getJwtSecret())
 }
 
-export async function verifyToken(token: string): Promise<{ userId: number; username: string; role: string; shop?: string } | null> {
+export async function verifyToken(token: string): Promise<{ userId: number; username: string; role: string; shop?: string; iat?: number } | null> {
   // Resolve the key outside the try: a missing secret is a server misconfiguration
   // and must surface as an error, not be swallowed as "signed out".
   const key = getJwtSecret()
@@ -66,7 +68,7 @@ export async function verifyToken(token: string): Promise<{ userId: number; user
     if (typeof payload.userId !== 'number' || typeof payload.username !== 'string' || typeof payload.role !== 'string') {
       return null
     }
-    return { userId: payload.userId, username: payload.username, role: payload.role, ...(typeof payload.shop === 'string' ? { shop: payload.shop } : {}) }
+    return { userId: payload.userId, username: payload.username, role: payload.role, ...(typeof payload.shop === 'string' ? { shop: payload.shop } : {}), ...(typeof payload.iat === 'number' ? { iat: payload.iat } : {}) }
   } catch {
     return null
   }
