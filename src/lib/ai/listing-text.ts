@@ -8,12 +8,12 @@ import { parseListingDraft, type ListingDraft } from './listing'
 import { SHOP_NAME } from '@/lib/marketing/ai/shop'
 
 // Estimated pricing in cents per token. Claude: $4 / $20 per million input / output.
-const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
+export const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
 // OpenAI fallback: gpt-6.2-astra read the pinafore's details far better than
 // gpt-5.1 in the Nov 2026 test, for about 1 cent a listing.
 // Pricing (developers.openai.com/api/docs/pricing, 2026-11-26): $8 / $40 per million.
 export const OPENAI_LISTING_MODEL = 'gpt-6.2-astra'
-const GPT = { input: 800 / 1_000_000, output: 4000 / 1_000_000 }
+export const GPT = { input: 800 / 1_000_000, output: 4000 / 1_000_000 }
 
 /**
  * ZP-1130: the listing writer names the shop only with the owner's shop line from Marketing settings ("VYRA, <line>

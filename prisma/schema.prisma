@@ -1858,6 +1858,7 @@ model StudioAccount {
   available    Int      @default(0)
   held         Int      @default(0) // set aside for work that is not delivered yet
   monthlyLimit Int? // the owner's own limit, in credits
+  pausedAt     DateTime? // Vyra's stop for all AI work (server/studio-costs.ts)
   updatedAt    DateTime @default(now()) @updatedAt
 }
 
@@ -1884,4 +1885,31 @@ model StudioEntry {
 
   @@index([draftId])
   @@index([createdAt])
+}
+
+// ZP-1622: one request to an AI provider (src/lib/studio/attempts.ts). For Vyra, never shown to the shop.
+enum StudioOutcome {
+  STARTED // on its way, or the server stopped before the answer
+  DELIVERED // answered, and the shop got the result
+  UNUSED // answered and paid for, but the result was not kept
+  REFUSED // the provider did not do the work, so it costs nothing
+  UNKNOWN // no answer came: it may have been paid for, so its cost is an estimate
+}
+
+model StudioAttempt {
+  id           Int           @id @default(autoincrement())
+  draftId      Int // no relation: the record outlives the draft
+  unit         String // "listing", "photo-0" to "photo-2"
+  provider     String
+  model        String
+  outcome      StudioOutcome @default(STARTED)
+  costMicroUsd Int           @default(0) // millionths of a US dollar
+  estimated    Boolean       @default(false)
+  reason       String? // a short code, never the provider's words
+  requestId    String? // the provider's own number, to ask them about it
+  startedAt    DateTime      @default(now())
+  endedAt      DateTime?
+
+  @@index([draftId, unit])
+  @@index([startedAt])
 }

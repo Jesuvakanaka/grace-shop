@@ -4,6 +4,7 @@
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { studioStatus } from '@/lib/ai/config'
 import { charge, creditsOn, redo, reserve } from '@/lib/studio/credits'
+import { meter, needNotPaused, needTriesLeft, type ProviderClients } from '@/lib/studio/attempts'
 import { sampleAi, sampleDeps } from '@/lib/studio/sample'
 import { generateFashionPhoto } from '@/lib/ai/openai-images'
 import { writeListing } from '@/lib/ai/listing-text'
@@ -24,6 +25,8 @@ export type RunDeps = {
   writeListing: typeof writeListing
   generateFashionPhoto: typeof generateFashionPhoto
   storage: ImageStorage
+  /** The AI providers' own clients, for tests. Used only where credits pay for the work. */
+  clients?: ProviderClients
 }
 
 export const defaultDeps = (): RunDeps => ({ writeListing, generateFashionPhoto, ...(sampleAi() ? sampleDeps : {}), storage: getImageStorage() })
@@ -79,11 +82,17 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
   if (claim.count === 0) return (await getDraft(db, id))!
 
   let cost = 0
+  const unit = step.kind === 'listing' ? 'listing' : (`photo-${step.slot}` as const)
+  const meterOf = creditsOn() ? meter(db, id, unit, deps.clients) : null
   try {
     const data: Prisma.CaptureDraftUpdateInput = {}
     let generatedKeys = slotsOf(row)
 
-    const credits = creditsOn()
+    const credits = meterOf !== null
+    if (credits) {
+      await needNotPaused(db)
+      await needTriesLeft(db, id, unit)
+    }
     const style = styleOf(row)
     if (step.kind === 'listing') {
       if (!studioStatus().text) throw new Error(MISSING_TEXT_KEY)
@@ -99,6 +108,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
         audience: row.audience,
         notes: row.notes,
         listingType: row.listingType,
+        ...meterOf?.forListing(),
         ...(credits ? { system: studioListingSystem(style, settings?.shopDescription) } : {}),
       })
       // Sizes, fabric and care are facts about clothes; for a product they could only be guesses.
@@ -116,7 +126,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       const houseKey = style === 'MODEL' && usesHouseModel(row.audience) ? await getHouseModelKey(db) : null
       if (houseKey) references.push(await readBytes(deps.storage, houseKey))
       const wanted = { slot: step.slot, seed: row.id, audience: row.audience, notes: row.notes, details: listing.details, hasFirstPhoto, hasHouseModel: Boolean(houseKey) }
-      const result = await deps.generateFashionPhoto({ references, prompt: credits ? studioPhotoPrompt({ ...wanted, style }) : buildPhotoPrompt(wanted) })
+      const result = await deps.generateFashionPhoto({ ...meterOf?.forPhoto(), references, prompt: credits ? studioPhotoPrompt({ ...wanted, style }) : buildPhotoPrompt(wanted) })
       if (credits) {
         cost = result.costCents // spent, also when the picture is refused
         for (const key of generatedKeys.filter(Boolean)) {
@@ -137,12 +147,14 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     // Saved and charged together: never one without the other.
     else await db.$transaction(async (tx) => {
       await tx.captureDraft.update(saved)
-      await charge(tx, id, step.kind === 'listing' ? 'listing' : `photo-${step.slot}`, actor)
+      await charge(tx, id, unit, actor)
+      await meterOf?.delivered(tx)
     })
   } catch (error) {
     if (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message)) {
       console.error('[capture] step failed for draft', id, error instanceof Error ? error.message : error)
     }
+    cost = Math.max(cost, Math.ceil((meterOf?.spentMicroUsd() ?? 0) / 10_000)) // an answer that could not be used is paid for too
     await db.captureDraft.update({ where: { id }, data: { status: 'FAILED', error: ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
   }
   return (await getDraft(db, id))!

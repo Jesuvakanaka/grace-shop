@@ -1,4 +1,5 @@
 // ZP-1666: what Studio work costs, in credits (VS11 offer, 22 December 2026: 100 credits per $1). Pure; safe on the client.
+export const CREDITS_PER_USD = 100
 export const LISTING_CREDITS = 5
 export const PHOTO_CREDITS = 25
 export type Unit = 'listing' | 'photo-0' | 'photo-1' | 'photo-2'

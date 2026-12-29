@@ -76,7 +76,7 @@ export function toDraftDto(d: CaptureDraft): CaptureDraftDto {
     // Drafts that failed before the plain words existed may hold the AI service's raw text: word it again.
     error: d.error ? storedOwnerMessage(d.error) : null,
     busy: isBusy(d),
-    aiCostCents: d.aiCostCents,
+    aiCostCents: creditsOn() ? 0 : d.aiCostCents, // where credits pay, Vyra's own cost is not the shop's business
     productId: d.productId,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,

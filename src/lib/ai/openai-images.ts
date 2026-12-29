@@ -12,7 +12,7 @@ export const PHOTO_SIZE = '1024x1536'
 const ASTRA = { input: 8, cached: 0.4, output: 40 }
 const IMAGE_TOOL = { text: 5, image: 8, output: 30 }
 // Used only if OpenAI reports no usage (about what a medium photo cost in the tests).
-const FALLBACK_CENTS = 16
+export const FALLBACK_CENTS = 16
 
 type Quality = 'low' | 'medium' | 'high'
 

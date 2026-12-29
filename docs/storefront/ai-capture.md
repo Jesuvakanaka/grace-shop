@@ -147,8 +147,29 @@ window ("Pre-order · ships Feb–Mar 2027"), the WhatsApp button reads
 - AI that no credits pay for (marketing texts and advice) is off on such a server.
 - `VYRA_SAMPLE_AI=true` without any AI key makes sample pictures and words for a test copy.
 
-Not done: buying credits in the app, expiry, staff limits, a record of each attempt with the AI provider's cost. No real AI
-call has been made with credits on.
+Not done: buying credits in the app, expiry, staff limits. No real AI call has been made with credits on.
+
+### What the AI costs Vyra (ZP-1622)
+
+`src/lib/studio/attempts.ts` writes a `StudioAttempt` for every request to a provider, before it leaves, in the business's
+own database: the part, provider, model, cost, a short reason and the provider's own number. No prompt, picture or words.
+
+| Outcome | Meaning | Cost |
+| --- | --- | --- |
+| `DELIVERED` | the shop got the result; set in the transaction that charges for it | as the provider reports |
+| `UNUSED` | answered, but not kept (no picture, the same picture twice) | as the provider reports |
+| `REFUSED` | the provider did not do the work (busy, wrong key, no money) | 0 |
+| `UNKNOWN` | no answer, or the server stopped: it may have been paid for | an estimate |
+
+- The providers' own silent retries are off on such a server. Only a busy provider is asked again, at most twice. After an
+  `UNKNOWN` nothing is asked again until the owner taps Retry, and the shop is not charged for it.
+- After 5 paid tries of one part that gave nothing, that part stops (`MAX_WASTED`, an engineering default).
+- `npx tsx server/studio-costs.ts report [YYYY-MM]`: per business, credits paid next to the cost, what was wasted, and any
+  credits taken without work behind them. Sample pictures (`VYRA_SAMPLE_AI`) have no tries, so there every charge is listed.
+- `npx tsx server/studio-costs.ts pause all` (or one business id) stops new AI work at once, without a release; `resume` starts it.
+- The shop's screens and API never show this cost. Costs come from the price lists in `src/lib/ai/*`, not from an invoice:
+  compare them with the providers' bills.
+- Not covered: marketing texts and advice, which are off on such a server. Grace Shop is unchanged.
 
 ## Clothes, children's clothes and other products on such a server (ZP-1674)
 
