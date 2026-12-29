@@ -69,7 +69,7 @@ jobs:
             --set-secrets="VYRA_DB_PILOT=vyra-db-pilot:latest,JWT_SECRET=vyra-session-key:latest,LOVES_HASH_SECRET=vyra-hearts-key:latest,MARKETING_TOKEN_KEY=vyra-marketing-key:latest" \
             --set-env-vars="^@^GRACE_ENV=uat@GRACE_IMAGE_STORAGE=gcs@VYRA_DIRECTORY=$(tr -d '\n' < deploy/vyra/directory.json)" \
             --port=8080 --startup-probe=httpGet.path=/api/health,httpGet.port=8080,periodSeconds=5,timeoutSeconds=3,failureThreshold=24 \
-            --min-instances=0 --max-instances=2 --memory=1Gi --cpu=1 --cpu-boost --allow-unauthenticated --quiet
+            --min-instances=0 --max-instances=2 --timeout=3600 --memory=1Gi --cpu=1 --cpu-boost --allow-unauthenticated --quiet
           REVISION="$(gcloud run services describe "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --format='value(status.latestReadyRevisionName)')"
           gcloud run services update-traffic "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --set-tags="style=${REVISION},tech=${REVISION},office=${REVISION}" --quiet
 

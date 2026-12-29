@@ -11,7 +11,7 @@ import { pendingReviewsLabel, usePendingReviews } from '@/components/usePendingR
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
 import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
 
-const navItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean }[] = [
+const navItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean; manyBusinesses?: boolean }[] = [
   { label: 'Dashboard', href: '/', icon: '📊', testId: 'sidebar-dashboard' },
   { label: 'Daily Log', href: '/daily-log', icon: '📋', testId: 'sidebar-daily-log' },
   { label: 'Products', href: '/products', icon: '📦', testId: 'sidebar-products' },
@@ -33,6 +33,7 @@ const navItems: { label: string; href: string; icon: string; testId: string; own
   // ZP-1200: the Marketing hub (hidden when GRACE_MARKETING_HUB is "false").
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'sidebar-marketing', ownerOnly: true, marketing: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'sidebar-exchange-rate', ownerOnly: true },
+  { label: 'Download your data', href: '/settings/your-data', icon: '💾', testId: 'sidebar-your-data', ownerOnly: true, manyBusinesses: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'sidebar-change-password' },
 ];
 
@@ -46,7 +47,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const { user, logout } = useAuth();
   const brand = useBrand();
   const marketingOn = useMarketingEnabled();
-  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
+  const visibleNavItems = navItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.manyBusinesses && isVyra(brand)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 

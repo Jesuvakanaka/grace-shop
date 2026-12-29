@@ -2,9 +2,11 @@
 //   npm run build
 //   node --import tsx --test experiments/vs11-isolation/real-app.test.ts
 import assert from 'node:assert'
-import { readFile, rm } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import type { PrismaClient } from '@prisma/client'
@@ -19,14 +21,14 @@ const B_ONLY = /Linen shirt|Travel pouch|Work shirt|Jacaranda|draft B|Customer o
 let state: Awaited<ReturnType<typeof setupReal>>, app: Awaited<ReturnType<typeof startRealApp>>
 const db: Record<string, PrismaClient> = {}, cookie: Record<string, string> = {}
 
-type Reply = { status: number; text: string; headers: http.IncomingHttpHeaders }
+type Reply = { status: number; text: string; bytes: Buffer; headers: http.IncomingHttpHeaders }
 function call(host: string, url: string, o: { method?: string; json?: unknown; cookie?: string; headers?: Record<string, string> } = {}): Promise<Reply> {
   const body = o.json === undefined ? null : JSON.stringify(o.json)
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: (app.server.address() as AddressInfo).port, path: url, method: o.method ?? (body ? 'POST' : 'GET'),
       headers: { host, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile', ...(o.cookie ? { cookie: o.cookie } : {}), ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), origin: `http://${host}`, 'sec-fetch-site': 'same-origin' } : {}), ...o.headers } }, (res) => {
       const parts: Buffer[] = []
-      res.on('data', (d) => parts.push(d)).on('end', () => resolve({ status: res.statusCode!, text: Buffer.concat(parts).toString(), headers: res.headers }))
+      res.on('data', (d) => parts.push(d)).on('end', () => resolve({ status: res.statusCode!, text: Buffer.concat(parts).toString(), bytes: Buffer.concat(parts), headers: res.headers }))
     })
     req.on('error', reject).end(body ?? undefined)
   })
@@ -576,6 +578,34 @@ test('websites screen: a business with one website sets its name and number, and
   const page = (await call(B.shopHost, '/p/piece-1')).text
   assert.match(page, /wa\.me\/263770000033/); assert.match((await call(B.shopHost, '/')).text, /Shirts made well/)
   assert.strictEqual((await asOwner(B, `${SITES}/b1/products/1`, 'PUT', offer())).status, 400)
+})
+test('the owner downloads everything about the business: complete, only theirs, and no password in it', async () => {
+  const EXPORT = '/api/business/export', dir = await mkdtemp(path.join(os.tmpdir(), 'vyra-export-'))
+  const sale = await db.a.sale.create({ data: { saleDate: new Date('2026-12-28T22:30:00Z'), paymentType: 'CREDIT', customerName: '=HYPERLINK("http://x")', customerPhone: '+263771234567', totalAmount: 40, creditAmount: 40, createdBy: 'owner', items: { create: [{ productId: 1, quantity: 2, unitPrice: 20, totalAmount: 40 }] } } })
+  const gone = await db.a.marketingContact.create({ data: { name: 'Erased Person', source: 'MANUAL', createdBy: 'owner', erasedAt: new Date() } })
+  /** File name to its text, or to "sha256" for a picture. */
+  const read = async (b: typeof A, query = '') => {
+    const r = await call(b.adminHost, EXPORT + query, { cookie: cookie[b.id] }); assert.strictEqual(r.status, 200, r.text.slice(0, 200)); assert.match(r.headers['content-disposition']!, /^attachment; filename="[a-z0-9-]+\.zip"$/); assert.match(r.headers['cache-control']!, /no-store/)
+    const file = path.join(dir, `${b.id}.zip`); await writeFile(file, r.bytes)
+    const out = spawnSync('python3', ['-I', '-c', 'import sys,zipfile,json,hashlib;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;assert len(z.namelist())==len(set(z.namelist()));print(json.dumps({n:(z.read(n).decode("utf-8-sig") if n.endswith((".csv",".txt")) else hashlib.sha256(z.read(n)).hexdigest()) for n in z.namelist()}))', file], { encoding: 'utf8', maxBuffer: 1e9 })
+    assert.strictEqual(out.status, 0, out.stderr); return JSON.parse(out.stdout) as Record<string, string>
+  }
+  const rows = (csv: string) => csv.trim().split('\r\n').length - 1
+  try {
+    const a = await read(A, '?photos=1'), tables = (x: Record<string, string>) => Object.entries(x).filter(([n]) => /\.(csv|txt)$/.test(n)).map(([, t]) => t).join('\n')
+    only(tables(a), A_ONLY, B_ONLY, 'A'); only(tables(await read(B, '?photos=1')), B_ONLY, A_ONLY, 'B')
+    assert.strictEqual(rows(a['products.csv']), await db.a.product.count()); assert.strictEqual(rows(a['sales.csv']), await db.a.sale.count()); assert.strictEqual(rows(a['sale-items.csv']), await db.a.saleItem.count()); assert.strictEqual(rows(a['stock-changes.csv']), await db.a.stockMovement.count())
+    // In the shop's own time, and nothing a spreadsheet would run.
+    assert.match(a['sales.csv'], new RegExp(`^${sale.id},2026-12-29 00:30,Credit,"'=HYPERLINK\\(""http://x""\\)",'\\+263771234567,40,0,40,`, 'm'))
+    const text = tables(a); for (const u of await db.a.user.findMany()) assert.ok(!text.includes(u.password)); assert.doesNotMatch(text, /\$2[aby]\$|Erased Person|postgres|costMicro/); assert.match(a['staff.csv'], /helper/)
+    // Every photo of every product, byte for byte.
+    const keys = new Set((await db.a.productImage.findMany()).map((i) => i.imageKey)), store = path.join(state.mediaRoot, 'a'), { createHash } = await import('node:crypto'), have = new Set(Object.entries(a).filter(([n]) => n.endsWith('.webp')).map(([, h]) => h))
+    assert.ok(keys.size > 0); for (const k of keys) { const bytes = await readFile(path.join(store, k)).catch(() => null); if (bytes) assert.ok(have.has(createHash('sha256').update(bytes).digest('hex')), k); else assert.match(a['NOT INCLUDED.csv'], /Not found/) }
+    const small = await read(A); assert.ok(Object.keys(small).every((n) => /\.(csv|txt)$/.test(n))); assert.match(small['READ ME.txt'], /Photos and videos are not in this file/)
+    const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]
+    for (const [cookies, status] of [[staff, 403], [undefined, 401], [cookie.b, 401]] as const) assert.strictEqual((await call(A.adminHost, `${EXPORT}?photos=1`, { cookie: cookies })).status, status)
+    assert.strictEqual((await call(A.shopHost, EXPORT)).status, 404); assert.strictEqual((await call(A.adminHost, '/settings/your-data', { cookie: cookie.a })).status, 200)
+  } finally { await rm(dir, { recursive: true, force: true }); await db.a.saleItem.deleteMany({ where: { saleId: sale.id } }); await db.a.sale.delete({ where: { id: sale.id } }); await db.a.marketingContact.delete({ where: { id: gone.id } }) }
 })
 test('websites screen: 1,000 products come in pages, and search finds one', async () => {
   await db.a.product.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ itemNumber: `BULK-${String(i).padStart(4, '0')}`, productName: `Bulk piece ${i}` })) })

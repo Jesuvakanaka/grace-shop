@@ -1,14 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { isVyra } from '@/lib/brand';
 import { useAuth } from '@/components/AuthProvider';
+import { useBrand } from '@/components/BrandProvider';
 import { useMarketingEnabled } from '@/components/useMarketingEnabled';
 import { pendingReviewsLabel, usePendingReviews } from '@/components/usePendingReviews';
 import { Sheet } from '@/components/ui/Sheet';
 import { STOREFRONT_PREFIX } from '@/lib/host-routing';
 import { SITE_ROUTES, sitePath } from '@/lib/storefront/paths';
 
-const moreItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean }[] = [
+const moreItems: { label: string; href: string; icon: string; testId: string; ownerOnly?: boolean; marketing?: boolean; manyBusinesses?: boolean }[] = [
   { label: 'Daily Log', href: '/daily-log', icon: '📋', testId: 'more-nav-daily-log' },
   { label: 'Sales', href: '/sales', icon: '💰', testId: 'more-nav-sales' },
   { label: 'Stock Ledger', href: '/stock-ledger', icon: '📒', testId: 'more-nav-stock-ledger' },
@@ -20,6 +22,7 @@ const moreItems: { label: string; href: string; icon: string; testId: string; ow
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'more-nav-marketing', ownerOnly: true, marketing: true },
   { label: 'Import Data', href: '/import', icon: '📥', testId: 'more-nav-import', ownerOnly: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'more-nav-exchange-rate', ownerOnly: true },
+  { label: 'Download your data', href: '/settings/your-data', icon: '💾', testId: 'more-nav-your-data', ownerOnly: true, manyBusinesses: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'more-nav-change-password' },
 ];
 
@@ -30,8 +33,9 @@ interface MoreSheetProps {
 
 export function MoreSheet({ open, onClose }: MoreSheetProps) {
   const { user } = useAuth();
+  const brand = useBrand();
   const marketingOn = useMarketingEnabled();
-  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn));
+  const visible = moreItems.filter((item) => !(item.ownerOnly && user?.role !== 'OWNER') && !(item.marketing && !marketingOn) && !(item.manyBusinesses && isVyra(brand)));
   // ZP-508: reviews waiting for the owner, as a badge on "Website".
   const pendingReviews = usePendingReviews();
 
