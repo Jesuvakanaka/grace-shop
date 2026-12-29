@@ -1,17 +1,9 @@
 // Shared HTTP helpers for src/app/api/website/** (ZP-483). Server only.
 import { NextResponse } from 'next/server'
+import { WebsiteError } from './error'
 import { CONFLICT_MESSAGE } from './labels'
 
-/** An expected failure with a status, a message for the owner and optional extra fields. */
-export class WebsiteError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-    public readonly extra: Record<string, unknown> = {},
-  ) {
-    super(message)
-  }
-}
+export { WebsiteError }
 
 export const badRequest = (error: string, field?: string) =>
   NextResponse.json(field ? { error, field } : { error }, { status: 400 })

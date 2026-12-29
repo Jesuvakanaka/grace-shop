@@ -9,6 +9,8 @@ import { useToast } from '@/components/Toast';
 import { ProductPicture } from '@/components/ProductPicture';
 import type { CaptureDraftDto } from '@/lib/capture/drafts';
 import { LiveMessage } from '@/components/LiveMessage';
+import { StudioCredits, StudioQuote, useStudio } from '@/components/StudioCredits';
+import { quote } from '@/lib/studio/prices';
 
 const REFERENCE_MAX = 3;
 const OWN_MAX = 6;
@@ -286,6 +288,8 @@ export default function CapturePage() {
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [localErrors, setLocalErrors] = useState<Record<number, string>>({});
+  // Read again after each step, so the credits on the screen are the real ones.
+  const [studio, setStudio] = useStudio(drafts.map((d) => `${d.id}${d.updatedAt}`).join());
 
   // Processing loop state (refs so the loop always sees the latest)
   const draftsRef = useRef<Draft[]>([]);
@@ -459,6 +463,7 @@ export default function CapturePage() {
       <h1 className="text-2xl font-bold mb-1">Add with AI</h1>
       <p className="text-sm text-slate-500 mb-4">Photograph a piece. We write the listing, you check it.</p>
 
+      {studio && <StudioCredits balance={studio} onChange={setStudio} />}
       <HouseModelCard />
 
       <form onSubmit={submit} className="card p-4 mb-6 space-y-5" data-testid="capture-form">
@@ -539,10 +544,10 @@ export default function CapturePage() {
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          {!studio && <div>
             <label className="label" htmlFor="capture-cost">Cost (RMB)</label>
             <input id="capture-cost" className="input w-full min-h-12" inputMode="decimal" value={unitCostRmb} onChange={(e) => setUnitCostRmb(e.target.value)} placeholder="0" data-testid="capture-cost" />
-          </div>
+          </div>}
           <div>
             <label className="label" htmlFor="capture-price">Selling price (USD)</label>
             <input id="capture-price" className="input w-full min-h-12" inputMode="decimal" value={sellingPriceUsd} onChange={(e) => setSellingPriceUsd(e.target.value)} placeholder="0.00" data-testid="capture-price" />
@@ -567,8 +572,9 @@ export default function CapturePage() {
         </div>
 
         <LiveMessage tone="error" className="text-sm text-rose-700" data-testid="capture-form-error">{formError}</LiveMessage>
+        {studio && <div><StudioQuote balance={studio} imageMode={imageMode} /></div>}
         <button className="btn btn-primary w-full min-h-14 text-lg" disabled={submitting} data-testid="capture-submit">
-          {submitting ? 'Saving...' : 'Save piece'}
+          {submitting ? 'Saving...' : studio && studio.available >= quote(imageMode) ? `Make it for ${quote(imageMode)} credits` : 'Save piece'}
         </button>
       </form>
 

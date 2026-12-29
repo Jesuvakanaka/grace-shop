@@ -1,0 +1,130 @@
+// ZP-1666: a business's Studio credits, in its own database. Server only.
+// Work is quoted, the whole quote is set aside once, each delivered part is charged from what was set aside, and the rest
+// goes back. Every change takes the one balance row first, so two requests at the same moment are answered one by one.
+// A single shop (today's Grace Shop) has no credits: `creditsOn()` is false and nothing here runs.
+import type { Prisma, PrismaClient, StudioEntryKind } from '@prisma/client'
+import { currentBusiness, multiBusiness } from '@/lib/business-context'
+import { WebsiteError } from '@/lib/website/error'
+import { PHOTO_CREDITS, quote, unitPrice, type StudioBalance, type Unit } from './prices'
+import { sampleAi } from './sample'
+
+type Tx = Prisma.TransactionClient
+
+export const creditsOn = (): boolean => multiBusiness() && currentBusiness() !== null
+
+/** The balance, locked until the transaction ends. */
+async function lock(tx: Tx): Promise<{ available: number; held: number; monthlyLimit: number | null }> {
+  const [row] = await tx.$queryRaw<{ available: number; held: number; monthlyLimit: number | null }[]>`SELECT available, held, "monthlyLimit" FROM "StudioAccount" WHERE id = 1 FOR UPDATE`
+  if (!row) throw new Error('The Studio balance is missing.')
+  return row
+}
+
+type Entry = { eventId: string; kind: StudioEntryKind; available: number; held: number; draftId?: number; unit?: Unit; actor: string }
+/** Writes one change, and the balance with it. Call `lock` first. */
+async function write(tx: Tx, e: Entry): Promise<void> {
+  await tx.studioEntry.create({ data: e })
+  if (e.available || e.held) await tx.studioAccount.update({ where: { id: 1 }, data: { available: { increment: e.available }, held: { increment: e.held } } })
+}
+
+/** The first moment of this month in Zimbabwe (UTC+2, no summer time). */
+function monthStart(now = new Date()): Date {
+  const there = new Date(now.getTime() + 2 * 3600_000)
+  return new Date(Date.UTC(there.getUTCFullYear(), there.getUTCMonth(), 1) - 2 * 3600_000)
+}
+async function usedThisMonth(tx: Tx): Promise<number> {
+  const rows = await tx.studioEntry.groupBy({ by: ['kind'], where: { createdAt: { gte: monthStart() }, kind: { in: ['CHARGE', 'REVERSAL'] } }, _sum: { available: true, held: true } })
+  return Math.max(0, rows.reduce((n, r) => n - (r._sum.held ?? 0) - (r._sum.available ?? 0), 0))
+}
+
+/** Money that has really arrived, a wrong charge undone, or credits paid back in money. The same event counts once. */
+export async function post(db: PrismaClient, kind: 'FUND' | 'REVERSAL' | 'REFUND', credits: number, eventId: string, actor: string): Promise<{ repeated: boolean }> {
+  if (!Number.isInteger(credits) || credits <= 0) throw new Error('Credits must be a whole number above 0.')
+  if (!eventId.trim()) throw new Error('A reference is needed, so the same payment is never counted twice.')
+  const change = kind === 'REFUND' ? -credits : credits
+  return db.$transaction(async (tx) => {
+    const now = await lock(tx)
+    const before = await tx.studioEntry.findUnique({ where: { eventId } })
+    if (before) {
+      if (before.kind !== kind || before.available !== change) throw new Error('This reference was already used for something else.')
+      return { repeated: true }
+    }
+    if (now.available + change < 0) throw new Error('There are not that many credits left to pay back.')
+    await write(tx, { eventId, kind, available: change, held: 0, actor })
+    return { repeated: false }
+  })
+}
+
+async function hold(tx: Tx, now: Awaited<ReturnType<typeof lock>>, credits: number, e: Pick<Entry, 'eventId' | 'draftId' | 'unit' | 'actor'>): Promise<void> {
+  if (now.available < credits) throw new WebsiteError(402, `This needs ${credits} credits and you have ${now.available}. Your photos are kept. Add credits, then try again.`)
+  if (now.monthlyLimit !== null && (await usedThisMonth(tx)) + now.held + credits > now.monthlyLimit) {
+    throw new WebsiteError(402, `This would go over your limit of ${now.monthlyLimit} credits a month. Your photos are kept. Change the limit, or try again next month.`)
+  }
+  await write(tx, { ...e, kind: 'HOLD', available: -credits, held: credits })
+}
+
+/** Sets the whole quote aside for a draft, once. Throws in the owner's words when there is not enough. */
+export async function reserve(db: PrismaClient, draft: { id: number; imageMode: 'AI' | 'OWN' }, actor: string): Promise<void> {
+  const eventId = `draft-${draft.id}-hold`
+  if (await db.studioEntry.findUnique({ where: { eventId }, select: { id: true } })) return
+  await db.$transaction(async (tx) => {
+    const now = await lock(tx)
+    if (await tx.studioEntry.findUnique({ where: { eventId }, select: { id: true } })) return
+    await hold(tx, now, quote(draft.imageMode), { eventId, draftId: draft.id, actor })
+  })
+}
+
+const heldFor = async (tx: Tx, draftId: number): Promise<number> => (await tx.studioEntry.aggregate({ where: { draftId }, _sum: { held: true } }))._sum.held ?? 0
+const count = (tx: Tx, draftId: number, unit: Unit, kind: StudioEntryKind): Promise<number> => tx.studioEntry.count({ where: { draftId, unit, kind } })
+
+/** Charges one delivered part from what was set aside, in the transaction that saves it. A free correction costs nothing. */
+export async function charge(tx: Tx, draftId: number, unit: Unit, actor: string): Promise<void> {
+  await lock(tx)
+  const charged = await count(tx, draftId, unit, 'CHARGE')
+  const paidFor = 1 + (await count(tx, draftId, unit, 'HOLD'))
+  const price = unitPrice(unit)
+  if (charged >= paidFor || (await heldFor(tx, draftId)) < price) return
+  await write(tx, { eventId: `draft-${draftId}-${unit}-${charged + 1}`, kind: 'CHARGE', available: 0, held: -price, draftId, unit, actor })
+}
+
+/** Gives back what is still set aside for a draft that is finished with. */
+export async function release(tx: Tx, draftId: number, actor: string): Promise<number> {
+  await lock(tx)
+  const left = await heldFor(tx, draftId)
+  if (left > 0) await write(tx, { eventId: `draft-${draftId}-release-${await tx.studioEntry.count({ where: { draftId } })}`, kind: 'RELEASE', available: left, held: -left, draftId, actor })
+  return left
+}
+
+/** Making a photo again: the first time is free, after that it is a new quote the owner has to agree to. */
+export async function redo(tx: Tx, draftId: number, unit: Unit, agreed: boolean, actor: string): Promise<void> {
+  const now = await lock(tx)
+  if (!(await count(tx, draftId, unit, 'CHARGE'))) return // never delivered: it is still in the first quote
+  const free = await count(tx, draftId, unit, 'FREE_REDO')
+  if (!free) return write(tx, { eventId: `draft-${draftId}-${unit}-free`, kind: 'FREE_REDO', available: 0, held: 0, draftId, unit, actor })
+  if (!agreed) throw new WebsiteError(409, `You have used the free correction for this photo. Making it again uses ${PHOTO_CREDITS} credits.`, { credits: PHOTO_CREDITS })
+  await hold(tx, now, PHOTO_CREDITS, { eventId: `draft-${draftId}-${unit}-hold-${(await count(tx, draftId, unit, 'HOLD')) + 1}`, draftId, unit, actor })
+}
+
+/** The units whose free correction is used, so the screen can say the price before asking. */
+export async function paidRedos(db: PrismaClient, draftId: number): Promise<string[]> {
+  return (await db.studioEntry.findMany({ where: { draftId, kind: 'FREE_REDO' }, select: { unit: true } })).map((e) => e.unit!)
+}
+
+export async function readBalance(db: PrismaClient): Promise<StudioBalance> {
+  const [account, used, rows] = await db.$transaction(async (tx) => [
+    await tx.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), await usedThisMonth(tx), await tx.studioEntry.findMany({ orderBy: { id: 'desc' }, take: 20 }),
+  ] as const, { isolationLevel: 'RepeatableRead' })
+  return {
+    available: account.available, held: account.held, monthlyLimit: account.monthlyLimit, usedThisMonth: used, sample: sampleAi(),
+    recent: rows.map((r) => ({ id: r.id, kind: r.kind, credits: Math.abs(r.available || r.held), unit: r.unit, draftId: r.draftId, at: r.createdAt.toISOString() })),
+  }
+}
+
+export async function setMonthlyLimit(db: PrismaClient, monthlyLimit: number | null): Promise<void> {
+  await db.studioAccount.update({ where: { id: 1 }, data: { monthlyLimit } })
+}
+
+/** The balance worked out again from the journal alone. */
+export async function replay(db: PrismaClient): Promise<{ available: number; held: number }> {
+  const { _sum } = await db.studioEntry.aggregate({ _sum: { available: true, held: true } })
+  return { available: _sum.available ?? 0, held: _sum.held ?? 0 }
+}

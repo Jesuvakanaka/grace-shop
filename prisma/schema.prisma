@@ -1836,3 +1836,38 @@ model MarketingFollowUp {
   @@index([shopKey, status, dueAt])
   @@index([contactId])
 }
+
+// ZP-1666: prepaid Studio credits (src/lib/studio/credits.ts). One balance row; every change is a StudioEntry, which the
+// database never lets anyone edit or remove, and which adds up to the balance.
+model StudioAccount {
+  id           Int      @id @default(1)
+  available    Int      @default(0)
+  held         Int      @default(0) // set aside for work that is not delivered yet
+  monthlyLimit Int? // the owner's own limit, in credits
+  updatedAt    DateTime @default(now()) @updatedAt
+}
+
+enum StudioEntryKind {
+  FUND // credits bought
+  HOLD // set aside for a quoted piece of work
+  CHARGE // delivered, so used
+  RELEASE // not delivered, so given back
+  FREE_REDO // a correction that costs nothing
+  REVERSAL // a wrong charge undone, back to the balance
+  REFUND // money paid back, so the credits leave the balance
+}
+
+model StudioEntry {
+  id        Int             @id @default(autoincrement())
+  eventId   String          @unique // the same event is written once
+  kind      StudioEntryKind
+  available Int // change in the available credits
+  held      Int // change in the credits set aside
+  draftId   Int? // no relation: the record outlives the draft
+  unit      String? // "listing", "photo-0" to "photo-2"
+  actor     String
+  createdAt DateTime        @default(now())
+
+  @@index([draftId])
+  @@index([createdAt])
+}

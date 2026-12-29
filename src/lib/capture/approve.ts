@@ -5,6 +5,7 @@ import { publishProduct } from '@/lib/storefront-model/db'
 import { imageUrlForKey } from '@/lib/storage/keys'
 import { GALLERY_MAX_IMAGES } from '@/lib/website/labels'
 import { WebsiteError } from '@/lib/website/http'
+import { creditsOn, release } from '@/lib/studio/credits'
 import { isBusy, SLOT_COUNT } from './drafts'
 
 export type ApproveResult = {
@@ -34,8 +35,12 @@ export async function approveDraft(
     const listing = parseListingDraft(draft.listing, categoryIds)
     if (!listing.publicName) throw new WebsiteError(400, 'The listing needs a name.')
 
-    const generated = draft.generatedKeys.slice(0, SLOT_COUNT)
-    if (draft.imageMode === 'AI' && (generated.length < SLOT_COUNT || generated.some((k) => !k))) {
+    const credits = creditsOn()
+    let generated = draft.generatedKeys.slice(0, SLOT_COUNT)
+    // ZP-1666: with credits the owner may finish with the photos there are; the rest is not charged.
+    if (credits && draft.status === 'FAILED') generated = generated.filter(Boolean)
+    if (credits && draft.imageMode === 'AI' && !generated.length) throw new WebsiteError(400, 'There is no finished photo yet.')
+    if (!(credits && draft.status === 'FAILED') && draft.imageMode === 'AI' && (generated.length < SLOT_COUNT || generated.some((k) => !k))) {
       throw new WebsiteError(400, 'The model photos are not all ready yet.')
     }
     // Only the finished photos go on the product. The owner's raw garment photos
@@ -113,6 +118,7 @@ export async function approveDraft(
       })
     }
     await tx.captureDraft.update({ where: { id }, data: { status: 'APPROVED', productId: product.id, error: null } })
+    if (credits) await release(tx, id, opts.username ?? 'owner')
     return product.id
   })
 

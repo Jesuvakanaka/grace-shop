@@ -2,6 +2,7 @@
 // See docs/storefront/ai-capture.md.
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { parseListingDraft, type ListingDraft } from '@/lib/ai/listing'
+import { creditsOn, release } from '@/lib/studio/credits'
 import { WebsiteError } from '@/lib/website/http'
 import { storedOwnerMessage } from './owner-message'
 import { getImageStorage, ImageRejectedError, imageUrlForKey, saveProductImage, type ImageStorage } from '@/lib/storage/images'
@@ -243,10 +244,18 @@ export async function updateDraft(db: PrismaClient, id: number, patch: unknown):
   return (await getDraft(db, id))!
 }
 
-export async function rejectDraft(db: PrismaClient, id: number): Promise<CaptureDraftDto> {
-  const { count } = await db.captureDraft.updateMany({
-    where: { id, status: { not: 'APPROVED' } },
-    data: { status: 'REJECTED' },
+export async function rejectDraft(db: PrismaClient, id: number, actor = 'owner'): Promise<CaptureDraftDto> {
+  const credits = creditsOn()
+  if (credits && isBusy({ busySince: (await db.captureDraft.findUnique({ where: { id }, select: { busySince: true } }))?.busySince ?? null })) {
+    throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
+  }
+  const count = await db.$transaction(async (tx) => {
+    const r = await tx.captureDraft.updateMany({
+      where: { id, status: { not: 'APPROVED' } },
+      data: { status: 'REJECTED' },
+    })
+    if (credits && r.count) await release(tx, id, actor) // ZP-1666: what was not made is not charged
+    return r.count
   })
   const draft = await getDraft(db, id)
   if (!draft) throw new WebsiteError(404, 'Draft not found')

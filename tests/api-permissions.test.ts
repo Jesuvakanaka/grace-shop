@@ -51,6 +51,7 @@ import * as stockAdjust from '../src/app/api/stock-movements/adjust/route';
 import * as stockMovements from '../src/app/api/stock-movements/route';
 import * as upload from '../src/app/api/upload/route';
 import * as imageByKey from '../src/app/api/images/[key]/route';
+import * as studioCredits from '../src/app/api/studio/credits/route';
 import * as captureList from '../src/app/api/capture/route';
 import * as captureHouseModel from '../src/app/api/capture/house-model/route';
 import * as captureById from '../src/app/api/capture/[id]/route';
@@ -208,6 +209,8 @@ const cases: Case[] = [
   { method: 'PUT', path: '/api/website/settings', handler: h(websiteSettings.PUT), policy: 'OWNER' },
 
   // ZP-1100: AI product capture. Every route is OWNER only, reads included.
+  { method: 'GET', path: '/api/studio/credits', handler: h(studioCredits.GET), policy: 'OWNER' },
+  { method: 'PATCH', path: '/api/studio/credits', handler: h(studioCredits.PATCH), policy: 'OWNER' },
   { method: 'GET', path: '/api/capture', handler: h(captureList.GET), policy: 'OWNER' },
   { method: 'POST', path: '/api/capture', handler: h(captureList.POST), policy: 'OWNER' },
   { method: 'GET', path: '/api/capture/house-model', handler: h(captureHouseModel.GET), policy: 'OWNER' },

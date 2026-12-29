@@ -134,3 +134,18 @@ window ("Pre-order · ships Feb–Mar 2027"), the WhatsApp button reads
    `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` to the web service. While it is
    `false` (the default) nothing changes and AI steps fail with "key not set up".
 3. Put a monthly spending cap on both AI accounts.
+
+## Credits, where one server runs several businesses (ZP-1666)
+
+`src/lib/studio/credits.ts`. Off on a single-shop server. Each business has its own prepaid balance in its own database:
+`StudioAccount` (one row) and `StudioEntry` (a journal the database refuses to change; its sum is the balance).
+
+- Prices (VS11 offer, 22 December 2026): description 5, photo 25. The first step of a draft sets the whole quote aside.
+- A delivered part is charged in the same transaction that saves it. Approving or rejecting gives the rest back.
+- "Make again": free once for each photo, then 25 after the owner agrees. **The number of free corrections is an engineering default and needs a commercial decision.**
+- The owner may set a monthly limit. Only `server/studio-credits.ts` adds, reverses or pays back credits; the app cannot.
+- AI that no credits pay for (marketing texts and advice) is off on such a server.
+- `VYRA_SAMPLE_AI=true` without any AI key makes sample pictures and words for a test copy.
+
+Not done: buying credits in the app, expiry, staff limits, a record of each attempt with the AI provider's cost, the photo
+instructions for products that are not clothes (ZP-1674). No real AI call has been made with credits on.

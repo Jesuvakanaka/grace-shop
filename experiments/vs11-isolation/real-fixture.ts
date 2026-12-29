@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { saveProductImage } from '../../src/lib/storage/images'
 import { LocalImageStorage } from '../../src/lib/storage/local'
 import { imageUrlForKey } from '../../src/lib/storage/keys'
+import { post } from '../../src/lib/studio/credits'
 import { openDb, setup, type State } from './fixture'
 
 export type RealSite = { key: string; host: string; name: string; tagline: string; whatsapp: string; logo: string }
@@ -59,6 +60,8 @@ export async function setupReal(): Promise<State & { logos: Logos }> {
         categoryId: categoryOf(o.product_id), imageUrl: imageUrlForKey(o.image_key), images: { create: { imageKey: o.image_key, isPrimary: true, alt: o.title } } } })
     }
     await db.marketingContact.create({ data: { name: `Customer of ${biz.id.toUpperCase()}`, phone: '+263770009999', source: 'MANUAL', createdBy: 'owner' } })
+    // Made-up Studio credits, for business A only.
+    if (biz.id === 'a') await post(db, 'FUND', 500, 'made-up-payment', 'fixture')
     // The websites as the app keeps them. A business with one website shows its catalogue as it is, so it has no offers.
     await db.$executeRaw`
       INSERT INTO "Website" (id, name, tagline, "whatsappNumber", sells, "wholeCatalogue", "updatedAt")

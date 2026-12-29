@@ -23,6 +23,8 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0, op
     GRACE_IMAGE_DIR: path.join(state.mediaRoot, 'shared'),
     GRACE_STOREFRONT_HOSTS: REAL.flatMap((b) => [b.shopHost, ...b.sites.map((s) => s.host)]).join(','), GRACE_ADMIN_HOSTS: REAL.map((b) => b.adminHost).join(','),
     JWT_SECRET: 'demo-only-session-secret-0123456789abcdef', MARKETING_TOKEN_KEY: 'demo-only-marketing-key-0123456789abcdef', LOVES_HASH_SECRET: 'demo-only-hearts-key-0123456789abcdef',
+    // Made-up Studio work: no AI is ever asked from here, whatever keys this machine has.
+    VYRA_SAMPLE_AI: 'true', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '',
     ...options.env,
   })
   const store = new AsyncLocalStorage<Context>()

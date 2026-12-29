@@ -7,6 +7,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
 import type { MarketingRecommendation } from '@prisma/client'
+import { unmeteredAi } from '@/lib/ai/config'
 import { OPENAI_LISTING_MODEL } from '@/lib/ai/listing-text'
 import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from '../audit'
@@ -255,7 +256,7 @@ export function mergeAiWording(rules: Rec[], json: unknown): { recs: Rec[]; rewo
 }
 
 export function aiAvailable(ai: RecommendAi = {}): boolean {
-  return Boolean(ai.client || ai.openai || process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)
+  return Boolean(ai.client || ai.openai || (unmeteredAi() && (process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY)))
 }
 
 async function askModel(rules: Rec[], ai: RecommendAi, systemIn: string): Promise<{ text: string; costCents: number }> {
@@ -268,8 +269,9 @@ async function askModelRaw(rules: Rec[], ai: RecommendAi, systemIn: string): Pro
   // ZP-1120 (MM-15-AC4): no secret, email address or phone number reaches the model.
   const system = redactForModel(systemIn)
   const prompt = redactForModel(`Rewrite these ${rules.length} pieces of advice as JSON.\n${JSON.stringify(rules.map((r) => ({ kind: r.kind, title: r.title, body: r.body })))}`)
-  const hasClaude = Boolean(ai.client || process.env.ANTHROPIC_API_KEY)
-  const hasOpenAI = Boolean(ai.openai || process.env.OPENAI_API_KEY)
+  const hasClaude = Boolean(ai.client || (unmeteredAi() && process.env.ANTHROPIC_API_KEY))
+  const hasOpenAI = Boolean(ai.openai || (unmeteredAi() && process.env.OPENAI_API_KEY))
+  if (!hasClaude && !hasOpenAI) throw new Error('No AI key is set up for the marketing writer')
   const viaOpenAI = async () => {
     const res = await (ai.openai ?? new OpenAI({ maxRetries: 2 })).responses.create({
       model: OPENAI_LISTING_MODEL, instructions: system, reasoning: { effort: 'low' },

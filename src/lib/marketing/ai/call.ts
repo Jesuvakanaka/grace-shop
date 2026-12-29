@@ -2,6 +2,7 @@
 // Claude when ANTHROPIC_API_KEY is set, OpenAI as the fallback (same as the listing writer).
 import Anthropic from '@anthropic-ai/sdk'
 import OpenAI from 'openai'
+import { unmeteredAi } from '@/lib/ai/config'
 import { OPENAI_LISTING_MODEL } from '@/lib/ai/listing-text'
 import { sniffImageType } from '@/lib/storage/images'
 import { assertNoRemovedMarker, redactForLog, redactForModel } from '@/lib/security/model-input'
@@ -35,8 +36,8 @@ function mimeOf(buf: Buffer): 'image/webp' | 'image/png' | 'image/jpeg' {
 }
 
 export const hasAiKey = (fns: AiFns = {}) => ({
-  claude: Boolean(fns.client || process.env.ANTHROPIC_API_KEY),
-  openai: Boolean(fns.openai || process.env.OPENAI_API_KEY),
+  claude: Boolean(fns.client || (unmeteredAi() && process.env.ANTHROPIC_API_KEY)),
+  openai: Boolean(fns.openai || (unmeteredAi() && process.env.OPENAI_API_KEY)),
 })
 
 /** Claude first; OpenAI when there is no Claude key or the Claude call fails (for example out of credit). */

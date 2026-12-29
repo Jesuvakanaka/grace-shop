@@ -39,7 +39,7 @@ export async function DELETE(request: Request, { params }: Ctx) {
   const id = parseIdParam((await params).id)
   if (!id) return badRequest('Invalid draft id')
   try {
-    return NextResponse.json({ draft: await rejectDraft(prisma, id) })
+    return NextResponse.json({ draft: await rejectDraft(prisma, id, auth.session.username) })
   } catch (error) {
     return errorResponse(error, 'reject capture draft')
   }

@@ -453,6 +453,25 @@ test('each website has its own colours, and only the owner of that business sets
   await assert.rejects(db.a.website.update({ where: { id: 'a2' }, data: { mainColour: '</style>' } }), 'the database refuses it too')
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { mainColour: '#5f7a1f', background: 'cream' })).status, 200); assert.strictEqual(await sheet(A2.host), undefined)
 })
+test('Studio credits: each business has its own, and work at one never touches the other', async () => {
+  const balance = async (b: typeof A) => JSON.parse((await asOwner(b, '/api/studio/credits')).text).balance
+  const before = await balance(A); assert.strictEqual(before.available, 500); assert.strictEqual((await balance(B)).available, 0); assert.deepStrictEqual((await balance(B)).recent, [])
+  const piece = async (b: typeof A) => (await db[b.id].captureDraft.create({ data: { imageMode: 'AI', referenceKeys: [await upload(b, '#445566')], generatedKeys: ['', '', ''] } })).id
+  const run = async (b: typeof A, id: number) => JSON.parse((await asOwner(b, `/api/capture/${id}/run`, 'POST', {})).text).draft
+  const mine = await piece(A), theirs = await piece(B)
+  const refused = await run(B, theirs); assert.strictEqual(refused.status, 'FAILED'); assert.match(refused.error, /needs 80 credits and you have 0/)
+  // Four steps, and more taps than steps at the same moment.
+  let d; for (let i = 0; i < 8 && d?.status !== 'READY'; i++) [d] = await Promise.all([run(A, mine), run(A, mine)]); d = await run(A, mine)
+  assert.strictEqual(d.status, 'READY'); assert.deepStrictEqual([(await balance(A)).available, (await balance(A)).held, (await balance(B)).available], [420, 0, 0])
+  // Only the owner sees them, and nobody can add any from the app.
+  const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]
+  assert.strictEqual((await call(A.adminHost, '/api/studio/credits', { cookie: staff })).status, 403)
+  for (const [body, status] of [[{ monthlyLimit: -1 }, 400], [{ available: 9 }, 400], [{ monthlyLimit: 100, available: 9999 }, 200], [{ monthlyLimit: null }, 200]] as const) assert.strictEqual((await asOwner(A, '/api/studio/credits', 'PATCH', body)).status, status, JSON.stringify(body))
+  assert.strictEqual((await balance(A)).available, 420)
+  // The product comes from the finished photos, on no website until the owner chooses one.
+  const ok = await asOwner(A, `/api/capture/${mine}/approve`, 'POST', { publish: false }); assert.strictEqual(ok.status, 200, ok.text)
+  assert.deepStrictEqual(JSON.parse((await asOwner(A, `${EDIT}/${JSON.parse(ok.text).productId}`)).text).product.websiteIds, [])
+})
 test('electronics: two versions of one phone, found by their details on their own website only', async () => {
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'other' })).status, 200)
   const key = await upload(A, '#101820')

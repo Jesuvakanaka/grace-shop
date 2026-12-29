@@ -7,6 +7,7 @@
 // or returns policy, stock on a pre-order, or wholesale terms the shop does not offer is refused (truthProblems).
 // NOTE: a general channel writer (ai/writer.ts) is being built separately; when it lands, point generate() at it.
 import Anthropic from '@anthropic-ai/sdk'
+import { unmeteredAi } from '@/lib/ai/config'
 import type { MarketingAd } from '@prisma/client'
 import { WebsiteError } from '@/lib/website/http'
 import { writeAudit, type Db } from '../audit'
@@ -70,7 +71,7 @@ const SCHEMA = {
 }
 
 export const defaultGenerator: AdCopyGenerator = async (input) => {
-  if (!process.env.ANTHROPIC_API_KEY) throw new WebsiteError(503, 'No AI key is set up for ad copy.')
+  if (!unmeteredAi() || !process.env.ANTHROPIC_API_KEY) throw new WebsiteError(503, 'No AI key is set up for ad copy.')
   const client = new Anthropic()
   const lines = [
     `Objective: ${input.objective}.`,

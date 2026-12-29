@@ -3,7 +3,9 @@
 import { useBrand } from '@/components/BrandProvider';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { StudioCredits, useStudio } from '@/components/StudioCredits';
+import { PHOTO_CREDITS } from '@/lib/studio/prices';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -86,6 +88,10 @@ export default function CaptureReviewPage() {
   const [edits, setEdits] = useState<Edits | null>(null);
   const [fieldError, setFieldError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
+  const router = useRouter();
+  // Set where the business has Studio credits and its own websites (ZP-1666).
+  const [studio, setStudio] = useStudio(draft ? `${draft.status}${draft.photos.generated.join()}` : '');
+  const [paidRedo, setPaidRedo] = useState<{ slot: number; message: string } | null>(null);
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
   const [itemNumber, setItemNumber] = useState('');
   const [approving, setApproving] = useState<null | 'publish' | 'draft'>(null);
@@ -212,8 +218,10 @@ export default function CaptureReviewPage() {
     return true;
   };
 
-  const makeAgain = async (slot: number) => {
-    const r = await send(`/api/capture/${id}/regenerate`, 'POST', { slot });
+  const makeAgain = async (slot: number, agreed = false) => {
+    setPaidRedo(null);
+    const r = await send(`/api/capture/${id}/regenerate`, 'POST', { slot, agreed });
+    if (!r.ok && r.status === 409 && r.data.credits) return setPaidRedo({ slot, message: r.data.error });
     if (!r.ok) return toast.error(r.data.error || 'Could not remake this photo');
     setDraft(r.data.draft);
   };
@@ -225,6 +233,7 @@ export default function CaptureReviewPage() {
     const r = await send(`/api/capture/${id}/approve`, 'POST', { publish, itemNumber: itemNumber.trim() || null });
     setApproving(null);
     if (!r.ok) return setApproveError(r.data);
+    if (studio) return router.push(`/website/products/${r.data.productId}`); // the owner chooses the websites there
     setResult(r.data);
     const d = await send(`/api/capture/${id}`, 'GET');
     if (d.ok) setDraft(d.data.draft);
@@ -249,8 +258,8 @@ export default function CaptureReviewPage() {
                 <img src={url} alt={`${label} model photo`} className="h-full w-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-slate-500 text-sm">
-                  <Spinner className="h-6 w-6" />
-                  Being made…
+                  {studio && draft.status === 'FAILED' ? 'Not made yet' : <><Spinner className="h-6 w-6" />
+                  Being made…</>}
                 </div>
               )}
             </div>
@@ -293,6 +302,9 @@ export default function CaptureReviewPage() {
           <button type="button" className="btn btn-primary" onClick={retry} disabled={retrying}>
             {retrying ? 'Retrying...' : 'Retry'}
           </button>
+          {studio && draft.imageMode === 'AI' && draft.listing && draft.photos.generated.some(Boolean) && (
+            <p className="m-0 text-sm text-slate-700">Or finish below with the photos that are ready. The credits for the others are given back.</p>
+          )}
         </div>
       )}
       <LiveMessage tone="error" className="text-sm text-rose-700">{loadError}</LiveMessage>
@@ -437,11 +449,11 @@ export default function CaptureReviewPage() {
                 </div>
               </>
             )}
-            <div>
+            {!studio && <div>
               <label className="label" htmlFor="cap-cost">Cost (RMB)</label>
               <input id="cap-cost" type="number" min={0} step="0.01" inputMode="decimal" className="input w-full" value={form.unitCostRmb} onChange={(e) => set('unitCostRmb', e.target.value)} />
               {errFor('unitCostRmb')}
-            </div>
+            </div>}
             <div>
               <label className="label" htmlFor="cap-price">Selling price (USD)</label>
               <input id="cap-price" type="number" min={0} step="0.01" inputMode="decimal" className="input w-full" value={form.sellingPriceUsd} onChange={(e) => set('sellingPriceUsd', e.target.value)} />
@@ -455,24 +467,29 @@ export default function CaptureReviewPage() {
         </section>
       )}
 
-      {draft.status === 'READY' && (
+      {(draft.status === 'READY' || (studio && draft.status === 'FAILED' && draft.listing && (draft.imageMode === 'OWN' || draft.photos.generated.some(Boolean)))) && (
         <section className="card p-4 space-y-3" data-testid="capture-actions">
           <h2 className="text-lg font-semibold">Approve</h2>
           <div>
             <label className="label" htmlFor="cap-item">Item number (optional)</label>
             <input id="cap-item" className="input w-full sm:w-64" maxLength={60} placeholder={`CAP-${draft.id}`} value={itemNumber} onChange={(e) => setItemNumber(e.target.value)} />
           </div>
-          {!form.categoryId && (
+          {!studio && !form.categoryId && (
             <p className="text-sm text-amber-800">Pick a category above to publish. Without one the piece is saved as a draft product.</p>
           )}
           {approveError && <p className="text-sm text-rose-700">{approveError.error}</p>}
+          {studio && (
+            <button type="button" className="btn btn-primary w-full" onClick={() => approve(false)} disabled={!!approving} data-testid="capture-to-websites">
+              {approving ? 'Saving...' : 'Use these and choose websites'}
+            </button>
+          )}
           <div className="flex flex-col sm:flex-row gap-2">
-            <button type="button" className="btn btn-primary" onClick={() => approve(true)} disabled={!!approving} data-testid="capture-publish">
+            {!studio && <button type="button" className="btn btn-primary" onClick={() => approve(true)} disabled={!!approving} data-testid="capture-publish">
               {approving === 'publish' ? 'Publishing...' : 'Approve and publish'}
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={() => approve(false)} disabled={!!approving} data-testid="capture-keep-draft">
+            </button>}
+            {!studio && <button type="button" className="btn btn-secondary" onClick={() => approve(false)} disabled={!!approving} data-testid="capture-keep-draft">
               {approving === 'draft' ? 'Saving...' : 'Approve, keep as draft'}
-            </button>
+            </button>}
             <button type="button" className="btn btn-danger sm:ml-auto" onClick={() => setConfirmReject(true)} disabled={!!approving}>
               Reject
             </button>
@@ -502,12 +519,20 @@ export default function CaptureReviewPage() {
         </section>
       )}
 
-      <p className="text-xs text-slate-600">AI cost estimate: ${(draft.aiCostCents / 100).toFixed(2)}</p>
+      {studio ? <StudioCredits balance={studio} onChange={setStudio} /> : <p className="text-xs text-slate-600">AI cost estimate: ${(draft.aiCostCents / 100).toFixed(2)}</p>}
 
+      <ConfirmDialog
+        open={!!paidRedo}
+        title="Make this photo again?"
+        message={paidRedo?.message ?? ''}
+        confirmText={`Use ${PHOTO_CREDITS} credits`}
+        onConfirm={() => paidRedo && makeAgain(paidRedo.slot, true)}
+        onCancel={() => setPaidRedo(null)}
+      />
       <ConfirmDialog
         open={confirmReject}
         title="Reject this draft?"
-        message="The draft will be thrown away and no product is created."
+        message={studio ? 'The draft will be thrown away. Credits set aside for work that was not made are given back. What was made stays paid.' : 'The draft will be thrown away and no product is created.'}
         confirmText="Reject"
         variant="danger"
         onConfirm={reject}

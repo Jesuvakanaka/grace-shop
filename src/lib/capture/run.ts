@@ -2,7 +2,9 @@
 // docs/storefront/ai-capture.md. Cloud Run gives CPU only during a request, so the
 // browser calls this again and again until the draft is READY.
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
-import { aiStatus } from '@/lib/ai/config'
+import { studioStatus } from '@/lib/ai/config'
+import { charge, creditsOn, redo, reserve } from '@/lib/studio/credits'
+import { sampleAi, sampleDeps } from '@/lib/studio/sample'
 import { generateFashionPhoto } from '@/lib/ai/openai-images'
 import { writeListing } from '@/lib/ai/listing-text'
 import { shopIdentity, shopLine } from '@/lib/marketing/ai/shop'
@@ -22,7 +24,7 @@ export type RunDeps = {
   storage: ImageStorage
 }
 
-export const defaultDeps = (): RunDeps => ({ writeListing, generateFashionPhoto, storage: getImageStorage() })
+export const defaultDeps = (): RunDeps => ({ writeListing, generateFashionPhoto, ...(sampleAi() ? sampleDeps : {}), storage: getImageStorage() })
 
 const MISSING_TEXT_KEY = 'No AI key set up for the listing text'
 const MISSING_PHOTO_KEY = 'OpenAI key not set up'
@@ -52,7 +54,7 @@ async function readBytes(storage: ImageStorage, key: string): Promise<Buffer> {
  * step (the claim is `busySince`), so two parallel calls never
  * make the same photo: the second just returns the draft as it is.
  */
-export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = defaultDeps()): Promise<CaptureDraftDto> {
+export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = defaultDeps(), actor = 'owner'): Promise<CaptureDraftDto> {
   const row = await db.captureDraft.findUnique({ where: { id } })
   if (!row) throw new WebsiteError(404, 'Draft not found')
   if (row.status === 'APPROVED' || row.status === 'REJECTED') {
@@ -78,8 +80,10 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     let cost = 0
     let generatedKeys = slotsOf(row)
 
+    const credits = creditsOn()
     if (step.kind === 'listing') {
-      if (!aiStatus().text) throw new Error(MISSING_TEXT_KEY)
+      if (!studioStatus().text) throw new Error(MISSING_TEXT_KEY)
+      if (credits) await reserve(db, row, actor) // ZP-1666: the whole quote is set aside before any work
       const categories = await db.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       const references = await Promise.all(row.referenceKeys.map((k) => readBytes(deps.storage, k)))
       // ZP-1130: the shop is named only as the owner described it in Marketing settings (read, never created here).
@@ -95,7 +99,8 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       data.listing = result.listing as unknown as Prisma.InputJsonValue
       cost = result.costCents
     } else {
-      if (!aiStatus().photos) throw new Error(MISSING_PHOTO_KEY)
+      if (!studioStatus().photos) throw new Error(MISSING_PHOTO_KEY)
+      if (credits) await reserve(db, row, actor) // a draft from before credits; otherwise already done
       const listing = parseListingDraft(row.listing, [])
       const references = await Promise.all(row.referenceKeys.map((k) => readBytes(deps.storage, k)))
       // Order matters, the prompt names it: garment, then Image 1, then the house model LAST.
@@ -124,9 +129,12 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
 
     const listingDone = step.kind === 'listing' || Boolean(row.listing)
     const remaining = !listingDone || generatedKeys.some((k) => !k)
-    await db.captureDraft.update({
-      where: { id },
-      data: { ...data, aiCostCents: { increment: cost }, status: remaining ? 'GENERATING' : 'READY', error: null, busySince: null },
+    const saved = { where: { id }, data: { ...data, aiCostCents: { increment: cost }, status: remaining ? 'GENERATING' : 'READY', error: null, busySince: null } } satisfies Prisma.CaptureDraftUpdateArgs
+    if (!credits) await db.captureDraft.update(saved)
+    // Saved and charged together: never one without the other.
+    else await db.$transaction(async (tx) => {
+      await tx.captureDraft.update(saved)
+      await charge(tx, id, step.kind === 'listing' ? 'listing' : `photo-${step.slot}`, actor)
     })
   } catch (error) {
     if (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message)) {
@@ -138,7 +146,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
 }
 
 /** Clear one AI photo and queue it to be made again (the next run makes it). */
-export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown): Promise<CaptureDraftDto> {
+export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown, opts: { agreed?: boolean; actor?: string } = {}): Promise<CaptureDraftDto> {
   if (slot !== 0 && slot !== 1 && slot !== 2) throw new WebsiteError(400, 'slot must be 0, 1 or 2', { field: 'slot' })
   const row = await db.captureDraft.findUnique({ where: { id } })
   if (!row) throw new WebsiteError(404, 'Draft not found')
@@ -147,10 +155,13 @@ export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown
   if (isBusy(row)) throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
   const generatedKeys = slotsOf(row)
   generatedKeys[slot] = ''
-  const { count } = await db.captureDraft.updateMany({
-    where: { id, updatedAt: row.updatedAt },
-    data: { generatedKeys, status: 'GENERATING', error: null },
+  await db.$transaction(async (tx) => {
+    const { count } = await tx.captureDraft.updateMany({
+      where: { id, updatedAt: row.updatedAt },
+      data: { generatedKeys, status: 'GENERATING', error: null },
+    })
+    if (count === 0) throw new WebsiteError(409, 'Someone else just changed this – try again')
+    if (creditsOn()) await redo(tx, id, `photo-${slot}`, opts.agreed === true, opts.actor ?? 'owner')
   })
-  if (count === 0) throw new WebsiteError(409, 'Someone else just changed this – try again')
   return (await getDraft(db, id))!
 }

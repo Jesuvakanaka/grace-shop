@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const id = parseIdParam((await params).id)
   if (!id) return badRequest('Invalid draft id')
   try {
-    return NextResponse.json({ draft: await runNextStep(prisma, id) })
+    return NextResponse.json({ draft: await runNextStep(prisma, id, undefined, auth.session.username) })
   } catch (error) {
     return errorResponse(error, 'run capture step')
   }
