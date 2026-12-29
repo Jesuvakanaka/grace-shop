@@ -99,6 +99,8 @@ export function initAnalytics(): AnalyticsClient {
   if (typeof window === 'undefined' || typeof document === 'undefined' || typeof navigator === 'undefined') {
     return disabledAnalyticsClient()
   }
+  // ZP-1673: the owner trying a design is not a visitor.
+  if (document.querySelector('[data-look-note]')) return disabledAnalyticsClient()
   if (!client) {
     try {
       client = createAnalyticsClient(browserEnv())

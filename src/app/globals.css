@@ -751,3 +751,10 @@ html:has([data-design="technology"]) {
     animation: none;
   }
 }
+
+/* ZP-1673: the note while an owner tries a design. A bar above ordinary pages; on the full-screen feed it floats under the top buttons. */
+.look-note { position: relative; padding: 4px 16px; }
+body:has([data-feed-page]) .look-note {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+  padding: 2px 8px 2px 16px; border-radius: 999px; box-shadow: 0 2px 12px rgb(0 0 0 / 0.35);
+}

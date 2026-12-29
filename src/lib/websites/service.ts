@@ -27,7 +27,7 @@ export async function myWebsites(db: PrismaClient): Promise<Website[]> {
   return readWebsites(db, hosts)
 }
 
-async function find(db: PrismaClient, siteId: string): Promise<Website> {
+export async function websiteById(db: PrismaClient, siteId: string): Promise<Website> {
   const site = (await myWebsites(db)).find((w) => w.id === siteId)
   if (!site) throw new WebsiteError(404, 'Website not found')
   return site
@@ -55,7 +55,7 @@ export async function listWebsites(db: PrismaClient): Promise<(Website & { showi
 }
 
 export async function saveWebsite(db: PrismaClient, siteId: string, patch: WebsitePatch, username: string): Promise<Website> {
-  const site = await find(db, siteId)
+  const site = await websiteById(db, siteId)
   if (patch.logoKey) await needPictures([patch.logoKey], 'logoKey')
   const { whatsappNumber, ...own } = patch
   if (site.wholeCatalogue) {
@@ -64,7 +64,7 @@ export async function saveWebsite(db: PrismaClient, siteId: string, patch: Websi
     await writeWebsite(db, siteId, own, username)
   } else await writeWebsite(db, siteId, patch, username)
   revalidateStorefront()
-  return withNumber(db, await find(db, siteId))
+  return withNumber(db, await websiteById(db, siteId))
 }
 
 /** A product as the owner sees it for one website. Never carries cost. */
@@ -112,7 +112,7 @@ function toWebsiteProduct(p: Prisma.ProductGetPayload<{ select: typeof SELECT }>
 }
 
 export async function listWebsiteProducts(db: PrismaClient, siteId: string, o: { q: string; page: number; showing: boolean }) {
-  const site = await withNumber(db, await find(db, siteId))
+  const site = await withNumber(db, await websiteById(db, siteId))
   if (site.wholeCatalogue) return { site, products: [], total: 0, pageSize: PAGE_SIZE }
   const offers = new Map((await readOffers(db, siteId)).map((x) => [x.productId, x]))
   const text = { contains: o.q, mode: 'insensitive' as const }
@@ -132,7 +132,7 @@ export async function listWebsiteProducts(db: PrismaClient, siteId: string, o: {
 
 /** Set what one website shows for one product. The product itself, its stock and the other websites do not change. */
 export async function saveOffer(db: PrismaClient, siteId: string, offer: SiteOffer, username: string): Promise<WebsiteProduct> {
-  const site = await find(db, siteId)
+  const site = await websiteById(db, siteId)
   if (site.wholeCatalogue) throw new WebsiteError(400, 'This website shows your products as they are. Change them in Products.')
   const read = () => db.product.findUnique({ where: { id: offer.productId }, select: SELECT })
   const product = await read()

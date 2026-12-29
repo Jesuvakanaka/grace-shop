@@ -15,6 +15,8 @@ export interface Brand {
   design?: Design
   /** A website's own colours. Without them: the app's green and cream. */
   colours?: SiteColours
+  /** The owner is trying these looks; they are not saved and customers do not see them (src/lib/websites/look.ts). */
+  trying?: true
 }
 export type Sells = 'fashion' | 'other'
 export type Design = 'immersive' | 'technology'

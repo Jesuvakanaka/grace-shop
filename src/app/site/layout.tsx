@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { SiteBaseProvider } from "@/components/storefront";
 import { CatalogueFooter } from "@/components/storefront/catalogue/CatalogueFooter";
 import { CatalogueHeader } from "@/components/storefront/catalogue/CatalogueHeader";
+import { LookNote } from "@/components/storefront/LookNote";
 import { SimpleTopBar } from "@/components/storefront/SimpleTopBar";
 import { StorefrontFrame } from "@/components/storefront/feed/StorefrontFrame";
 import { FeedViewProvider } from "@/components/storefront/feed/FeedView";
@@ -60,6 +61,7 @@ export default async function StorefrontLayout({
         <AnalyticsProvider />
         {/* ZP-503: the menu's content for the header and the landing feed. */}
         <ShellMenuProvider menu={menu}>
+          <LookNote />
           <StorefrontFrame
             skipLink={
               <a

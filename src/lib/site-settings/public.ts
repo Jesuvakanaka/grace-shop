@@ -41,11 +41,16 @@ export const PUBLIC_SETTINGS_CACHE_OPTIONS = Object.freeze({
  * other instances. The project does not enable Cache Components, so this uses
  * unstable_cache rather than 'use cache' + cacheTag.
  */
-export const getPublicSiteSettings: () => Promise<PublicSiteSettings> = businessCache(
+const cachedPublicSiteSettings: () => Promise<PublicSiteSettings> = businessCache(
   () => loadPublicSiteSettings(),
   ['site-settings:public:v1'],
   { tags: [...PUBLIC_SETTINGS_CACHE_OPTIONS.tags], revalidate: PUBLIC_SETTINGS_CACHE_OPTIONS.revalidate },
 )
+/** The brand is this request's own, never the kept one: an owner may be trying a design that customers must not get. */
+export async function getPublicSiteSettings(): Promise<PublicSiteSettings> {
+  const settings = await cachedPublicSiteSettings()
+  return settings.brand ? { ...settings, brand: currentBrand() } : settings
+}
 
 /**
  * ZP-543: the feed view setting (CLEAN / INFO / AB) for the storefront

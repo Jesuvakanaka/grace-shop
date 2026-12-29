@@ -71,6 +71,15 @@ test('empty shops open with their own names; unknown addresses show nothing', as
   assert.doesNotMatch((await call(B.main, '/')).text, /Msasa|VYRA/)
   for (const host of ['other.example', 'localhost', '']) assert.strictEqual((await call(host, '/')).status, 404)
 })
+test('an owner tries a design at the real server: seen with the link only, and not by the other visitors', async () => {
+  const owner = (await signIn(A.office, 'first-owner-password')).cookie, tech = /data-testid="shop-header"/
+  const made = await call(A.office, '/api/website/sites/style/look', { cookie: owner, body: JSON.stringify({ design: 'technology' }) }); assert.strictEqual(made.status, 200, made.text)
+  const link = new URL(JSON.parse(made.text).url); assert.strictEqual(link.host, A.style)
+  const start = await call(A.style, link.pathname + link.search); assert.strictEqual(start.status, 303); assert.match(start.cookie, /^vyra_look=ey/)
+  const mine = (await call(A.style, '/', { cookie: start.cookie })).text; assert.match(mine, tech); assert.match(mine, /Only you see this/)
+  const other = (await call(A.style, '/')).text; assert.doesNotMatch(other, tech); assert.doesNotMatch(other, /Only you see this/)
+  assert.strictEqual((await call(B.main, link.pathname + link.search)).cookie, 'vyra_look='); assert.doesNotMatch((await call(B.main, '/', { cookie: start.cookie })).text, tech)
+})
 test('an owner adds a product; after a stop and a start it is all still there, and only there', async () => {
   assert.strictEqual((await signIn(B.office, 'first-owner-password')).status, 401)
   const { status, cookie } = await signIn(A.office, 'first-owner-password'); assert.strictEqual(status, 200)

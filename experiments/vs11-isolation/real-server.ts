@@ -10,6 +10,7 @@ import { openDb, type State } from './fixture'
 import type { Business } from '../../src/lib/business-context'
 import { REAL, type Logos } from './real-fixture'
 import { brandOf, readWebsites } from '../../src/lib/websites/store'
+import { lookFor, withLook } from '../../src/lib/websites/look'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 type Context = Business
@@ -53,10 +54,14 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0, op
     // Names, logos and numbers are read on every request, so what the owner saves shows at once.
     const all = await readWebsites(clients.get(b.id)!, addresses.get(b.id)!)
     const site = all.find((s) => s.host === host && !s.wholeCatalogue) // none in the back office
+    const here = all.find((s) => s.host === host)
+    const look = async () => (here ? lookFor({ url: req.url ?? '/', cookie: req.headers.cookie }, here) : { look: null })
+    const tried = await store.run({ id: b.id } as Context, look)
+    if ('redirect' in tried) { res.writeHead(303, tried.redirect).end(); return }
     const context: Context = {
       id: b.id, databaseUrl: state.businessUrls[b.id], imageDir: path.join(state.mediaRoot, b.id), storefrontHosts: site ? [site.host] : all.map((s) => s.host), adminHosts: [b.adminHost],
-      brand: b.sites.length ? { name: b.name, tagline: '' } : brandOf(all[0]), websites: addresses.get(b.id)!,
-      ...(site ? { site: { id: site.id, brand: brandOf(site), settings: site.whatsappNumber ? { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber } : {} } } : {}),
+      brand: b.sites.length ? { name: b.name, tagline: '' } : withLook(brandOf(all[0]), tried.look), websites: addresses.get(b.id)!,
+      ...(site ? { site: { id: site.id, brand: withLook(brandOf(site), tried.look), settings: site.whatsappNumber ? { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber } : {} } } : {}),
     }
     await store.run(context, () => handle(req, res))
   }

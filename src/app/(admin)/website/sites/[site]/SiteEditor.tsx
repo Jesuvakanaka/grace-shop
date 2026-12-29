@@ -154,9 +154,26 @@ function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: 
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
   const set = (patch: Partial<typeof form>) => {
     setForm((f) => ({ ...f, ...patch }));
+    setLink(null);
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
+  };
+
+  // The page is opened at once and filled when the link is there: a phone blocks a page that opens later.
+  const tryLook = async () => {
+    setLink(null);
+    const page = window.open('about:blank', '_blank');
+    const { sells, design, mainColour, background } = form;
+    const r = await send<{ url: string }>(`${url}/look`, 'POST', { sells, design, mainColour, background });
+    if (!r.ok) {
+      page?.close();
+      toast.error(r.data.error || 'Could not open the website. Try again.');
+    } else if (page) {
+      page.opener = null;
+      page.location.replace(r.data.url);
+    } else setLink(r.data.url);
   };
 
   const save = async (e: FormEvent) => {
@@ -209,6 +226,11 @@ function Details({ site, url, onSaved }: { site: Website; url: string; onSaved: 
       </Field>
       <DesignPicker value={form.design} colours={form} error={errors.design} onChange={(design) => set({ design })} />
       <ColourPicker name={form.name} sells={form.sells} value={form} errors={errors} onChange={set} />
+      <div>
+        <button type="button" className="btn btn-secondary w-full sm:w-auto" onClick={tryLook} data-testid="site-try">See it with your products</button>
+        <p className="m-0 mt-1.5 text-xs text-slate-500">Opens your website in this design and these colours. Only you see it, for 30 minutes. Customers see no change until you save.</p>
+        {link && <a href={link} target="_blank" rel="noopener noreferrer" className="link-btn inline-flex min-h-11 items-center" data-testid="site-try-link">Open it</a>}
+      </div>
       <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={saving || uploading} data-testid="site-save">{saving ? 'Saving…' : 'Save'}</button>
     </form>
   );

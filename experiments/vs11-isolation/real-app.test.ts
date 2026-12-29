@@ -529,6 +529,29 @@ test('each website has its own design: pages to search on one, the feed on the o
   assert.doesNotMatch(await get(B.shopHost, '/p/draft-b'), /Secret draft B/); assert.strictEqual((await asOwner(B, `${SITES}/b1`, 'PATCH', { design: 'immersive' })).status, 200)
   for (const [id, design] of [['a1', 'immersive'], ['a2', 'technology']]) assert.strictEqual((await asOwner(A, `${SITES}/${id}`, 'PATCH', { design })).status, 200)
 })
+test('the owner tries a design on the real website: only they see it, on that website only, and nothing is saved', async () => {
+  const design = async (host: string, cookie = '', path = '/') => { const t = (await call(host, path, { cookie })).text; return [/data-testid="shop-header"/.test(t) ? 'technology' : /data-feed-page/.test(t) ? 'immersive' : '?', /--color-brand-olive:(#\w+)/.exec(t)?.[1], /data-look-note/.test(t)] }
+  const saved = async () => JSON.stringify(await db.a.website.findMany({ orderBy: { id: 'asc' } })), was = await saved(), before = await design(A1.host)
+  const look = { design: 'technology', mainColour: '#1d5fd1', background: 'white' }
+  const made = await asOwner(A, `${SITES}/a1/look`, 'POST', look); assert.strictEqual(made.status, 200, made.text)
+  const link = new URL(JSON.parse(made.text).url); assert.strictEqual(link.host, A1.host)
+  const start = async (host: string, path = link.pathname + link.search) => { const r = await call(host, path); assert.strictEqual(r.status, 303); assert.strictEqual(r.headers.location, '/'); return r.headers['set-cookie']![0] }
+  const set = await start(A1.host); assert.match(set, /HttpOnly; SameSite=Lax; Max-Age=1800/); const cookie = set.split(';')[0]
+  // Customers just before, at the same time and just after: exactly what they had, also where the answer is kept for others.
+  const [mine, theirs] = await Promise.all([design(A1.host, cookie), design(A1.host)]); assert.deepStrictEqual(mine, ['technology', '#1d5fd1', true]); assert.deepStrictEqual(theirs, before)
+  for (const path of ['/shop', '/collections/dresses', '/p/piece-1']) { assert.strictEqual((await design(A1.host, cookie, path))[0], 'technology', path); assert.deepStrictEqual(await design(A1.host, '', path), before, path) }
+  assert.strictEqual((await call(A1.host, '/search', { cookie })).status, 200); assert.strictEqual((await call(A1.host, '/api/public/products', { cookie })).text, (await call(A1.host, '/api/public/products')).text)
+  assert.strictEqual(await saved(), was)
+  // Not on another website or business, not when changed, and not after Stop.
+  for (const host of [A2.host, B.shopHost]) { assert.match(await start(host), /vyra_look=;.*Max-Age=0/, host); assert.strictEqual((await design(host, cookie))[2], false, host) }
+  assert.deepStrictEqual(await design(A1.host, cookie.slice(0, -4) + 'AAAA'), before); assert.match(await start(A1.host, '/?look=nonsense'), /Max-Age=0/); assert.match(await start(A1.host, '/?look=off'), /Max-Age=0/)
+  assert.strictEqual((await asOwner(B, `${SITES}/a1/look`, 'POST', look)).status, 404); assert.strictEqual((await asOwner(A, `${SITES}/a1/look`, 'POST', { mainColour: 'red;}' })).status, 400)
+  const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]
+  assert.strictEqual((await call(A.adminHost, `${SITES}/a1/look`, { cookie: staff, json: look })).status, 403)
+  // A business with one website keeps its brand in its back office too, which must not change.
+  const one = new URL(JSON.parse((await asOwner(B, `${SITES}/b1/look`, 'POST', look)).text).url), own = (await start(B.shopHost, one.pathname + one.search)).split(';')[0]
+  assert.strictEqual((await design(B.shopHost, own))[0], 'technology'); assert.strictEqual((await design(B.shopHost))[0], 'immersive'); assert.doesNotMatch((await call(B.adminHost, '/', { cookie: own })).text, /1d5fd1/)
+})
 test('a customer\'s list is answered only from the website it is on, and nothing about stock or cost is told', async () => {
   const manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
   const id = Object.entries(manifest.node).find(([, v]) => v.exportedName === 'loadListAction')?.[0]

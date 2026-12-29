@@ -23,6 +23,18 @@ The migration `20261230060000_website_design` puts websites that sell other prod
 - Values used by server components must not live in a `"use client"` file: keep them in `catalogue/look.ts`.
 - Counted: `product_open` (`shared` or `shop`), `look_view`, `photo_view`, `gallery_zoom`, `whatsapp_enquire`, `share`, `call`. No hearts and no viewing time.
 
+## Trying a design before saving it
+
+"See it with your products" in the website's details opens the real website in the chosen design and colours. Nothing is saved.
+
+- `POST /api/website/sites/<id>/look` (owner only) signs the look for that website for 30 minutes (`src/lib/websites/look.ts`).
+- The server in front of the app (`lookFor` in `server/vyra.ts` and the test copy) turns `/?look=<token>` into a cookie of that
+  website the page cannot read, and goes to `/`. With a valid cookie it hands the app the brand in that look (`brand.trying`).
+  `/?look=off` ends it. Data addresses (`/api/...`) never get a look, as their answers may be kept for other visitors.
+- The brand is never read from a kept answer (`getPublicSiteSettings`), so a customer cannot be given the owner's look.
+- While trying, visits are not counted and the advertising pixel is off. `LookNote` says "Only you see this".
+- A changed name, logo or number is not part of it.
+
 ## Not built
 
-The Classic design, a preview of a design before it is saved, saved versions to go back to, and which plan includes which design.
+The Classic design, saved versions to go back to, and which plan includes which design.
