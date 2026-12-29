@@ -644,7 +644,7 @@ function SheetLayout({
           <>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(rgba(251,249,244,0),rgba(251,249,244,0.96))]"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-b from-brand-cream-50/0 to-brand-cream-50/96"
             />
             <button
               type="button"

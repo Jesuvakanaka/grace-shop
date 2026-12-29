@@ -19,6 +19,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', w
   for (const [n, name] of [['style', 'Msasa Style'], ['tech', 'Msasa Tech']]) {
     const r = await p.goto(at(n)); need(r.status() === 200 && /noindex/.test(r.headers()['x-robots-tag'] ?? ''), `${name} opens and is kept out of search engines`)
     await tip(); need((await p.content()).includes(name), `${name} carries its own name`)
+    need((await p.getByTestId('site-colours').textContent()).includes(`--color-brand-olive:${n === 'style' ? '#8a2442' : '#1d5fd1'}`), `${name} has its own colours`)
     need(await p.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 200), null, { timeout: 20000 }).then(() => true), `${name} shows photos`); await shot(`1-${n}`)
   }
   await p.goto(`${at('tech')}/search?q=nova&ram=8`); await p.getByTestId('list-add-card').first().click()

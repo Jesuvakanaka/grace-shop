@@ -1,6 +1,7 @@
 import { BrandProvider } from "@/components/BrandProvider";
 import { isVyra } from "@/lib/brand";
 import { requestBrand } from "@/lib/request-brand";
+import { shadesOf } from "@/lib/websites/colours";
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
 import "./globals.css";
@@ -29,12 +30,15 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#5F7A1F",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const { colours } = await requestBrand();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: colours ? shadesOf(colours).button : "#5F7A1F",
+  };
+}
 
 // ZP-485: shared shell only (html, fonts, globals.css). Each front door adds its
 // own wrapper: src/app/(admin)/layout.tsx (session, login screen, admin chrome)

@@ -1,5 +1,6 @@
 import { brandTitle, isVyra } from "@/lib/brand";
 import { currentBrand } from "@/lib/business-context";
+import { colourSheet } from "@/lib/websites/colours";
 import type { Metadata } from "next";
 import { SiteBaseProvider } from "@/components/storefront";
 import { SimpleTopBar } from "@/components/storefront/SimpleTopBar";
@@ -45,9 +46,12 @@ export default async function StorefrontLayout({
   children: React.ReactNode;
 }>) {
   const [shell, menu, feedView, pixel] = await Promise.all([getShellData(), getMenuData(), getFeedViewMode(), getStorefrontPixel()]);
+  // ZP-975: a website's own colours, over the variables in globals.css. VYRA has none.
+  const colours = colourSheet(currentBrand().colours);
   const tree = (
     // ZP-543: first, so its inline script sets <html data-feed-view> before the feed is painted.
     <FeedViewProvider mode={feedView}>
+      {colours && <style data-testid="site-colours">{colours}</style>}
       <SiteBaseProvider base={shell.base}>
         {/* ZP-493: first-party, anonymous analytics (visit_start / visit_end). See /privacy. */}
         <AnalyticsProvider />

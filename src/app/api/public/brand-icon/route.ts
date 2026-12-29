@@ -4,6 +4,7 @@ import { brandInitial, isVyra } from '@/lib/brand'
 import { currentBrand } from '@/lib/business-context'
 import { getImageStorage } from '@/lib/storage/images'
 import { isValidImageKey } from '@/lib/storage/keys'
+import { shadesOf } from '@/lib/websites/colours'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ async function draw(size: number): Promise<Buffer> {
     const picture = await sharp(bytes, { failOn: 'error' }).resize(inner, inner, { fit: 'contain', background: '#ffffff00' }).png().toBuffer()
     return sharp({ create: { width: size, height: size, channels: 4, background: '#ffffff' } }).composite([{ input: picture, left: pad, top: pad }]).png().toBuffer()
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" fill="#5F7A1F"/><text x="50" y="69" font-family="sans-serif" font-size="56" text-anchor="middle" fill="#ffffff">${escapeXml(brandInitial(brand))}</text></svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100"><rect width="100" height="100" fill="${brand.colours ? shadesOf(brand.colours).button : '#5F7A1F'}"/><text x="50" y="69" font-family="sans-serif" font-size="56" text-anchor="middle" fill="#ffffff">${escapeXml(brandInitial(brand))}</text></svg>`
   return sharp(Buffer.from(svg)).png().toBuffer()
 }
 

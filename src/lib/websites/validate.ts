@@ -4,6 +4,7 @@ import { checkCharacters, validateSiteSettingsInput, type FieldErrors } from '@/
 import { isCondition, isRam, isStorage, SPEC_KEYS, SPEC_TEXT_MAX, type ProductSpecs } from '@/lib/storefront-model/specs'
 import { isValidImageKey } from '@/lib/storage/keys'
 import { CATEGORY_NAME_MAX, GALLERY_MAX_IMAGES, PUBLIC_DESCRIPTION_MAX, PUBLIC_NAME_MAX, SHORT_TEXT_MAX } from '@/lib/website/labels'
+import { isBackground, isColour } from './colours'
 
 export const SITE_NAME_MAX = 40
 export const SITE_TAGLINE_MAX = 80
@@ -61,7 +62,16 @@ export function checkWebsitePatch(body: unknown): Checked<WebsitePatch> {
     if (body.sells === 'fashion' || body.sells === 'other') value.sells = body.sells
     else errors.sells = 'Choose what this website sells.'
   }
-  return result(body, ['name', 'tagline', 'logoKey', 'whatsappNumber', 'sells'], errors, value)
+  if ('mainColour' in body) {
+    const c = typeof body.mainColour === 'string' ? body.mainColour.toLowerCase() : null
+    if (isColour(c)) value.mainColour = c
+    else errors.mainColour = 'Choose a colour.'
+  }
+  if ('background' in body) {
+    if (isBackground(body.background)) value.background = body.background
+    else errors.background = 'Choose a background.'
+  }
+  return result(body, ['name', 'tagline', 'logoKey', 'whatsappNumber', 'sells', 'mainColour', 'background'], errors, value)
 }
 
 const isPrice = (v: unknown): v is number => typeof v === 'number' && v > 0 && v <= OFFER_PRICE_MAX && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6

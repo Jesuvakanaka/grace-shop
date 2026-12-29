@@ -1,8 +1,9 @@
 // ZP-975: a business's websites and what each shows, in the business's own database (Website, WebsiteOffer).
 // A website's address is not in the database: the server's list of addresses says which website, and whose, it is.
-import type { Prisma, PrismaClient } from '@prisma/client'
+import type { Prisma, PrismaClient, WebsiteBackground } from '@prisma/client'
 import type { Brand } from '@/lib/brand'
 import type { SiteOffer, Website, WebsitePatch } from '@/lib/business-context'
+import type { SiteBackground } from './colours'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -11,15 +12,16 @@ export async function readWebsites(db: Db, hosts: Record<string, string>): Promi
   const rows = await db.website.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
   return rows
     .filter((w) => Object.hasOwn(hosts, w.id))
-    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, wholeCatalogue }) => ({
-      id, host: hosts[id], name, tagline, logoKey, whatsappNumber, sells: sells === 'OTHER' ? 'other' : 'fashion', wholeCatalogue,
+    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, mainColour, background, wholeCatalogue }) => ({
+      id, host: hosts[id], name, tagline, logoKey, whatsappNumber, sells: sells === 'OTHER' ? 'other' : 'fashion', mainColour,
+      background: background.toLowerCase() as SiteBackground, wholeCatalogue,
     }))
 }
 
-export const brandOf = (w: Website): Brand => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey, sells: w.sells })
+export const brandOf = (w: Website): Brand => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey, sells: w.sells, colours: { mainColour: w.mainColour, background: w.background } })
 
-export async function writeWebsite(db: Db, id: string, { sells, ...rest }: WebsitePatch, updatedBy: string): Promise<void> {
-  await db.website.update({ where: { id }, data: { ...rest, ...(sells ? { sells: sells === 'other' ? 'OTHER' : 'FASHION' } : {}), updatedBy } })
+export async function writeWebsite(db: Db, id: string, { sells, background, ...rest }: WebsitePatch, updatedBy: string): Promise<void> {
+  await db.website.update({ where: { id }, data: { ...rest, ...(sells ? { sells: sells === 'other' ? 'OTHER' : 'FASHION' } : {}), ...(background ? { background: background.toUpperCase() as WebsiteBackground } : {}), updatedBy } })
 }
 
 export async function readOffers(db: Db, websiteId: string, where: { live?: boolean } = {}): Promise<SiteOffer[]> {

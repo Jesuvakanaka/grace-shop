@@ -1,6 +1,6 @@
 // ZP-975: one website of the business. OWNER only; 404 on a single-shop server.
 //   GET ?q=&page=1&showing=1 -> { site, products, total, pageSize }
-//   PATCH { name?, tagline?, logoKey?, whatsappNumber?, sells? } -> { site } | 400 { error, fieldErrors }
+//   PATCH { name?, tagline?, logoKey?, whatsappNumber?, sells?, mainColour?, background? } -> { site } | 400 { error, fieldErrors }
 import { NextResponse } from 'next/server'
 import { authorize, OWNER_ONLY } from '@/lib/api-auth'
 import prisma from '@/lib/db'

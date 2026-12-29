@@ -8,6 +8,7 @@
 
 import { VYRA_BRAND, type Brand, type Sells } from './brand'
 import type { SiteSettingsData } from './site-settings/schema'
+import type { SiteBackground } from './websites/colours'
 
 /** What one site shows for one product. A product with no live offer is not on that site. Stock stays on the product. */
 export interface SiteOffer {
@@ -39,10 +40,12 @@ export interface Website {
   whatsappNumber: string | null
   /** Which words the shop screens use: looks and pieces, or products. */
   sells: Sells
+  mainColour: string
+  background: SiteBackground
   /** The business's only website: it shows the catalogue as it is, and has no offers of its own. */
   wholeCatalogue: boolean
 }
-export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells'>>
+export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells' | 'mainColour' | 'background'>>
 
 export interface Business {
   id: string

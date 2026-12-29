@@ -9,12 +9,13 @@ import { createCategory } from '@/lib/website/categories'
 import { WebsiteError } from '@/lib/website/http'
 import { describeMissing } from '@/lib/website/labels'
 import { revalidateStorefront } from '@/lib/website/revalidate'
+import type { SiteColours } from './colours'
 import { myWebsites, needPictures } from './service'
 import { writeOffer } from './store'
 import type { NewWebsiteProduct } from './validate'
 
 export interface AddProductChoices {
-  websites: { id: string; name: string; sells: 'fashion' | 'other' }[]
+  websites: { id: string; name: string; sells: 'fashion' | 'other'; colours: SiteColours }[]
   categories: { id: number; name: string }[]
   /** Brands and models used before, offered while typing so each is spelt one way. */
   known: { brands: string[]; models: string[] }
@@ -33,7 +34,7 @@ export async function addProductChoices(db: PrismaClient): Promise<AddProductCho
     db.product.findMany({ where: { specs: { not: Prisma.AnyNull } }, select: { specs: true }, orderBy: { id: 'desc' }, take: 2000 }),
   ])
   const used = (k: 'brand' | 'model') => [...new Map(specs.map((s) => readSpecs(s.specs)?.[k]).filter((v): v is string => !!v).map((v) => [v.toLowerCase(), v])).values()].sort((a, b) => a.localeCompare(b)).slice(0, 200)
-  return { websites: websites.map(({ id, name, sells }) => ({ id, name, sells })), categories, known: { brands: used('brand'), models: used('model') } }
+  return { websites: websites.map(({ id, name, sells, mainColour, background }) => ({ id, name, sells, colours: { mainColour, background } })), categories, known: { brands: used('brand'), models: used('model') } }
 }
 
 export const fieldError = (status: number, field: string, message: string, extra = {}) => new WebsiteError(status, message, { fieldErrors: { [field]: message }, ...extra })

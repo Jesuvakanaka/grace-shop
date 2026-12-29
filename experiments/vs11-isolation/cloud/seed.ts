@@ -14,6 +14,7 @@ const HASH = process.env.VYRA_DEMO_PASSWORD_HASH ?? ''
 const OUT = process.env.VYRA_DEMO_STATE ?? '/demo/state.json'
 // Numbers kept for films and examples, so nobody real is messaged by a visitor who tries the button.
 const NUMBER: Record<string, string> = { a1: '+12025550143', a2: '+12025550144' }
+const COLOURS = { a1: { mainColour: '#8a2442', background: 'TINT' }, a2: { mainColour: '#1d5fd1', background: 'WHITE' } } as const satisfies Record<string, { mainColour: string; background: 'TINT' | 'WHITE' }>
 
 const PHONE = '#1c2430', LILAC = '#7a4b9d', GREEN = '#2f6f5e'
 type Row = { name: string; shape: string; fill: string; back: string; price: number | null; quantity: number; category: string; site: string; sizes?: string; description?: string; specs?: object }
@@ -40,7 +41,7 @@ async function main() {
   const [shop] = REAL.splice(0, REAL.length).slice(0, 1) // one owner with two websites is the whole demo
   REAL.push(shop)
   const db = openDb(state.businessUrls.a)
-  for (const s of shop.sites) await db.website.update({ where: { id: s.key }, data: { whatsappNumber: NUMBER[s.key] } })
+  for (const s of shop.sites) await db.website.update({ where: { id: s.key }, data: { whatsappNumber: NUMBER[s.key], ...COLOURS[s.key as keyof typeof COLOURS] } })
   await db.siteSettings.update({ where: { id: 1 }, data: { whatsappNumber: NUMBER.a1, phone: NUMBER.a1 } })
   await db.marketingContact.updateMany({ data: { name: 'Example customer', phone: '+12025550145' } })
   await db.product.deleteMany({ where: { slug: 'draft-a' } })

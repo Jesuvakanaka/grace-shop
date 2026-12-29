@@ -2,6 +2,8 @@
 // with several businesses, the site's or business's own. Pure; safe on the client and server. Server code asks
 // currentBrand() (./business-context), client components useBrand() (src/components/BrandProvider.tsx).
 
+import type { SiteColours } from './websites/colours'
+
 export interface Brand {
   name: string
   tagline: string
@@ -9,6 +11,8 @@ export interface Brand {
   logoKey?: string | null
   /** What the shop sells. Fashion (the default, and VYRA) speaks of looks and pieces; any other shop of products. */
   sells?: Sells
+  /** A website's own colours. Without them: the app's green and cream. */
+  colours?: SiteColours
 }
 export type Sells = 'fashion' | 'other'
 

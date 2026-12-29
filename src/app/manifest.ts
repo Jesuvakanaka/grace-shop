@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { BRAND_ICON_PATH, brandTitle, isVyra } from '@/lib/brand';
 import { requestBrand } from '@/lib/request-brand';
+import { shadesOf } from '@/lib/websites/colours';
 
 // Installing the site as an app (VYRA brand: olive theme, cream background): it opens the
 // storefront (/site, redirected to / on a storefront host). The scope is the whole origin so
@@ -8,6 +9,7 @@ import { requestBrand } from '@/lib/request-brand';
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const brand = await requestBrand();
   const own = !isVyra(brand);
+  const shades = brand.colours && shadesOf(brand.colours);
   return {
     name: brand.name,
     short_name: brand.name,
@@ -16,8 +18,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     start_url: '/site',
     scope: '/',
     display: 'standalone',
-    background_color: '#EDE6D3',
-    theme_color: '#5F7A1F',
+    background_color: shades?.page ?? '#EDE6D3',
+    theme_color: shades?.button ?? '#5F7A1F',
     // Another shop's icons are drawn from its logo (src/proxy.ts sends /icon.svg and the others there).
     icons: own ? [192, 512].map((n) => ({ src: `${BRAND_ICON_PATH}?size=${n}`, sizes: `${n}x${n}`, type: 'image/png' })) : [
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },

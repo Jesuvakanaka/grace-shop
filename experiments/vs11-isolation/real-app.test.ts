@@ -438,6 +438,21 @@ test('an electronics website speaks of products, a fashion website of looks and 
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'fashion' })).status, 200); assert.match(await words(A2.host), /piece/i)
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'other' })).status, 200)
 })
+test('each website has its own colours, and only the owner of that business sets them', async () => {
+  const sheet = async (host: string, path = '/') => /<style data-testid="site-colours">([^<]*)</.exec((await call(host, path)).text)?.[1]
+  const theme = async (host: string) => /name="theme-color" content="([^"]*)"/.exec((await call(host, '/privacy')).text)?.[1]?.toLowerCase()
+  assert.strictEqual(await sheet(A1.host), undefined); assert.strictEqual(await theme(A2.host), '#5f7a1f')
+  const saved = await asOwner(A, `${SITES}/a2`, 'PATCH', { mainColour: '#1D5FD1', background: 'white' })
+  assert.strictEqual(saved.status, 200, saved.text); assert.strictEqual(JSON.parse(saved.text).site.mainColour, '#1d5fd1')
+  for (const path of ['/', '/search', '/list', '/privacy']) assert.match(await sheet(A2.host, path) ?? '', /--color-brand-olive:#1d5fd1;.*--color-brand-cream:#f5f5f5/, path)
+  assert.strictEqual(await theme(A2.host), '#1d5fd1'); assert.match((await call(A2.host, '/manifest.webmanifest')).text, /#1d5fd1/)
+  // Not on the same owner's other website, the other business, or the back office.
+  for (const host of [A1.host, B.shopHost, A.adminHost]) assert.strictEqual(await sheet(host), undefined, host)
+  assert.strictEqual((await asOwner(B, `${SITES}/a2`, 'PATCH', { mainColour: '#000000' })).status, 404)
+  for (const bad of [{ mainColour: 'red;}' }, { mainColour: '#fff' }, { background: 'BLACK' }]) assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', bad)).status, 400)
+  await assert.rejects(db.a.website.update({ where: { id: 'a2' }, data: { mainColour: '</style>' } }), 'the database refuses it too')
+  assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { mainColour: '#5f7a1f', background: 'cream' })).status, 200); assert.strictEqual(await sheet(A2.host), undefined)
+})
 test('electronics: two versions of one phone, found by their details on their own website only', async () => {
   assert.strictEqual((await asOwner(A, `${SITES}/a2`, 'PATCH', { sells: 'other' })).status, 200)
   const key = await upload(A, '#101820')
