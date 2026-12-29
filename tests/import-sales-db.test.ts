@@ -84,7 +84,7 @@ describe('ZP-1126: importing sales rows into the real ledger', () => {
     await prisma.dayClosing.create({ data: { closingDate: shopDayDate('2032-02-15'), status: 'CLOSED' } })
     const res = await importRows([{ itemNumber: 'A3', quantity: 1, amount: 30, date: '2032-02-15T10:00:00.000Z' }])
     assert.strictEqual(res.importedRows, 0)
-    assert.match(res.errors[0], /2032-02-15 is already closed/)
+    assert.match(res.errors[0], /Sunday 15 February 2032 is already closed, so its records cannot change/)
     assert.deepStrictEqual(await salesOf(docIds[2]), [])
     assert.strictEqual(await prisma.cashPosition.findUnique({ where: { cashDate: shopDayDate('2032-02-15') } }), null)
   })

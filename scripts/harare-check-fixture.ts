@@ -29,6 +29,8 @@ async function main() {
     const dayStart = new Date(`${day}T00:00:00.000Z`).getTime()
     const moments = [w.gte.getTime() + HOUR / 2, dayStart + 10 * HOUR, dayStart + 22.5 * HOUR, dayStart + 23.5 * HOUR]
     for (const [i, t] of moments.entries()) {
+      // A sale is only accepted at the product's own price (ZP-1688).
+      await prisma.product.update({ where: { id: product.id }, data: { sellingPriceUsd: 10 + i } })
       await createSale({ saleDate: new Date(t), paymentType: 'CASH', items: [{ productId: product.id, quantity: 1, unitPrice: 10 + i }], cashAmount: 10 + i, createdBy: ACTOR })
       await createExpense({ expenseDate: new Date(t), category: 'Other', description: 'Fixture expense', amount: 1 + i, createdBy: ACTOR })
     }

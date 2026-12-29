@@ -1,9 +1,8 @@
 import prisma from '@/lib/db'
+import { byItemNumber } from './report-records'
 
 export async function getAllProducts() {
-  return prisma.product.findMany({
-    orderBy: { itemNumber: 'asc' }
-  })
+  return byItemNumber(await prisma.product.findMany())
 }
 
 export async function getProductById(id: number) {
@@ -21,6 +20,8 @@ export async function createProduct(data: {
   productName: string
   unitCostRmb: number
   unitCostUsd: number
+  /** Left out: twice the USD cost. */
+  sellingPriceUsd?: number | null
   openingQuantity?: number
   wholesalePriceUsd?: number | null
   wholesaleMinQuantity?: number | null
@@ -35,7 +36,8 @@ export async function createProduct(data: {
   }
 
   const sellingPriceRmb = calculateSellingPrice(data.unitCostRmb)
-  const sellingPriceUsd = calculateSellingPrice(data.unitCostUsd)
+  const sellingPriceUsd = data.sellingPriceUsd ?? calculateSellingPrice(data.unitCostUsd)
+  if (!Number.isFinite(sellingPriceUsd) || sellingPriceUsd < 0) throw new Error('Retail price must be a number of 0 or more.')
   const openingQuantity = data.openingQuantity || 0
 
   return prisma.$transaction(async (tx) => {

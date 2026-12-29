@@ -29,7 +29,7 @@ test.describe('Creditor Creation and Payment', () => {
     await expect(page.getByText('Supplier payment recorded successfully!')).toBeVisible({ timeout: 20000 });
 
     await expect(creditorRow.locator('[data-testid="creditor-row-balance"]')).toContainText('$120.00');
-    await expect(creditorRow).toContainText('PART_PAID');
+    await expect(creditorRow).toContainText('Part paid');
     await saveEvidenceScreenshot(page, testInfo, 'creditor-after-payment');
 
     await page.getByTestId('sidebar-cash').click();

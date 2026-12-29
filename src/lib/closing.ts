@@ -3,6 +3,7 @@ import { lockLedger, requireOpenDay } from './ledger-write'
 import { cents } from './ledger-validation'
 import { WebsiteError } from './website/http'
 import { ensureCashPositionForDay, openingForDay } from './cash-position'
+import { fromCents, toCents } from './sales-ledger'
 import type { Prisma } from '@prisma/client'
 import { storedShopDay, shopDayDate, shopDayHours, shopDayNote } from '@/lib/shop-day'
 import { dayRange, getShopCalendar } from '@/lib/shop-day-db'
@@ -37,17 +38,19 @@ export async function getDayClosingSummary(day: string, db: Prisma.TransactionCl
 
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0)
 
+  // Whole cents: adding many amounts leaves noise such as 0.8999999999999999.
+  const usd = (amount: number) => fromCents(toCents(amount))
   return {
     closingDate: targetDate,
-    openingCash,
-    totalCashSales,
-    totalCreditSales,
-    totalExpenses,
-    debtorPaymentsReceived: cashPosition?.debtorPaymentsReceived || 0,
+    openingCash: usd(openingCash),
+    totalCashSales: usd(totalCashSales),
+    totalCreditSales: usd(totalCreditSales),
+    totalExpenses: usd(totalExpenses),
+    debtorPaymentsReceived: usd(cashPosition?.debtorPaymentsReceived || 0),
     // ZP-1118: cash refunds paid out that day (already taken off the expected closing cash).
-    refundsPaid: cashPosition?.refundsPaid || 0,
-    creditorPaymentsMade: cashPosition?.creditorPaymentsMade || 0,
-    expectedClosingCash: cashPosition?.expectedClosingCash ?? openingCash,
+    refundsPaid: usd(cashPosition?.refundsPaid || 0),
+    creditorPaymentsMade: usd(cashPosition?.creditorPaymentsMade || 0),
+    expectedClosingCash: usd(cashPosition?.expectedClosingCash ?? openingCash),
     actualCountedCash: cashPosition?.actualCountedCash ?? null,
     totalItemsSold
   }
@@ -68,6 +71,15 @@ const figures = ['openingCash', 'totalCashSales', 'totalCreditSales', 'totalExpe
 
 export function reviewKey(summary: Summary) {
   return JSON.stringify([summary.closingDate, ...figures.map(key => Math.round(summary[key] * 100))])
+}
+
+/**
+ * ZP-1686: the count saved with a draft when the expected cash has moved since (a sale or payment came in), else null.
+ * That count was taken against other figures, so it must not be signed off without counting again.
+ */
+export function staleCount(draft: { actualCountedCash: number | null; expectedClosingCash: number } | null, summary: Summary): number | null {
+  if (!draft || draft.actualCountedCash === null) return null
+  return toCents(draft.expectedClosingCash) === toCents(summary.expectedClosingCash) ? null : draft.actualCountedCash
 }
 
 function checkReview(summary: Summary, reviewed?: string) {

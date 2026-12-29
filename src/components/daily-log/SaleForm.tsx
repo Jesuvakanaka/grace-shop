@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { EMPTY_SALE, salePayload, type SaleForm as SaleFields, type SalePaymentType } from '@/lib/daily-log-payloads';
+import { EMPTY_SALE, matchingProducts, salePayload, saleTotal, type SaleForm as SaleFields, type SalePaymentType } from '@/lib/daily-log-payloads';
+import { formatUsd } from '@/lib/day-records';
 import type { DebtorAccount, ProductRow } from '@/lib/report-records';
 import type { LogFormProps } from './types';
 
@@ -9,18 +10,37 @@ export function SaleForm({ products, debtors, submit, onInvalid, submitting, hid
   const [form, setForm] = useState<SaleFields>(EMPTY_SALE);
   const set = <K extends keyof SaleFields>(k: K, v: SaleFields[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const [search, setSearch] = useState('');
+  const shown = matchingProducts(products, search, form.productId);
+  const chosen = products.find(p => String(p.id) === form.productId);
+  const sum = chosen ? saleTotal(chosen, form.quantity) : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const req = salePayload(form, products, new Date());
     if ('invalid' in req) return onInvalid(req.invalid);
     // The payment type stays as chosen for the next sale, as before.
-    if (await submit(req)) setForm((f) => ({ ...EMPTY_SALE, paymentType: f.paymentType }));
+    if (await submit(req)) {
+      setForm((f) => ({ ...EMPTY_SALE, paymentType: f.paymentType }));
+      setSearch('');
+    }
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" data-testid="daily-log-sale-form" hidden={hidden}>
       <h2 className="text-xl font-semibold text-slate-900">Record a New Sale</h2>
       <div>
+        <label htmlFor="sale-product-search" className="label">Find Product</label>
+        <input id="sale-product-search"
+          type="search"
+          className="input w-full mb-3"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+          placeholder="Item number or name"
+          autoComplete="off"
+          data-testid="sale-product-search"
+        />
         <label htmlFor="sale-product-select" className="label">Select Product</label>
         <select id="sale-product-select"
           className="input w-full"
@@ -29,8 +49,8 @@ export function SaleForm({ products, debtors, submit, onInvalid, submitting, hid
           required
           data-testid="sale-product-select"
         >
-          <option value="">-- Choose Product --</option>
-          {products.map(p => (
+          <option value="">{search.trim() ? `-- Choose from ${shown.length} found --` : '-- Choose Product --'}</option>
+          {shown.map(p => (
             <option key={p.id} value={p.id}>
               {p.itemNumber} - {p.productName} (Stock: {p.currentQuantity})
             </option>
@@ -62,6 +82,16 @@ export function SaleForm({ products, debtors, submit, onInvalid, submitting, hid
             <option value="CREDIT">CREDIT</option>
           </select>
         </div>
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-brand-cream-100 p-3" aria-live="polite" data-testid="sale-total">
+        {!chosen ? <span className="text-sm text-slate-600">Choose a product to see the total.</span>
+          : !(chosen.sellingPriceUsd > 0) ? <span className="text-sm text-rose-700">This product has no retail price yet. The owner can set it on the Products screen.</span>
+          : !sum ? <span className="text-sm text-slate-600">{formatUsd(chosen.sellingPriceUsd)} each. Enter the number of pieces.</span>
+          : <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-slate-600">{sum.quantity} × {formatUsd(sum.price)}</span>
+              <span className="text-xl font-bold font-mono text-slate-900">{formatUsd(sum.total)}</span>
+            </div>}
       </div>
 
       {form.paymentType === 'CREDIT' && (

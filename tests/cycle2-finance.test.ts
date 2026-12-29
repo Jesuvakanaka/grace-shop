@@ -30,7 +30,7 @@ after(async () => {
 })
 
 test('same names, shared or missing phones and repeat sales retain separate IDs', async () => {
-  const p = await db.product.create({ data: { itemNumber: actor, productName: actor, currentQuantity: 8 } })
+  const p = await db.product.create({ data: { itemNumber: actor, productName: actor, currentQuantity: 8, sellingPriceUsd: 10 } })
   products.push(p.id)
   const input = { items: [{ productId: p.id, quantity: 1, unitPrice: 10 }], saleDate: at(days[0]),
     paymentType: 'CREDIT', creditAmount: 10, customerName: actor, createdBy: actor }

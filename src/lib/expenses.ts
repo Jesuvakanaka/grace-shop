@@ -2,7 +2,7 @@ import { lockLedger } from '@/lib/ledger-write'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import prisma from '@/lib/db'
 import { ensureCashPosition } from '@/lib/cash-position'
-import { formatShopDay, shopDayDate } from '@/lib/shop-day'
+import { closedDayMessage, shopDayDate } from '@/lib/shop-day'
 import { dayOf, dayRange, shopToday } from '@/lib/shop-day-db'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -23,14 +23,12 @@ export async function closedDayOf(db: Db, at: Date): Promise<string | null> {
 
 /**
  * The plain line for an expense on a closed day, saying only what the owner can do from where they are:
- *   - today (the Daily Log always records now, so this is its only case): record it tomorrow with the real date;
- *   - another day, by hand through the API: the fact only;
+ *   - today or another day, by hand: the same line as every other record (ZP-1690);
  *   - an imported row: the fact, and that the row was left out.
  */
 export function closedDayExpenseMessage(day: string, how: 'today' | 'other' | 'import'): string {
-  if (how === 'today') return `Today (${formatShopDay(day)}) is already closed, so no expense can be added to it. Record it tomorrow and note the real date.`
   if (how === 'import') return `${day} is already closed, so its expenses cannot change. This row was left out.`
-  return `${formatShopDay(day)} is already closed, so its expenses cannot change.`
+  return closedDayMessage(day, how === 'today')
 }
 
 export async function createExpense(data: {

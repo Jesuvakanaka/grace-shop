@@ -1,6 +1,7 @@
 import { lockLedger } from '@/lib/ledger-write'
 import prisma from '@/lib/db'
 import { daysRange } from '@/lib/shop-day-db'
+import { receiptNumber } from './sales-ledger'
 
 export async function createStockMovement(data: {
   productId: number
@@ -58,9 +59,16 @@ export async function getStockMovements(productId: number, fromDay?: string, toD
     if (fromDay) where.movementDate.gte = r.gte
     if (toDay) where.movementDate.lt = r.lt
   }
-  return prisma.stockMovement.findMany({
+  const movements = await prisma.stockMovement.findMany({
     where,
     orderBy: { movementDate: 'desc' }
+  })
+  // ZP-1691: name the sale and its receipt, so a movement can be matched to the paper receipt.
+  const saleIds = movements.flatMap(m => m.referenceType === 'SALE' && m.referenceId !== null ? [m.referenceId] : [])
+  const sales = new Map((await prisma.sale.findMany({ where: { id: { in: saleIds } }, select: { id: true, externalRef: true } })).map(s => [s.id, s]))
+  return movements.map(m => {
+    const sale = m.referenceType === 'SALE' && m.referenceId !== null ? sales.get(m.referenceId) : undefined
+    return { ...m, saleId: sale?.id ?? null, receipt: receiptNumber(sale?.externalRef) }
   })
 }
 

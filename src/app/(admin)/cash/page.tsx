@@ -54,6 +54,7 @@ export default function CashPositionPage() {
     setActionError('');
     setMessage('');
     setSaving(true);
+    const typed = actualCountedCash.trim() ? Number(actualCountedCash) : null;
     try {
       const d = await requestJson<CashDayRecord>('/api/cash', {
         fallback: 'Failed to save cash position',
@@ -63,7 +64,8 @@ export default function CashPositionPage() {
           date: loadedDay,
           fields: {
             openingCash: Number(openingCash),
-            ...(actualCountedCash.trim() ? { actualCountedCash: Number(actualCountedCash) } : {}),
+            // ZP-1689: empty means "not counted". A blank count is only sent to clear one that was saved.
+            ...(typed !== null || data?.actualCountedCash != null ? { actualCountedCash: typed } : {}),
             otherCashIn: Number(otherCashIn),
             notes: notes
           }
@@ -128,8 +130,8 @@ export default function CashPositionPage() {
         </div>
       </div>
 
-      <LiveMessage tone="error" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm max-w-xl">{error}</LiveMessage>
-      <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</LiveMessage>
+      <LiveMessage reveal tone="error" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm max-w-xl">{error}</LiveMessage>
+      <LiveMessage reveal tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-xl">{message}</LiveMessage>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 card p-6 space-y-6">
@@ -241,9 +243,11 @@ export default function CashPositionPage() {
                 value={actualCountedCash}
                 onChange={e => setActualCountedCash(e.target.value)}
                 disabled={saving}
-                required
+                placeholder="Not counted"
+                aria-describedby="cash-actual-hint"
                 data-testid="cash-actual-input"
               />
+              <p id="cash-actual-hint" className="mt-1 text-xs text-slate-600">Leave this empty until you count the till. Enter 0 only when the till is empty.</p>
             </div>
 
             <div>

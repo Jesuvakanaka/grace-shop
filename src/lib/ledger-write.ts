@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client'
-import { dayOf } from './shop-day-db'
-import { shopDayDate } from './shop-day'
+import { dayOf, shopToday } from './shop-day-db'
+import { closedDayMessage, shopDayDate } from './shop-day'
 import { WebsiteError } from './website/http'
 
 // One till per deployment. Acquire before reading balances, including on days
@@ -13,5 +13,7 @@ export async function lockLedger(tx: Prisma.TransactionClient) {
 export async function requireOpenDay(tx: Prisma.TransactionClient, at: Date | string) {
   const day = typeof at === 'string' ? at : await dayOf(tx, at)
   const closing = await tx.dayClosing.findUnique({ where: { closingDate: shopDayDate(day) } })
-  if (closing?.status === 'CLOSED') throw new WebsiteError(409, `${day} is already closed. Review the date before recording another entry.`)
+  if (closing?.status === 'CLOSED') {
+    throw new WebsiteError(409, closedDayMessage(day, day === await shopToday(tx)))
+  }
 }
