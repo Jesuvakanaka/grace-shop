@@ -32,7 +32,7 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
   const store = new AsyncLocalStorage<Business>()
   ;(globalThis as Record<symbol, unknown>)[BUSINESS_STORE] = store
   // After the settings above: these read them when they load. The app's own client is used, so a business has one pool.
-  const [{ default: next }, { prisma }, { brandOf, readWebsites }, { withLook }, { frontDoor }] = await Promise.all([import('next'), import('../src/lib/db'), import('../src/lib/websites/store'), import('../src/lib/websites/look'), import('../src/lib/websites/front-door')])
+  const [{ default: next }, { prisma }, { brandOf, readWebsites }, { withLook }, { frontDoor }, { settingsOf }] = await Promise.all([import('next'), import('../src/lib/db'), import('../src/lib/websites/store'), import('../src/lib/websites/look'), import('../src/lib/websites/front-door'), import('../src/lib/websites/own-details')])
   const app = (next as unknown as (o: object) => { prepare(): Promise<void>; close(): Promise<void>; getRequestHandler(): (q: http.IncomingMessage, s: http.ServerResponse) => Promise<void> })({ dev: false, dir: ROOT, quiet: true })
   await app.prepare()
   const handle = app.getRequestHandler()
@@ -55,7 +55,7 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
     if (!tried) return
     await store.run({
       ...business, brand: own ? withLook(brandOf(own), tried.look) : business.brand, storefrontHosts: site ? [host] : business.storefrontHosts,
-      ...(site ? { site: { id: site.id, brand: withLook(brandOf(site), tried.look), settings: site.whatsappNumber ? { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber } : {} } } : {}),
+      ...(site ? { site: { id: site.id, brand: withLook(brandOf(site), tried.look), settings: settingsOf(site) } } : {}),
     }, () => handle(req, res))
   }
   const server = http.createServer((req, res) => {

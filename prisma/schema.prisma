@@ -676,6 +676,8 @@ model Website {
   seenAt         DateTime? // when the owner first looked at it privately
   testedNumber   String? // the WhatsApp number a test message reached
   terms          String       @default("") // paying, collecting, exchanges: the owner's own words
+  // ZP-1672: its own address, hours, story and so on, by group; an absent group is the business's (src/lib/websites/own-details.ts).
+  ownDetails     Json         @default("{}")
   // True: shows every published product as it is, with no offers of its own (a business's only website).
   wholeCatalogue Boolean      @default(false)
   sortOrder      Int          @default(0)

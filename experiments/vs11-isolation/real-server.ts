@@ -9,6 +9,7 @@ import type { PrismaClient } from '@prisma/client'
 import { openDb, type State } from './fixture'
 import type { Business } from '../../src/lib/business-context'
 import { REAL, type Logos } from './real-fixture'
+import { settingsOf } from '../../src/lib/websites/own-details'
 import { brandOf, readWebsites } from '../../src/lib/websites/store'
 import { withLook } from '../../src/lib/websites/look'
 import { frontDoor } from '../../src/lib/websites/front-door'
@@ -62,7 +63,7 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0, op
     const context: Context = {
       id: b.id, databaseUrl: state.businessUrls[b.id], imageDir: path.join(state.mediaRoot, b.id), storefrontHosts: site ? [site.host] : all.map((s) => s.host), adminHosts: [b.adminHost],
       brand: b.sites.length ? { name: b.name, tagline: '' } : withLook(brandOf(all[0]), tried.look), websites: addresses.get(b.id)!,
-      ...(site ? { site: { id: site.id, brand: withLook(brandOf(site), tried.look), settings: site.whatsappNumber ? { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber } : {} } } : {}),
+      ...(site ? { site: { id: site.id, brand: withLook(brandOf(site), tried.look), settings: settingsOf(site) } } : {}),
     }
     await store.run(context, () => handle(req, res))
   }

@@ -3,14 +3,15 @@ import { connection } from 'next/server'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { currentBusiness, multiBusiness, type SiteOffer, type Website, type WebsitePatch } from '@/lib/business-context'
 import { needDesign } from '@/lib/plans/usage'
-import { readSiteSettings, updateSiteSettings } from '@/lib/site-settings/db'
+import { readSettingsAs, readSiteSettings, updateSiteSettings } from '@/lib/site-settings/db'
 import { getImageStorage } from '@/lib/storage/images'
 import { compareGalleryImages, imageKeyFromImageUrl, publicPriceUsd } from '@/lib/storefront-model'
 import { ensurePrimaryImage, publishProduct } from '@/lib/storefront-model/db'
 import { WebsiteError } from '@/lib/website/http'
 import { describeMissing } from '@/lib/website/labels'
 import { revalidateStorefront } from '@/lib/website/revalidate'
-import { readOffers, readWebsites, writeOffer, writeWebsite } from './store'
+import { readOwnDetails, type OwnDetailsPatch } from './own-details'
+import { brandOf, readOffers, readWebsites, writeOffer, writeWebsite } from './store'
 
 export const PAGE_SIZE = 50
 
@@ -67,6 +68,28 @@ export async function saveWebsite(db: PrismaClient, siteId: string, patch: Websi
   } else await writeWebsite(db, siteId, patch, username)
   revalidateStorefront()
   return withNumber(db, await websiteById(db, siteId))
+}
+
+/** The website's own details, and what the business's Site settings would show there instead. */
+export async function ownDetailsOf(db: PrismaClient, siteId: string) {
+  const site = await websiteById(db, siteId), shop = await readSettingsAs(db, brandOf(site))
+  return { site: await withNumber(db, site), shop: { ...shop, ...(site.whatsappNumber ? { phone: site.whatsappNumber } : {}) } }
+}
+
+/** Only the groups that are sent change. */
+export async function saveOwnDetails(db: PrismaClient, siteId: string, patch: OwnDetailsPatch, username: string) {
+  const site = await websiteById(db, siteId)
+  if (site.wholeCatalogue) throw new WebsiteError(400, 'This is your only website. Change these details in Site settings.')
+  const picture = patch.story?.aboutImageKey
+  if (picture && picture !== site.own.story?.aboutImageKey) await needPictures([picture], 'aboutImageKey')
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Website" WHERE id = ${siteId} FOR UPDATE`
+    const { ownDetails } = await tx.website.findUniqueOrThrow({ where: { id: siteId }, select: { ownDetails: true } })
+    const next = Object.fromEntries(Object.entries({ ...readOwnDetails(ownDetails), ...patch }).filter(([, v]) => v))
+    await tx.website.update({ where: { id: siteId }, data: { ownDetails: next as Prisma.InputJsonObject, updatedBy: username } })
+  })
+  revalidateStorefront()
+  return ownDetailsOf(db, siteId)
 }
 
 /** A product as the owner sees it for one website. Never carries cost. */

@@ -11,8 +11,6 @@ import { useToast } from '@/components/Toast';
 import { useHasWebsites } from '@/components/WebsiteTabs';
 import Link from 'next/link';
 import {
-  DAYS,
-  DAY_LABELS,
   FEW_LEFT_MAX,
   FEW_LEFT_MIN,
   HOLD_HOURS_MAX,
@@ -20,7 +18,6 @@ import {
   MAX_LENGTH,
   SITE_SETTINGS_DEFAULTS,
   type Day,
-  type OpeningHours,
   type SiteSettingsData,
 } from '@/lib/site-settings/schema';
 import { normalizeE164, validateSiteSettingsInput, type FieldErrors } from '@/lib/site-settings/validate';
@@ -28,15 +25,15 @@ import { buildWhatsAppLink } from '@/lib/site-settings/whatsapp';
 import { changedSettings } from '@/lib/site-settings/diff';
 import { sizeChartFromText, sizeChartToText } from '@/lib/storefront-model/size-chart';
 import { imageUrlForKey, isValidImageKey, PRODUCT_IMAGE_PREFIX, IMAGE_URL_PREFIX } from '@/lib/storage/keys';
+import { HoursFields, weekForm, weekHours, type DayForm, type WeekForm } from '@/components/HoursFields';
 import { LiveMessage } from '@/components/LiveMessage';
 
-type DayForm = { closed: boolean; open: string; close: string };
 type ImageField = 'aboutImageKey' | 'heroImageKeyDesktop' | 'heroImageKeyMobile' | 'seoShareImageKey';
 
 /** Form state: the settings with text inputs for numbers and an always-complete week. */
 type FormState = Omit<SiteSettingsData, 'openingHours' | 'latitude' | 'longitude' | 'fewLeftThreshold' | 'holdHours' | 'defaultSizeChart'> & {
   hoursSet: boolean;
-  hours: Record<Day, DayForm>;
+  hours: WeekForm;
   latitude: string;
   longitude: string;
   fewLeftThreshold: string;
@@ -45,19 +42,12 @@ type FormState = Omit<SiteSettingsData, 'openingHours' | 'latitude' | 'longitude
   defaultSizeChart: string;
 };
 
-const DEFAULT_DAY: DayForm = { closed: false, open: '09:00', close: '17:00' };
-
 function toForm(s: SiteSettingsData): FormState {
-  const hours = {} as Record<Day, DayForm>;
-  for (const d of DAYS) {
-    const h = s.openingHours?.[d];
-    hours[d] = !h ? { ...DEFAULT_DAY } : h.closed ? { ...DEFAULT_DAY, closed: true } : { closed: false, open: h.open, close: h.close };
-  }
   const { openingHours, latitude, longitude, fewLeftThreshold, holdHours, defaultSizeChart, ...rest } = s;
   return {
     ...rest,
     hoursSet: openingHours !== null,
-    hours,
+    hours: weekForm(openingHours),
     latitude: latitude === null ? '' : String(latitude),
     longitude: longitude === null ? '' : String(longitude),
     fewLeftThreshold: String(fewLeftThreshold),
@@ -74,11 +64,7 @@ function chartOrText(text: string): unknown {
 
 function toPayload(f: FormState): Record<string, unknown> {
   const { hoursSet, hours, latitude, longitude, fewLeftThreshold, holdHours, defaultSizeChart, ...rest } = f;
-  const openingHours: OpeningHours | null = hoursSet
-    ? (Object.fromEntries(
-        DAYS.map((d) => [d, hours[d].closed ? { closed: true } : { closed: false, open: hours[d].open, close: hours[d].close }]),
-      ) as OpeningHours)
-    : null;
+  const openingHours = hoursSet ? weekHours(hours) : null;
   const num = (v: string) => (v.trim() === '' ? null : Number(v));
   return {
     ...rest,
@@ -307,7 +293,7 @@ export default function WebsiteSettingsPage() {
       <Section id="contacts" title="Contacts" hint="How customers reach you from the website.">
         {hasWebsites && (
           <p className="rounded-md bg-brand-cream-50 p-3 text-sm text-slate-700" data-testid="settings-websites-note">
-            If you have more than one website, each one uses its own WhatsApp number, set on that website&apos;s own page.{' '}
+            What you write on this page shows on all your websites. If you have more than one, each has its own WhatsApp number, and can have its own address, hours and story. Set those on that website&apos;s own page.{' '}
             <Link href="/website/sites" className="link-btn">Open your websites</Link>
           </p>
         )}
@@ -352,64 +338,7 @@ export default function WebsiteSettingsPage() {
           {textarea('address', 3, MAX_LENGTH.address)}
         </Field>
 
-        <fieldset className="space-y-2" data-testid="opening-hours">
-          <legend className="text-sm font-medium text-slate-700 mb-1">Opening hours</legend>
-          {!form.hoursSet && <p className="text-xs text-slate-500">Not shown on the website yet. Change any day to set the hours.</p>}
-          {errors.openingHours && (
-            <p className="text-xs text-rose-700" role="alert">
-              {errors.openingHours}
-            </p>
-          )}
-          {DAYS.map((d) => {
-            const h = form.hours[d];
-            const err = errors[`openingHours.${d}`];
-            return (
-              <div key={d} className="border-b border-slate-100 pb-2 last:border-0" data-testid={`hours-${d}`}>
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <span className="w-24 text-sm font-medium text-slate-800">{DAY_LABELS[d]}</span>
-                  <label className="flex items-center gap-1.5 text-sm text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={h.closed}
-                      onChange={(e) => setDay(d, { closed: e.target.checked })}
-                      data-testid={`hours-${d}-closed`}
-                    />
-                    Closed
-                  </label>
-                  {!h.closed && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="time"
-                        aria-label={`${DAY_LABELS[d]} opens`}
-                        className={err ? 'input-error' : 'input'}
-                        style={{ width: '8.5rem' }}
-                        value={h.open}
-                        onChange={(e) => setDay(d, { open: e.target.value })}
-                        data-testid={`hours-${d}-open`}
-                      />
-                      <span className="text-slate-500">–</span>
-                      <input
-                        type="time"
-                        aria-label={`${DAY_LABELS[d]} closes`}
-                        className={err ? 'input-error' : 'input'}
-                        style={{ width: '8.5rem' }}
-                        value={h.close}
-                        onChange={(e) => setDay(d, { close: e.target.value })}
-                        data-testid={`hours-${d}-close`}
-                      />
-                    </div>
-                  )}
-                </div>
-                <LiveMessage tone="error" className="text-xs text-rose-700 mt-1" data-testid={`error-hours-${d}`}>{err}</LiveMessage>
-              </div>
-            );
-          })}
-          {form.hoursSet && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => set('hoursSet', false)} data-testid="hours-clear">
-              Hide opening hours
-            </button>
-          )}
-        </fieldset>
+        <HoursFields shown={form.hoursSet} week={form.hours} errors={errors} onDay={setDay} onHide={() => set('hoursSet', false)} />
 
         <Field label="Holiday note" name="holidayNote" error={errors.holidayNote} hint="e.g. Closed on public holidays.">
           {input('holidayNote', { maxLength: MAX_LENGTH.holidayNote })}

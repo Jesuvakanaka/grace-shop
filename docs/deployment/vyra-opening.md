@@ -17,5 +17,5 @@ existed before migration `20261230280000_website_open` stay open.
 - The journal `ServicePlanChange` keeps who opened it and when.
 
 Vyra still does by hand: checking who the owner is, and asking after 30 private days (`plans.ts list` says so).
-Not here: messages sent by themselves, consent to Vyra's own terms, and different opening hours, address and story for each website of
-one business (they share those in Site settings).
+Not here: messages sent by themselves, consent to Vyra's own terms. Each website of
+one business can have its own address, hours and story: see `vyra-website-details.md`.

@@ -52,6 +52,7 @@ reviews.csv           customer reviews
 staff.csv             who can sign in. Passwords are never in this file
 credits.csv           AI credits bought and used
 shop-details.csv      your address, hours, numbers and texts
+website-details.csv   the same for each website, where it has its own
 ${media ? 'photos/               photos and videos, one folder for each product. The folder is named in products.csv\nshop/                 logos and other pictures of your shop\nreviews/              photos customers agreed to show' : 'Photos and videos are not in this file. Choose "With photos and videos" to get them.'}
 
 A phone number or text that starts with + or = has a small ' in front, so that Excel does not take it for a sum.
@@ -121,11 +122,14 @@ export async function readBusiness(db: PrismaClient, actor: string, media: boole
     table('credits', ['Date', 'What', 'Credits', 'Set aside', 'Draft'], (await tx.studioEntry.findMany(byId)).map((e) => [time(e.createdAt), word(e.kind), e.available, e.held, e.draftId]))
 
     const s = await tx.siteSettings.findUnique({ where: { id: 1 } })
-    const hours = s?.openingHours && typeof s.openingHours === 'object' ? Object.entries(s.openingHours as Record<string, { closed?: boolean; open?: string; close?: string } | null>).map(([d, h]) => `${word(d)} ${!h || h.closed ? 'closed' : `${h.open}-${h.close}`}`).join('; ') : ''
-    table('shop-details', ['What', 'Your text'], [['Business', business.brand.name], ['WhatsApp', s?.whatsappNumber], ['Phone', s?.phone], ['Email', s?.email], ['Address', s?.address], ['Opening hours', hours], ['Holidays', s?.holidayNote], ['Map', s?.mapUrl], ['Instagram', s?.instagramUrl], ['Facebook', s?.facebookUrl], ['TikTok', s?.tiktokUrl], ['Google reviews', s?.googleReviewUrl], ['About, title', s?.aboutHeadline], ['About, text', s?.aboutStory], ['Message from a product', s?.enquiryTemplate], ['General message', s?.generalEnquiryMessage], ['Ways to pay', s?.paymentMethods], ['Hours a product is held', s?.holdHours]])
+    const hoursOf = (stored: unknown): string => (stored && typeof stored === 'object' ? Object.entries(stored as Record<string, { closed?: boolean; open?: string; close?: string } | null>).map(([d, h]) => `${word(d)} ${!h || h.closed ? 'closed' : `${h.open}-${h.close}`}`).join('; ') : '')
+    const detail = (d: Partial<NonNullable<typeof s>>): [string, Cell][] => [['WhatsApp', d.whatsappNumber], ['Phone', d.phone], ['Email', d.email], ['Address', d.address], ['Opening hoursOf(d.openingHours)', hoursOf(d.openingHours)], ['Holidays', d.holidayNote], ['Map', d.mapUrl], ['Instagram', d.instagramUrl], ['Facebook', d.facebookUrl], ['TikTok', d.tiktokUrl], ['Google reviews', d.googleReviewUrl], ['About, title', d.aboutHeadline], ['About, text', d.aboutStory], ['Message from a product', d.enquiryTemplate], ['General message', d.generalEnquiryMessage], ['Ways to pay', d.paymentMethods], ['Hours a product is held', d.holdHours]]
+    table('shop-details', ['What', 'Your text'], [['Business', business.brand.name], ...detail(s ?? {})])
+    // Only what a website has of its own; the rest is the shop's.
+    table('website-details', ['Website', 'What', 'Your text'], websites.flatMap((w) => [...detail(Object.assign({}, ...Object.values(w.own))), ['Paying and exchanges', w.terms || null] as [string, Cell]].filter(([, v]) => v).map(([what, v]): Cell[] => [w.name, what, v])))
 
     const picture = (name: string, key: string | null | undefined) => { if (isValidImageKey(key)) pictures.push({ name: `${name}.webp`, key }) }
-    for (const w of websites) picture(`shop/logo-${slug(w.id)}`, w.logoKey)
+    for (const w of websites) { picture(`shop/logo-${slug(w.id)}`, w.logoKey); picture(`shop/about-${slug(w.id)}`, w.own.story?.aboutImageKey) }
     for (const c of categories) picture(`shop/category-${slug(c.slug)}`, c.heroImageKey)
     picture('shop/about', s?.aboutImageKey)
     for (const r of reviews) if (r.photoConsent && r.status === 'APPROVED') picture(`reviews/${r.id}`, r.photoKey)

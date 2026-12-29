@@ -859,6 +859,34 @@ test('a private website: only its owner sees it, it opens when nothing is missin
     await db.a.website.updateMany({ data: { openedAt: new Date() } }); await db.a.website.update({ where: { id: 'a2' }, data: { whatsappNumber: was.whatsappNumber, terms: '' } })
   }
 })
+test('a website has its own address, hours and story; the other website keeps the shop\u2019s', async () => {
+  const OWN = `${SITES}/a2/own`, was = await db.a.siteSettings.findUniqueOrThrow({ where: { id: 1 } })
+  const week = (open: string) => Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, d === 'sun' ? { closed: true } : { closed: false, open, close: '17:00' }]))
+  const visit = { address: 'Shop 9, Tech Mall', openingHours: week('10:15'), holidayNote: null, mapUrl: null, latitude: null, longitude: null, paymentMethods: null }
+  const save = (body: unknown) => asOwner(A, OWN, 'PATCH', body as object), page = async (host: string, p: string) => { const r = await call(host, p); return { status: r.status, text: r.text } }
+  try {
+    assert.strictEqual((await asOwner(A, '/api/website/settings', 'PUT', { address: 'Shop 1, Main Road', openingHours: week('08:30'), aboutHeadline: 'The first shop', aboutStory: 'Clothes since 2019.', email: 'main@example.com' })).status, 200)
+    for (const host of [A1.host, A2.host]) { assert.match((await page(host, '/visit')).text, /Main Road/); assert.match((await page(host, '/about')).text, /since 2019/) }
+    const first = JSON.parse((await asOwner(A, OWN, 'GET')).text); assert.deepStrictEqual(first.site.own, {}); assert.strictEqual(first.shop.address, 'Shop 1, Main Road'); assert.ok(first.shop.enquiryTemplate.startsWith(`Hi ${first.site.name},`), 'the ready-made words use the name of this website')
+    // Half a group and another business's picture are refused; then it shows at once, whole.
+    assert.strictEqual((await save({ visit: { address: 'x' } })).status, 400)
+    assert.strictEqual((await save({ story: { aboutHeadline: 'x', aboutStory: 'x', aboutImageKey: `products/${'0'.repeat(8)}-0000-4000-8000-000000000000.webp` } })).status, 400)
+    const kept = await Promise.all([save({ visit }), save({ story: { aboutHeadline: 'Phones', aboutStory: 'We <b>test</b> each phone.', aboutImageKey: null } }), save({ contact: { phone: '+263 77 555 0099', email: null } })]); assert.deepStrictEqual(kept.map((r) => r.status), [200, 200, 200], kept.map((r) => r.text).join('\n'))
+    assert.deepStrictEqual(Object.keys((await db.a.website.findUniqueOrThrow({ where: { id: 'a2' } })).ownDetails as object).sort(), ['contact', 'story', 'visit'], 'three saves at once lose nothing')
+    const mine = await page(A2.host, '/visit'); assert.match(mine.text, /Tech Mall/); assert.doesNotMatch(mine.text, /Main Road|08:30|main@example/); assert.match(mine.text, /10:15/); assert.match(mine.text, /555 ?0099/)
+    const about = await page(A2.host, '/about'); assert.match(about.text, /&lt;b&gt;test/); assert.doesNotMatch(about.text, /since 2019/)
+    const other = await page(A1.host, '/visit'); assert.match(other.text, /Main Road/); assert.doesNotMatch(other.text, /Tech Mall|10:15|555 ?0099/)
+    // Not for helpers, strangers or another business.
+    assert.strictEqual((await call(A.adminHost, OWN)).status, 401); assert.strictEqual((await call(B.adminHost, OWN, { cookie: cookie.b })).status, 404)
+    // An empty address is no address, not the shop's; null gives a group back.
+    assert.strictEqual((await save({ visit: { ...visit, address: '', openingHours: null } })).status, 200); assert.doesNotMatch((await page(A2.host, '/visit')).text, /Main Road|Tech Mall/)
+    assert.strictEqual((await save({ visit: null, story: null, contact: null })).status, 200); assert.match((await page(A2.host, '/visit')).text, /Main Road/); assert.match((await page(A2.host, '/about')).text, /since 2019/)
+    assert.strictEqual((await asOwner(B, `${SITES}/b1/own`, 'PATCH', { contact: { phone: null, email: null } })).status, 400, 'an only website uses Site settings')
+  } finally {
+    await db.a.website.updateMany({ data: { ownDetails: {} } })
+    await asOwner(A, '/api/website/settings', 'PUT', { address: was.address, openingHours: was.openingHours, aboutHeadline: was.aboutHeadline, aboutStory: was.aboutStory, email: was.email })
+  }
+})
 test('people by plan: the websites\u2019 places together; one more is refused, and nobody is put out', async () => {
   const send = (body: object) => asOwner(A, TEAM, 'POST', body), invite = (n: number) => send({ action: 'invite', fullName: `Place ${n}`, phone: `07755502${String(n).padStart(2, '0')}`, role: 'VIEWER' })
   const now = await db.a.user.findMany({ where: { active: true, role: { not: 'OWNER' } } })

@@ -1,6 +1,6 @@
 // ZP-486: reading and writing the single SiteSettings row (server only).
 import { currentBrand, currentSite } from '@/lib/business-context'
-import { brandTitle, isVyra } from '@/lib/brand'
+import { brandTitle, isVyra, type Brand } from '@/lib/brand'
 import { Prisma, type PrismaClient, type SiteSettings } from '@prisma/client'
 import { EDITABLE_FIELDS, SITE_SETTINGS_DEFAULTS, type SiteSettingsData } from './schema'
 import { validateOpeningHours } from './validate'
@@ -26,15 +26,17 @@ export function rowToSiteSettings(row: SiteSettings | null): SiteSettingsData {
 
 /** Current settings; the defaults when the row is missing (the migration seeds it). */
 export async function readSiteSettings(db: Db): Promise<SiteSettingsData> {
-  return withShopName(rowToSiteSettings(await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID } })))
+  return { ...withShopName(await readRow(db), currentBrand()), ...currentSite()?.settings }
 }
+const readRow = async (db: Db) => rowToSiteSettings(await db.siteSettings.findUnique({ where: { id: SITE_SETTINGS_ID } }))
+
+/** The business's settings as a website with this name shows them, without what is the website's own. */
+export const readSettingsAs = async (db: Db, brand: Brand): Promise<SiteSettingsData> => withShopName(await readRow(db), brand)
 
 /**
- * ZP-975: on a server with several businesses, texts still at VYRA's defaults use the shop's own name, and a website's
- * own settings go on top of the business's. Unchanged on a single-shop server.
+ * ZP-975: on a server with several businesses, texts still at VYRA's defaults use the shop's own name. Unchanged on a single-shop server.
  */
-function withShopName(s: SiteSettingsData): SiteSettingsData {
-  const brand = currentBrand()
+function withShopName(s: SiteSettingsData, brand: Brand): SiteSettingsData {
   if (isVyra(brand)) return s
   const own: Partial<SiteSettingsData> = {
     enquiryTemplate: `Hi ${brand.name}, I'm interested in {product} ({url})`,
@@ -44,7 +46,7 @@ function withShopName(s: SiteSettingsData): SiteSettingsData {
   }
   const out: SiteSettingsData = { ...s }
   for (const f of Object.keys(own) as (keyof SiteSettingsData)[]) if (s[f] === SITE_SETTINGS_DEFAULTS[f]) Object.assign(out, { [f]: own[f] })
-  return { ...out, ...currentSite()?.settings }
+  return out
 }
 
 /** True when `key` is one of the CURRENT settings pictures (settingsImageKeys). Uncached. */

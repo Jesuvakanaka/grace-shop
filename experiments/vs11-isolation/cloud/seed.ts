@@ -42,7 +42,16 @@ async function main() {
   REAL.push(shop)
   const db = openDb(state.businessUrls.a)
   for (const s of shop.sites) await db.website.update({ where: { id: s.key }, data: { whatsappNumber: NUMBER[s.key], ...COLOURS[s.key as keyof typeof COLOURS] } })
-  await db.siteSettings.update({ where: { id: 1 }, data: { whatsappNumber: NUMBER.a1, phone: NUMBER.a1 } })
+  const week = (open: string, close: string) => Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => [d, d === 'sun' ? { closed: true } : { closed: false, open, close }]))
+  await db.siteSettings.update({ where: { id: 1 }, data: {
+    whatsappNumber: NUMBER.a1, phone: NUMBER.a1, address: 'Shop 1, Example Arcade\nHarare', openingHours: week('08:30', '17:00'), paymentMethods: 'EcoCash \u00b7 cash \u00b7 card',
+    aboutHeadline: 'Clothes that fit your day', aboutStory: 'A made-up shop, for looking around. We choose every dress and shirt ourselves and help you find your size.',
+  } })
+  // The second website is another shop in the same building, with its own hours and story.
+  await db.website.update({ where: { id: 'a2' }, data: { ownDetails: {
+    visit: { address: 'Shop 14, Example Arcade\nHarare', openingHours: week('09:00', '18:00'), holidayNote: 'Closed on public holidays.', mapUrl: null, latitude: null, longitude: null, paymentMethods: 'EcoCash \u00b7 card' },
+    story: { aboutHeadline: 'Phones, tested first', aboutStory: 'A made-up shop, for looking around. We test every phone before we sell it, and tell you if it was used before.', aboutImageKey: null },
+  } } })
   await db.marketingContact.updateMany({ data: { name: 'Example customer', phone: '+12025550145' } })
   await db.product.deleteMany({ where: { slug: 'draft-a' } })
   const app = await startRealApp(state)

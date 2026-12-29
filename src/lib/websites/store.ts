@@ -5,6 +5,7 @@ import type { Brand, Design } from '@/lib/brand'
 import type { SiteOffer, Website, WebsitePatch } from '@/lib/business-context'
 import { needPlaceOn } from '@/lib/plans/usage'
 import type { SiteBackground } from './colours'
+import { readOwnDetails } from './own-details'
 
 type Db = PrismaClient | Prisma.TransactionClient
 
@@ -13,9 +14,9 @@ export async function readWebsites(db: Db, hosts: Record<string, string>): Promi
   const rows = await db.website.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
   return rows
     .filter((w) => Object.hasOwn(hosts, w.id))
-    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, design, mainColour, background, wholeCatalogue, openedAt, terms }) => ({
+    .map(({ id, name, tagline, logoKey, whatsappNumber, sells, design, mainColour, background, wholeCatalogue, openedAt, terms, ownDetails }) => ({
       id, host: hosts[id], name, tagline, logoKey, whatsappNumber, sells: sells === 'OTHER' ? 'other' : 'fashion', design: design.toLowerCase() as Design, mainColour,
-      background: background.toLowerCase() as SiteBackground, wholeCatalogue, open: openedAt !== null, terms,
+      background: background.toLowerCase() as SiteBackground, wholeCatalogue, open: openedAt !== null, terms, own: readOwnDetails(ownDetails),
     }))
 }
 

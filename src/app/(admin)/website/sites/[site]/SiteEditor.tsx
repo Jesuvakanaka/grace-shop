@@ -15,6 +15,7 @@ import { checkWebsitePatch, SITE_NAME_MAX, SITE_TAGLINE_MAX, SITE_TERMS_MAX } fr
 import { ColourPicker } from './ColourPicker';
 import { DesignPicker } from './DesignPicker';
 import { GetReady, JustOpened } from './GetReady';
+import { ownWords } from './own/groups';
 import { OfferSheet } from './OfferSheet';
 
 type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number; designs: Design[] };
@@ -87,6 +88,16 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
         </div>
       )}
       <Details key={site.id} site={site} designs={designs} url={url} onSaved={setSite} />
+
+      {!site.wholeCatalogue && (
+        <Link href={`/website/sites/${encodeURIComponent(site.id)}/own`} className="card mt-5 flex min-h-14 items-center justify-between gap-3 hover:border-brand-olive-200" data-testid="site-own">
+          <span className="min-w-0">
+            <span className="block text-lg font-semibold text-slate-900">Address, hours and story</span>
+            <span className="block text-sm text-slate-600">{ownWords(site.own)}</span>
+          </span>
+          <span aria-hidden className="shrink-0 text-xl text-slate-500">›</span>
+        </Link>
+      )}
 
       <section className="card mt-5" aria-labelledby="products-title">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -9,6 +9,7 @@
 import { VYRA_BRAND, type Brand, type Design, type Sells } from './brand'
 import type { SiteSettingsData } from './site-settings/schema'
 import type { SiteBackground } from './websites/colours'
+import type { OwnDetails } from './websites/own-details'
 
 /** What one site shows for one product. A product with no live offer is not on that site. Stock stays on the product. */
 export interface SiteOffer {
@@ -49,6 +50,8 @@ export interface Website {
   open: boolean
   /** How customers pay, get their things and change them, in the owner's words. */
   terms: string
+  /** What it says about itself instead of the business's Site settings. */
+  own: OwnDetails
 }
 export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber' | 'sells' | 'design' | 'mainColour' | 'background' | 'terms'>>
 
