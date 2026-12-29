@@ -9,10 +9,12 @@ import { generateFashionPhoto } from '@/lib/ai/openai-images'
 import { writeListing } from '@/lib/ai/listing-text'
 import { shopIdentity, shopLine } from '@/lib/marketing/ai/shop'
 import { parseListingDraft } from '@/lib/ai/listing'
+import { studioListingSystem, studioPhotoPrompt } from '@/lib/ai/studio-prompts'
+import { sameView } from './same-view'
 import { buildPhotoPrompt, usesHouseModel, type PhotoSlot } from '@/lib/ai/master-prompt'
 import { getImageStorage, saveProductImage, type ImageStorage } from '@/lib/storage/images'
 import { WebsiteError } from '@/lib/website/http'
-import { SLOT_COUNT, getDraft, isBusy, toDraftDto, type CaptureDraftDto } from './drafts'
+import { SLOT_COUNT, getDraft, isBusy, styleOf, toDraftDto, type CaptureDraftDto } from './drafts'
 import { getHouseModelKey } from './house-model'
 import { ownerMessage } from './owner-message'
 
@@ -28,6 +30,7 @@ export const defaultDeps = (): RunDeps => ({ writeListing, generateFashionPhoto,
 
 const MISSING_TEXT_KEY = 'No AI key set up for the listing text'
 const MISSING_PHOTO_KEY = 'OpenAI key not set up'
+const SAME_VIEW = 'The AI made the same picture twice, so we did not keep it and you were not charged for it. Tap Retry to make another one.'
 
 type Step = { kind: 'listing' } | { kind: 'photo'; slot: PhotoSlot } | { kind: 'done' }
 
@@ -75,12 +78,13 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
   })
   if (claim.count === 0) return (await getDraft(db, id))!
 
+  let cost = 0
   try {
     const data: Prisma.CaptureDraftUpdateInput = {}
-    let cost = 0
     let generatedKeys = slotsOf(row)
 
     const credits = creditsOn()
+    const style = styleOf(row)
     if (step.kind === 'listing') {
       if (!studioStatus().text) throw new Error(MISSING_TEXT_KEY)
       if (credits) await reserve(db, row, actor) // ZP-1666: the whole quote is set aside before any work
@@ -95,7 +99,10 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
         audience: row.audience,
         notes: row.notes,
         listingType: row.listingType,
+        ...(credits ? { system: studioListingSystem(style, settings?.shopDescription) } : {}),
       })
+      // Sizes, fabric and care are facts about clothes; for a product they could only be guesses.
+      if (style === 'PRODUCT') Object.assign(result.listing, { sizes: null, fabric: null, care: null })
       data.listing = result.listing as unknown as Prisma.InputJsonValue
       cost = result.costCents
     } else {
@@ -106,20 +113,16 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       // Order matters, the prompt names it: garment, then Image 1, then the house model LAST.
       const hasFirstPhoto = step.slot > 0 && Boolean(generatedKeys[0])
       if (hasFirstPhoto) references.push(await readBytes(deps.storage, generatedKeys[0]))
-      const houseKey = usesHouseModel(row.audience) ? await getHouseModelKey(db) : null
+      const houseKey = style === 'MODEL' && usesHouseModel(row.audience) ? await getHouseModelKey(db) : null
       if (houseKey) references.push(await readBytes(deps.storage, houseKey))
-      const result = await deps.generateFashionPhoto({
-        references,
-        prompt: buildPhotoPrompt({
-          slot: step.slot,
-          seed: row.id,
-          audience: row.audience,
-          notes: row.notes,
-          details: listing.details,
-          hasFirstPhoto,
-          hasHouseModel: Boolean(houseKey),
-        }),
-      })
+      const wanted = { slot: step.slot, seed: row.id, audience: row.audience, notes: row.notes, details: listing.details, hasFirstPhoto, hasHouseModel: Boolean(houseKey) }
+      const result = await deps.generateFashionPhoto({ references, prompt: credits ? studioPhotoPrompt({ ...wanted, style }) : buildPhotoPrompt(wanted) })
+      if (credits) {
+        cost = result.costCents // spent, also when the picture is refused
+        for (const key of generatedKeys.filter(Boolean)) {
+          if (await sameView(result.png, await readBytes(deps.storage, key))) throw new Error(SAME_VIEW)
+        }
+      }
       const saved = await saveProductImage(result.png, deps.storage)
       generatedKeys = [...generatedKeys]
       generatedKeys[step.slot] = saved.key
@@ -140,7 +143,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     if (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message)) {
       console.error('[capture] step failed for draft', id, error instanceof Error ? error.message : error)
     }
-    await db.captureDraft.update({ where: { id }, data: { status: 'FAILED', error: ownerMessage(error), busySince: null } })
+    await db.captureDraft.update({ where: { id }, data: { status: 'FAILED', error: ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
   }
   return (await getDraft(db, id))!
 }

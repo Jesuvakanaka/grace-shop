@@ -60,6 +60,8 @@ type ListingInput = {
   listingType: 'IN_STOCK' | 'PRE_ORDER'
   /** The shop line from Marketing settings (shopLine in marketing/ai/shop.ts). Defaults to just "VYRA". */
   shop?: string
+  /** Other instructions than Grace Shop's (studio-prompts.ts), for a business on Vyra Start. */
+  system?: string
 }
 type ListingResult = { listing: ListingDraft; costCents: number; writer: 'claude' | 'openai' }
 
@@ -112,7 +114,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
   const msg = await client.messages.create({
     model: process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5',
     max_tokens: 4000,
-    system: redactForModel(listingSystem(opts.shop || SHOP_NAME)), // ZP-1120 (MM-15-AC4)
+    system: redactForModel(opts.system ?? listingSystem(opts.shop || SHOP_NAME)), // ZP-1120 (MM-15-AC4)
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
     messages: [
       {
@@ -141,7 +143,7 @@ async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'mess
 async function writeWithOpenAI(opts: ListingInput, client: Pick<OpenAI, 'responses'>): Promise<ListingResult> {
   const res = await client.responses.create({
     model: OPENAI_LISTING_MODEL,
-    instructions: redactForModel(listingSystem(opts.shop || SHOP_NAME)),
+    instructions: redactForModel(opts.system ?? listingSystem(opts.shop || SHOP_NAME)),
     reasoning: { effort: 'low' },
     input: [
       {

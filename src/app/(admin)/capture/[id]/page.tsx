@@ -39,6 +39,8 @@ type Edits = {
 
 const DESCRIPTION_MAX = 2000;
 const SLOTS = ['Full look', 'Lifestyle', 'Another angle'];
+/** What the three photos show, by how they are made (ZP-1674). */
+const SLOT_NAMES: Record<CaptureDraftDto['style'], string[]> = { MODEL: SLOTS, GARMENT: ['Whole garment', 'In a room', 'Close up'], PRODUCT: ['Whole product', 'In a room', 'Close up'] };
 
 async function send(url: string, method: string, body?: unknown) {
   const res = await fetch(url, {
@@ -179,9 +181,11 @@ export default function CaptureReviewPage() {
   const sharePhotos = finished.length > 0 && finished.every(Boolean) ? (finished as string[]) : [];
   const editable = !readOnly && !!draft.listing;
   const isAi = draft.imageMode === 'AI';
+  const isProduct = draft.style === 'PRODUCT';
+  const slots = SLOT_NAMES[draft.style];
 
   const madeCount = draft.photos.generated.filter(Boolean).length;
-  const progress = !draft.listing ? 'Writing listing…' : isAi && madeCount < SLOTS.length ? `Making photo ${madeCount + 1} of ${SLOTS.length}…` : 'Finishing…';
+  const progress = !draft.listing ? (studio ? 'Writing the description…' : 'Writing listing…') : isAi && madeCount < SLOTS.length ? `Making photo ${madeCount + 1} of ${SLOTS.length}…` : 'Finishing…';
 
   const save = async (): Promise<boolean> => {
     setSaving(true);
@@ -248,14 +252,14 @@ export default function CaptureReviewPage() {
   };
 
   const slotCards = isAi
-    ? SLOTS.map((label, slot) => {
+    ? slots.map((label, slot) => {
         const url = draft.photos.generated[slot] ?? null;
         return (
           <div key={label} className="space-y-2">
             <div className="aspect-[3/4] w-full rounded-xl bg-brand-cream-100 overflow-hidden flex items-center justify-center">
               {url ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={url} alt={`${label} model photo`} className="h-full w-full object-cover" />
+                <img src={url} alt={draft.style === 'MODEL' ? `${label} model photo` : `${label}, made with AI`} className="h-full w-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-slate-500 text-sm">
                   {studio && draft.status === 'FAILED' ? 'Not made yet' : <><Spinner className="h-6 w-6" />
@@ -284,7 +288,7 @@ export default function CaptureReviewPage() {
   return (
     <div className="p-4 md:p-6 max-w-5xl space-y-6">
       <div>
-        <Link href="/capture" className="tap text-sm text-slate-500 hover:text-slate-900">← Capture</Link>
+        <Link href="/capture" className="tap text-sm text-slate-500 hover:text-slate-900">← {studio ? 'Add with AI' : 'Capture'}</Link>
         <h1 className="text-2xl font-bold">Review product #{draft.id}</h1>
       </div>
 
@@ -314,7 +318,9 @@ export default function CaptureReviewPage() {
         <h2 className="text-lg font-semibold">Photos</h2>
         {isAi && (
           <p className="text-sm text-slate-600">
-            These model photos are AI-styled. Only these go on the website; your own photo below stays private.
+            {studio
+              ? `These photos are made with AI. Only these go on your websites; your own photo below stays private.${draft.style === 'GARMENT' ? ' Children’s clothes are always shown without a child.' : ''}`
+              : 'These model photos are AI-styled. Only these go on the website; your own photo below stays private.'}
           </p>
         )}
         {slotCards.length > 0 && <div className="grid gap-4 sm:grid-cols-3">{slotCards}</div>}
@@ -331,7 +337,7 @@ export default function CaptureReviewPage() {
             {draft.photos.reference.map((url, i) => (
               <div key={url} className="w-32 sm:w-40 aspect-[3/4] rounded-lg bg-brand-cream-100 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt={`Your garment photo ${i + 1}`} className="h-full w-full object-cover" />
+                <img src={url} alt={`Your ${studio ? 'own' : 'garment'} photo ${i + 1}`} className="h-full w-full object-cover" />
               </div>
             ))}
           </div>
@@ -357,7 +363,7 @@ export default function CaptureReviewPage() {
         <section className="card p-4 space-y-2" data-testid="capture-checklist">
           <h2 className="text-lg font-semibold">Check these details</h2>
           <p className="text-sm text-slate-600">
-            The photos must match the real garment. Look at each photo above and tick each detail once you have checked it is right.
+            The photos must match the real {isProduct ? 'product' : 'garment'}. Look at each photo above and tick each detail once you have checked it is right.
           </p>
           <ul className="space-y-1">
             {draft.listing.details.map((detail, i) => (
@@ -379,7 +385,7 @@ export default function CaptureReviewPage() {
 
       {editable && (
         <section className="card p-4 space-y-4" data-testid="capture-form">
-          <h2 className="text-lg font-semibold">Listing</h2>
+          <h2 className="text-lg font-semibold">{studio ? 'Description and details' : 'Listing'}</h2>
           <div>
             <label className="label" htmlFor="cap-name">Name</label>
             <input id="cap-name" className="input w-full" maxLength={120} value={form.publicName} onChange={(e) => set('publicName', e.target.value)} />
@@ -400,7 +406,7 @@ export default function CaptureReviewPage() {
                 ))}
               </select>
             </div>
-            {([['colours', 'Colours'], ['sizes', 'Sizes'], ['fabric', 'Fabric'], ['care', 'Care']] as const).map(([key, label]) => (
+            {([['colours', isProduct ? 'Colour' : 'Colours'], ['sizes', 'Sizes'], ['fabric', 'Fabric'], ['care', 'Care']] as const).filter(([key]) => !isProduct || key === 'colours').map(([key, label]) => (
               <div key={key}>
                 <label className="label" htmlFor={`cap-${key}`}>{label}</label>
                 <input id={`cap-${key}`} className="input w-full" maxLength={200} value={form[key]} onChange={(e) => set(key, e.target.value)} />
@@ -408,7 +414,7 @@ export default function CaptureReviewPage() {
             ))}
           </div>
           <div>
-            <label className="label" htmlFor="cap-alt">Alt text (describes every photo)</label>
+            <label className="label" htmlFor="cap-alt">{studio ? 'What the photos show, for people who cannot see them' : 'Alt text (describes every photo)'}</label>
             <input id="cap-alt" className="input w-full" maxLength={200} value={form.altText} onChange={(e) => set('altText', e.target.value)} />
           </div>
           {draft.imageMode === 'AI' && (
@@ -423,7 +429,7 @@ export default function CaptureReviewPage() {
 
           <div className="grid gap-3 md:grid-cols-2">
             <div>
-              <label className="label" htmlFor="cap-type">Listing type</label>
+              <label className="label" htmlFor="cap-type">{studio ? 'Do you have it now?' : 'Listing type'}</label>
               <select id="cap-type" className="input w-full" value={form.listingType} onChange={(e) => set('listingType', e.target.value as Edits['listingType'])}>
                 <option value="IN_STOCK">In stock</option>
                 <option value="PRE_ORDER">Pre-order</option>
@@ -469,7 +475,7 @@ export default function CaptureReviewPage() {
 
       {(draft.status === 'READY' || (studio && draft.status === 'FAILED' && draft.listing && (draft.imageMode === 'OWN' || draft.photos.generated.some(Boolean)))) && (
         <section className="card p-4 space-y-3" data-testid="capture-actions">
-          <h2 className="text-lg font-semibold">Approve</h2>
+          <h2 className="text-lg font-semibold">{studio ? 'Happy with it?' : 'Approve'}</h2>
           <div>
             <label className="label" htmlFor="cap-item">Item number (optional)</label>
             <input id="cap-item" className="input w-full sm:w-64" maxLength={60} placeholder={`CAP-${draft.id}`} value={itemNumber} onChange={(e) => setItemNumber(e.target.value)} />
@@ -478,6 +484,7 @@ export default function CaptureReviewPage() {
             <p className="text-sm text-amber-800">Pick a category above to publish. Without one the piece is saved as a draft product.</p>
           )}
           {approveError && <p className="text-sm text-rose-700">{approveError.error}</p>}
+          {studio && isProduct && <p className="m-0 text-sm text-slate-700">Next you choose the websites and fill in facts such as memory, storage and condition.</p>}
           {studio && (
             <button type="button" className="btn btn-primary w-full" onClick={() => approve(false)} disabled={!!approving} data-testid="capture-to-websites">
               {approving ? 'Saving...' : 'Use these and choose websites'}

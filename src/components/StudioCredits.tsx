@@ -75,7 +75,7 @@ export function StudioCredits({ balance: b, onChange }: { balance: StudioBalance
               <ul className="m-0 mt-1 list-none divide-y divide-slate-100 p-0" data-testid="studio-recent">
                 {b.recent.map((r) => (
                   <li key={r.id} className="flex items-baseline justify-between gap-3 py-2">
-                    <span className="min-w-0">{WORDS[r.kind][0]}{r.unit ? `: ${PART[r.unit] ?? r.unit}` : ''}<span className="block text-xs text-slate-500">{day.format(new Date(r.at))}{r.draftId ? ` · piece ${r.draftId}` : ''}</span></span>
+                    <span className="min-w-0">{WORDS[r.kind][0]}{r.unit ? `: ${PART[r.unit] ?? r.unit}` : ''}<span className="block text-xs text-slate-500">{day.format(new Date(r.at))}{r.draftId ? ` · product ${r.draftId}` : ''}</span></span>
                     <span className="shrink-0 font-medium">{WORDS[r.kind][1]}{r.credits}</span>
                   </li>
                 ))}
@@ -88,14 +88,14 @@ export function StudioCredits({ balance: b, onChange }: { balance: StudioBalance
   );
 }
 
-/** The price of one piece, before the owner agrees to it. */
+/** The price of one product, before the owner agrees to it. */
 export function StudioQuote({ balance: b, imageMode }: { balance: StudioBalance; imageMode: 'AI' | 'OWN' }) {
   const price = quote(imageMode);
   const short = b.available < price;
   return (
     <p className={`m-0 rounded-lg px-3 py-2 text-sm ${short ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-700'}`} data-testid="studio-quote">
       <strong>This uses {price} credits:</strong> {imageMode === 'AI' ? 'a description and 3 photos' : 'a description'}.{' '}
-      {short ? `You have ${b.available}. The piece is saved and waits until you add credits.` : `You will have ${(b.available - price).toLocaleString('en')} left. What cannot be made is given back.`}
+      {short ? `You have ${b.available}. The product is saved and waits until you add credits.` : `You will have ${(b.available - price).toLocaleString('en')} left. What cannot be made is given back.`}
     </p>
   );
 }

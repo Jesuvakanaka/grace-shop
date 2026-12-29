@@ -2,6 +2,7 @@
 // See docs/storefront/ai-capture.md.
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { parseListingDraft, type ListingDraft } from '@/lib/ai/listing'
+import { photoStyle, type PhotoStyle } from '@/lib/studio/photo-style'
 import { creditsOn, release } from '@/lib/studio/credits'
 import { WebsiteError } from '@/lib/website/http'
 import { storedOwnerMessage } from './owner-message'
@@ -35,6 +36,8 @@ export type CaptureDraftDto = {
   shipTo: string | null
   audience: string | null
   notes: string | null
+  /** How its photos are made: on a model, the garment alone, or a product. Always MODEL in a single shop. */
+  style: PhotoStyle
   listing: ListingDraft | null
   error: string | null
   /** An AI step is running right now. */
@@ -44,6 +47,9 @@ export type CaptureDraftDto = {
   createdAt: Date
   updatedAt: Date
 }
+
+/** A single shop (Grace Shop) keeps its own way of making photos, whatever the draft says. */
+export const styleOf = (d: Pick<CaptureDraft, 'subject' | 'audience' | 'notes'>): PhotoStyle => (creditsOn() ? photoStyle(d) : 'MODEL')
 
 const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
 
@@ -65,6 +71,7 @@ export function toDraftDto(d: CaptureDraft): CaptureDraftDto {
     shipTo: day(d.shipTo),
     audience: d.audience,
     notes: d.notes,
+    style: styleOf(d),
     listing: (d.listing as ListingDraft | null) ?? null,
     // Drafts that failed before the plain words existed may hold the AI service's raw text: word it again.
     error: d.error ? storedOwnerMessage(d.error) : null,
@@ -88,6 +95,7 @@ type Scalars = {
   shipTo?: Date | null
   audience?: string | null
   notes?: string | null
+  subject?: 'CLOTHING' | 'PRODUCT'
 }
 
 const bad = (message: string, field?: string) => new WebsiteError(400, message, field ? { field } : {})
@@ -123,6 +131,10 @@ export function parseScalars(raw: Record<string, unknown>, opts: { allowImageMod
   if (opts.allowImageMode && raw.imageMode !== undefined) {
     if (!(IMAGE_MODES as readonly unknown[]).includes(raw.imageMode)) throw bad('Choose AI photos or your own photos.', 'imageMode')
     out.imageMode = raw.imageMode as 'AI' | 'OWN'
+  }
+  if (opts.allowImageMode && raw.subject !== undefined && creditsOn()) {
+    if (raw.subject !== 'CLOTHING' && raw.subject !== 'PRODUCT') throw bad('Choose clothing or another product.', 'subject')
+    out.subject = raw.subject
   }
   if (raw.listingType !== undefined) {
     if (!(LISTING_TYPES as readonly unknown[]).includes(raw.listingType)) throw bad('Choose in stock or pre-order.', 'listingType')
@@ -173,7 +185,7 @@ export async function createDraft(
   const fields = parseScalars(input, { allowImageMode: true })
   const imageMode = fields.imageMode ?? 'AI'
   if (files.reference.length < 1 || files.reference.length > REFERENCE_MAX) {
-    throw bad(`Add 1 to ${REFERENCE_MAX} photos of the garment.`, 'reference')
+    throw bad(`Add 1 to ${REFERENCE_MAX} photos of the ${creditsOn() ? 'product' : 'garment'}.`, 'reference')
   }
   if (imageMode === 'OWN' && (files.own.length < 1 || files.own.length > OWN_MAX)) {
     throw bad(`Add 1 to ${OWN_MAX} finished photos.`, 'own')
@@ -186,6 +198,7 @@ export async function createDraft(
   const row = await db.captureDraft.create({
     data: {
       imageMode,
+      subject: fields.subject ?? 'CLOTHING',
       listingType: fields.listingType ?? 'IN_STOCK',
       referenceKeys,
       ownKeys,
@@ -195,7 +208,7 @@ export async function createDraft(
       quantity: fields.quantity ?? 1,
       shipFrom: fields.shipFrom ?? null,
       shipTo: fields.shipTo ?? null,
-      audience: fields.audience ?? null,
+      audience: fields.subject === 'PRODUCT' ? null : (fields.audience ?? null),
       notes: fields.notes ?? null,
       createdBy: input.createdBy ?? null,
     },

@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   if (typeof own === 'string') return badRequest(own, 'own')
 
   const input: Record<string, unknown> = { createdBy: auth.session.username }
-  for (const key of ['imageMode', 'listingType', 'unitCostRmb', 'sellingPriceUsd', 'quantity', 'shipFrom', 'shipTo', 'audience', 'notes']) {
+  for (const key of ['imageMode', 'subject', 'listingType', 'unitCostRmb', 'sellingPriceUsd', 'quantity', 'shipFrom', 'shipTo', 'audience', 'notes']) {
     const v = form.get(key)
     if (typeof v === 'string') input[key] = v
   }

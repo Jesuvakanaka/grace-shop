@@ -11,6 +11,7 @@ import type { CaptureDraftDto } from '@/lib/capture/drafts';
 import { LiveMessage } from '@/components/LiveMessage';
 import { StudioCredits, StudioQuote, useStudio } from '@/components/StudioCredits';
 import { quote } from '@/lib/studio/prices';
+import { photoStyle } from '@/lib/studio/photo-style';
 
 const REFERENCE_MAX = 3;
 const OWN_MAX = 6;
@@ -280,6 +281,9 @@ export default function CapturePage() {
   const [quantity, setQuantity] = useState('1');
   const [audience, setAudience] = useState<(typeof AUDIENCES)[number]>('women');
   const [notes, setNotes] = useState('');
+  // Vyra Start only (ZP-1674): the photos and words for a phone are not those for a dress.
+  const [subject, setSubject] = useState<'CLOTHING' | 'PRODUCT' | null>(null);
+  const [sellsClothes, setSellsClothes] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -290,6 +294,17 @@ export default function CapturePage() {
   const [localErrors, setLocalErrors] = useState<Record<number, string>>({});
   // Read again after each step, so the credits on the screen are the real ones.
   const [studio, setStudio] = useStudio(drafts.map((d) => `${d.id}${d.updatedAt}`).join());
+
+  const isStudio = !!studio;
+  useEffect(() => {
+    if (!isStudio) return;
+    fetch('/api/website/sites').then(readJson).then((body) => {
+      const sells = new Set((Array.isArray(body.sites) ? (body.sites as { sells: string }[]) : []).map((w) => w.sells));
+      setSellsClothes(sells.size === 0 || sells.has('fashion'));
+      // Chosen for them only when there is no doubt: a wrong guess would use up credits.
+      if (sells.size === 1) setSubject((now) => now ?? (sells.has('other') ? 'PRODUCT' : 'CLOTHING'));
+    }).catch(() => {});
+  }, [isStudio]);
 
   // Processing loop state (refs so the loop always sees the latest)
   const draftsRef = useRef<Draft[]>([]);
@@ -413,7 +428,8 @@ export default function CapturePage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    if (reference.length < 1) return setFormError('Add at least 1 photo of the garment.');
+    if (studio && !subject) return setFormError('Choose what you are adding: clothes or something else.');
+    if (reference.length < 1) return setFormError(`Add at least 1 photo of the ${studio ? 'product' : 'garment'}.`);
     if (imageMode === 'OWN' && own.length < 1) return setFormError('Add at least 1 finished photo, or choose AI photos.');
     if (listingType === 'PRE_ORDER' && (!shipFrom || !shipTo)) return setFormError('Choose the ship-from and ship-to months.');
     if (listingType === 'PRE_ORDER' && shipTo < shipFrom) return setFormError('The ship window ends before it starts.');
@@ -430,6 +446,7 @@ export default function CapturePage() {
       form.append('shipFrom', `${shipFrom}-01`);
       form.append('shipTo', `${shipTo}-01`);
     }
+    if (studio && subject) form.append('subject', subject);
     form.append('audience', audience);
     form.append('notes', notes);
 
@@ -441,7 +458,7 @@ export default function CapturePage() {
         setFormError(data.error || 'Could not save. Check your signal and try again.');
         return;
       }
-      toast.success('Saved. Next piece');
+      toast.success(studio ? 'Saved. Add the next one' : 'Saved. Next piece');
       // Batch mode: keep type, prices and audience; clear only the photos and note.
       setReference([]);
       setOwn([]);
@@ -455,21 +472,51 @@ export default function CapturePage() {
     }
   };
 
+  const thing = studio ? 'product' : 'piece';
+  // How the photos will be made; null on a single shop, or before the owner has said what it is.
+  const style = studio && subject ? photoStyle({ subject, audience, notes }) : null;
   const visible = drafts.filter((d) => showAll || (d.status !== 'APPROVED' && d.status !== 'REJECTED'));
   const unfinished = drafts.some((d) => d.status === 'NEW' || d.status === 'GENERATING');
 
   return (
     <div className="p-4 md:p-6 max-w-2xl pb-24">
       <h1 className="text-2xl font-bold mb-1">Add with AI</h1>
-      <p className="text-sm text-slate-500 mb-4">Photograph a piece. We write the listing, you check it.</p>
+      <p className="text-sm text-slate-500 mb-4">Photograph a {thing}. We write the {studio ? 'description' : 'listing'}, you check it.</p>
 
       {studio && <StudioCredits balance={studio} onChange={setStudio} />}
-      <HouseModelCard />
+      {studio === null && <HouseModelCard />}
 
       <form onSubmit={submit} className="card p-4 mb-6 space-y-5" data-testid="capture-form">
+        {studio && (
+          <fieldset>
+            <legend className="label">What are you adding?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([['CLOTHING', 'Clothes', 'Something to wear'], ['PRODUCT', 'Something else', 'A phone, a laptop, a bag']] as const).map(([value, text, example]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={subject === value}
+                  onClick={() => { setSubject(value); setFormError(null); }}
+                  className={`min-h-14 rounded-xl border px-2 py-2 text-base ${subject === value ? 'border-brand-olive bg-brand-olive-50 text-brand-olive-700 font-semibold' : 'border-slate-200 text-slate-700'}`}
+                  data-testid={`capture-subject-${value}`}
+                >
+                  {text}
+                  <span className="block text-xs font-normal text-slate-600">{example}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         <PhotoPicker
-          label="Photos of the garment"
-          hint={`1 to ${REFERENCE_MAX} photos: flat on a table, on a hanger, a close-up of details. Choose them from your photos, or take one.`}
+          label={studio ? 'Your photos of it' : 'Photos of the garment'}
+          hint={
+            style === 'PRODUCT'
+              ? `1 to ${REFERENCE_MAX} clear photos: the front, the back, and any mark or scratch. The AI only shows the sides it can see. Use photos you took yourself or are allowed to use.`
+              : studio
+                ? `1 to ${REFERENCE_MAX} clear photos: flat on a table, on a hanger, a close-up of details. Use photos you took yourself or are allowed to use.`
+                : `1 to ${REFERENCE_MAX} photos: flat on a table, on a hanger, a close-up of details. Choose them from your photos, or take one.`
+          }
           files={reference}
           max={REFERENCE_MAX}
           onChange={setReference}
@@ -477,11 +524,11 @@ export default function CapturePage() {
         />
 
         <fieldset>
-          <legend className="label">Model photos</legend>
+          <legend className="label">{studio ? 'Photos for your website' : 'Model photos'}</legend>
           <div className="grid gap-2">
             {(
               [
-                ['AI', 'Make model photos with AI'],
+                ['AI', studio ? 'Make 3 photos with AI' : 'Make model photos with AI'],
                 ['OWN', 'Use my own finished photos'],
               ] as const
             ).map(([value, text]) => (
@@ -494,6 +541,11 @@ export default function CapturePage() {
               </label>
             ))}
           </div>
+          {style && imageMode === 'AI' && (
+            <p className="mt-2 mb-0 text-xs text-slate-600" data-testid="capture-style">
+              {style === 'PRODUCT' ? 'The photos show the product on its own, with no people.' : style === 'GARMENT' ? 'Children’s clothes are always shown on their own, without a child.' : 'The clothes are shown on a model who is not a real person.'}
+            </p>
+          )}
         </fieldset>
 
         {imageMode === 'OWN' && (
@@ -508,7 +560,7 @@ export default function CapturePage() {
         )}
 
         <fieldset>
-          <legend className="label">Listing type</legend>
+          <legend className="label">{studio ? 'Do you have it now?' : 'Listing type'}</legend>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
@@ -556,30 +608,33 @@ export default function CapturePage() {
             <label className="label" htmlFor="capture-qty">Quantity</label>
             <input id="capture-qty" type="number" min={1} step={1} inputMode="numeric" className="input w-full min-h-12" value={quantity} onChange={(e) => setQuantity(e.target.value)} data-testid="capture-quantity" />
           </div>
-          <div>
+          {subject !== 'PRODUCT' && <div>
             <label className="label" htmlFor="capture-audience">Who is it for</label>
             <select id="capture-audience" className="input w-full min-h-12" value={audience} onChange={(e) => setAudience(e.target.value as (typeof AUDIENCES)[number])}>
               {AUDIENCES.map((a) => (
                 <option key={a} value={a}>{a[0].toUpperCase() + a.slice(1)}</option>
               ))}
             </select>
-          </div>
+          </div>}
         </div>
 
         <div>
-          <label className="label" htmlFor="capture-notes">Note for the AI (optional)</label>
-          <textarea id="capture-notes" className="input w-full" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. girls 4-8 years, pink" />
+          <label className="label" htmlFor="capture-notes">{studio ? 'What should the AI know? (optional)' : 'Note for the AI (optional)'}</label>
+          {style === 'PRODUCT' && <p id="capture-notes-hint" className="mb-2 text-xs text-slate-500">Write the facts customers ask about. The AI never guesses them.</p>}
+          <textarea id="capture-notes" className="input w-full" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={style === 'PRODUCT' ? 'e.g. brand and model, 128 GB, used, charger included' : 'e.g. girls 4-8 years, pink'} aria-describedby={style === 'PRODUCT' ? 'capture-notes-hint' : undefined} />
         </div>
 
         <LiveMessage tone="error" className="text-sm text-rose-700" data-testid="capture-form-error">{formError}</LiveMessage>
         {studio && <div><StudioQuote balance={studio} imageMode={imageMode} /></div>}
         <button className="btn btn-primary w-full min-h-14 text-lg" disabled={submitting} data-testid="capture-submit">
-          {submitting ? 'Saving...' : studio && studio.available >= quote(imageMode) ? `Make it for ${quote(imageMode)} credits` : 'Save piece'}
+          {submitting ? 'Saving...' : studio && studio.available >= quote(imageMode) ? `Make it for ${quote(imageMode)} credits` : `Save ${thing}`}
         </button>
       </form>
 
+      {studio && sellsClothes && (!style || style === 'MODEL') && <HouseModelCard />}
+
       <LiveMessage tone="done" className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" data-testid="capture-banner">
-        {unfinished ? 'Keep this page open while photos are made (about 1 minute per piece).' : null}
+        {unfinished ? `Keep this page open while photos are made (about 1 minute per ${thing}).` : null}
       </LiveMessage>
 
       <div className="flex items-center justify-between mb-3">
@@ -610,7 +665,7 @@ export default function CapturePage() {
                     <div className="w-16 h-16 rounded-lg bg-brand-cream-100 shrink-0" aria-hidden />
                   )}
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-slate-900 truncate">{d.listing?.publicName || 'Writing listing…'}</p>
+                    <p className="font-medium text-slate-900 truncate">{d.listing?.publicName || (studio ? 'Writing the description…' : 'Writing listing…')}</p>
                     <span className={`badge ${chip.className} mt-1`} data-testid="capture-status">
                       {working && d.busy ? 'Working…' : chip.label}
                     </span>

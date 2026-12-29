@@ -147,5 +147,24 @@ window ("Pre-order · ships Feb–Mar 2027"), the WhatsApp button reads
 - AI that no credits pay for (marketing texts and advice) is off on such a server.
 - `VYRA_SAMPLE_AI=true` without any AI key makes sample pictures and words for a test copy.
 
-Not done: buying credits in the app, expiry, staff limits, a record of each attempt with the AI provider's cost, the photo
-instructions for products that are not clothes (ZP-1674). No real AI call has been made with credits on.
+Not done: buying credits in the app, expiry, staff limits, a record of each attempt with the AI provider's cost. No real AI
+call has been made with credits on.
+
+## Clothes, children's clothes and other products on such a server (ZP-1674)
+
+The owner says what they are adding (`CaptureDraft.subject`). `photoStyle` (`src/lib/studio/photo-style.ts`) decides how it
+is shown, and `src/lib/ai/studio-prompts.ts` holds the instructions. A single shop never uses them: its prompts are unchanged.
+
+| Style | When | Photos |
+| --- | --- | --- |
+| `MODEL` | clothes for adults | the master prompt, without the VYRA name |
+| `GARMENT` | the audience or the note speaks of children | the garment alone, never a person (VS11) |
+| `PRODUCT` | anything else, such as a phone | the product alone; camera layout, marks and wear kept; only sides the owner's photos show |
+
+- For a product the text states only what can be seen or what the owner wrote. Sizes, fabric and care stay empty, and memory,
+  storage and condition are filled in by the owner on the product screen.
+- A picture that repeats one of the set (`src/lib/capture/same-view.ts`) is refused before it is saved or charged.
+- `aiCostCents` also counts a picture that was paid to the provider and then refused.
+
+Not done: a second AI that compares each result with the owner's photos (ZP-1623). The owner checks them on the review screen.
+The new instructions have been tested only with made-up AI; what a real model makes of them is not yet known.

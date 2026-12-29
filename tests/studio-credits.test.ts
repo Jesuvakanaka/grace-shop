@@ -29,7 +29,8 @@ const clear = async () => {
   await prisma.$executeRawUnsafe('TRUNCATE "StudioEntry" RESTART IDENTITY') // rows cannot be deleted; only an empty table can be asked for
   await prisma.studioAccount.update({ where: { id: 1 }, data: { available: 0, held: 0, monthlyLimit: null } })
 }
-const pic = async () => Buffer.from(await sharp({ create: { width: 40, height: 60, channels: 3, background: { r: ++made % 256, g: (made * 7) % 256, b: 90 } } }).png().toBuffer())
+/** A clearly different picture each time: the same one twice is refused (tests/studio-products.test.ts). */
+const pic = async () => { made++; return Buffer.from(await sharp(Buffer.from(Array.from({ length: 64 }, (_, i) => Math.imul(made * 64 + i + 1, 2654435761) >>> 24)), { raw: { width: 8, height: 8, channels: 1 } }).resize(80, 120, { kernel: 'nearest', fit: 'fill' }).png().toBuffer()) }
 const deps = (): RunDeps => ({
   storage,
   writeListing: async () => ({ listing: { publicName: 'Zp1666 dress', description: 'Soft.', categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Dress', details: [] }, costCents: 1, writer: 'claude' }),

@@ -146,9 +146,16 @@ enum CaptureImageMode {
 
 // One photographed garment on its way to becoming a Product. Storage keys are
 // products/<hash>.webp. generatedKeys index = slot, '' = not made yet.
+/// What a draft is, so the AI gets the right instructions (ZP-1674).
+enum CaptureSubject {
+  CLOTHING
+  PRODUCT
+}
+
 model CaptureDraft {
   id              Int              @id @default(autoincrement())
   status          CaptureStatus    @default(NEW)
+  subject         CaptureSubject   @default(CLOTHING)
   imageMode       CaptureImageMode
   listingType     ListingType      @default(IN_STOCK)
   referenceKeys   String[]
