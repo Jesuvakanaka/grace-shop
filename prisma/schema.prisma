@@ -23,6 +23,11 @@ model User {
   phone     String?
   // Sessions made before this moment are over. Checked only on a server with several businesses.
   sessionsFrom DateTime?
+  // ZP-1647: a second step at sign-in (src/lib/second-step.ts). On when codeFrom is set.
+  codeSecret String?
+  codeFrom   DateTime?
+  codeLast   Int       @default(0)
+  spareCodes String[]  @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1987,6 +1992,8 @@ enum TeamChangeKind {
   RETURNED
   NEW_LINK
   NEW_PASSWORD
+  CODE_ON
+  CODE_OFF
 }
 
 // Never edited or removed (a database trigger).

@@ -15,6 +15,8 @@ import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
 import { choosePlan, hold, noteNotice, pay, planDay, release, startTrial } from '../../src/lib/plans/service'
+import { codeAt, stepAt } from '../../src/lib/one-time-code'
+import { newLink } from '../../src/lib/team/service'
 import { addShopDays, shopDayDate } from '../../src/lib/shop-day'
 
 const [A, B] = REAL
@@ -719,6 +721,38 @@ test('wrong passwords are slowed down at one business only, and nothing tells wh
   const no = await sign(A, 'owner', A.password); assert.strictEqual(no.status, 429); assert.match(no.text, /Wait a minute/); assert.ok(Number(no.headers['retry-after']) > 0)
   assert.strictEqual((await sign(A, 'owner', A.password, '203.0.113.6')).status, 200); assert.strictEqual((await sign(B, 'owner', B.password)).status, 200); assert.strictEqual((await asOwner(A, '/api/products', 'GET')).status, 200)
   const nobody = await Promise.all(Array.from({ length: 7 }, () => sign(A, 'no-such-name', 'wrong'))); assert.deepStrictEqual([nobody.filter((r) => r.status === 401).length, new Set(nobody.filter((r) => r.status === 401).map((r) => r.text)).size], [5, 1]); assert.strictEqual(nobody.find((r) => r.status === 401)!.text, tries.find((r) => r.status === 401)!.text)
+})
+test('second step: the password alone is not enough, a code works once, and a new link is the way back', async () => {
+  const STEP = '/api/auth/second-step', h = await helper('VIEWER', 'careful', '0775550030'), password = 'a made up sentence'
+  let ip = 0; const from = () => ({ 'x-forwarded-for': `203.0.113.${100 + (ip++ % 100)}` })
+  const post = (json: object, cookie = h.cookie) => call(A.adminHost, STEP, { cookie, json, headers: from() }), sign = (extra: object = {}, cookie?: string) => call(A.adminHost, '/api/auth/login', { json: { username: 'careful', password, ...extra }, headers: from(), cookie })
+  const row = () => db.a.user.findUniqueOrThrow({ where: { username: 'careful' } }), now = (secret: string, d = 0) => codeAt(secret, stepAt(Date.now()) + d)
+  const cookieOf = (r: Reply, name: string) => (r.headers['set-cookie'] ?? []).find((c) => c.startsWith(name))?.split(';')[0]
+  assert.strictEqual((await sign()).status, 200, 'the helper signs in with the password'); assert.strictEqual((await call(A.adminHost, STEP)).status, 401)
+  assert.strictEqual((await post({ action: 'start', password: 'wrong' })).status, 400); assert.strictEqual((await post({ action: 'on', code: '123456' })).status, 409)
+  const made = await post({ action: 'start', password }); assert.strictEqual(made.status, 200, made.text); assert.match(made.headers['cache-control'] ?? '', /no-store/); const { secret, link } = JSON.parse(made.text); assert.ok(link.includes('Msasa') && link.includes(secret))
+  assert.strictEqual((await sign()).status, 200, 'nothing changes before a code was typed'); assert.strictEqual((await post({ action: 'on', code: '12345' })).status, 400)
+  assert.ok(!JSON.stringify(await row()).includes(secret), 'the key is locked in the database')
+  const other = cookieOf(await sign(), 'auth-token')!; await new Promise((r) => setTimeout(r, 1100))
+  const on = await post({ action: 'on', code: now(secret) }); assert.strictEqual(on.status, 200, on.text); const { codes } = JSON.parse(on.text) as { codes: string[] }; assert.strictEqual(new Set(codes).size, 8); const mine = cookieOf(on, 'auth-token')!
+  assert.strictEqual((await call(A.adminHost, STEP, { cookie: other })).status, 401, 'other phones are out'); assert.deepStrictEqual(JSON.parse((await call(A.adminHost, STEP, { cookie: mine })).text), { on: true, spare: 8 })
+  const need = await sign(); assert.strictEqual(need.status, 401); assert.strictEqual(JSON.parse(need.text).needCode, true); assert.strictEqual(need.headers['set-cookie'], undefined); assert.ok(!JSON.parse((await sign({ password: 'wrong' })).text).needCode, 'a wrong password never tells that there is a code')
+  assert.strictEqual((await sign({ code: now(secret) })).status, 401, 'the code that turned it on was used'); assert.strictEqual((await sign({ code: '' })).status, 401); assert.strictEqual((await sign({ code: { a: 1 } })).status, 401)
+  const next = now(secret, 1), both = await Promise.all([1, 2, 3, 4].map(() => sign({ code: next }))); assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 401, 401, 401], 'one code, one sign-in')
+  // Spare codes, also written without the space, once each; and a phone that is not asked again.
+  const kept = await sign({ code: codes[0].replace(' ', ''), remember: true }); assert.strictEqual(kept.status, 200); assert.strictEqual((await sign({ code: codes[0] })).status, 401); const phone = cookieOf(kept, 'known-phone')!; assert.ok(kept.headers['set-cookie']!.some((c) => /known-phone.*HttpOnly/i.test(c)))
+  assert.strictEqual((await sign({}, phone)).status, 200); assert.strictEqual((await sign({ password: 'wrong' }, phone)).status, 401); assert.strictEqual((await call(A.adminHost, STEP, { cookie: phone.replace(/known-phone-\d+/, 'auth-token') })).status, 401, 'it is no session')
+  assert.strictEqual((await sign({}, phone.slice(0, -4) + 'AAAA')).status, 401)
+  const more = await post({ action: 'spare', code: codes[1] }, mine); assert.strictEqual(more.status, 200); assert.strictEqual((await sign({ code: codes[2] })).status, 401, 'old spare codes stop')
+  // Guessing: the right password does not give tries back.
+  const guess = await Promise.all(Array.from({ length: 12 }, (_, i) => call(A.adminHost, '/api/auth/login', { json: { username: 'careful', password, ...(i % 2 ? { code: '000000' } : {}) }, headers: { 'x-forwarded-for': '203.0.113.77' } }))); assert.strictEqual(guess.filter((r) => r.status === 429).length, 7)
+  assert.strictEqual((await post({ action: 'off', password, code: '1234567890' }, mine)).status, 400); assert.strictEqual((await post({ action: 'off', password: 'wrong', code: JSON.parse(more.text).codes[0] }, mine)).status, 400)
+  // The phone is lost: the owner sends a new link; the new password signs in alone, and the remembered phone counts no more.
+  const team = JSON.parse((await asOwner(A, TEAM, 'GET')).text); assert.strictEqual(JSON.stringify(team).includes('codeSecret'), false); assert.strictEqual(team.people.find((p: { username: string }) => p.username === 'careful').secondStep, true)
+  const { token } = await newLink(db.a, (await row()).id, undefined, 'owner'); const fresh = 'another-made-up-password'
+  assert.strictEqual((await call(A.adminHost, '/api/auth/join', { json: { token, phone: '0775550030', password: fresh } })).status, 200); assert.strictEqual((await sign({ password: fresh })).status, 200)
+  assert.deepStrictEqual([(await row()).codeSecret, (await row()).codeFrom, (await row()).spareCodes], [null, null, []]); assert.deepStrictEqual((await db.a.teamChange.findMany({ where: { userId: (await row()).id, kind: { in: ['CODE_ON', 'CODE_OFF'] } }, orderBy: { id: 'asc' } })).map((c) => c.kind), ['CODE_ON', 'CODE_OFF'])
+  assert.strictEqual((await call(B.adminHost, '/api/auth/login', { json: { username: 'owner', password: B.password } })).status, 200)
 })
 test('who only adds products cannot reach a website, credits or money; a manager can, but not the plan or the team', async () => {
   const c = await helper('CREATOR', 'creator', '0775550020'), m = await helper('MANAGER', 'manager', '0775550021'), v = await helper('VIEWER', 'viewer', '0775550022')

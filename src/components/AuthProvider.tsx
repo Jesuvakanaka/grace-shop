@@ -16,7 +16,8 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  /** True when signed in; false when the person's code is needed too (ZP-1647, only with several businesses). */
+  login: (username: string, password: string, step?: { code: string; remember: boolean }) => Promise<boolean>;
   logout: () => Promise<void>;
   /** The owner, or a manager who runs the shop for them (only with several businesses). */
   isOwner: boolean;
@@ -27,7 +28,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
-  login: async () => {},
+  login: async () => false,
   logout: async () => {},
   isOwner: false,
   isTheOwner: false,
@@ -87,20 +88,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, pathname, router]);
 
-  const login = async (username: string, password: string) => {
+  const login = async (username: string, password: string, step?: { code: string; remember: boolean }) => {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ username, password, ...step }),
     });
 
     if (!res.ok) {
       const data = await res.json();
+      if (data.needCode && !step) return false;
       throw new Error(data.error || 'Login failed');
     }
 
     const data = await res.json();
     setUser(data.user);
+    return true;
   };
 
   const logout = async () => {

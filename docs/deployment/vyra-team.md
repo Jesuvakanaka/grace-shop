@@ -13,7 +13,17 @@ Only on a server with several businesses. Grace Shop keeps its two roles and its
 
 `src/lib/sign-in-limit.ts`: one person from one address has 5 wrong tries, then 1 a minute. A right password starts it afresh. There are wider limits for one person from all addresses and for one address. A refusal says how long to wait. The counts are in memory, so a restart clears them, and two running programs count apart. Somebody with very many addresses could still keep an owner waiting; then use `server/new-login.ts` only after the attack, because the new password meets the same limit. The address is the last one in `X-Forwarded-For`, as Cloud Run writes it; behind a load balancer change `clientKey` first.
 
-## An owner who lost the password
+## A second step at sign-in (ZP-1647)
+
+Each person may turn it on under **More, Change Password**; nobody has to. After the password they type 6 numbers from a code app (RFC 6238, `src/lib/one-time-code.ts`), or one of 8 spare codes. Rules are in `src/lib/second-step.ts`:
+
+- A code works once. A wrong code costs a try of the limit above, and so does asking for it.
+- The app's key is locked with a key made from the business's own signing key; spare codes are kept only as a fingerprint. **If `JWT_SECRET` changes, codes cannot be checked: these people need a new link.** The same goes for a business brought back on a server with another `JWT_SECRET`.
+- "Do not ask here for 30 days" is a cookie for that phone. A new password or a new code app ends it.
+- Turning it on signs out every other phone. Turning it off needs the password and a code.
+- **A lost phone with no spare codes:** the owner sends a helper a new link; for the owner, Vyra does it as below. Using the link turns the second step off, so be sure who is asking.
+
+## An owner who lost the password or the phone with the codes
 
 First call the number Vyra already has for this owner, and be sure it is them. Then:
 
@@ -25,4 +35,4 @@ Send the link to that number only. The old password works until a new one is cho
 
 ## Not built
 
-A second step at sign-in (ZP-1647), limits on the number of people by plan (ZP-991), changing the owner, and reading the `TeamChange` list in the app.
+Making the second step a duty, a second step for Vyra's own scripts, changing the owner, and reading the `TeamChange` list in the app.

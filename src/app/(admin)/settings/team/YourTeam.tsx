@@ -190,12 +190,12 @@ function PersonCard({ person: p, sent, busy, onRole, onLink, onRemove }: { perso
     <section className="card flex flex-col items-start gap-2" aria-label={p.fullName} data-testid={`team-${p.username}`}>
       <h2 className="m-0 break-words text-base font-semibold text-slate-900">{p.fullName}{p.you && <span className="font-normal text-slate-500"> (you)</span>}</h2>
       <span className="badge badge-neutral" data-testid="team-role-name">{roleName(p.role)}</span>
-      <p className="m-0 break-all text-sm text-slate-700">Signs in as {p.username}{p.phone ? ` · ${nice(p.phone)}` : ''}</p>
+      <p className="m-0 break-all text-sm text-slate-700">Signs in as {p.username}{p.phone ? ` · ${nice(p.phone)}` : ''}{p.secondStep ? ` · with a code from ${p.you ? 'your' : 'their'} phone` : ''}</p>
       {sent && <p className="m-0 text-sm text-slate-700">A link for a new password ends on {day.format(new Date(sent.expiresAt))}. Until it is used, the old password still works.</p>}
       {!owner && open === null && (
         <div className="flex flex-wrap gap-x-5">
           <button type="button" className="link-btn min-h-11" onClick={() => { setRole(p.role); setOpen('role'); }} data-testid={`team-change-${p.username}`}>Change what they may do<span className="sr-only">: {p.fullName}</span></button>
-          <button type="button" className="link-btn min-h-11" onClick={() => { setError(''); setOpen('link'); }}>Forgot password<span className="sr-only">: {p.fullName}</span></button>
+          <button type="button" className="link-btn min-h-11" onClick={() => { setError(''); setOpen('link'); }}>{p.secondStep ? 'Forgot password or lost phone' : 'Forgot password'}<span className="sr-only">: {p.fullName}</span></button>
           <button type="button" className="link-btn min-h-11 text-rose-700" disabled={busy} onClick={onRemove} data-testid={`team-remove-${p.username}`}>Remove<span className="sr-only"> {p.fullName}</span></button>
         </div>
       )}

@@ -16,6 +16,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // ZP-1647: the second step, for people who turned it on.
+  const [step, setStep] = useState<{ code: string; remember: boolean } | null>(null);
   const [isSetup, setIsSetup] = useState(false);
   const [fullName, setFullName] = useState('');
   // Whether first-time setup is allowed on this server.
@@ -43,7 +45,7 @@ export function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await login(username, password);
+      if (!(await login(username, password, step ?? undefined))) setStep({ code: '', remember: false });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -84,7 +86,7 @@ export function LoginPage() {
 
         <div className="card">
           <h2 className="text-3xl text-slate-900 mb-6">
-            {isSetup ? 'First Time Setup' : 'Sign In'}
+            {isSetup ? 'First Time Setup' : step ? 'Your code' : 'Sign In'}
           </h2>
 
           <form onSubmit={isSetup ? handleSetup : handleLogin} className="space-y-4">
@@ -102,6 +104,31 @@ export function LoginPage() {
               </div>
             )}
 
+            {step ? (
+              <>
+                <p className="text-sm text-slate-600">Open the code app on your phone and type the 6 numbers for {brand.name}.</p>
+                <div>
+                  <label htmlFor="login-code" className="label">Code</label>
+                  <input id="login-code"
+                    className="input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={14}
+                    value={step.code}
+                    onChange={(e) => setStep({ ...step, code: e.target.value })}
+                    required
+                    autoFocus
+                    data-testid="login-code"
+                  />
+                  <p className="m-0 mt-1.5 text-xs text-slate-500">No phone? Type one of your spare codes. No spare codes? A helper asks the owner for a new link, the owner asks Vyra.</p>
+                </div>
+                <label className="flex min-h-11 items-center gap-3 text-sm text-slate-700">
+                  <input type="checkbox" className="h-5 w-5" checked={step.remember} onChange={(e) => setStep({ ...step, remember: e.target.checked })} data-testid="login-remember" />
+                  This is my own phone or computer. Do not ask here for 30 days.
+                </label>
+              </>
+            ) : (
+              <>
             <div>
               <label htmlFor="login-username" className="label">Username</label>
               <input id="login-username"
@@ -128,6 +155,8 @@ export function LoginPage() {
                 data-testid="login-password"
               />
             </div>
+              </>
+            )}
 
             <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm">{error}</LiveMessage>
 
@@ -141,8 +170,10 @@ export function LoginPage() {
             </button>
           </form>
 
+          {step && <button type="button" className="link-btn mt-2 min-h-11 w-full" onClick={() => { setStep(null); setPassword(''); setError(''); }}>Back</button>}
+
           {/* Hidden when the server disables first-time setup (production without ALLOW_SETUP=true). */}
-          {(setupAllowed || isSetup) && (
+          {(setupAllowed || isSetup) && !step && (
             <div className="mt-4 pt-4 border-t border-slate-200">
               <button
                 type="button"

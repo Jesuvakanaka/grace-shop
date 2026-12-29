@@ -4,9 +4,13 @@ import React, { useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { MIN_PASSWORD_LENGTH, validatePasswordChange } from '@/lib/password-policy';
 import { LiveMessage } from '@/components/LiveMessage';
+import { useBrand } from '@/components/BrandProvider';
+import { isVyra } from '@/lib/brand';
+import { SecondStep } from './SecondStep';
 
 export default function ChangePasswordPage() {
   const { user } = useAuth();
+  const severalBusinesses = !isVyra(useBrand());
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -104,6 +108,7 @@ export default function ChangePasswordPage() {
           {saving ? 'Saving...' : 'Change Password'}
         </button>
       </form>
+      {severalBusinesses && user && <SecondStep owner={user.role === 'OWNER'} />}
     </div>
   );
 }

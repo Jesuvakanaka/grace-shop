@@ -20,7 +20,7 @@ export const addsProducts = (r: string | undefined): boolean => runsShop(r) || r
 
 const under = (path: string, places: readonly string[]) => places.some((p) => path === p || path.startsWith(`${p}/`))
 
-const EVERYONE = ['POST /api/auth/change-password']
+const EVERYONE = ['POST /api/auth/change-password', 'GET /api/auth/second-step', 'POST /api/auth/second-step']
 const LOOKS = ['/api/products', '/api/stock-movements', '/api/dashboard', '/api/shop-day', '/api/sales', '/api/expenses', '/api/cash', '/api/closing', '/api/debtors', '/api/creditors'] // what the first screen and Reports read
 const RULES: Record<'MANAGER' | 'CREATOR' | 'VIEWER', (method: string, path: string) => boolean> = {
   MANAGER: (method, path) =>

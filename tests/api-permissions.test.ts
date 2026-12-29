@@ -18,6 +18,7 @@ process.env.JWT_SECRET = 'zp465-permission-tests-secret-0123456789abcdef';
 import { createToken } from '../src/lib/auth';
 
 import * as changePassword from '../src/app/api/auth/change-password/route';
+import * as secondStep from '../src/app/api/auth/second-step/route';
 import * as login from '../src/app/api/auth/login/route';
 import * as setup from '../src/app/api/auth/setup/route';
 import * as cash from '../src/app/api/cash/route';
@@ -149,6 +150,8 @@ const cases: Case[] = [
   { method: 'GET', path: '/api/auth/setup', handler: h(setup.GET), policy: 'PUBLIC' },
 
   { method: 'POST', path: '/api/auth/change-password', handler: h(changePassword.POST), policy: 'SESSION' },
+  { method: 'GET', path: '/api/auth/second-step', handler: h(secondStep.GET), policy: 'SESSION' },
+  { method: 'POST', path: '/api/auth/second-step', handler: h(secondStep.POST), policy: 'SESSION' },
 
   { method: 'GET', path: '/api/cash', handler: h(cash.GET), policy: 'SESSION' },
   { method: 'POST', path: '/api/cash', handler: h(cash.POST), policy: 'SESSION' },

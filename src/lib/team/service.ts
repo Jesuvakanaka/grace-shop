@@ -6,13 +6,14 @@ import { isTeamRole, type TeamRole } from '@/lib/access'
 import { hashPassword } from '@/lib/auth'
 import { normalizePhone } from '@/lib/marketing/consent'
 import { needPlaceInTeam } from '@/lib/plans/usage'
+import { OFF } from '@/lib/second-step'
 import { validateNewPassword } from '@/lib/password-policy'
 import { WebsiteError } from '@/lib/website/error'
 
 export const INVITE_DAYS = 3
 export const MAX_WRONG = 5
 
-export interface Person { id: number; fullName: string; username: string; role: string; active: boolean; phone: string | null; you: boolean }
+export interface Person { id: number; fullName: string; username: string; role: string; active: boolean; phone: string | null; you: boolean; secondStep: boolean }
 export interface OpenInvite { id: number; fullName: string; phone: string; role: string; userId: number | null; expiresAt: string; expired: boolean }
 export interface Team { people: Person[]; invites: OpenInvite[] }
 
@@ -28,7 +29,7 @@ export async function readTeam(db: PrismaClient, me: number): Promise<Team> {
     db.teamInvite.findMany({ where: { usedAt: null, withdrawnAt: null, role: { not: 'OWNER' } }, orderBy: { id: 'desc' }, take: 50 }),
   ])
   return {
-    people: people.map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, role: u.role, active: u.active, phone: u.phone, you: u.id === me })),
+    people: people.map((u) => ({ id: u.id, fullName: u.fullName, username: u.username, role: u.role, active: u.active, phone: u.phone, you: u.id === me, secondStep: u.codeFrom !== null })),
     invites: invites.map((i) => ({ id: i.id, fullName: i.fullName, phone: i.phone, role: i.role, userId: i.userId, expiresAt: i.expiresAt.toISOString(), expired: i.expiresAt <= new Date() || i.wrongTries >= MAX_WRONG })),
   }
 }
@@ -157,8 +158,10 @@ export async function join(db: PrismaClient, d: { token?: unknown; phone?: unkno
       const { count } = await tx.teamInvite.updateMany({ where: { id: i.id, usedAt: null, withdrawnAt: null, wrongTries: { lt: MAX_WRONG }, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } })
       if (!count) throw new WebsiteError(404, GONE)
       const user = i.userId
-        ? await tx.user.update({ where: { id: i.userId }, data: { password, phone: i.phone, sessionsFrom: new Date(Math.floor(Date.now() / 1000) * 1000) } })
+        ? await tx.user.update({ where: { id: i.userId }, data: { password, phone: i.phone, ...OFF, sessionsFrom: new Date(Math.floor(Date.now() / 1000) * 1000) } })
         : await tx.user.create({ data: { username, password, fullName: i.fullName, role: i.role, phone: i.phone } })
+      // A new link is also the way back for somebody who lost the phone with the codes.
+      if (i.user?.codeFrom) await log(tx, 'CODE_OFF', { userId: user.id, person: user.fullName, role: user.role }, user.username)
       await log(tx, i.userId ? 'NEW_PASSWORD' : 'JOINED', { userId: user.id, person: user.fullName, role: user.role }, user.username)
       return user
     })
