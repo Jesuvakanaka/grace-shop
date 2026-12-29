@@ -145,7 +145,7 @@ test('Reports: a fast report-type change and a fast ledger product change show t
 })
 
 test('Closing: a sale during closing is explained, the old count is cleared and the day stays open (ZP-1686)', async ({ page }) => {
-  await mockApi(page)
+  await mockApi(page, {})
   const posts: string[] = []
   await page.route('**/api/closing**', (route) => {
     if (route.request().method() === 'GET') return route.fallback()
