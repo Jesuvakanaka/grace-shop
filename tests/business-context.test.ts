@@ -14,6 +14,9 @@ import { toPublicSiteSettings } from '../src/lib/site-settings/dto'
 import { SITE_SETTINGS_DEFAULTS } from '../src/lib/site-settings/schema'
 import { buildShellModel } from '../src/lib/storefront/shell-model'
 import { onThisSite, withOffer } from '../src/lib/storefront/site-offers'
+import { isImageKeyReferenced } from '../src/lib/reviews/photos'
+import { listWebsites, hasWebsites } from '../src/lib/websites/service'
+import { checkOffer, checkWebsitePatch, priceFromText } from '../src/lib/websites/validate'
 import { LocalImageStorage } from '../src/lib/storage/local'
 
 const store = new AsyncLocalStorage<Business>()
@@ -45,6 +48,26 @@ describe('one shop on the server (the default)', () => {
     assert.strictEqual(buildShellModel({ settings, categories: [], base: '' }).tagline, 'WEAR DIFFERENT.')
     const where = { published: true }
     assert.strictEqual(await onThisSite(where), where)
+  })
+})
+
+const KEY = `products/${'a'.repeat(32)}.webp`
+describe('what an owner types about a website', () => {
+  test('details: only sent fields, cleaned; bad ones are refused', () => {
+    assert.deepStrictEqual(checkWebsitePatch({ name: '  Msasa  ', whatsappNumber: '+263 77 000 0001', logoKey: null }), { ok: true, value: { name: 'Msasa', whatsappNumber: '+263770000001', logoKey: null } })
+    for (const bad of [{ name: ' ' }, { name: 'Vyra' }, { name: 'x'.repeat(41) }, { name: 'a\nb' }, { name: 5 }, { tagline: 'x'.repeat(81) }, { logoKey: '../secret' }, { whatsappNumber: '' }, { whatsappNumber: '077 1' }, { host: 'other.example' }, null, []]) assert.strictEqual(checkWebsitePatch(bad).ok, false, JSON.stringify(bad))
+  })
+  test('a product: price, name and photos are checked', () => {
+    const good = { title: 'Pouch', priceUsd: 9.5, imageKeys: [KEY, KEY], live: true }
+    assert.deepStrictEqual(checkOffer(good), { ok: true, value: { ...good, imageKeys: [KEY] } })
+    for (const priceUsd of [null, 0.01, 19.99, 1_000_000]) assert.ok(checkOffer({ ...good, priceUsd }).ok, String(priceUsd))
+    for (const bad of [{ priceUsd: 0 }, { priceUsd: -1 }, { priceUsd: 1.005 }, { priceUsd: NaN }, { priceUsd: '5' }, { priceUsd: 1e9 }, { title: '' }, { imageKeys: [] }, { imageKeys: ['x'] }, { live: 'yes' }, { currentQuantity: 3 }]) assert.strictEqual(checkOffer({ ...good, ...bad }).ok, false, JSON.stringify(bad))
+    assert.deepStrictEqual(['12.50', '$ 7', '1,200', '12,50', '', 'abc', '-3', '1.234'].map(priceFromText), [12.5, 7, null, null, null, null, null, null])
+  })
+  test('one shop on the server has no websites screens', async () => {
+    delete process.env.GRACE_MULTI_BUSINESS
+    assert.strictEqual(await hasWebsites(), false)
+    await assert.rejects(listWebsites({} as never), { status: 404 })
   })
 })
 
@@ -97,6 +120,14 @@ describe('several businesses on the server', () => {
     assert.deepStrictEqual([shown.publicName, shown.sellingPriceUsd, shown.currentQuantity, shown.images.map((i) => i.imageKey)], ['Offer 1', 5, 3, ['k1', 'k2']])
     assert.strictEqual(withOffer(row, offer(1, true, null)).priceDisplay, 'ASK_FOR_PRICE')
     assert.strictEqual(withOffer(row, undefined), row)
+  })
+  test('a picture a website uses is never cleaned up', async () => {
+    on()
+    const none = { findFirst: async () => null, findUnique: async () => null }
+    const db = { productImage: none, product: none, category: none, review: none, reviewInvite: none, siteSettings: none } as never
+    const websites = { usesPicture: async (k: string) => k === KEY } as never
+    const asA = (key: string) => store.run({ ...business('a'), websites }, () => isImageKeyReferenced(db, key))
+    assert.deepStrictEqual([await asA(KEY), await asA(KEY.replace('a', 'b'))], [true, false])
   })
   test('a shop with no logo uses the first letter of its name', () => {
     assert.strictEqual(brandInitial({ name: ' msasa', tagline: '' }), 'M')

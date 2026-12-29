@@ -6,9 +6,9 @@
 // review: stars, comment and name come only from the customer.
 import { useBrand } from '@/components/BrandProvider';
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
+import { WebsiteTabs } from '@/components/WebsiteTabs';
 import { ReviewLinkCreator } from '@/components/ReviewLinkCreator';
 import { REVIEW_NOTE_MAX, REVIEW_REPLY_MAX, type ReviewStatus } from '@/lib/reviews/rules';
 import { PENDING_REVIEWS_EVENT } from '@/components/usePendingReviews';
@@ -217,11 +217,7 @@ export default function WebsiteReviewsPage() {
     <div className="p-4 md:p-6 max-w-4xl">
       <div className="mb-1 text-sm text-slate-500">Website</div>
       <h1 className="text-2xl font-bold mb-2">Reviews</h1>
-      <nav className="flex gap-4 text-sm mb-6 border-b border-slate-200" aria-label="Website tools">
-        <Link href="/website/categories" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900">Categories</Link>
-        <span className="inline-flex items-end max-lg:min-h-11 pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">Reviews</span>
-        <Link href="/website/settings" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900">Site settings</Link>
-      </nav>
+      <WebsiteTabs current="reviews" />
 
       <p className="text-sm text-slate-600 mb-4">
         Only customers you send a link to can review. Nothing shows on the website until you approve it. To ask for a piece review, open the product and use

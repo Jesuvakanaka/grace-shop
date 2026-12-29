@@ -8,6 +8,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { ProductPicture } from '@/components/ProductPicture';
 import { useToast } from '@/components/Toast';
+import { useHasWebsites } from '@/components/WebsiteTabs';
+import Link from 'next/link';
 import {
   DAYS,
   DAY_LABELS,
@@ -131,6 +133,7 @@ function Field({
 
 export default function WebsiteSettingsPage() {
   const brand = useBrand();
+  const hasWebsites = useHasWebsites();
   const toast = useToast();
   const [form, setForm] = useState<FormState | null>(null);
   // The settings as last loaded or saved, to send only the changed fields.
@@ -302,6 +305,12 @@ export default function WebsiteSettingsPage() {
       />
 
       <Section id="contacts" title="Contacts" hint="How customers reach you from the website.">
+        {hasWebsites && (
+          <p className="rounded-md bg-brand-cream-50 p-3 text-sm text-slate-700" data-testid="settings-websites-note">
+            If you have more than one website, each one uses its own WhatsApp number, set on that website&apos;s own page.{' '}
+            <Link href="/website/sites" className="link-btn">Open your websites</Link>
+          </p>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="WhatsApp number" name="whatsappNumber" error={errors.whatsappNumber} hint="International format, e.g. +263 77 123 4567">
             {input('whatsappNumber', { type: 'tel', inputMode: 'tel', placeholder: '+263 77 123 4567', autoComplete: 'off' })}

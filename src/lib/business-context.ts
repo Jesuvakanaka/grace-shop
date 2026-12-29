@@ -29,12 +29,39 @@ export interface Site {
   offers(): Promise<SiteOffer[]>
 }
 
+/** A website as its owner sees and edits it in the back office. */
+export interface Website {
+  id: string
+  /** Its web address, e.g. shop.example. Set when the website is made, not edited here. */
+  host: string
+  name: string
+  tagline: string
+  logoKey: string | null
+  /** Null when the number is the business's own (wholeCatalogue). */
+  whatsappNumber: string | null
+  /** The business's only website: it shows the catalogue as it is, and has no offers of its own. */
+  wholeCatalogue: boolean
+}
+export type WebsitePatch = Partial<Pick<Website, 'name' | 'tagline' | 'logoKey' | 'whatsappNumber'>>
+
+/** Where a business keeps its websites. The server that runs the app supplies it, so src/ does not fix the storage. */
+export interface WebsiteStore {
+  list(): Promise<Website[]>
+  save(siteId: string, patch: WebsitePatch): Promise<void>
+  offers(siteId: string): Promise<SiteOffer[]>
+  saveOffer(siteId: string, offer: SiteOffer): Promise<void>
+  /** True while a logo or an offer, live or not, uses this picture. */
+  usesPicture(key: string): Promise<boolean>
+}
+
 export interface Business {
   id: string
   /** The business's own name and logo: its back office, and its website when `site` is not set. */
   brand: Brand
   /** The website the request came to; not set in the back office, or when the business has only one website. */
   site?: Site
+  /** The business's websites, for the owner's screens. */
+  websites?: WebsiteStore
   databaseUrl: string
   /** Local photo folder (GRACE_IMAGE_STORAGE=local) or bucket (gcs). The one the driver needs must be set. */
   imageDir?: string

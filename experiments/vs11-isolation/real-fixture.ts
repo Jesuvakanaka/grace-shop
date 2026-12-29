@@ -21,7 +21,6 @@ export const REAL: RealBusiness[] = [
   // One website.
   { id: 'b', name: 'Jacaranda Menswear', shopHost: 'b.localhost', adminHost: 'admin-b.localhost', whatsapp: '+263770000003', password: 'made-up-password-b', sites: [] },
 ]
-export const TAGLINES: Record<string, string> = { a: '', b: 'Shirts and more' }
 const B_LOGO = '<path d="M100 10 L185 60 V140 L100 190 L15 140 V60 Z" fill="#4b3f8f"/><path d="M118 50 V122 A24 24 0 0 1 70 122" stroke="#fff" stroke-width="18" fill="none"/>'
 /** Logo picture keys by site key, or by business id for a business with one website. */
 export type Logos = Record<string, string>
@@ -38,11 +37,13 @@ export async function setupReal(): Promise<State & { logos: Logos }> {
     const logo = async (id: string, shape: string) => {
       const png = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">${shape}</svg>`)).png().toBuffer()
       state.logos[id] = (await saveProductImage(png, media)).key
+      await db.$executeRaw`UPDATE vs11_site SET logo_key = ${state.logos[id]} WHERE site_key = ${id === 'b' ? 'b1' : id}`
     }
     for (const s of biz.sites) await logo(s.key, s.logo)
     if (biz.id === 'b') await logo('b', B_LOGO)
     const password = await bcrypt.hash(biz.password, 4)
     await db.user.create({ data: { username: 'owner', password, fullName: `Owner ${biz.id.toUpperCase()}`, role: 'OWNER' } })
+    await db.user.create({ data: { username: 'helper', password, fullName: `Helper ${biz.id.toUpperCase()}`, role: 'STAFF' } })
     // Only the number: the greetings stay at the app's defaults, which must use the shop's own name.
     await db.siteSettings.upsert({ where: { id: 1 }, update: { whatsappNumber: biz.whatsapp, phone: biz.whatsapp }, create: { id: 1, whatsappNumber: biz.whatsapp, phone: biz.whatsapp } })
     const categories: Record<string, number> = {}

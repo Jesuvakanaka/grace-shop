@@ -7,8 +7,9 @@ import http from 'node:http'
 import path from 'node:path'
 import type { PrismaClient } from '@prisma/client'
 import { openDb, type State } from './fixture'
-import type { Business, SiteOffer } from '../../src/lib/business-context'
-import { REAL, TAGLINES, type Logos } from './real-fixture'
+import type { Business } from '../../src/lib/business-context'
+import { REAL, type Logos } from './real-fixture'
+import { demoWebsites } from './website-store'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 type Context = Business
@@ -34,25 +35,28 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0) {
       return typeof v === 'function' ? v.bind(db) : v
     },
   })
-  // Demo storage for each website's titles, prices and photos (the tables in fixture.ts).
-  const offersOf = (id: string, siteKey: string) => clients.get(id)!.$queryRaw<SiteOffer[]>`
-    SELECT product_id AS "productId", title, price_usd::float8 AS "priceUsd", ARRAY[image_key] AS "imageKeys", live FROM vs11_offer WHERE site_key = ${siteKey}`
+  const websites = new Map(REAL.map((b) => [b.id, demoWebsites(clients.get(b.id)!, b)]))
   const { default: next } = await import('next')
   const app = (next as unknown as (o: object) => { prepare(): Promise<void>; close(): Promise<void>; getRequestHandler(): (q: http.IncomingMessage, s: http.ServerResponse) => Promise<void> })({ dev: false, dir: ROOT, quiet: true })
   await app.prepare()
   const handle = app.getRequestHandler()
-  const server = http.createServer((req, res) => {
+  const serve = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     const host = (req.headers.host ?? '').toLowerCase().replace(/:\d+$/, '')
     const b = REAL.find((x) => x.shopHost === host || x.adminHost === host || x.sites.some((s) => s.host === host))
     if (!b) { res.writeHead(404, { 'content-type': 'text/plain' }).end('Not Found'); return }
-    const site = b.sites.find((s) => s.host === host) // none in the back office
-    const hosts = b.sites.length ? b.sites.map((s) => s.host) : [b.shopHost]
+    // Names, logos and numbers are read on every request, so what the owner saves shows at once.
+    const sites = websites.get(b.id)!, all = await sites.list()
+    const site = b.sites.length ? all.find((s) => s.host === host) : undefined // none in the back office
+    const brandOf = (w: (typeof all)[number]) => ({ name: w.name, tagline: w.tagline, logoKey: w.logoKey })
     const context: Context = {
-      id: b.id, databaseUrl: state.businessUrls[b.id], imageDir: path.join(state.mediaRoot, b.id), storefrontHosts: site ? [site.host] : hosts, adminHosts: [b.adminHost],
-      brand: { name: b.name, tagline: TAGLINES[b.id], logoKey: state.logos[b.id] },
-      ...(site ? { site: { id: site.key, brand: { name: site.name, tagline: site.tagline, logoKey: state.logos[site.key] }, settings: { whatsappNumber: site.whatsapp, phone: site.whatsapp }, offers: () => offersOf(b.id, site.key) } } : {}),
+      id: b.id, databaseUrl: state.businessUrls[b.id], imageDir: path.join(state.mediaRoot, b.id), storefrontHosts: site ? [site.host] : all.map((s) => s.host), adminHosts: [b.adminHost],
+      brand: b.sites.length ? { name: b.name, tagline: '' } : brandOf(all[0]), websites: sites,
+      ...(site ? { site: { id: site.id, brand: brandOf(site), settings: { whatsappNumber: site.whatsappNumber, phone: site.whatsappNumber }, offers: () => sites.offers(site.id) } } : {}),
     }
-    void store.run(context, () => handle(req, res))
+    await store.run(context, () => handle(req, res))
+  }
+  const server = http.createServer((req, res) => {
+    serve(req, res).catch((error) => { console.error('[demo]', error); if (!res.headersSent) res.writeHead(500); res.end() })
   })
   await new Promise<void>((r) => server.listen(port, '127.0.0.1', r))
   return { server, async close() { server.closeAllConnections(); await new Promise((r) => server.close(r)); await app.close(); await Promise.all([...clients.values()].map((c) => c.$disconnect())); Object.assign(process.env, { NODE_ENV: nodeEnv ?? 'test' }) } }

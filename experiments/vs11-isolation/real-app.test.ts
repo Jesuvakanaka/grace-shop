@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import type { PrismaClient } from '@prisma/client'
+import sharp from 'sharp'
 import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
@@ -227,6 +228,100 @@ test('150 mixed requests to the three websites at the same time never cross', as
     const s = shops[i % 3], text = (await call(s.home, '/')).text
     assert.ok(text.includes(s.name)); for (const other of names) if (other !== s.name) assert.ok(!text.includes(other), `${s.name} shows ${other}`)
   }))
+})
+// ---- the owner's website screens
+const SITES = '/api/website/sites'
+const asOwner = (b: typeof A, url: string, method = 'GET', json?: unknown) => call(b.adminHost, url, { method, json, cookie: cookie[b.id] })
+const offer = (o: object = {}) => ({ title: 'Sling pouch, rose', priceUsd: 14, imageKeys: [state.logos.a1], live: true, ...o })
+const shopItems = async (host: string) => JSON.parse((await call(host, '/api/public/products')).text).items as { slug: string; name: string; priceUsd: number | null; images: { url: string }[] }[]
+const upload = async (b: typeof A, colour: string) => {
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: colour } }).png().toBuffer()
+  const edge = 'made-up-boundary'
+  const body = Buffer.concat([Buffer.from(`--${edge}\r\nContent-Disposition: form-data; name="file"; filename="x.png"\r\nContent-Type: image/png\r\n\r\n`), png, Buffer.from(`\r\n--${edge}--\r\n`)])
+  const text = await new Promise<string>((resolve, reject) => http.request({ host: '127.0.0.1', port: (app.server.address() as AddressInfo).port, path: '/api/upload', method: 'POST',
+    headers: { host: b.adminHost, cookie: cookie[b.id], origin: `http://${b.adminHost}`, 'sec-fetch-site': 'same-origin', 'content-type': `multipart/form-data; boundary=${edge}`, 'content-length': body.length } }, (res) => {
+    let t = ''; res.on('data', (d) => { t += d }).on('end', () => resolve(t)) }).on('error', reject).end(body))
+  return `products/${(JSON.parse(text).url as string).split('/').pop()}`
+}
+test('websites screen: each owner sees only their own websites, and staff none', async () => {
+  const ids = async (b: typeof A) => (JSON.parse((await asOwner(b, SITES)).text).sites as { id: string; name: string }[]).map((s) => s.name)
+  assert.deepStrictEqual(await ids(A), ['Msasa Style', 'Msasa Tech']); assert.deepStrictEqual(await ids(B), ['Jacaranda Menswear'])
+  const login = await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })
+  const staff = login.headers['set-cookie']![0].split(';')[0]
+  for (const [url, method, json] of [[SITES, 'GET'], [`${SITES}/a1`, 'GET'], [`${SITES}/a1`, 'PATCH', { name: 'Taken' }], [`${SITES}/a1/products/2`, 'PUT', offer()]] as const) {
+    assert.strictEqual((await call(A.adminHost, url, { method, json, cookie: staff })).status, 403, `staff ${method} ${url}`)
+    assert.strictEqual((await call(A.adminHost, url, { method, json })).status, 401, `signed out ${method} ${url}`)
+    if (url !== SITES) assert.strictEqual((await asOwner(B, url, method, json)).status, 404, `B ${method} ${url}`)
+  }
+  const list = (await asOwner(A, `${SITES}/a1`)).text
+  assert.doesNotMatch(list, /cost|wholesale/i); assert.doesNotMatch(list, B_ONLY)
+})
+test('websites screen: the pages open for the owner', async () => {
+  assert.match((await asOwner(A, '/website')).text, /NEXT_REDIRECT;replace;\/website\/sites;/) // sent while the page streams
+  for (const page of ['/website/sites', '/website/sites/a1', '/website/categories']) { const r = await asOwner(A, page); assert.strictEqual(r.status, 200, page); assert.doesNotMatch(r.text, /VYRA/, page) }
+})
+test('websites screen: a new name, logo and number show at once on that website only', async () => {
+  const logoKey = await upload(A, '#123456')
+  const r = await asOwner(A, `${SITES}/a2`, 'PATCH', { name: 'Msasa Gadgets', tagline: 'Phones you can trust', logoKey, whatsappNumber: '+263 77 000 0022' })
+  assert.strictEqual(r.status, 200, r.text)
+  const [one, two] = [(await call(A1.host, '/p/piece-2')).text, (await call(A2.host, '/p/piece-2')).text]
+  assert.match(two, /Msasa Gadgets/); assert.doesNotMatch(two, /Msasa Tech/); assert.match(two, /wa\.me\/263770000022/); assert.doesNotMatch(two, /wa\.me\/263770000002\b/)
+  assert.match(one, /Msasa Style/); assert.doesNotMatch(one, /Gadgets/); assert.match(one, /wa\.me\/263770000001/)
+  const file = `/api/images/public/${logoKey.split('/').pop()}`
+  assert.deepStrictEqual([(await call(A2.host, file)).status, (await call(A1.host, file)).status, (await call(B.shopHost, file)).status], [200, 404, 404])
+  assert.match((await call(B.shopHost, '/')).text, /Jacaranda Menswear/)
+})
+test('websites screen: price, name and photo for one website; the other website, the product and the stock stay', async () => {
+  const product = () => db.a.product.findUniqueOrThrow({ where: { id: 2 }, include: { images: true } })
+  const [before, otherBefore] = [await product(), (await shopItems(A2.host)).find((p) => p.slug === 'piece-2')]
+  const [first, second] = [await upload(A, '#aa3311'), await upload(A, '#11aa33')]
+  const r = await asOwner(A, `${SITES}/a1/products/2`, 'PUT', offer({ title: 'Evening pouch', priceUsd: 16.75, imageKeys: [second, first] }))
+  assert.strictEqual(r.status, 200, r.text)
+  const mine = (await shopItems(A1.host)).find((p) => p.slug === 'piece-2')!
+  assert.deepStrictEqual([mine.name, mine.priceUsd], ['Evening pouch', 16.75])
+  assert.match(mine.images[0].url, new RegExp(second.split('/').pop()!.slice(0, 32)))
+  assert.deepStrictEqual((await shopItems(A2.host)).find((p) => p.slug === 'piece-2'), otherBefore)
+  assert.deepStrictEqual(await product(), before)
+  // Hide the price, then take it off; the other website keeps it.
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/2`, 'PUT', offer({ priceUsd: null }))).status, 200)
+  assert.strictEqual((await shopItems(A1.host)).find((p) => p.slug === 'piece-2')!.priceUsd, null)
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/2`, 'PUT', offer({ live: false }))).status, 200)
+  assert.deepStrictEqual([(await call(A1.host, '/p/piece-2')).status, (await call(A2.host, '/p/piece-2')).status], [404, 200])
+  assert.deepStrictEqual(await product(), before)
+})
+test('websites screen: a product new to a website appears there', async () => {
+  assert.strictEqual((await call(A1.host, '/p/piece-3')).status, 404)
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/3`, 'PUT', offer({ title: 'Nova X gift set', priceUsd: 230 }))).status, 200)
+  assert.match((await call(A1.host, '/p/piece-3')).text, /Nova X gift set/); assert.doesNotMatch((await call(A2.host, '/p/piece-3')).text, /gift set/)
+})
+test('websites screen: wrong details are refused and nothing changes', async () => {
+  const all = () => db.a.$queryRaw`SELECT * FROM vs11_offer ORDER BY 1, 2`, sites = () => db.a.$queryRaw`SELECT * FROM vs11_site ORDER BY 1`
+  const before = [await all(), await sites()]
+  const onlyB = await upload(B, '#777788') // a photo that is only in B's storage
+  for (const [url, method, json, status] of [
+    [`${SITES}/a1`, 'PATCH', { name: '' }, 400], [`${SITES}/a1`, 'PATCH', { name: 'VYRA' }, 400], [`${SITES}/a1`, 'PATCH', { whatsappNumber: '12' }, 400], [`${SITES}/a1`, 'PATCH', { logoKey: onlyB }, 400], [`${SITES}/a1`, 'PATCH', { id: 'b1' }, 400],
+    [`${SITES}/b1`, 'PATCH', { name: 'Mine now' }, 404], [`${SITES}/a1/products/1`, 'PUT', offer({ priceUsd: 0 }), 400], [`${SITES}/a1/products/1`, 'PUT', offer({ imageKeys: [onlyB] }), 400],
+    [`${SITES}/a1/products/5`, 'PUT', offer(), 409], [`${SITES}/a1/products/999`, 'PUT', offer(), 404], [`${SITES}/a1?page=0`, 'GET', undefined, 400],
+  ] as const) { const r = await asOwner(A, url, method, json); assert.strictEqual(r.status, status, `${method} ${url} ${JSON.stringify(json)}: ${r.text}`) }
+  assert.deepStrictEqual([await all(), await sites()], before)
+})
+test('websites screen: a business with one website sets its name and number, and keeps its catalogue', async () => {
+  const r = await asOwner(B, `${SITES}/b1`, 'PATCH', { tagline: 'Shirts made well', whatsappNumber: '+263770000033' })
+  assert.strictEqual(r.status, 200, r.text)
+  const page = (await call(B.shopHost, '/p/piece-1')).text
+  assert.match(page, /wa\.me\/263770000033/); assert.match((await call(B.shopHost, '/')).text, /Shirts made well/)
+  assert.strictEqual((await asOwner(B, `${SITES}/b1/products/1`, 'PUT', offer())).status, 400)
+})
+test('websites screen: 1,000 products come in pages, and search finds one', async () => {
+  await db.a.product.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ itemNumber: `BULK-${String(i).padStart(4, '0')}`, productName: `Bulk piece ${i}` })) })
+  const get = async (query: string) => { const t = Date.now(), r = await asOwner(A, `${SITES}/a1?${query}`); return { ...JSON.parse(r.text) as { products: { id: number; itemNumber: string }[]; total: number }, ms: Date.now() - t } }
+  const seen = new Set<number>()
+  let slowest = 0
+  for (let page = 1; page <= 21; page++) { const r = await get(`page=${page}`); assert.strictEqual(r.total, 1005); assert.ok(r.products.length <= 50); r.products.forEach((p) => seen.add(p.id)); slowest = Math.max(slowest, r.ms) }
+  assert.strictEqual(seen.size, 1005); assert.ok(slowest < 2000, `${slowest} ms`)
+  assert.deepStrictEqual((await get('q=bulk-0777')).products.map((p) => p.itemNumber), ['BULK-0777'])
+  assert.deepStrictEqual((await get('q=gift')).products.map((p) => p.itemNumber), ['SKU-003'])
+  assert.deepStrictEqual((await get('showing=1')).products.map((p) => p.itemNumber), ['SKU-003', 'SKU-001'])
 })
 test('saved shop pages still belong to the right shop after they refresh themselves (62 s)', async () => {
   await db.b.product.update({ where: { id: 3 }, data: { publicName: 'Jacaranda refreshed shirt' } })

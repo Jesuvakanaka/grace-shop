@@ -16,6 +16,7 @@
 // - nightly (cleanupReviewPhotos, run after the analytics rollup job): photos
 //   of links that expired unused, and any review photo without consent.
 import type { Prisma, PrismaClient } from '@prisma/client'
+import { currentBusiness } from '@/lib/business-context'
 import { isSettingsImageKey } from '@/lib/site-settings/db'
 import { imageUrlForKey, isValidImageKey, type ImageStorage } from '@/lib/storage/keys'
 
@@ -24,15 +25,17 @@ type Db = PrismaClient | Prisma.TransactionClient
 /** True while anything in the database still references the stored picture. */
 export async function isImageKeyReferenced(db: Db, key: string): Promise<boolean> {
   if (!isValidImageKey(key)) return false
-  const [image, product, category, settings, review, invite] = await Promise.all([
+  const [image, product, category, settings, review, invite, website] = await Promise.all([
     db.productImage.findFirst({ where: { imageKey: key }, select: { id: true } }),
     db.product.findFirst({ where: { imageUrl: imageUrlForKey(key) }, select: { id: true } }),
     db.category.findFirst({ where: { heroImageKey: key }, select: { id: true } }),
     isSettingsImageKey(db, key),
     db.review.findFirst({ where: { photoKey: key }, select: { id: true } }),
     db.reviewInvite.findFirst({ where: { photoKey: key }, select: { id: true } }),
+    // ZP-975: a website's logo or its own photo of a product.
+    currentBusiness()?.websites?.usesPicture(key) ?? false,
   ])
-  return !!(image || product || category || settings || review || invite)
+  return !!(image || product || category || settings || review || invite || website)
 }
 
 /**

@@ -44,19 +44,27 @@ an error. With the setting unset, which is the default, the app runs as one shop
 
 Each business and website has a name, tagline and logo (`src/lib/brand.ts`), shown instead of VYRA's. A website lists only
 the products it offers, with its own titles, prices, photos and contact numbers (`src/lib/storefront/site-offers.ts`). Stock
-stays one count. `src/` does not decide where names and offers are stored: this server reads offers from the demo tables.
+stays one count.
+
+The owner sets all this from a phone at **Website > Your websites** (`src/app/(admin)/website/sites`, `src/lib/websites`):
+each website's name, short line, logo and WhatsApp number, and for each product whether it shows, its name, price and
+photos. `src/` does not decide where these are stored. It asks the `WebsiteStore` the server supplies
+(`src/lib/business-context.ts`); this demo's is `website-store.ts`, on the demo tables. A single-shop server has no store,
+so the screens and their API answer 404 and the menu does not show them.
 
 It needs a finished build made with the same setting, or the back office keeps VYRA's name, and the settings that build uses
 (see `.github/workflows/checks.yml`):
 
 ```sh
 GRACE_MULTI_BUSINESS=true npx next build
-node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 30 checks, about 90 s; one waits 62 s
+node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 38 checks, about 100 s; one waits 62 s
 ```
 
 ## What it does not show
 
-- Screens for the owner to set each website's name, logo, contacts, products and prices. The demo fills these in directly.
+- A permanent home for each website's details and products. The demo tables are not in the app's schema or migrations.
+- A preview of a website before saving, a description, address or opening hours per website, or adding a website or its address.
+- Protection when two people edit the same thing at once: the last save wins.
 - Each shop's own colours, or wording for electronics (the screens still say "looks" and "pieces").
 - The Marketing and AI Studio texts, which still name VYRA.
 - Visitor reports, reviews and videos per website. They are per business.

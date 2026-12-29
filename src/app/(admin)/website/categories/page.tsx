@@ -3,9 +3,9 @@
 // publish, hero image, delete when empty. ZP-1019: "Show after ladies' pieces
 // in the feed" (the feed order).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
+import { WebsiteTabs } from '@/components/WebsiteTabs';
 import { ProductPicture } from '@/components/ProductPicture';
 import { slugify } from '@/lib/storefront-model';
 import { PHOTO_GUIDANCE } from '@/lib/website/labels';
@@ -132,20 +132,7 @@ export default function WebsiteCategoriesPage() {
     <div className="p-4 md:p-6 max-w-4xl">
       <div className="mb-1 text-sm text-slate-500">Website</div>
       <h1 className="text-2xl font-bold mb-2">Categories</h1>
-      <nav className="flex gap-4 text-sm mb-6 border-b border-slate-200" aria-label="Website tools">
-        <span className="inline-flex items-end max-lg:min-h-11 pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">
-          Categories
-        </span>
-        <Link href="/website/reviews" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900" data-testid="website-nav-reviews">
-          Reviews
-        </Link>
-        <Link href="/website/settings" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900" data-testid="website-nav-settings">
-          Site settings
-        </Link>
-        <Link href="/products" className="inline-flex items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900 ml-auto">
-          Products →
-        </Link>
-      </nav>
+      <WebsiteTabs current="categories" />
 
       <form onSubmit={create} className="card p-4 mb-6 space-y-3" data-testid="category-create">
         <h2 className="text-lg font-semibold">New category</h2>
