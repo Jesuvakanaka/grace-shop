@@ -4,6 +4,7 @@
 // A single shop (today's Grace Shop) has no credits: `creditsOn()` is false and nothing here runs.
 import type { Prisma, PrismaClient, StudioEntryKind } from '@prisma/client'
 import { currentBusiness, multiBusiness } from '@/lib/business-context'
+import { studioIsOff } from '@/lib/plans/service'
 import { WebsiteError } from '@/lib/website/error'
 import { PHOTO_CREDITS, quote, unitPrice, type StudioBalance, type Unit } from './prices'
 import { sampleAi } from './sample'
@@ -110,11 +111,11 @@ export async function paidRedos(db: PrismaClient, draftId: number): Promise<stri
 }
 
 export async function readBalance(db: PrismaClient): Promise<StudioBalance> {
-  const [account, used, rows] = await db.$transaction(async (tx) => [
-    await tx.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), await usedThisMonth(tx), await tx.studioEntry.findMany({ orderBy: { id: 'desc' }, take: 20 }),
+  const [off, account, used, rows] = await db.$transaction(async (tx) => [
+    await studioIsOff(tx), await tx.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), await usedThisMonth(tx), await tx.studioEntry.findMany({ orderBy: { id: 'desc' }, take: 20 }),
   ] as const, { isolationLevel: 'RepeatableRead' })
   return {
-    available: account.available, held: account.held, monthlyLimit: account.monthlyLimit, usedThisMonth: used, sample: sampleAi(),
+    available: account.available, held: account.held, monthlyLimit: account.monthlyLimit, usedThisMonth: used, sample: sampleAi(), off,
     recent: rows.map((r) => ({ id: r.id, kind: r.kind, credits: Math.abs(r.available || r.held), unit: r.unit, draftId: r.draftId, at: r.createdAt.toISOString() })),
   }
 }

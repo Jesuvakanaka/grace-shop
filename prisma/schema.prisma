@@ -1915,3 +1915,39 @@ model StudioAttempt {
   @@index([draftId, unit])
   @@index([startedAt])
 }
+
+// ZP-1558, ZP-992: until when a service is paid (src/lib/plans). "studio", or "website:" and the website's id. No row: no end.
+model ServicePlan {
+  service   String    @id
+  paidUntil DateTime? @db.Date // the last day paid for
+  trial     Boolean   @default(false)
+  stoppedOn DateTime? @db.Date // the day the owner asked to stop
+  hold      String? // why Vyra must keep everything, whatever the date
+  noticeOn  DateTime? @db.Date // when Vyra wrote to the owner that keeping it ends
+  updatedAt DateTime  @default(now()) @updatedAt
+}
+
+enum ServicePlanChangeKind {
+  TRIAL
+  PAID
+  EXTENDED // more days without a payment, e.g. while a payment is looked into
+  STOPPED
+  KEPT // a stop taken back
+  HELD
+  RELEASED
+  NOTICE
+}
+
+// Never edited or removed (a database trigger).
+model ServicePlanChange {
+  id        Int                   @id @default(autoincrement())
+  service   String
+  kind      ServicePlanChangeKind
+  reference String? // the payment's own number
+  paidUntil DateTime?             @db.Date
+  note      String?
+  actor     String
+  createdAt DateTime              @default(now())
+
+  @@unique([service, reference])
+}

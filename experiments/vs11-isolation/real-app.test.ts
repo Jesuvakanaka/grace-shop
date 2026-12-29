@@ -14,6 +14,8 @@ import sharp from 'sharp'
 import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
+import { hold, noteNotice, pay, planDay, release, startTrial } from '../../src/lib/plans/service'
+import { addShopDays, shopDayDate } from '../../src/lib/shop-day'
 
 const [A, B] = REAL
 const A_ONLY = /wrap dress|Sling pouch|Nova X|USB-C|Msasa|draft A|Customer of A|Dresses|Pouches/i
@@ -22,8 +24,8 @@ let state: Awaited<ReturnType<typeof setupReal>>, app: Awaited<ReturnType<typeof
 const db: Record<string, PrismaClient> = {}, cookie: Record<string, string> = {}
 
 type Reply = { status: number; text: string; bytes: Buffer; headers: http.IncomingHttpHeaders }
-function call(host: string, url: string, o: { method?: string; json?: unknown; cookie?: string; headers?: Record<string, string> } = {}): Promise<Reply> {
-  const body = o.json === undefined ? null : JSON.stringify(o.json)
+function call(host: string, url: string, o: { method?: string; json?: unknown; raw?: string; cookie?: string; headers?: Record<string, string> } = {}): Promise<Reply> {
+  const body = o.raw ?? (o.json === undefined ? null : JSON.stringify(o.json))
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: (app.server.address() as AddressInfo).port, path: url, method: o.method ?? (body ? 'POST' : 'GET'),
       headers: { host, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile', ...(o.cookie ? { cookie: o.cookie } : {}), ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), origin: `http://${host}`, 'sec-fetch-site': 'same-origin' } : {}), ...o.headers } }, (res) => {
@@ -606,6 +608,56 @@ test('the owner downloads everything about the business: complete, only theirs, 
     for (const [cookies, status] of [[staff, 403], [undefined, 401], [cookie.b, 401]] as const) assert.strictEqual((await call(A.adminHost, `${EXPORT}?photos=1`, { cookie: cookies })).status, status)
     assert.strictEqual((await call(A.shopHost, EXPORT)).status, 404); assert.strictEqual((await call(A.adminHost, '/settings/your-data', { cookie: cookie.a })).status, 200)
   } finally { await rm(dir, { recursive: true, force: true }); await db.a.saleItem.deleteMany({ where: { saleId: sale.id } }); await db.a.sale.delete({ where: { id: sale.id } }); await db.a.marketingContact.delete({ where: { id: gone.id } }) }
+})
+test('a website that is not paid goes offline on day 8 and comes back when paid; the other website, the shop and the products do not change', async () => {
+  const PLAN = '/api/business/plan', today = planDay(), ago = (n: number) => addShopDays(today, -n), a1 = 'website:a1'
+  const until = (n: number) => db.a.servicePlan.upsert({ where: { service: a1 }, update: { paidUntil: shopDayDate(ago(n)) }, create: { service: a1, paidUntil: shopDayDate(ago(n)) } })
+  const open = async () => [(await call(A1.host, '/')).status, (await call(A2.host, '/')).status, (await call(B.shopHost, '/')).status]
+  const before = await db.a.product.count(), offers = await db.a.websiteOffer.count()
+  try {
+    await until(7); assert.deepStrictEqual(await open(), [200, 200, 200])
+    await until(8); assert.deepStrictEqual(await open(), [503, 200, 200])
+    // Nothing of it is served: not a product, a picture, a list, or the office's address in its place.
+    for (const p of ['/p/piece-1', '/api/public/products', '/sitemap.xml', '/manifest.webmanifest']) { const r = await call(A1.host, p); assert.strictEqual(r.status, 503, p); assert.match(r.text, /closed for now/); assert.doesNotMatch(r.text, /paid|USD|\$/i) }
+    assert.strictEqual((await asOwner(A, '/api/products', 'GET')).status, 200); assert.strictEqual((await asOwner(A, '/api/business/export', 'GET')).status, 200)
+    // The owner cannot get round the payment; somebody at Vyra writes it down, once.
+    assert.strictEqual((await asOwner(A, PLAN, 'POST', { service: a1, action: 'stop' })).status, 200); assert.strictEqual((await asOwner(A, PLAN, 'POST', { service: a1, action: 'keep' })).status, 409)
+    const next = addShopDays(today, 30), both = await Promise.all([1, 2, 3].map(() => pay(db.a, a1, next, 'R-1', 'USD 30.00', 'vyra')))
+    assert.ok(both.every((p) => p.paidUntil === next && !p.stoppedOn)); assert.strictEqual(await db.a.servicePlanChange.count({ where: { kind: 'PAID' } }), 1); assert.deepStrictEqual(await open(), [200, 200, 200])
+    await assert.rejects(pay(db.a, a1, addShopDays(next, 30), 'R-1', 'USD 30.00', 'vyra'), /other details/); await assert.rejects(pay(db.a, a1, next, 'R-2', 'USD 30.00', 'vyra'), /already paid/); await assert.rejects(pay(db.a, a1, '2027-02-30', 'R-3', 'USD 30.00', 'vyra'), /2027-01-31/)
+    assert.deepStrictEqual([await db.a.product.count(), await db.a.websiteOffer.count()], [before, offers])
+    await assert.rejects(db.a.$executeRaw`DELETE FROM "ServicePlanChange"`, /never edited/); await assert.rejects(db.a.$executeRaw`UPDATE "ServicePlanChange" SET actor = 'x'`, /never edited/)
+    // After the last kept day: a notice only when nothing is on hold. No command removes anything.
+    await until(90); await assert.rejects(noteNotice(db.a, a1, 'WhatsApp', 'vyra'), /Too early/); await until(91); await hold(db.a, a1, 'Dispute', 'vyra'); await assert.rejects(noteNotice(db.a, a1, 'WhatsApp', 'vyra'), /on hold/)
+    await release(db.a, a1, 'Settled', 'vyra'); assert.strictEqual((await noteNotice(db.a, a1, 'WhatsApp', 'vyra')).noticeOn, today); assert.strictEqual((await pay(db.a, a1, next, 'R-4', 'USD 30.00', 'vyra')).noticeOn, null); assert.strictEqual((await call(A1.host, '/')).status, 200)
+    await startTrial(db.a, 'website:a2', 'vyra'); await assert.rejects(startTrial(db.a, a1, 'vyra'), /had its free trial/)
+  } finally { await db.a.servicePlan.deleteMany() }
+})
+test('the owner stops one website and takes it back; staff and other businesses cannot', async () => {
+  const PLAN = '/api/business/plan', body = { service: 'website:a2', action: 'stop' }
+  const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]
+  try {
+    assert.strictEqual((await call(A.adminHost, PLAN)).status, 401); assert.strictEqual((await call(A.adminHost, PLAN, { cookie: staff })).status, 403)
+    assert.strictEqual((await asOwner(B, PLAN, 'POST', body)).status, 404); assert.strictEqual((await asOwner(A, PLAN, 'POST', { ...body, action: 'pay' })).status, 400)
+    const seen = JSON.parse((await asOwner(A, PLAN, 'GET')).text); assert.deepStrictEqual(seen.websites.map((w: { service: string }) => w.service), ['website:a1', 'website:a2'])
+    const r = await asOwner(A, PLAN, 'POST', body); assert.strictEqual(r.status, 200, r.text); assert.doesNotMatch(r.text, /hold|notice/)
+    assert.strictEqual((await call(A2.host, '/')).status, 200) // to the end of today
+    await db.a.servicePlan.update({ where: { service: 'website:a2' }, data: { stoppedOn: shopDayDate(addShopDays(planDay(), -1)) } })
+    assert.deepStrictEqual([(await call(A2.host, '/')).status, (await call(A1.host, '/')).status], [503, 200])
+    assert.strictEqual((await asOwner(A, PLAN, 'POST', { ...body, action: 'keep' })).status, 200); assert.strictEqual((await call(A2.host, '/')).status, 200)
+  } finally { await db.a.servicePlan.deleteMany() }
+})
+test('AI photos off: nothing new is made and no credit is used; websites, credits and finished work stay', async () => {
+  const PLAN = '/api/business/plan', credits = async () => { const { available, held } = await db.a.studioAccount.findUniqueOrThrow({ where: { id: 1 } }); return [available, held] }
+  const before = await credits(), drafts = await db.a.captureDraft.count()
+  try {
+    assert.strictEqual((await asOwner(A, PLAN, 'POST', { service: 'studio', action: 'stop' })).status, 200)
+    const b = 'x'.repeat(20), form = `--${b}\r\ncontent-disposition: form-data; name="imageMode"\r\n\r\nAI\r\n--${b}--\r\n`
+    const r = await call(A.adminHost, '/api/capture', { raw: form, headers: { 'content-type': `multipart/form-data; boundary=${b}` }, cookie: cookie.a }); assert.strictEqual(r.status, 409, r.text); assert.match(r.text, /turned AI photos off/)
+    assert.strictEqual(JSON.parse((await asOwner(A, '/api/studio/credits', 'GET')).text).balance.off, true); assert.strictEqual((await call(A1.host, '/')).status, 200)
+    assert.deepStrictEqual([await credits(), await db.a.captureDraft.count()], [before, drafts])
+    assert.strictEqual((await asOwner(A, PLAN, 'POST', { service: 'studio', action: 'keep' })).status, 200); assert.strictEqual(JSON.parse((await asOwner(A, '/api/studio/credits', 'GET')).text).balance.off, false)
+  } finally { await db.a.servicePlan.deleteMany() }
 })
 test('websites screen: 1,000 products come in pages, and search finds one', async () => {
   await db.a.product.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({ itemNumber: `BULK-${String(i).padStart(4, '0')}`, productName: `Bulk piece ${i}` })) })

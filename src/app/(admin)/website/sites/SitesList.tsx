@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
+import { PlanNotice } from '@/components/PlanNotice';
 import { WebsiteTabs } from '@/components/WebsiteTabs';
 import { OwnersOnly, Picture, send } from '@/components/websites-ui';
 import type { Website } from '@/lib/business-context';
@@ -28,6 +29,7 @@ export function SitesList() {
       <div className="mb-1 text-sm text-slate-500">Website</div>
       <h1 className="mb-2 text-2xl font-bold">Your websites</h1>
       <WebsiteTabs current="sites" />
+      <div className="mb-4"><PlanNotice /></div>
       {!!sites?.length && <p className="mb-4 text-sm text-slate-600">Tap a website to change its name, logo, WhatsApp number, products and prices.</p>}
       {error ? (
         <div className="card text-rose-700" role="alert">

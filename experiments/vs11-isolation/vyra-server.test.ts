@@ -146,6 +146,18 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true }); await start(); assert.deepStrictEqual([await shown(T.shop), await shown(T.second)], [1, 0]); assert.match((await call(T.second, '/')).text, /Tino Wear/)
   await db.$disconnect()
 })
+test('Vyra writes down payments and trials: a late website goes offline and comes back, the others stay', async () => {
+  const plan = (...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', 'server/plans.ts', ...args], { cwd: ROOT, env, encoding: 'utf8' }); assert.doesNotMatch(r.stdout + r.stderr, /pppp/); return { code: r.status, out: r.stdout + r.stderr } }
+  const day = (n: number) => new Date(Date.now() + 2 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10), status = async () => [(await call(A.style, '/')).status, (await call(A.tech, '/')).status, (await call(B.main, '/')).status]
+  assert.match(plan('msasa', 'style', 'paid', day(30)).out, /^Use:/); assert.match(plan('msasa', 'main', 'trial', 'vyra').out, /no website main/); assert.match(plan('msasa', 'style', 'paid', '31-01-2027', 'P-1', 'USD 30.00', 'vyra').out, /2027-01-31/)
+  const first = plan('msasa', 'style', 'paid', day(30), 'P-1', 'USD 30.00', 'vyra'); assert.strictEqual(first.code, 0, first.out); assert.match(first.out, new RegExp(`online \\| paid until ${day(30)}`)); assert.strictEqual(plan('msasa', 'style', 'paid', day(30), 'P-1', 'USD 30.00', 'vyra').code, 0)
+  assert.match(plan('jaca', 'main', 'trial', 'vyra').out, new RegExp(`trial until ${day(13)}`)); assert.match(plan('jaca', 'main', 'trial', 'vyra').out, /had its free trial/)
+  const db = openDb(url(DBS[0])); assert.strictEqual(await db.servicePlanChange.count(), 1)
+  await db.servicePlan.update({ where: { service: 'website:style' }, data: { paidUntil: new Date(day(-9)) } }); assert.deepStrictEqual(await status(), [503, 200, 200]); assert.match((await call(A.style, '/')).text, /Msasa Style.*closed for now/)
+  const list = plan('list').out; assert.match(list, /msasa style: OFFLINE \| .* \| day 9/); assert.match(list, /msasa tech: online, no end date/); assert.match(list, /jaca main: online \| trial/)
+  assert.strictEqual((await signIn(A.office, 'first-owner-password')).status, 200)
+  assert.match(plan('msasa', 'style', 'extend', day(3), 'Payment is being looked into', 'vyra').out, /online/); assert.deepStrictEqual(await status(), [200, 200, 200]); await db.$disconnect()
+})
 /** Every row, sequence, trigger and index of a business, and every photo: any difference shows. */
 async function everything(dbName: string, folder: string): Promise<Record<string, string>> {
   const db = openDb(url(dbName)), out: Record<string, string> = {}

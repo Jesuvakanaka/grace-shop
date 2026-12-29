@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs'
 import { openDb } from '../fixture'
 import { REAL } from '../real-fixture'
 import { startRealApp } from '../real-server'
+import { planDay } from '../../../src/lib/plans/service'
+import { websiteService } from '../../../src/lib/plans/stages'
+import { addShopDays, shopDayDate } from '../../../src/lib/shop-day'
 
 const HOST = process.env.VYRA_DEMO_HOST ?? ''
 if (!/^[a-z0-9.-]+$/.test(HOST)) throw new Error('VYRA_DEMO_HOST is missing.')
@@ -34,9 +37,15 @@ async function checkLogin() {
   await db.user.update({ where: { username: 'helper' }, data: { password: process.env.VYRA_DEMO_CHECK_HASH } })
   await db.$disconnect()
 }
-void checkLogin().then(() => startRealApp(state, PORT, {
+/** One website is paid, the other is two days late, counted from this start: both stay online, and the owner sees the note. */
+async function demoPlans() {
+  const db = openDb(state.businessUrls.a), today = planDay()
+  if (!(await db.servicePlan.count())) for (const [i, last] of [25, -2].entries()) await db.servicePlan.create({ data: { service: websiteService(shop.sites[i].key), paidUntil: shopDayDate(addShopDays(today, last)) } })
+  await db.$disconnect()
+}
+void checkLogin().then(demoPlans).then(() => startRealApp(state, PORT, {
   listen: '0.0.0.0',
-  env: { GRACE_ENV: 'demo', JWT_SECRET: secret(), MARKETING_TOKEN_KEY: secret(), LOVES_HASH_SECRET: secret() },
+  env: { GRACE_ENV: 'demo', VYRA_SUPPORT_WHATSAPP: '+12025550146', JWT_SECRET: secret(), MARKETING_TOKEN_KEY: secret(), LOVES_HASH_SECRET: secret() },
   other: (req, res) => {
     const url = (req.url ?? '/').split('?')[0]
     if (url === '/api/health') return void res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}')

@@ -1,0 +1,121 @@
+// ZP-1558, ZP-992: until when a business's services are paid, in its own database. Server only, and only on a server with
+// several businesses. Vyra's side is written by server/plans.ts after somebody has checked the money; the owner can stop a
+// service and take that back. Every change is also a line in a journal the database never lets anyone edit.
+import type { Prisma, PrismaClient, ServicePlanChangeKind } from '@prisma/client'
+import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } from '@/lib/shop-day'
+import { WebsiteError } from '@/lib/website/error'
+import { canKeep, KEPT_DAYS, NO_PLAN, planState, STUDIO, TRIAL_DAYS, TRIAL_KEPT_DAYS, websiteService, type Plan } from './stages'
+
+type Db = PrismaClient | Prisma.TransactionClient
+export type StoredPlan = Plan & { hold: string | null; noticeOn: string | null }
+
+/** Today in Zimbabwe, for every business. */
+export const planDay = (now = new Date()): string => new Date(now.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10)
+const key = (d: Date | null): string | null => (d ? storedShopDay(d) : null)
+const date = (d: string | null): Date | null => (d ? shopDayDate(d) : null)
+
+export async function readPlans(db: Db): Promise<Map<string, StoredPlan>> {
+  return new Map((await db.servicePlan.findMany()).map((p) => [p.service, { paidUntil: key(p.paidUntil), trial: p.trial, stoppedOn: key(p.stoppedOn), hold: p.hold, noticeOn: key(p.noticeOn) }]))
+}
+const EMPTY: StoredPlan = { ...NO_PLAN, hold: null, noticeOn: null }
+
+export async function websiteIsOnline(db: Db, websiteId: string, today = planDay()): Promise<boolean> {
+  const p = await db.servicePlan.findUnique({ where: { service: websiteService(websiteId) } })
+  return !p || planState({ paidUntil: key(p.paidUntil), trial: p.trial, stoppedOn: key(p.stoppedOn) }, today).online
+}
+
+export async function studioIsOff(db: Db): Promise<boolean> {
+  return !!(await db.servicePlan.findUnique({ where: { service: STUDIO }, select: { stoppedOn: true } }))?.stoppedOn
+}
+export async function needStudioOn(db: Db): Promise<void> {
+  if (await studioIsOff(db)) throw new WebsiteError(409, 'You turned AI photos off. Your credits and photos are kept. Turn them on again in "Your plan".')
+}
+
+type Change = { kind: ServicePlanChangeKind; plan: StoredPlan; reference?: string; note?: string }
+/** One change at a time for each service: the row is locked, `make` says what changes, and the journal gets a line. */
+async function change(db: PrismaClient, service: string, actor: string, make: (now: StoredPlan, tx: Prisma.TransactionClient) => Promise<Change | null> | Change | null): Promise<StoredPlan> {
+  return db.$transaction(async (tx) => {
+    await tx.servicePlan.createMany({ data: [{ service }], skipDuplicates: true })
+    await tx.$queryRaw`SELECT 1 FROM "ServicePlan" WHERE service = ${service} FOR UPDATE`
+    const now = (await readPlans(tx)).get(service) ?? EMPTY
+    const c = await make(now, tx)
+    if (!c) return now
+    const { paidUntil, trial, stoppedOn, hold, noticeOn } = c.plan
+    await tx.servicePlan.update({ where: { service }, data: { paidUntil: date(paidUntil), trial, stoppedOn: date(stoppedOn), hold, noticeOn: date(noticeOn) } })
+    await tx.servicePlanChange.create({ data: { service, kind: c.kind, reference: c.reference ?? null, paidUntil: date(paidUntil), note: c.note ?? null, actor } })
+    return c.plan
+  })
+}
+
+/** The owner's own two choices. Asking again changes nothing. */
+export const stop = (db: PrismaClient, service: string, actor: string, today = planDay()) =>
+  change(db, service, actor, (now) => (now.stoppedOn ? null : { kind: 'STOPPED', plan: { ...now, stoppedOn: today } }))
+export const keep = (db: PrismaClient, service: string, actor: string, today = planDay()) =>
+  change(db, service, actor, (now) => {
+    if (!now.stoppedOn) return null
+    if (service !== STUDIO && !canKeep(now, today)) throw new WebsiteError(409, 'This website needs a payment before it can go online again. Nothing is lost. Please speak to Vyra.')
+    return { kind: 'KEPT', plan: { ...now, stoppedOn: null, noticeOn: null } }
+  })
+
+// ─── Vyra's side ──────────────────────────────────────────────────────────────
+
+const needWebsite = (service: string) => { if (service === STUDIO) throw new Error('AI photos are paid with credits, not by the month.') }
+function needLater(until: string, now: StoredPlan, today: string) {
+  if (!isShopDay(until)) throw new Error('Write the last paid day as 2027-01-31.')
+  if (now.paidUntil && until <= now.paidUntil) throw new Error(`It is already paid until ${now.paidUntil}.`)
+  if (until < today) throw new Error('That day has passed.')
+  if (until > addShopDays(today, 400)) throw new Error('That is more than 400 days from now. Look at the date again.')
+}
+
+/** A payment somebody has checked. The same reference counts once; with other details it is refused. Coming back is free. */
+export const pay = (db: PrismaClient, service: string, until: string, reference: string, note: string, actor: string, today = planDay()) => {
+  needWebsite(service)
+  if (!reference.trim() || !note.trim()) throw new Error('A payment needs its reference and the amount.')
+  return change(db, service, actor, async (now, tx) => {
+    const before = await tx.servicePlanChange.findUnique({ where: { service_reference: { service, reference } } })
+    if (before) {
+      if (before.kind !== 'PAID' || key(before.paidUntil) !== until || before.note !== note) throw new Error('This reference was already used with other details. Nothing was changed.')
+      return null
+    }
+    needLater(until, now, today)
+    return { kind: 'PAID', reference, note, plan: { ...now, paidUntil: until, trial: false, stoppedOn: null, noticeOn: null } }
+  })
+}
+
+/** The one free trial of a business. */
+export const startTrial = (db: PrismaClient, service: string, actor: string, today = planDay()) => {
+  needWebsite(service)
+  return change(db, service, actor, async (now, tx) => {
+    if (await tx.servicePlanChange.findFirst({ where: { kind: 'TRIAL' } })) throw new Error('This business has had its free trial.')
+    if (now.paidUntil) throw new Error('This website is paid for already.')
+    return { kind: 'TRIAL', plan: { ...now, paidUntil: addShopDays(today, TRIAL_DAYS - 1), trial: true, stoppedOn: null } }
+  })
+}
+
+/** More days without a payment, for example while a payment is looked into. A trial stays a trial. */
+export const extend = (db: PrismaClient, service: string, until: string, why: string, actor: string, today = planDay()) => {
+  needWebsite(service)
+  if (!why.trim()) throw new Error('Say why.')
+  return change(db, service, actor, (now) => { needLater(until, now, today); return { kind: 'EXTENDED', note: why, plan: { ...now, paidUntil: until, noticeOn: null } } })
+}
+
+/** Keep everything whatever the date, for example because of a dispute or the law. */
+export const hold = (db: PrismaClient, service: string, why: string, actor: string) => {
+  if (!why.trim()) throw new Error('Say why.')
+  return change(db, service, actor, (now) => (now.hold === why ? null : { kind: 'HELD', note: why, plan: { ...now, hold: why } }))
+}
+export const release = (db: PrismaClient, service: string, why: string, actor: string) => {
+  if (!why.trim()) throw new Error('Say why.')
+  return change(db, service, actor, (now) => (now.hold ? { kind: 'RELEASED', note: why, plan: { ...now, hold: null } } : null))
+}
+
+/** Writes down that somebody at Vyra wrote to the owner. Allowed only after the last kept day, and never during a hold. */
+export const noteNotice = (db: PrismaClient, service: string, how: string, actor: string, today = planDay()) => {
+  needWebsite(service)
+  if (!how.trim()) throw new Error('Say how the owner was told.')
+  return change(db, service, actor, (now) => {
+    if (now.hold) throw new Error(`Everything is on hold: ${now.hold}`)
+    if (planState(now, today).stage !== 'review') throw new Error(`Too early. It is kept for ${now.trial ? TRIAL_KEPT_DAYS : KEPT_DAYS} days first.`)
+    return now.noticeOn ? null : { kind: 'NOTICE', note: how, plan: { ...now, noticeOn: today } }
+  })
+}

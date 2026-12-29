@@ -488,7 +488,13 @@ export default function CapturePage() {
       {studio && <StudioCredits balance={studio} onChange={setStudio} />}
       {studio === null && <HouseModelCard />}
 
-      <form onSubmit={submit} className="card p-4 mb-6 space-y-5" data-testid="capture-form">
+      {studio?.off ? (
+        <div className="card mb-6 flex flex-col items-start gap-3 p-4" data-testid="capture-off">
+          <p className="m-0 font-medium text-slate-900">AI photos are off.</p>
+          <p className="m-0 text-sm text-slate-700">Your credits and finished photos are kept. You can still add products yourself.</p>
+          <Link href="/settings/your-plan" className="btn btn-primary min-h-12">Turn them on in Your plan</Link>
+        </div>
+      ) : <form onSubmit={submit} className="card p-4 mb-6 space-y-5" data-testid="capture-form">
         {studio && (
           <fieldset>
             <legend className="label">What are you adding?</legend>
@@ -631,9 +637,9 @@ export default function CapturePage() {
         <button className="btn btn-primary w-full min-h-14 text-lg" disabled={submitting} data-testid="capture-submit">
           {submitting ? 'Saving...' : studio && studio.available >= quote(imageMode) ? `Make it for ${quote(imageMode)} credits` : `Save ${thing}`}
         </button>
-      </form>
+      </form>}
 
-      {studio && sellsClothes && (!style || style === 'MODEL') && <HouseModelCard />}
+      {studio && !studio.off && sellsClothes && (!style || style === 'MODEL') && <HouseModelCard />}
 
       <LiveMessage tone="done" className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" data-testid="capture-banner">
         {unfinished ? `Keep this page open while photos are made (about 1 minute per ${thing}).${studio ? ' If it closes, open it again and the work goes on.' : ''}` : null}

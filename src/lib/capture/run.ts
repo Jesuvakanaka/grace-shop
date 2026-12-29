@@ -4,6 +4,7 @@
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { studioStatus } from '@/lib/ai/config'
 import { charge, creditsOn, redo, reserve } from '@/lib/studio/credits'
+import { needStudioOn } from '@/lib/plans/service'
 import { meter, needNotPaused, needTriesLeft, type ProviderClients } from '@/lib/studio/attempts'
 import { sampleAi, sampleDeps } from '@/lib/studio/sample'
 import { generateFashionPhoto } from '@/lib/ai/openai-images'
@@ -91,6 +92,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     const credits = meterOf !== null
     if (credits) {
       await needNotPaused(db)
+      await needStudioOn(db)
       await needTriesLeft(db, id, unit)
     }
     const style = styleOf(row)
@@ -166,6 +168,7 @@ export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown
   const row = await db.captureDraft.findUnique({ where: { id } })
   if (!row) throw new WebsiteError(404, 'Draft not found')
   if (row.imageMode !== 'AI') throw new WebsiteError(400, 'This draft uses your own photos.')
+  if (creditsOn()) await needStudioOn(db) // before the old photo goes
   if (row.status === 'APPROVED' || row.status === 'REJECTED') throw new WebsiteError(400, `This draft is ${row.status.toLowerCase()}.`)
   if (isBusy(row)) throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
   const generatedKeys = slotsOf(row)

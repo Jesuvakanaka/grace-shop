@@ -7,6 +7,7 @@ import { HeroCard } from '@/components/ui/HeroCard';
 import { StatTile } from '@/components/ui/StatTile';
 import { QuantityPill } from '@/components/ui/QuantityPill';
 import { formatShopDay } from '@/lib/shop-day';
+import { PlanNotice } from '@/components/PlanNotice';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -59,6 +60,8 @@ export default function Dashboard() {
           {user?.username?.substring(0, 2) || 'U'}
         </div>
       </div>
+
+          <PlanNotice />
 
           <HeroCard
             label="Expected cash (tracker)"

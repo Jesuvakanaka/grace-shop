@@ -11,6 +11,7 @@ import type { Business } from '../../src/lib/business-context'
 import { REAL, type Logos } from './real-fixture'
 import { brandOf, readWebsites } from '../../src/lib/websites/store'
 import { lookFor, withLook } from '../../src/lib/websites/look'
+import { answerIfClosed } from '../../src/lib/plans/closed-page'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 type Context = Business
@@ -55,6 +56,7 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0, op
     const all = await readWebsites(clients.get(b.id)!, addresses.get(b.id)!)
     const site = all.find((s) => s.host === host && !s.wholeCatalogue) // none in the back office
     const here = all.find((s) => s.host === host)
+    if (here && !(req.url ?? '').startsWith('/_next/static/') && (await answerIfClosed(clients.get(b.id)!, here, res))) return
     const look = async () => (here ? lookFor({ url: req.url ?? '/', cookie: req.headers.cookie }, here) : { look: null })
     const tried = await store.run({ id: b.id } as Context, look)
     if ('redirect' in tried) { res.writeHead(303, tried.redirect).end(); return }

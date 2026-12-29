@@ -5,6 +5,8 @@ import prisma from '@/lib/db'
 import { authorize, OWNER_ONLY } from '@/lib/api-auth'
 import { createDraft, listDrafts, OWN_MAX, REFERENCE_MAX } from '@/lib/capture/drafts'
 import { IMAGE_MAX_UPLOAD_BYTES } from '@/lib/storage/images'
+import { needStudioOn } from '@/lib/plans/service'
+import { creditsOn } from '@/lib/studio/credits'
 import { badRequest, errorResponse } from '@/lib/website/http'
 
 export async function GET(request: Request) {
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
     if (typeof v === 'string') input[key] = v
   }
   try {
+    if (creditsOn()) await needStudioOn(prisma)
     return NextResponse.json({ draft: await createDraft(prisma, input, { reference, own }) }, { status: 201 })
   } catch (error) {
     return errorResponse(error, 'create capture draft')

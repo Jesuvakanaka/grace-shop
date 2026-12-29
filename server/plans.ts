@@ -1,0 +1,50 @@
+// ZP-992, ZP-1558: until when each website is paid. For the person at Vyra who has checked the money; there is no way to do
+// this from the app, and nothing here takes money or removes anything. docs/deployment/vyra-plans.md
+//   npx tsx server/plans.ts list
+//   npx tsx server/plans.ts <business> <website> paid <last day> <payment reference> <amount, e.g. "USD 30.00"> <who>
+//   npx tsx server/plans.ts <business> <website> trial <who>
+//   npx tsx server/plans.ts <business> <website> extend <last day> <why> <who>
+//   npx tsx server/plans.ts <business> <website> stop|keep <who>
+//   npx tsx server/plans.ts <business> <website> hold|release|notice <why, or how the owner was told> <who>
+import { PrismaClient } from '@prisma/client'
+import { extend, hold, keep, noteNotice, pay, planDay, readPlans, release, startTrial, stop, type StoredPlan } from '../src/lib/plans/service'
+import { planState, websiteService } from '../src/lib/plans/stages'
+import { WebsiteError } from '../src/lib/website/error'
+import { readDirectory, type DirectoryEntry } from './directory'
+
+const NAMES = { on: 'online', ending: 'online, the owner stops it', grace: 'LATE, still online', paused: 'OFFLINE', stored: 'OFFLINE, stored', review: 'OFFLINE, over the kept days' }
+const line = (p: StoredPlan | undefined, today: string): string => {
+  if (!p) return 'online, no end date'
+  const s = planState(p, today)
+  return [NAMES[s.stage], s.last ? `${p.trial ? 'trial' : p.paidUntil ? 'paid' : 'stopped'} until ${s.last}` : 'no end date', s.day > 0 ? `day ${s.day}` : '', s.stage === 'grace' ? `offline from ${s.offlineFrom}` : '',
+    s.stage === 'review' ? (p.hold ? 'nothing may be removed' : p.noticeOn ? `owner told on ${p.noticeOn}; a person must now decide` : 'next: write to the owner') : '', p.hold ? `ON HOLD: ${p.hold}` : ''].filter(Boolean).join(' | ')
+}
+const USE = 'Use: list, or <business> <website> paid|trial|extend|stop|keep|hold|release|notice ... See the top of server/plans.ts.'
+const COUNT: Record<string, number> = { paid: 4, trial: 1, extend: 3, stop: 1, keep: 1, hold: 2, release: 2, notice: 2 }
+
+async function withDb<T>(entry: DirectoryEntry, work: (db: PrismaClient) => Promise<T>): Promise<T> {
+  const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
+  try { return await work(db) } finally { await db.$disconnect() }
+}
+async function main() {
+  const [id, website, what, ...rest] = process.argv.slice(2), today = planDay(), businesses = readDirectory(process.env)
+  if (id === 'list' && !website) {
+    let failed = false
+    for (const b of businesses) {
+      // One business that cannot be read must not hide the others.
+      await withDb(b, async (db) => { const plans = await readPlans(db); for (const w of Object.keys(b.websites)) console.log(`${b.id} ${w}: ${line(plans.get(websiteService(w)), today)}`) }).catch(() => { failed = true; console.log(`${b.id}: COULD NOT BE READ`) })
+    }
+    if (failed) process.exitCode = 1
+    return
+  }
+  const entry = businesses.find((b) => b.id === id)
+  if (!entry || !Object.hasOwn(COUNT, what ?? '') || rest.length !== COUNT[what] || rest.some((r) => !r.trim())) throw new Error(USE)
+  if (!Object.hasOwn(entry.websites, website)) throw new Error(`${id} has no website ${website}. It has: ${Object.keys(entry.websites).join(', ') || 'none'}.`)
+  const service = websiteService(website), who = rest.at(-1)!.trim(), [a, b, c] = rest.map((r) => r.trim())
+  const plan = await withDb(entry, (db) => ({
+    paid: () => pay(db, service, a, b, c, who), trial: () => startTrial(db, service, who), extend: () => extend(db, service, a, b, who), stop: () => stop(db, service, who), keep: () => keep(db, service, who),
+    hold: () => hold(db, service, a, who), release: () => release(db, service, a, who), notice: () => noteNotice(db, service, a, who),
+  })[what as 'paid']())
+  console.log(`${id} ${website}: ${line(plan, today)}`)
+}
+main().catch((e: unknown) => { console.error(e instanceof WebsiteError || (e instanceof Error && !e.name.startsWith('PrismaClient')) ? e.message : 'The database refused.'); process.exit(1) })

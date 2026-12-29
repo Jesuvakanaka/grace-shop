@@ -1,0 +1,34 @@
+'use client';
+
+// ZP-1558: tells the owner, on the first screen and at Website, that a website ends soon, is not paid or is offline.
+// Nothing shows to staff, on a single-shop server, or while all is well.
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { isVyra } from '@/lib/brand';
+import { useAuth } from '@/components/AuthProvider';
+import { useBrand } from '@/components/BrandProvider';
+import { send } from '@/components/websites-ui';
+import type { OwnerPlans } from '@/lib/plans/stages';
+import { planWords } from '@/lib/plans/words';
+
+export function PlanNotice() {
+  const { user } = useAuth();
+  const brand = useBrand();
+  const wanted = user?.role === 'OWNER' && !isVyra(brand);
+  const [plans, setPlans] = useState<OwnerPlans | null>(null);
+  useEffect(() => {
+    if (wanted) send<OwnerPlans>('/api/business/plan').then((r) => { if (r.ok) setPlans(r.data); });
+  }, [wanted]);
+  const urgent = (plans?.websites ?? []).map((w) => ({ ...w, words: planWords(w.plan, plans!.today) })).filter((w) => w.words.urgent);
+  if (!wanted || !urgent.length) return null;
+  return (
+    <div className="space-y-2" data-testid="plan-notice">
+      {urgent.map((w) => (
+        <Link key={w.service} href="/settings/your-plan" className={`block min-h-11 rounded-xl border px-4 py-3 text-sm ${w.words.tone === 'bad' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
+          <strong className="block">{w.name}: {w.words.title.toLowerCase()}</strong>
+          <span className="mt-0.5 block">{w.words.short} <span className="underline">See your plan</span></span>
+        </Link>
+      ))}
+    </div>
+  );
+}

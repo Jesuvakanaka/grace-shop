@@ -22,6 +22,7 @@ const moreItems: { label: string; href: string; icon: string; testId: string; ow
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'more-nav-marketing', ownerOnly: true, marketing: true },
   { label: 'Import Data', href: '/import', icon: '📥', testId: 'more-nav-import', ownerOnly: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'more-nav-exchange-rate', ownerOnly: true },
+  { label: 'Your plan', href: '/settings/your-plan', icon: '🗓️', testId: 'more-nav-your-plan', ownerOnly: true, manyBusinesses: true },
   { label: 'Download your data', href: '/settings/your-data', icon: '💾', testId: 'more-nav-your-data', ownerOnly: true, manyBusinesses: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'more-nav-change-password' },
 ];

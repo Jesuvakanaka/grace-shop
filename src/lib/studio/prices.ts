@@ -15,5 +15,7 @@ export interface StudioBalance {
   usedThisMonth: number
   monthlyLimit: number | null
   sample: boolean
+  /** The owner turned AI photos off (Your plan). */
+  off: boolean
   recent: { id: number; kind: 'FUND' | 'HOLD' | 'CHARGE' | 'RELEASE' | 'FREE_REDO' | 'REVERSAL' | 'REFUND'; credits: number; unit: string | null; draftId: number | null; at: string }[]
 }
