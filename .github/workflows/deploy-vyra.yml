@@ -1,0 +1,81 @@
+# ZP-975: releases the lasting Vyra shop server (vyra-start). Needs deploy/vyra/setup.sh run once by the project's owner.
+# Starts only when deploy/vyra/RELEASE changes on this branch. Separate from Grace Shop: its own login, database and photos.
+name: deploy-vyra
+
+on:
+  push:
+    branches: [vs11/zp-975-isolation-spike]
+    paths: [deploy/vyra/RELEASE]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-vyra
+  cancel-in-progress: false
+
+env:
+  PROJECT: project-f4cd7300-6eb7-46cc-be3
+  REGION: africa-south1
+  SQL: project-f4cd7300-6eb7-46cc-be3:africa-south1:vyra-db
+  IMAGE: africa-south1-docker.pkg.dev/project-f4cd7300-6eb7-46cc-be3/vyra-docker/vyra-start
+  SERVICE: vyra-start
+  HOST: vyra-start-3b7ugu3iea-bq.a.run.app
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Before the sign-in, so its credentials file can never end up in the image.
+      - name: Build image
+        run: docker build -f deploy/vyra/Dockerfile -t "${IMAGE}:${GITHUB_SHA}" .
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/266452509449/locations/global/workloadIdentityPools/grace-shop-uat/providers/github
+          service_account: vyra-deploy@project-f4cd7300-6eb7-46cc-be3.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          project_id: ${{ env.PROJECT }}
+
+      - name: Push image
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker africa-south1-docker.pkg.dev --quiet
+          docker push --quiet "${IMAGE}:${GITHUB_SHA}"
+
+      # Makes a missing database, updates every database, fills a new shop. If any part fails, the running server stays as it is.
+      - name: Prepare the databases
+        run: |
+          set -euo pipefail
+          gcloud run jobs deploy vyra-prepare --project="${PROJECT}" --region="${REGION}" --image="${IMAGE}:${GITHUB_SHA}" \
+            --service-account="vyra-setup@${PROJECT}.iam.gserviceaccount.com" --set-cloudsql-instances="${SQL}" \
+            --set-secrets="VYRA_DB_ADMIN=vyra-db-admin:latest,VYRA_DB_PILOT=vyra-db-pilot:latest,VYRA_OWNER_PASSWORD=vyra-pilot-owner:latest" \
+            --set-env-vars="^@^VYRA_DIRECTORY=$(tr -d '\n' < deploy/vyra/directory.json)@VYRA_SHOP=$(tr -d '\n' < deploy/vyra/pilot.json)" \
+            --command=sh --args="^@^-c@node --import tsx server/new-database.ts && node --import tsx server/migrate.ts && node --import tsx server/new-shop.ts" \
+            --tasks=1 --max-retries=0 --task-timeout=10m --memory=1Gi --cpu=1 --quiet
+          gcloud run jobs execute vyra-prepare --project="${PROJECT}" --region="${REGION}" --wait
+
+      - name: Deploy
+        run: |
+          set -euo pipefail
+          gcloud run deploy "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --image="${IMAGE}:${GITHUB_SHA}" \
+            --service-account="vyra-run@${PROJECT}.iam.gserviceaccount.com" --set-cloudsql-instances="${SQL}" \
+            --set-secrets="VYRA_DB_PILOT=vyra-db-pilot:latest,JWT_SECRET=vyra-session-key:latest,LOVES_HASH_SECRET=vyra-hearts-key:latest,MARKETING_TOKEN_KEY=vyra-marketing-key:latest" \
+            --set-env-vars="^@^GRACE_ENV=uat@GRACE_IMAGE_STORAGE=gcs@VYRA_DIRECTORY=$(tr -d '\n' < deploy/vyra/directory.json)" \
+            --port=8080 --startup-probe=httpGet.path=/api/health,httpGet.port=8080,periodSeconds=5,timeoutSeconds=3,failureThreshold=24 \
+            --min-instances=0 --max-instances=2 --memory=1Gi --cpu=1 --cpu-boost --allow-unauthenticated --quiet
+          REVISION="$(gcloud run services describe "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --format='value(status.latestReadyRevisionName)')"
+          gcloud run services update-traffic "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --set-tags="style=${REVISION},tech=${REVISION},office=${REVISION}" --quiet
+
+      - name: Check the shops
+        run: |
+          set -euo pipefail
+          for S in 'style:Vyra Style' 'tech:Vyra Tech'; do curl -fsS --retry 5 --retry-all-errors --max-time 40 "https://${S%%:*}---${HOST}/" | grep -q "${S#*:}"; echo "ok ${S#*:}"; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' "https://office---${HOST}/api/products")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "https://${HOST}/")" = 404

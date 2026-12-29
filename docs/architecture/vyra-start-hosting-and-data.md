@@ -1,7 +1,13 @@
 # Vyra Start: hosting and where data is kept (ZP-975)
 
-Status: proposed, 29 December 2026. The split of data was already decided (VS10; confirmed 27 December). Spending money on
-hosting, and applying the migration to any shared database, wait for the owner's approval.
+Status: hosting approved by the owner on 29 December 2026 (about $72 a month). The lasting server is written and tested on one
+machine; it is not running yet. Merging, and applying the migrations to Grace Shop's databases, still wait for approval.
+
+- `server/vyra.ts` is the server, `server/directory.ts` checks its list of businesses, and `new-database.ts`, `migrate.ts` and
+  `new-shop.ts` prepare the databases. Test: `experiments/vs11-isolation/vyra-server.test.ts`.
+- `deploy/vyra/setup.sh` is run once by the project's owner. `.github/workflows/deploy-vyra.yml` then releases when
+  `deploy/vyra/RELEASE` changes.
+- The server's login can read its businesses' database logins but not the one that makes databases, and nothing of Grace Shop.
 
 ## Decision
 
@@ -21,8 +27,8 @@ hosting, and applying the migration to any shared database, wait for the owner's
   screens and adding a product.
 - `scale-check.ts`: with 30 businesses, one was damaged and restored from its own backup in 1.2 s; all 71 tables and 7 photos
   matched, and the other business did not change. An empty business database is about 11 MB.
-- 30 databases read at once: 3 connections each used 90 of Postgres's 100; 1 each used 30 and was no slower. So: one
-  connection per business per app copy, and a connection pooler before about 50 active businesses.
+- 30 databases read at once: 3 connections each used 90 of Postgres's 100; 1 each used 30 and was no slower. That was reads only,
+  so the server starts with 3 each; lower it, or add a connection pooler, before about 25 active businesses.
 - Migrations run per database, about 1.4 s each when there is nothing to do. Releases need a loop that stops and reports
   on the first failure.
 
@@ -38,7 +44,7 @@ hosting, and applying the migration to any shared database, wait for the owner's
 
 - Medusa 2 + Mercur has not been compared by a working test. Nothing here depends on it.
 - Google against other hosts (ZP-976) and the pilot cost sheet (ZP-1671). Cost estimate: see the plan linked from ZP-975.
-- A production start command: Next's `standalone` output does not run a custom server.
+- A backup of the lasting database has not been restored as a test, and the release has not run on Google yet.
 - Scheduled jobs, scripts and AI or Meta keys still work for one business per server (ZP-1666).
 - One program holds every database login, so a break-in to the program itself would reach every business.
 - Behaviour under real load.

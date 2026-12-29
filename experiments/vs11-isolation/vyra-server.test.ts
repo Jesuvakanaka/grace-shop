@@ -12,7 +12,7 @@ import { openDb, picture } from './fixture'
 
 const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
 const DBS = ['vs11_spike_srv_a', 'vs11_spike_srv_b'], PORT = 4096
-const url = (db: string) => { const u = new URL(ADMIN); u.pathname = `/${db}`; return u.toString() }
+const url = (db: string, login = db, password = 'p'.repeat(24)) => { const u = new URL(ADMIN); u.pathname = `/${db}`; u.username = login; u.password = password; return u.toString() }
 const A = { style: 'style.msasa.example', tech: 'tech.msasa.example', office: 'office.msasa.example' }, B = { main: 'jaca.example', office: 'office.jaca.example' }
 let photos: string, env: NodeJS.ProcessEnv, server: ChildProcess, log = ''
 type Reply = { status: number; text: string; cookie: string }
@@ -29,11 +29,12 @@ async function start() {
 }
 const stop = () => new Promise<number | null>((r) => { if (server.exitCode !== null) return r(server.exitCode); server.once('exit', r); server.kill('SIGTERM') })
 const signIn = async (host: string, password: string) => call(host, '/api/auth/login', { body: JSON.stringify({ username: 'owner', password }) })
-const drop = async () => { const db = openDb(ADMIN); for (const d of DBS) await db.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${d} WITH (FORCE)`); await db.$disconnect() }
+const drop = async () => { const db = openDb(ADMIN); for (const d of DBS) await db.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${d} WITH (FORCE)`); for (const r of [...DBS, 'vs11_spike_srv_admin']) await db.$executeRawUnsafe(`DROP ROLE IF EXISTS ${r}`); await db.$disconnect() }
 
 before(async () => {
   await drop(); await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true })
-  const db = openDb(ADMIN); for (const d of DBS) await db.$executeRawUnsafe(`CREATE DATABASE ${d}`); await db.$disconnect()
+  // A login like the one a cloud database gives: it may make databases and logins, and is no superuser.
+  const db = openDb(ADMIN); await db.$executeRawUnsafe(`CREATE ROLE vs11_spike_srv_admin LOGIN CREATEDB CREATEROLE PASSWORD 'admin'`); await db.$disconnect()
   photos = await mkdtemp(path.join(os.tmpdir(), 'vyra-photos-'))
   const { DATABASE_URL: _a, DIRECT_URL: _b, ...clean } = process.env
   env = { ...clean, NODE_ENV: 'production', GRACE_ENV: 'test', GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', PORT: String(PORT), NEXT_TELEMETRY_DISABLED: '1',
@@ -47,6 +48,13 @@ test('a wrong setting stops the start with a reason, and shows no login', () => 
     const r = run('server/vyra.ts', more); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, why); assert.doesNotMatch(r.out, /grace_ci_only/)
   }
 })
+test('each business gets its own database and login, which opens no other; a second run changes nothing', async () => {
+  const make = () => run('server/new-database.ts', { VYRA_DB_ADMIN: url('postgres', 'vs11_spike_srv_admin', 'admin') })
+  const first = make(); assert.strictEqual(first.code, 0, first.out); assert.match(first.out, /msasa: database made\njaca: database made/)
+  const second = make(); assert.strictEqual(second.code, 0, second.out); assert.match(second.out, /msasa: has its database/)
+  for (const [db, login] of [[DBS[1], DBS[0]], [DBS[0], DBS[1]]]) { const x = openDb(url(db, login)); await assert.rejects(x.$queryRaw`SELECT 1`); await x.$disconnect() }
+  const wrong = run('server/new-database.ts', { VYRA_DB_ADMIN: url('postgres', DBS[0]), VYRA_DB_JACA: url('vs11_spike_srv_c', 'vs11_spike_srv_c') }); assert.strictEqual(wrong.code, 1); assert.doesNotMatch(wrong.out, /pppp/)
+})
 test('updates stop at the first database that fails, then finish; set-up runs once', () => {
   const bad = run('server/migrate.ts', { VYRA_DB_OWNER_MSASA: 'postgresql://nobody:x@localhost:1/none' }); assert.strictEqual(bad.code, 1); assert.match(bad.out, /msasa: FAILED\. Not started: jaca/)
   const good = run('server/migrate.ts'); assert.strictEqual(good.code, 0, good.out); assert.match(good.out, /jaca: up to date \(2 of 2\)/)
@@ -54,7 +62,7 @@ test('updates stop at the first database that fails, then finish; set-up runs on
   const two = [{ id: 'style', name: 'Msasa Style', sells: 'fashion' }, { id: 'tech', name: 'Msasa Tech', sells: 'other' }]
   assert.match(shop('msasa', two, 'short').out, /12 characters/); assert.match(shop('msasa', two.slice(1), 'first-owner-password').out, /style,tech/)
   const made = shop('msasa', two, 'first-owner-password'); assert.strictEqual(made.code, 0, made.out); assert.doesNotMatch(made.out, /first-owner-password/)
-  const again = shop('msasa', two, 'another-owner-password'); assert.strictEqual(again.code, 1); assert.match(again.out, /already set up/)
+  const again = shop('msasa', two, 'another-owner-password'); assert.strictEqual(again.code, 0); assert.match(again.out, /already set up\. Nothing was changed/)
   assert.strictEqual(shop('jaca', [{ id: 'main', name: 'Jacaranda Menswear', sells: 'fashion' }], 'second-owner-password').code, 0)
 })
 test('empty shops open with their own names; unknown addresses show nothing', async () => {
