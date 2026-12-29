@@ -1,7 +1,7 @@
 # Two-site demo (ZP-975)
 
 A throwaway demo with made-up shops. It tests one idea from the VS11 plan: one program for every shop, with a separate
-database, database login and photo folder for each business. `experiments/` is left out of the Docker image and CI does
+database, database login and photo folder for each business. `experiments/` is left out of the Grace Shop image and CI does
 not run these tests. There are two parts: a small demo site (`app.ts`), and the real Grace Shop build serving two
 businesses (`real-*.ts`, described below). The schema and migrations do not change.
 
@@ -87,3 +87,16 @@ node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 48 chec
 - Cloud photo storage. Folders are kept apart by the program, not by separate cloud permissions.
 - The Medusa 2 + Mercur and shared-versus-dedicated hosting comparisons that ZP-975 also asks for.
 - One program holds every business's database login, so a break-in to the program itself would reach all of them.
+
+## A copy on Google Cloud that can be opened from a phone (`cloud/`)
+
+`.github/workflows/deploy-vyra-demo.yml` builds one image with the app, its own small database and made-up products, and runs it
+as the Cloud Run service `grace-shop-vyra-demo`. It starts only when `cloud/RELEASE` changes on this branch.
+
+- It never touches `grace-shop-uat`, the shared Cloud SQL server, the UAT photos or any secret. No AI, posting or payment key is set.
+- Nothing is kept: the container stops when nobody visits, and starts again with the data it was built with. One container at most.
+- Names in front of the service's address choose the website: `style---`, `tech---` and `office---` (Cloud Run traffic tags).
+- The owner's password is not in the repository; `cloud/owner.hash` only checks it. To change it, replace the hash and release again.
+- WhatsApp numbers are ones kept for films and examples. The owner can put a real one in under Website.
+- It runs with the UAT service's identity, the only one the deploy login may use. A real Vyra service needs its own identity.
+- `cloud/check.cjs` opens it as a customer and, given `VYRA_DEMO_PASSWORD`, as the owner.

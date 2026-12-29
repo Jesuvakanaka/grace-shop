@@ -1,0 +1,36 @@
+// Opens the test copy as a customer and as the owner, on a phone. node check.cjs <address of the front page> [folder for pictures]
+//   VYRA_DEMO_PASSWORD  optional: without it, only the refusal of a wrong login is checked
+const { chromium } = require('playwright')
+const base = new URL(process.argv[2]), out = process.argv[3]
+const at = (n) => `${base.protocol}//${n}---${base.host}`
+const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', what) }
+;(async () => {
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  const p = await ctx.newPage(), errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`) })
+  const shot = async (n) => { if (out) { await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${n}.png` }) } }
+  const tip = async () => { await p.waitForTimeout(900); const b = p.getByRole('button', { name: /got it/i }); if (await b.isVisible().catch(() => false)) await b.click() }
+  await p.goto(base.href); need(await p.locator('a').count() === 3, 'front page has three links'); await shot('0-front')
+  const other = await p.request.get(`${base.origin}/api/products`); need(other.status() === 404, 'the front address holds no shop data')
+  need((await p.request.get(`${at('office')}/api/products`)).status() === 401, 'the back office data needs a login')
+  for (const [n, name] of [['style', 'Msasa Style'], ['tech', 'Msasa Tech']]) {
+    const r = await p.goto(at(n)); need(r.status() === 200 && /noindex/.test(r.headers()['x-robots-tag'] ?? ''), `${name} opens and is kept out of search engines`)
+    await tip(); need((await p.content()).includes(name), `${name} carries its own name`)
+    need(await p.waitForFunction(() => [...document.images].some((i) => i.naturalWidth > 200), null, { timeout: 20000 }).then(() => true), `${name} shows photos`); await shot(`1-${n}`)
+  }
+  await p.goto(`${at('tech')}/search?q=nova&ram=8`); await p.getByTestId('list-add-card').first().click()
+  await p.getByTestId('list-pill').click(); const href = await p.getByTestId('list-send').getAttribute('href')
+  need(href.startsWith('https://wa.me/12025550144?text=') && decodeURIComponent(href).includes(`https://tech---${base.hostname}/p/`), 'the WhatsApp message goes to the made-up number and links back here'); await shot('2-list')
+  await p.goto(at('office')); await p.locator('input[type=password]').waitFor(); await shot('3-login')
+  const signIn = async (password) => { await p.locator('input:not([type=password])').first().fill('owner'); await p.locator('input[type=password]').fill(password); await p.keyboard.press('Enter') }
+  for (const known of ['made-up-password-a', 'wrong']) need((await p.request.post(`${at('office')}/api/auth/login`, { data: { username: 'owner', password: known }, headers: { origin: at('office') } })).status() === 401, `the login "${known}" is refused`)
+  if (process.env.VYRA_DEMO_PASSWORD) {
+    await signIn(process.env.VYRA_DEMO_PASSWORD); await p.waitForFunction(() => !document.querySelector('input[type=password]')); await shot('4-office')
+    await p.goto(`${at('office')}/products`); await p.getByTestId('add-product').waitFor(); await shot('5-products')
+    await p.goto(`${at('office')}/website`); await p.getByText('Msasa Tech').first().waitFor(); await shot('6-websites')
+  }
+  need(!errors.length, `no page errors ${errors.join(' | ')}`)
+  await browser.close()
+})().catch((e) => { console.error('FAILED', String(e.message).slice(0, 600)); process.exit(1) })
