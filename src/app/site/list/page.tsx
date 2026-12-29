@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ListPage } from "@/components/storefront/list/ListPage";
+import { isVyra } from "@/lib/brand";
+import { currentBrand } from "@/lib/business-context";
+import { SITE_ROUTES, sitePath } from "@/lib/storefront/paths";
+import { getShellData } from "@/lib/storefront/shell";
+
+// ZP-982: the customer's own list, asked about in one WhatsApp message. Not on VYRA's own shop.
+export function generateMetadata(): Metadata {
+  return isVyra(currentBrand()) ? {} : { title: "Your list" };
+}
+
+export default async function Page() {
+  const brand = currentBrand();
+  if (isVyra(brand)) notFound();
+  const shell = await getShellData();
+  const { whatsappNumber, enquiryTemplate, generalEnquiryMessage } = shell.settings.contacts;
+  return <ListPage contacts={{ whatsappNumber, enquiryTemplate, generalEnquiryMessage, shopName: brand.name }} moreHref={sitePath(shell.base, brand.sells === "other" ? SITE_ROUTES.search : SITE_ROUTES.home)} />;
+}

@@ -22,6 +22,8 @@ export const SITE_ROUTES = {
   visit: '/visit',
   /** ZP-1673: search and filters (websites that do not sell fashion). */
   search: '/search',
+  /** ZP-982: the customer's own list (every website but VYRA's). */
+  list: '/list',
   privacy: '/privacy',
   product: (slug: string) => `/p/${encodeURIComponent(slug)}`,
   /** ZP-508: the one-time customer review form. */

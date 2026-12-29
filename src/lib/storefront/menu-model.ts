@@ -92,6 +92,8 @@ export type MenuModel = {
   mapHref: string | null
   /** ZP-1673: the search page; null on a fashion shop, which has none. */
   searchHref: string | null
+  /** ZP-982: the customer's own list; null on VYRA's shop, and without a WhatsApp number to send it to. */
+  listHref: string | null
   /** The landing page with ?guide=1. */
   guideHref: string
   /** The staff sign-in page; null hides the link. */
@@ -152,6 +154,7 @@ export function buildMenuModel(input: {
     visit: buildStoreVisit(settings),
     mapHref: meaningfulText(settings.visit.mapUrl),
     searchHref: settings.brand?.sells === 'other' ? to(SITE_ROUTES.search) : null,
+    listHref: settings.brand && buildWhatsAppLink(settings) ? to(SITE_ROUTES.list) : null,
     guideHref: to(`/?${GUIDE_PARAM}=1`),
     loginHref: menuLoginHref(base, input.adminHost),
     whatsappHref: buildWhatsAppLink(settings),

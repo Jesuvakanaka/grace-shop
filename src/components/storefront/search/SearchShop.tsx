@@ -9,6 +9,7 @@ import { EMPTY_SEARCH, FACETS, filterCount, parseSearch, SEARCH_SORTS, SEARCH_ST
 import { cn } from "../cn";
 import { CloseIcon, SearchIcon, WhatsAppLogoIcon } from "../icons";
 import { ImageFrame, StorefrontImg } from "../StorefrontImage";
+import { AddCardToList, ListPill } from "../list/ListButtons";
 import { rememberSearch, takeReturnPlace } from "./last-search";
 
 export type SearchCard = { slug: string; name: string; href: string; price: string; badge: string | null; facts: string; image: { src: string; srcSet: string; alt: string } | null };
@@ -170,6 +171,8 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
         </div>
       )}
 
+      <ListPill className="fixed bottom-[max(env(safe-area-inset-bottom),16px)] right-4 z-30" />
+
       <dialog ref={dialog} aria-label="Filters" className="sf-dialog bg-brand-cream text-brand-ink" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="flex h-full flex-col">
           <div className="flex shrink-0 items-center justify-between border-b border-brand-ink/10! py-1.5 pl-5 pr-2">
@@ -193,8 +196,8 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
 
 function Card({ card, eager }: { card: SearchCard; eager: boolean }) {
   return (
-    <li className="min-w-0">
-      <Link href={card.href} prefetch={false} onClick={rememberSearch} className="sf-focus flex h-full flex-col gap-1 rounded-[2px] text-brand-ink" data-testid="search-card">
+    <li className="flex min-w-0 flex-col gap-2">
+      <Link href={card.href} prefetch={false} onClick={rememberSearch} className="sf-focus flex flex-1 flex-col gap-1 rounded-[2px] text-brand-ink" data-testid="search-card">
         <ImageFrame ratio="4 / 5" className="rounded-[2px]">
           {card.image ? <StorefrontImg image={card.image} eager={eager} highPriority={false} sizes="(min-width: 1024px) 220px, (min-width: 640px) 30vw, 46vw" /> : null}
           {card.badge ? <span className="absolute left-2 top-2 rounded-[2px] bg-brand-cream-50 px-2 py-1 text-[11px] font-semibold leading-none text-brand-ink">{card.badge}</span> : null}
@@ -203,6 +206,7 @@ function Card({ card, eager }: { card: SearchCard; eager: boolean }) {
         {card.facts ? <span className="text-[13px] leading-snug text-brand-ink-soft">{card.facts}</span> : null}
         <span className="text-base font-semibold">{card.price}</span>
       </Link>
+      <AddCardToList slug={card.slug} name={card.name} />
     </li>
   );
 }

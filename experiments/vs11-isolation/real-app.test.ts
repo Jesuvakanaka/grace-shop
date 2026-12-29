@@ -2,7 +2,7 @@
 //   npm run build
 //   node --import tsx --test experiments/vs11-isolation/real-app.test.ts
 import assert from 'node:assert'
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
@@ -20,11 +20,11 @@ let state: Awaited<ReturnType<typeof setupReal>>, app: Awaited<ReturnType<typeof
 const db: Record<string, PrismaClient> = {}, cookie: Record<string, string> = {}
 
 type Reply = { status: number; text: string; headers: http.IncomingHttpHeaders }
-function call(host: string, url: string, o: { method?: string; json?: unknown; cookie?: string } = {}): Promise<Reply> {
+function call(host: string, url: string, o: { method?: string; json?: unknown; cookie?: string; headers?: Record<string, string> } = {}): Promise<Reply> {
   const body = o.json === undefined ? null : JSON.stringify(o.json)
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: (app.server.address() as AddressInfo).port, path: url, method: o.method ?? (body ? 'POST' : 'GET'),
-      headers: { host, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile', ...(o.cookie ? { cookie: o.cookie } : {}), ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), origin: `http://${host}`, 'sec-fetch-site': 'same-origin' } : {}) } }, (res) => {
+      headers: { host, 'user-agent': 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile', ...(o.cookie ? { cookie: o.cookie } : {}), ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), origin: `http://${host}`, 'sec-fetch-site': 'same-origin' } : {}), ...o.headers } }, (res) => {
       const parts: Buffer[] = []
       res.on('data', (d) => parts.push(d)).on('end', () => resolve({ status: res.statusCode!, text: Buffer.concat(parts).toString(), headers: res.headers }))
     })
@@ -450,6 +450,21 @@ test('electronics: two versions of one phone, found by their details on their ow
   assert.strictEqual((await edit({ specs: { ramGb: 5 } })).status, 400)
   assert.strictEqual((await edit({ specs: { ...p.specs, ramGb: 12 }, websiteIds: [] })).status, 200); assert.strictEqual((await found('?q=kite')).length, 1)
   assert.strictEqual((await edit({ specs: {}, websiteIds: ['a2'] })).status, 200); assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id: added(big).id } })).specs, null)
+})
+test('a customer\'s list is answered only from the website it is on, and nothing about stock or cost is told', async () => {
+  const manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
+  const id = Object.entries(manifest.node).find(([, v]) => v.exportedName === 'loadListAction')?.[0]
+  assert.ok(id, 'the list action is in the build')
+  const ask = async (host: string, slugs: unknown) => { const r = await call(host, '/list', { json: [slugs], headers: { 'next-action': id } }); assert.strictEqual(r.status, 200, r.text.slice(0, 200)); return r.text }
+  const before = await db.a.product.findMany({ select: { id: true, currentQuantity: true }, orderBy: { id: 'asc' } })
+  const all = ['piece-1', 'piece-2', 'piece-3', 'piece-4', 'draft-a', 'draft-b', 'no-such-product']
+  const [a1, a2, b1] = [await ask(A1.host, all), await ask(A2.host, all), await ask(B.shopHost, all)]
+  assert.match(a1, /wrap dress/i); assert.doesNotMatch(a2, /wrap dress/i)
+  only(a1, A_ONLY, B_ONLY, 'A1'); only(a2, A_ONLY, B_ONLY, 'A2'); only(b1, B_ONLY, A_ONLY, 'B')
+  for (const t of [a1, a2, b1]) { assert.doesNotMatch(t, /draft/i); assert.doesNotMatch(t, /unitCost|costUsd|itemNumber|currentQuantity/) }
+  for (const strange of [null, 'piece-1', { a: 1 }, [5, null, '../x', 'x'.repeat(5000)]]) assert.doesNotMatch(await ask(A1.host, strange), /wrap dress/i)
+  assert.deepStrictEqual(await db.a.product.findMany({ select: { id: true, currentQuantity: true }, orderBy: { id: 'asc' } }), before)
+  for (const host of [A1.host, A2.host, B.shopHost]) assert.match((await call(host, '/list')).text, /Your list/)
 })
 test('websites screen: a business with one website sets its name and number, and keeps its catalogue', async () => {
   const r = await asOwner(B, `${SITES}/b1`, 'PATCH', { tagline: 'Shirts made well', whatsappNumber: '+263770000033' })

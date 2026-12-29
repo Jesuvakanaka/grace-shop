@@ -50,6 +50,7 @@ import { cn } from "../cn";
 import { CloseIcon, MapPinIcon, PhoneIcon, WhatsAppLogoIcon } from "../icons";
 import { LoveButton } from "../loves/LoveButton";
 import { ProductEnquiryProvider, useEnquiry } from "../product/ProductEnquiry";
+import { AddToList } from "../list/ListButtons";
 import { useShare } from "../product/useShare";
 import { ChevronIcon, PinIcon, ShareIcon } from "./feed-icons";
 
@@ -539,6 +540,9 @@ function SheetLayout({
                 Loading details…
               </p>
             ) : null}
+
+            {/* ZP-982: with the size and colour picked above. */}
+            {extras && !preview ? <AddToList slug={item.slug} name={item.name} /> : null}
 
             {extras?.specs?.length ? (
               <dl aria-label="Product details" data-testid="product-specs" className="m-0 grid grid-cols-[auto_1fr] text-sm">

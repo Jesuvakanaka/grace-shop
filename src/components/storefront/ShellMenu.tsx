@@ -8,6 +8,7 @@ import type { MenuModel } from "@/lib/storefront/menu-model";
 import { Wordmark } from "./Brand";
 import { cn } from "./cn";
 import { InstallAppRow } from "./InstallAppRow";
+import { ListCount } from "./list/ListButtons";
 import { SearchLink } from "./search/SearchLink";
 import { ChevronDownIcon, CloseIcon, SearchIcon, WhatsAppIcon, WhatsAppLogoIcon } from "./icons";
 import { SocialIcons } from "./SocialIcons";
@@ -35,6 +36,7 @@ export function ShellMenuProvider({ menu, children }: { menu: MenuModel; childre
 }
 
 /** ZP-1673: the search page, or null on a website without one. */
+export const useListHref = (): string | null => useContext(MenuContext)?.listHref ?? null;
 export const useSearchHref = (): string | null => useContext(MenuContext)?.searchHref ?? null;
 
 // ----------------------------------------------------------------- dialog
@@ -194,6 +196,13 @@ function MenuContent({ menu, onNavigate, section }: { menu: MenuModel; onNavigat
               </a>
             ) : null}
           </Disclosure>
+        ) : null}
+
+        {menu.listHref ? (
+          <Link href={menu.listHref} onClick={onNavigate} className={rowClass}>
+            Your list
+            <ListCount />
+          </Link>
         ) : null}
 
         <Link href={menu.guideHref} onClick={onNavigate} className={rowClass}>

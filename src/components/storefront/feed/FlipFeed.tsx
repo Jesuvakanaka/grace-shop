@@ -62,6 +62,7 @@ import {
 import { Wordmark } from "../Brand";
 import { cn } from "../cn";
 import { SearchIcon } from "../icons";
+import { ListPill } from "../list/ListButtons";
 import { SearchLink } from "../search/SearchLink";
 import { ShellMenuDialog, useSearchHref } from "../ShellMenu";
 import type { NavItem, SocialLink } from "../types";
@@ -930,6 +931,8 @@ export function FlipFeed({
           ) : null}
           </div>
         </div>
+
+        <ListPill className="absolute right-3 top-[66px] z-10" />
 
         <div
           ref={scroller}

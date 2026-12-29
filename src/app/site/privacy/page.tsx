@@ -1,5 +1,5 @@
 import { currentBrand } from "@/lib/business-context";
-import { shopWords } from "@/lib/brand";
+import { isVyra, shopWords } from "@/lib/brand";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -88,6 +88,13 @@ export default async function PrivacyPage() {
             remembers it in local storage, and we count one heart per device: we store only an anonymous code made from
             your device ID and the {shopWords(currentBrand(), "piece")} with a secret key (a salted hash), never the device ID itself.
           </p>
+          {isVyra(currentBrand()) ? null : (
+            <p className="sf-body text-brand-ink-soft">
+              <strong className="font-medium text-brand-ink">Your list:</strong> the products you add to your list are kept only in
+              your browser, until you take them off or clear this site&apos;s data. We see them only if you send us the list on
+              WhatsApp.
+            </p>
+          )}
         </Section>
 
         <Section id="privacy-never" title="What we never collect">
