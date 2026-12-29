@@ -75,7 +75,7 @@ node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 48 chec
 
 - A preview of a website before saving, a description, address or opening hours per website, or adding a website or its address.
 - Protection when two people edit the same thing at once: the last save wins.
-- Each shop's own colours, or search and filters for electronics (brand, memory, storage).
+- Each shop's own colours, or side-by-side comparison of electronics.
 - The Marketing and AI Studio texts, which still name VYRA.
 - Visitor reports, reviews and videos per website. They are per business.
 - Scheduled jobs and scripts, which still use the one database in `DATABASE_URL`.
