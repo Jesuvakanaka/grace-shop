@@ -100,6 +100,13 @@ export function formatShopDay(key: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 
+/** ZP-1690: the one line every record refused by a closed day gives: a sale, an expense, a payment or a refund. */
+export function closedDayMessage(day: string, isToday: boolean): string {
+  return isToday
+    ? `Today (${formatShopDay(day)}) is already closed, so nothing more can be added to it. Record it tomorrow and note the real date.`
+    : `${formatShopDay(day)} is already closed, so its records cannot change.`
+}
+
 /**
  * An imported date or date and time, as an instant. A date alone stays at 00:00 UTC (the same day under both rules).
  * A date with a time and no zone is a time on the shop's clock in Harare. A spreadsheet serial number is read the

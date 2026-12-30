@@ -9,6 +9,7 @@ import { SaleForm } from '@/components/daily-log/SaleForm';
 import { ExpenseForm } from '@/components/daily-log/ExpenseForm';
 import { AccountPaymentForm } from '@/components/daily-log/AccountPaymentForm';
 import { errorMessage, requestJson } from '@/lib/latest-request';
+import { closedDayMessage } from '@/lib/shop-day';
 import type { LogSubmission } from '@/lib/daily-log-payloads';
 import { asList, type CreditorAccount, type DebtorAccount, type ProductRow } from '@/lib/report-records';
 
@@ -32,7 +33,8 @@ async function loadOptions(_key: string, signal: AbortSignal): Promise<LogOption
 // under src/components/daily-log. This page holds the tabs, the shared request and its message or error.
 export default function DailyLogPage() {
   const [activeTab, setActiveTab] = useState<LogTab>('sales');
-  const shop = useShopDay();
+  const [refusals, setRefusals] = useState(0);
+  const shop = useShopDay(refusals);
   const options = useLatestRecord<LogOptions>('daily-log', loadOptions, OPTIONS_FAILED);
   const { products = [], debtors = [], creditors = [] } = options.record ?? {};
 
@@ -57,6 +59,11 @@ export default function DailyLogPage() {
       return true;
     } catch (err: unknown) {
       setError(errorMessage(err, req.fallback));
+      // Refused because something changed (a price, the stock, the day): show the forms what is true now.
+      if ((err as { status?: unknown } | null)?.status === 409) {
+        options.refresh();
+        setRefusals(n => n + 1);
+      }
       return false;
     } finally {
       setSubmitting(false);
@@ -73,7 +80,14 @@ export default function DailyLogPage() {
         <ShopToday shop={shop} className="mt-1" />
       </div>
 
-      <div className="flex gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto mb-4">
+      {shop?.closed && (
+        <p className="p-3 max-w-lg rounded-lg border border-amber-200 bg-amber-50 text-amber-900 text-sm" data-testid="daily-log-closed">
+          🔒 {closedDayMessage(shop.today, true)}
+        </p>
+      )}
+
+      {/* Two by two on a phone, so no tab is cut off. */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl mb-4">
         {([
           ['sales', '🛒 Record Sale'],
           ['expenses', '💸 Record Expense'],
@@ -84,7 +98,7 @@ export default function DailyLogPage() {
             key={tab}
             type="button"
             onClick={() => { setActiveTab(tab); setError(''); setMessage(''); }}
-            className={`flex-1 min-w-fit max-lg:min-h-11 py-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap ${
+            className={`max-lg:min-h-11 py-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap ${
               activeTab === tab ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
             }`}
           >
@@ -93,8 +107,8 @@ export default function DailyLogPage() {
         ))}
       </div>
 
-      <LiveMessage tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-lg">{error}</LiveMessage>
-      <LiveMessage tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-lg">{message}</LiveMessage>
+      <LiveMessage reveal tone="error" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-lg">{error}</LiveMessage>
+      <LiveMessage reveal tone="done" className="p-3 bg-brand-olive-50 border border-brand-olive-200 text-brand-olive-700 rounded-lg text-sm max-w-lg">{message}</LiveMessage>
 
       {options.error && (
         <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-sm max-w-lg">

@@ -143,3 +143,23 @@ test('Reports: a fast report-type change and a fast ledger product change show t
   await expect(page.getByText('Beta move')).toBeVisible()
   await expect(page.getByText('Alpha move')).toHaveCount(0)
 })
+
+test('Closing: a sale during closing is explained, the old count is cleared and the day stays open (ZP-1686)', async ({ page }) => {
+  await mockApi(page, {})
+  const posts: string[] = []
+  await page.route('**/api/closing**', (route) => {
+    if (route.request().method() === 'GET') return route.fallback()
+    posts.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ status: 409, json: { error: 'Figures changed.' } })
+  })
+  await page.goto('/closing')
+  await expect(page.getByTestId('closing-actual-cash')).toHaveValue('220')
+  await page.locator('#closing-remarks').fill('Typed just now')
+  await page.getByTestId('closing-close-button').click()
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Close day' }).click()
+  await expect(page.getByText('The earlier count was $220.00', { exact: false })).toBeVisible()
+  await expect(page.getByTestId('closing-actual-cash')).toHaveValue('')
+  await expect(page.locator('#closing-remarks')).toHaveValue('Typed just now')
+  await expect(page.getByTestId('closing-close-button')).toBeDisabled()
+  expect(posts).toEqual(['/api/closing'])
+})

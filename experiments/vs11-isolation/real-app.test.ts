@@ -426,7 +426,7 @@ test('delete a product: one never sold goes for good; a sold one keeps its sales
   const [never, sold] = [await make('Mistake dress'), await make('Sold dress')]
   const shown = async (name: string) => Promise.all([A1.host, A2.host].map(async (h) => (await call(h, '/api/public/products')).text.includes(name)))
   assert.deepStrictEqual(await shown('Mistake dress'), [true, true])
-  const sale = await asOwner(A, '/api/sales', 'POST', { saleDate: new Date().toISOString(), paymentType: 'CASH', cashAmount: 30, creditAmount: 0, items: [{ productId: sold, quantity: 1, unitPrice: 30 }] }); assert.ok(sale.status < 300, sale.text)
+  const sale = await asOwner(A, '/api/sales', 'POST', { saleDate: new Date().toISOString(), paymentType: 'CASH', cashAmount: 32.5, creditAmount: 0, items: [{ productId: sold, quantity: 1, unitPrice: 32.5 }] }); assert.ok(sale.status < 300, sale.text)
   const can = async (id: number) => (JSON.parse((await asOwner(A, `${EDIT}/${id}`)).text) as { canDelete: boolean }).canDelete
   assert.deepStrictEqual([await can(never), await can(sold)], [true, false])
   assert.strictEqual((await call(A.adminHost, `${EDIT}/${never}`, { method: 'DELETE' })).status, 401)

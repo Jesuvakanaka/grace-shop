@@ -302,6 +302,8 @@ export default function ProductsPage() {
           res = await fetch(`/api/products/${editingProduct.id}`);
         }
       } else {
+        // Empty: the server sets it to twice the USD cost.
+        if (formData.sellingPriceUsd.trim()) payload.sellingPriceUsd = Number(formData.sellingPriceUsd);
         res = await fetch('/api/products', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -865,7 +867,6 @@ export default function ProductsPage() {
                     className="input w-full" 
                     value={formData.unitCostRmb} 
                     onChange={e => setFormData(prev => ({ ...prev, unitCostRmb: e.target.value }))} 
-                    required 
                     data-testid="product-form-cost-rmb"
                   />
                 </div>
@@ -877,10 +878,12 @@ export default function ProductsPage() {
                     className="input w-full" 
                     value={formData.unitCostUsd} 
                     onChange={e => setFormData(prev => ({ ...prev, unitCostUsd: e.target.value }))} 
+                    required={!formData.unitCostRmb.trim()}
                     data-testid="product-form-cost-usd"
                   />
                 </div>
               </div>
+              <p className="text-xs text-slate-500 -mt-2">Enter the cost in USD, in RMB, or both.</p>
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -918,7 +921,6 @@ export default function ProductsPage() {
                 Leave empty if not set yet. The wholesale price applies from the minimum quantity up.
               </p>
 
-              {editingProduct && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="label" htmlFor="product-form-retail-price">Retail Price (USD)</label>
@@ -931,10 +933,11 @@ export default function ProductsPage() {
                       className="input w-full"
                       value={formData.sellingPriceUsd}
                       onChange={e => setFormData(prev => ({ ...prev, sellingPriceUsd: e.target.value }))}
+                      placeholder={editingProduct ? undefined : 'Twice the USD cost'}
                       data-testid="product-form-retail-price"
                     />
                   </div>
-                  <div>
+                  {editingProduct ? <div>
                     <label className="label" htmlFor="product-form-stock">Stock on hand</label>
                     <input
                       id="product-form-stock"
@@ -947,30 +950,28 @@ export default function ProductsPage() {
                       onChange={e => setFormData(prev => ({ ...prev, currentQuantity: e.target.value }))}
                       data-testid="product-form-stock"
                     />
-                  </div>
+                  </div> : <div>
+                    <label htmlFor="product-form-opening-qty" className="label">Opening Quantity</label>
+                    <input id="product-form-opening-qty"
+                      type="number"
+                      step="1"
+                      min="0"
+                      inputMode="numeric"
+                      className="input w-full"
+                      value={formData.openingQuantity}
+                      onChange={e => setFormData(prev => ({ ...prev, openingQuantity: e.target.value }))}
+                      required
+                      data-testid="product-form-opening-qty"
+                    />
+                  </div>}
                 </div>
-              )}
               {editingProduct && (
                 <p className="text-xs text-slate-500 -mt-2">
                   Changing stock on hand records a stock adjustment in the stock ledger.
                 </p>
               )}
 
-              {!editingProduct && (
-                <div>
-                  <label htmlFor="product-form-opening-qty" className="label">Opening Quantity</label>
-                  <input id="product-form-opening-qty" 
-                    type="number" 
-                    className="input w-full" 
-                    value={formData.openingQuantity} 
-                    onChange={e => setFormData(prev => ({ ...prev, openingQuantity: e.target.value }))} 
-                    required 
-                    data-testid="product-form-opening-qty"
-                  />
-                </div>
-              )}
-              
-              <div>
+<div>
                 <label htmlFor="product-form-notes" className="label">Notes</label>
                 <textarea id="product-form-notes" 
                   className="input w-full" 

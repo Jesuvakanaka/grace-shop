@@ -49,7 +49,7 @@ test.describe('Daily Log - Credit Sale and Debtor', () => {
     await page.getByTestId('sidebar-debtors').click();
     const debtorRow = page.locator('[data-testid="debtor-row"][data-customer-name="Real File Debtor"]');
     await expect(debtorRow).toBeVisible();
-    await expect(debtorRow).toContainText('OPEN');
+    await expect(debtorRow).toContainText('Owing');
     await expect(debtorRow.locator('[data-testid="debtor-row-balance"]')).toContainText('$48.78');
     await saveEvidenceScreenshot(page, testInfo, 'credit-sale-debtor-open');
   });

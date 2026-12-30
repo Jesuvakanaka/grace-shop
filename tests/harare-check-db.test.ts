@@ -48,7 +48,7 @@ function watched() {
 before(async () => {
   setShopCalendarForTests(CAL)
   await cleanup()
-  productId = (await prisma.product.create({ data: { itemNumber: `ZP1125-CHECK-${Date.now().toString(36)}`, productName: 'Check dress', currentQuantity: 100 } })).id
+  productId = (await prisma.product.create({ data: { itemNumber: `ZP1125-CHECK-${Date.now().toString(36)}`, productName: 'Check dress', currentQuantity: 100, sellingPriceUsd: 10 } })).id
   for (const day of DAYS) {
     for (const h of [0.5, 10, 22.5, 23.5]) {
       const t = new Date(new Date(`${day}T00:00:00Z`).getTime() + h * 3_600_000)

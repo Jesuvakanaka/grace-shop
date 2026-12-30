@@ -22,7 +22,7 @@ const request = (body: unknown) => new Request('http://localhost/api/test', {
   method: 'POST', headers: { cookie: 'auth-token=' + token, 'content-type': 'application/json' }, body: JSON.stringify(body),
 })
 async function product(qty: number) {
-  const row = await db.product.create({ data: { itemNumber: actor + ids.length, productName: actor, currentQuantity: qty } })
+  const row = await db.product.create({ data: { itemNumber: actor + ids.length, productName: actor, currentQuantity: qty, sellingPriceUsd: 10 } })
   ids.push(row.id)
   return row.id
 }
@@ -59,6 +59,7 @@ test('reject a mismatched payment and repeated lines exceeding stock before post
   }
   assert.equal(await db.stockMovement.count({ where: { productId: id } }), 0)
   assert.equal(await db.sale.count({ where: { createdBy: actor } }), 0)
+  await db.product.update({ where: { id }, data: { sellingPriceUsd: 0.1 } })
   const result = await createSale({ ...input, items: [{ ...line, quantity: 3, unitPrice: 0.1 }], cashAmount: 0.1 * 3 })
   assert.equal(result.totalAmount, 0.3)
   assert.equal((await db.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 0)

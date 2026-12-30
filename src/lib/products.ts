@@ -1,10 +1,9 @@
 import type { Prisma } from '@prisma/client'
 import prisma from '@/lib/db'
+import { byItemNumber } from './report-records'
 
 export async function getAllProducts() {
-  return prisma.product.findMany({
-    orderBy: { itemNumber: 'asc' }
-  })
+  return byItemNumber(await prisma.product.findMany())
 }
 
 export async function getProductById(id: number) {
@@ -22,6 +21,8 @@ type NewProduct = {
   productName: string
   unitCostRmb: number
   unitCostUsd: number
+  /** Left out: twice the USD cost. */
+  sellingPriceUsd?: number | null
   openingQuantity?: number
   wholesalePriceUsd?: number | null
   wholesaleMinQuantity?: number | null
@@ -37,14 +38,14 @@ export async function createProduct(data: NewProduct) {
     throw new Error(`Product with itemNumber ${data.itemNumber} already exists`)
   }
 
-  // Callers pass on what a form sent; the retail price of a product added this way is always worked out from the cost.
-  return prisma.$transaction((tx) => insertProduct(tx, { ...data, sellingPriceUsd: undefined }))
+  return prisma.$transaction((tx) => insertProduct(tx, data))
 }
 
 /** The product and its opening stock. The retail price follows the cost unless one is given. */
-export async function insertProduct(tx: Prisma.TransactionClient, data: NewProduct & { sellingPriceUsd?: number }) {
+export async function insertProduct(tx: Prisma.TransactionClient, data: NewProduct) {
   const sellingPriceRmb = calculateSellingPrice(data.unitCostRmb)
   const sellingPriceUsd = data.sellingPriceUsd ?? calculateSellingPrice(data.unitCostUsd)
+  if (!Number.isFinite(sellingPriceUsd) || sellingPriceUsd < 0) throw new Error('Retail price must be a number of 0 or more.')
   const openingQuantity = data.openingQuantity || 0
 
   const product = await tx.product.create({

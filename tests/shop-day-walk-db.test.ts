@@ -58,8 +58,8 @@ async function cleanup() {
 before(async () => {
   setShopCalendarForTests(CAL)
   await cleanup()
-  const p = await prisma.product.create({ data: { itemNumber: `${TAG}-bulk`, productName: 'Walk bulk', currentQuantity: 100_000 } })
-  const p2 = await prisma.product.create({ data: { itemNumber: `${TAG}-till`, productName: 'Walk till', currentQuantity: 1_000 } })
+  const p = await prisma.product.create({ data: { itemNumber: `${TAG}-bulk`, productName: 'Walk bulk', currentQuantity: 100_000, sellingPriceUsd: 10 } })
+  const p2 = await prisma.product.create({ data: { itemNumber: `${TAG}-till`, productName: 'Walk till', currentQuantity: 1_000, sellingPriceUsd: 10 } })
   ids.products.push(p.id, p2.id)
   // A parent sale before the walk, for the refunds; a debtor whose opening balance the payments pay off.
   const parent = await prisma.sale.create({ data: { saleDate: new Date(FROM - 10 * 86_400_000), paymentType: 'CASH', totalAmount: 100_000, cashAmount: 100_000, createdBy: ACTOR } })
@@ -179,6 +179,7 @@ describe('the real write paths either side of every day boundary', () => {
     const t = new Date('2033-06-16T22:30:00Z') // 00:30 on 17 June in Harare
     const day = '2033-06-17'
     assert.strictEqual(shopDayOf(t, CAL), day)
+    await prisma.product.update({ where: { id: ids.products[1] }, data: { sellingPriceUsd: 25 } })
     const sale = await createSale({ saleDate: t, paymentType: 'CASH', items: [{ productId: ids.products[1], quantity: 1, unitPrice: 25 }], cashAmount: 25, createdBy: ACTOR, notes: 'ZP1125 00:30' })
     assert.ok((await getSales(day)).some((s) => s.id === sale.id), 'sales list of the 17th')
     assert.ok(!(await getSales('2033-06-16')).some((s) => s.id === sale.id), 'not on the 16th')

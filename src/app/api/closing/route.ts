@@ -3,7 +3,7 @@ import { WebsiteError } from '@/lib/website/http';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/db';
 import { authorize } from '@/lib/api-auth';
-import { getDayClosing, getDayClosingSummary, createOrUpdateDayClosing, dayFacts, reviewKey } from '@/lib/closing';
+import { getDayClosing, getDayClosingSummary, createOrUpdateDayClosing, dayFacts, reviewKey, staleCount } from '@/lib/closing';
 import { isShopDay } from '@/lib/shop-day';
 import { shopToday } from '@/lib/shop-day-db';
 
@@ -23,10 +23,12 @@ export async function GET(request: Request) {
     const closing = await getDayClosing(day);
     if (closing?.status === 'CLOSED') return NextResponse.json({ ...closing, ...facts });
     const summary = await getDayClosingSummary(day);
-    const count = closing ? closing.actualCountedCash : summary.actualCountedCash;
+    const stale = staleCount(closing, summary);
+    const count = !closing ? summary.actualCountedCash : stale === null ? closing.actualCountedCash : null;
     return NextResponse.json({
       ...closing, ...summary, ...facts, status: 'DRAFT', reviewed: reviewKey(summary),
       actualCountedCash: count,
+      staleCount: stale,
       cashVariance: count === null ? null : Math.round((count - summary.expectedClosingCash) * 100) / 100,
     });
   } catch (error: any) {

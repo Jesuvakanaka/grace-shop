@@ -5,8 +5,9 @@ import React, { useState } from 'react';
 import { MoneyNav } from '@/components/MoneyNav';
 import { errorMessage, requestJson } from '@/lib/latest-request';
 import { useLatestRecord } from '@/components/useLatestRecord';
+import { DebtorHistory } from '@/components/DebtorHistory';
 import { formatUsd } from '@/lib/day-records';
-import { asList, type DebtorAccount } from '@/lib/report-records';
+import { accountStatus, asList, type DebtorAccount } from '@/lib/report-records';
 
 const LOAD_FAILED = 'Debtors unavailable. Check the connection and try again.';
 const loadAccounts = (_key: string, signal: AbortSignal) =>
@@ -14,6 +15,7 @@ const loadAccounts = (_key: string, signal: AbortSignal) =>
 
 export default function DebtorsPage() {
   const [selectedDebtor, setSelectedDebtor] = useState<DebtorAccount | null>(null);
+  const [historyOf, setHistoryOf] = useState<DebtorAccount | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -103,18 +105,19 @@ export default function DebtorsPage() {
             <div key={d.id} className="list-row flex-col items-stretch gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-medium text-slate-900">#{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</p>
-                  <p className="text-sm text-slate-500">{d.customerPhone || 'No phone'}</p>
+                  <p className="font-medium text-slate-900">#{d.id} · {d.customerName}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</p>
+                  <p className="text-sm text-slate-500">{d.phoneNumber || 'No phone'}</p>
                 </div>
-                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase shrink-0 ${
+                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap shrink-0 ${
                   d.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                   d.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
                 }`}>
-                  {d.status}
+                  {accountStatus(d.status)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="font-bold font-mono text-amber-700">{formatCurrency(d.outstandingBalance)}</span>
+                <button type="button" className="btn btn-sm btn-ghost ml-auto" onClick={() => setHistoryOf(d)}>History</button>
                 <button
                   disabled={d.outstandingBalance <= 0}
                   onClick={() => handleOpenPaymentModal(d)}
@@ -146,20 +149,21 @@ export default function DebtorsPage() {
           <tbody>
             {debtors.map((d) => (
               <tr key={d.id} className="border-t border-slate-200" data-testid="debtor-row" data-customer-name={d.customerName}>
-                <td className="p-2 text-slate-900 font-medium">#{d.id} · {d.customerName} · {d.phoneNumber || 'No phone'}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</td>
-                <td className="p-2 text-slate-500">{d.customerPhone || 'N/A'}</td>
+                <td className="p-2 text-slate-900 font-medium">#{d.id} · {d.customerName}{d.reviewIdentity && <span className="block text-amber-800">Review account — linked sales have different phone numbers</span>}</td>
+                <td className="p-2 text-slate-500">{d.phoneNumber || 'No phone'}</td>
                 <td className="p-2 text-right text-amber-700 font-bold font-mono" data-testid="debtor-row-balance">
                   {formatCurrency(d.outstandingBalance)}
                 </td>
                 <td className="p-2 text-center">
-                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap ${
                     d.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                     d.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'
                   }`}>
-                    {d.status}
+                    {accountStatus(d.status)}
                   </span>
                 </td>
-                <td className="p-2 text-center">
+                <td className="p-2 text-center whitespace-nowrap">
+                  <button type="button" className="btn btn-sm btn-ghost mr-2" onClick={() => setHistoryOf(d)} data-testid="debtor-history-open">History</button>
                   <button
                     disabled={d.outstandingBalance <= 0}
                     onClick={() => handleOpenPaymentModal(d)}
@@ -180,6 +184,8 @@ export default function DebtorsPage() {
         </table>
         </div>
       </div>
+
+      {historyOf && <DebtorHistory debtor={historyOf} onClose={() => setHistoryOf(null)} />}
 
       {selectedDebtor && (
         <div className="fixed inset-0 bg-brand-ink/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">

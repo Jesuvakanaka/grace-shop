@@ -37,6 +37,9 @@ export interface ClosingDayRecord {
   expectedClosingCash?: number;
   actualCountedCash?: number | null;
   cashVariance?: number | null;
+  /** The count saved with the draft before the expected cash moved: it has to be counted again (ZP-1686). */
+  staleCount?: number | null;
+  closedBy?: string | null;
   stockNotes?: string | null;
   signOffName?: string | null;
   closingNotes?: string | null;

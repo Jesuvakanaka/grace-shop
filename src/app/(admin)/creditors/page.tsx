@@ -7,7 +7,7 @@ import { MoneyNav } from '@/components/MoneyNav';
 import { errorMessage, requestJson } from '@/lib/latest-request';
 import { useLatestRecord } from '@/components/useLatestRecord';
 import { formatUsd } from '@/lib/day-records';
-import { asList, type CreditorAccount } from '@/lib/report-records';
+import { accountStatus, asList, type CreditorAccount } from '@/lib/report-records';
 
 const LOAD_FAILED = 'Creditors unavailable. Check the connection and try again.';
 const loadAccounts = (_key: string, signal: AbortSignal) =>
@@ -167,11 +167,11 @@ export default function CreditorsPage() {
                   <p className="text-sm text-slate-600">{c.description || 'No description'}</p>
                   <p className="text-xs text-slate-500">{c.phoneNumber || 'No phone'}</p>
                 </div>
-                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase shrink-0 ${
+                <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap shrink-0 ${
                   c.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                   c.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                 }`}>
-                  {c.status}
+                  {accountStatus(c.status)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -215,11 +215,11 @@ export default function CreditorsPage() {
                   {formatCurrency(c.outstandingBalance)}
                 </td>
                 <td className="p-2 text-center">
-                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase whitespace-nowrap ${
                     c.status === 'PAID' ? 'bg-brand-olive-50 text-brand-olive-700' :
                     c.status === 'PART_PAID' ? 'bg-blue-50 text-blue-700' : 'bg-red-50 text-red-700'
                   }`}>
-                    {c.status}
+                    {accountStatus(c.status)}
                   </span>
                 </td>
                 <td className="p-2 text-center">
