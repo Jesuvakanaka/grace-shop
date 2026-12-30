@@ -152,7 +152,13 @@ window ("Pre-order · ships Feb–Mar 2027"), the WhatsApp button reads
 - AI that no credits pay for (marketing texts and advice) is off on such a server.
 - `VYRA_SAMPLE_AI=true` without any AI key makes sample pictures and words for a test copy.
 
-Not done: buying credits in the app, expiry, staff limits. No real AI call has been made with credits on.
+**Asking for credits** (`src/lib/studio/requests.ts`): the owner chooses a number, sees the price, and asks. That adds nothing and
+takes no money. `npx tsx server/studio-credits.ts requests` lists who asked. After the money is checked, `fund` with the same number
+answers the request, and the owner is told in the app. Another number leaves the request open and says so.
+
+Before the first use the owner agrees to how AI photos work and what they cost (ZP-1667, `docs/deployment/vyra-plans.md`).
+
+Not done: paying in the app, expiry, staff limits. No real AI call has been made with credits on.
 
 ### What the AI costs Vyra (ZP-1622)
 

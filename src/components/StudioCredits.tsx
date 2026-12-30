@@ -2,6 +2,7 @@
 
 // ZP-1666: the business's Studio credits on the "Add with AI" screens. Nothing shows on a single-shop server.
 import { useCallback, useEffect, useState } from 'react';
+import { AskForCredits } from '@/components/AskForCredits';
 import { LiveMessage } from '@/components/LiveMessage';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
@@ -62,7 +63,8 @@ export function StudioCredits({ balance: b, onChange }: { balance: StudioBalance
       </button>
       {open && (
         <div className="mt-3 space-y-4 border-t border-slate-200 pt-3 text-sm">
-          <p className="m-0 text-slate-700">A description uses {LISTING_CREDITS} credits and a photo {PHOTO_CREDITS}. You pay only for what is made. To add credits, ask Vyra. You can always add products yourself, without credits.</p>
+          <p className="m-0 text-slate-700">A description uses {LISTING_CREDITS} credits and a photo {PHOTO_CREDITS}. You pay only for what is made. You can always add products yourself, without credits.</p>
+          {isTheOwner && !b.agreement && <div className="pt-3"><AskForCredits balance={b} onChange={onChange} /></div>}
           {isTheOwner && <div>
             <label className="label" htmlFor="studio-limit">Most credits to use in a month (optional)</label>
             <div className="flex gap-2">

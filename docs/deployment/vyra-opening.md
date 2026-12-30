@@ -10,12 +10,12 @@ existed before migration `20261230280000_website_open` stay open.
   Anybody the owner gives the link to sees it too. Visits then are not counted.
 - **What must be there** (`src/lib/websites/opening.ts`): a WhatsApp number at which a test message arrived (the owner says so; a new
   number asks for a new test), one product on show, words about paying and exchanges (page `/terms`), one private look, and a plan
-  that is paid or the free trial. Checked again on the server when it opens.
+  that is paid or the free trial, and the owner's agreement with its price (`vyra-plans.md`). Checked again on the server when it opens.
 - **Only the owner opens it**, not a manager. If nothing is paid, the 14-day trial starts that day: one for each business, at most 20
   products. `plans.ts ... trial` refuses a private website for that reason.
 - An open website cannot be made private again; the owner stops it in "Your plan".
 - The journal `ServicePlanChange` keeps who opened it and when.
 
 Vyra still does by hand: checking who the owner is, and asking after 30 private days (`plans.ts list` says so).
-Not here: messages sent by themselves, consent to Vyra's own terms. Each website of
+Not here: messages sent by themselves. Each website of
 one business can have its own address, hours and story: see `vyra-website-details.md`.

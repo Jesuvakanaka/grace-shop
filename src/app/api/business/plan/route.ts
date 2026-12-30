@@ -9,6 +9,7 @@ import { readMessages, syncMessages } from '@/lib/plans/message-store'
 import { keep, planDay, readPlans, stop } from '@/lib/plans/service'
 import { NO_PLAN, STUDIO, websiteService, type OwnerPlans } from '@/lib/plans/stages'
 import { planUse } from '@/lib/plans/usage'
+import { vyraContact } from '@/lib/studio/credits'
 import { badRequest, errorResponse, notFound, readJson } from '@/lib/website/http'
 import { readWebsites } from '@/lib/websites/store'
 
@@ -17,9 +18,8 @@ async function ownerPlans(hosts: Record<string, string>, userId: number): Promis
   const of = (service: string) => { const { paidUntil, trial, stoppedOn } = plans.get(service) ?? NO_PLAN; return { paidUntil, trial, stoppedOn } }
   await syncMessages(prisma, hosts, use)
   const [messages, me] = await Promise.all([readMessages(prisma), prisma.user.findUnique({ where: { id: userId }, select: { phone: true } })])
-  const contact = (process.env.VYRA_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '')
   return {
-    today: planDay(), contact: contact || null,
+    today: planDay(), contact: vyraContact(),
     websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, open: w.open, plan: of(websiteService(w.id)) })),
     studioOff: !!plans.get(STUDIO)?.stoppedOn, use, messages, phone: me?.phone ?? null,
   }

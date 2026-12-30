@@ -6,7 +6,7 @@ import { fullness, type Use } from './tiers'
 import { dayText, planWords } from './words'
 import { addShopDays } from '@/lib/shop-day'
 
-export type MessageKind = 'soon' | 'stopping' | 'late' | 'offline' | 'kept' | 'review' | 'paid' | 'private' | 'visits' | 'storage'
+export type MessageKind = 'soon' | 'stopping' | 'late' | 'offline' | 'kept' | 'review' | 'paid' | 'private' | 'visits' | 'storage' | 'credits'
 export interface Message { key: string; kind: MessageKind; title: string; text: string }
 
 /** Days before the last kept day when the owner is told. */
@@ -19,11 +19,13 @@ export interface Facts {
   today: string
   websites: { service: string; name: string; open: boolean; privateDays: number; plan: Plan; hold?: boolean }[]
   payments: { id: number; service: string; day: string; paidUntil: string; amount: string | null }[]
+  /** AI credits that Vyra added. */
+  credits?: { id: number; day: string; credits: number }[]
   use?: { websites: Record<string, { visits: Use | null }>; storageGb: Use | null }
 }
 
 /** What is true today and worth telling. What stopped being true is left out, so nobody is sent an old reminder. */
-export function messagesDue({ today, websites, payments, use }: Facts): Message[] {
+export function messagesDue({ today, websites, payments, credits, use }: Facts): Message[] {
   const out: Message[] = []
   for (const w of websites) {
     const add = (kind: MessageKind, of: string, title: string, text: string) => out.push({ key: `${w.service}:${kind}:${of}`, kind, title: `${w.name}: ${title}`, text })
@@ -46,6 +48,7 @@ export function messagesDue({ today, websites, payments, use }: Facts): Message[
     // A person at Vyra decides what comes next; during a hold nothing is said.
     if (s.stage === 'review' && !w.hold) add('review', s.keptUntil!, 'please decide', `It has been offline for more than ${w.plan.trial ? TRIAL_KEPT_DAYS : 90} days. Everything is still here. Tell us if you want to come back, or download a copy of everything, free. We will write to you again before anything is removed.`)
   }
+  for (const c of credits ?? []) if (c.day >= addShopDays(today, -PAID_DAYS)) out.push({ key: `studio:credits:${c.id}`, kind: 'credits', title: 'AI credits added', text: `Thank you. ${c.credits.toLocaleString('en')} AI credits were added. You can use them now under "Add with AI".` })
   const month = today.slice(0, 7)
   const counted = (of: string, kind: 'visits' | 'storage', u: Use | null | undefined, title: string, what: string) => {
     if (u && ['almost', 'full'].includes(fullness(u))) out.push({ key: `${of}:${kind}:${month}`, kind, title, text: `${u.used.toLocaleString('en')} of ${u.limit.toLocaleString('en')}${what}. Nothing closes and nothing extra is charged. If this goes on, a bigger plan may suit you better.` })

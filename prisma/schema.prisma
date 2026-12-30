@@ -1998,6 +1998,28 @@ model ServicePlanChange {
   @@unique([service, reference])
 }
 
+// ZP-1667: what the owner agreed to (src/lib/plans/agreement.ts holds the words of each version). Never edited or removed.
+model ServiceAgreement {
+  id        Int      @id @default(autoincrement())
+  service   String // as ServicePlan
+  version   String
+  price     String // the words about the price that were on the screen
+  agreedBy  String
+  createdAt DateTime @default(now())
+
+  @@index([service])
+}
+
+// ZP-1666: the owner asks for AI credits. One open at a time, and it can only be ended (an index and a trigger of the migration).
+model StudioCreditRequest {
+  id        Int       @id @default(autoincrement())
+  credits   Int
+  askedBy   String
+  createdAt DateTime  @default(now())
+  endedAt   DateTime?
+  ending    String? // ADDED or TAKEN_BACK
+}
+
 // ZP-1668: what Vyra has to tell the owner (src/lib/plans/messages.ts). The key makes each message exist once.
 model OwnerMessage {
   id          Int       @id @default(autoincrement())

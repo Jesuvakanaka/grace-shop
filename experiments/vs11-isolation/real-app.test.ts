@@ -866,6 +866,13 @@ test('a private website: only its owner sees it, it opens when nothing is missin
     // This business had its free trial before, so it needs a plan; then it opens once, however often it is asked.
     assert.match((await open()).text, /needs a plan/); assert.strictEqual(await db.a.servicePlanChange.count(), journal, 'being private uses no day')
     await pay(db.a, 'website:a2', addShopDays(today, 30), 'OPEN-1', 'USD 15.00', 'vyra'); assert.strictEqual((await call(A2.host, '/')).status, 503, 'paid, and still private')
+    // ZP-1667: the owner's own yes to the words and the price of today, and nobody else's.
+    assert.match((await open()).text, /Read what you agree to/)
+    const deal = (await state()).agreement as { version: string; price: string }; assert.strictEqual(deal.price, 'The price you agreed with Vyra.')
+    const yes = (o: object, who?: string) => call(A.adminHost, OPEN, { cookie: who ?? cookie.a, json: { action: 'agree', ...deal, ...o } })
+    assert.strictEqual((await yes({}, m.cookie)).status, 403); assert.strictEqual((await yes({ price: 'Free' })).status, 409)
+    assert.strictEqual(JSON.parse((await yes({})).text).agreed, true); await yes({})
+    assert.deepStrictEqual((await db.a.serviceAgreement.findMany({ where: { service: 'website:a2' } })).map((r) => [r.version, r.price]), [[deal.version, deal.price]])
     const all = await Promise.all([open(), open(), open()]); assert.deepStrictEqual(all.map((r) => r.status), [200, 200, 200], all.map((r) => r.text).join('\n')); assert.strictEqual(JSON.parse(all[0].text).open, true)
     assert.deepStrictEqual((await db.a.servicePlanChange.findMany({ orderBy: { id: 'asc' }, skip: journal })).map((c) => c.kind), ['PAID', 'OPENED'])
     assert.strictEqual((await call(A2.host, '/')).status, 200); assert.strictEqual((await call(A.adminHost, '/api/public/products')).status, 200)
@@ -876,7 +883,7 @@ test('a private website: only its owner sees it, it opens when nothing is missin
     const category = (await db.b.category.findFirstOrThrow({ where: { published: true } })).id
     await db.b.product.createMany({ data: Array.from({ length: 21 }, (_, i) => ({ itemNumber: `TRY-${i}`, productName: 'Try', slug: `try-${i}`, published: true, publishedAt: new Date(), categoryId: category })) })
     assert.match((await openB()).text, /up to 20 products/); await db.b.product.deleteMany({ where: { itemNumber: { startsWith: 'TRY-' } } })
-    assert.strictEqual(JSON.parse((await asOwner(B, b, 'GET')).text).plan, 'trial'); const opened = await openB(); assert.strictEqual(opened.status, 200, opened.text)
+    assert.strictEqual(JSON.parse((await asOwner(B, b, 'GET')).text).plan, 'trial'); const offer = JSON.parse((await asOwner(B, b, 'GET')).text).agreement; assert.match(offer.price, /^Free for 14 days/); assert.strictEqual((await openB()).status, 409); await asOwner(B, b, 'POST', { action: 'agree', version: offer.version, price: offer.price }); const opened = await openB(); assert.strictEqual(opened.status, 200, opened.text)
     const plan = await db.b.servicePlan.findUniqueOrThrow({ where: { service: 'website:b1' } }); assert.deepStrictEqual([plan.trial, plan.paidUntil], [true, shopDayDate(addShopDays(today, 13))]); assert.deepStrictEqual((await db.b.servicePlanChange.findMany({ where: { service: 'website:b1' }, orderBy: { id: 'desc' }, take: 2 })).map((c) => c.kind), ['OPENED', 'TRIAL'])
     assert.strictEqual((await call(B.shopHost, '/')).status, 200)
   } finally {

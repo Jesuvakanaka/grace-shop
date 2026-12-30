@@ -43,6 +43,17 @@ screen says to speak to Vyra.
 - A bigger plan counts at once, so check the money first; the part of the month is worked out by hand. A smaller plan begins the
   day after the last paid day.
 
+## What the owner agrees to (ZP-1667)
+
+Before a website opens, and before AI photos are used for the first time, the owner reads the points and the price and agrees.
+`src/lib/plans/agreement.ts` holds the words; every point comes from the VS11 offer or says what the program does.
+**They are not legal terms: Michael has to approve them, and a lawyer should read them, before a real customer agrees.**
+
+- Only the owner can agree, not a manager. The yes is refused when the words or the price changed since the page was opened.
+- `ServiceAgreement` keeps the version, the price that was on the screen, who and when. The database lets nobody edit it.
+- Raise the version when a point changes. An open website is not closed for that; the next opening, or the next use of AI photos, asks again.
+- Each website, and AI photos, is a yes of its own. One can stop without the other.
+
 ## For Vyra
 There is no online payment. Check the money first, then write it down (`server/plans.ts` has every form):
 

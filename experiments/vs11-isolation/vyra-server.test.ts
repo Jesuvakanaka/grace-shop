@@ -117,9 +117,17 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   let cookie = await signedIn()
   assert.strictEqual((await call(T.office, '/website/sites', { cookie })).status, 200); assert.deepStrictEqual(JSON.parse((await call(T.office, '/api/website/sites', { cookie })).text).sites, [])
   const photo = async (colour: string) => sharp(await picture('phone', colour, '#ffffff')).png().toBuffer()
-  const send = async (png: Buffer) => { const field = (n: string, v: string) => `--xx\r\ncontent-disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`
+  const ask = async (png: Buffer) => { const field = (n: string, v: string) => `--xx\r\ncontent-disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`
     const r = await call(T.office, '/api/capture', { cookie, type: 'multipart/form-data; boundary=xx', body: Buffer.concat([Buffer.from(field('imageMode', 'AI') + field('subject', 'PRODUCT') + field('sellingPriceUsd', '99') + field('quantity', '2') + '--xx\r\ncontent-disposition: form-data; name="reference"; filename="p.png"\r\ncontent-type: image/png\r\n\r\n'), png, Buffer.from('\r\n--xx--\r\n')]) })
-    assert.strictEqual(r.status, 201, r.text); return JSON.parse(r.text).draft.id as number }
+    return r }
+  const send = async (png: Buffer) => { const r = await ask(png); assert.strictEqual(r.status, 201, r.text); return JSON.parse(r.text).draft.id as number }
+  // ZP-1667: credits alone start nothing; the owner agrees first, to the words and the price on the screen.
+  const mine = async (body?: object) => JSON.parse((await call(T.office, '/api/studio/credits', body ? { cookie, body: JSON.stringify(body) } : { cookie })).text)
+  const early = await ask(await photo('#010203')); assert.strictEqual(early.status, 409); assert.match(early.text, /owner has to agree/)
+  const { agreement } = (await mine()).balance; assert.strictEqual((await mine({ action: 'agree', version: agreement.version, price: agreement.price })).balance.agreement, null)
+  // Asking for credits adds none.
+  const asked = (await mine({ action: 'ask', credits: 500 })).balance; assert.deepStrictEqual([asked.available, asked.request.credits, asked.request.usd], [200, 500, 5])
+  assert.strictEqual((await mine({ action: 'take-back' })).balance.request, null)
   // The first answer is lost, so the owner sends the same photos again, twice at once.
   const png = await photo('#225588'), first = await send(png); assert.deepStrictEqual(await Promise.all([send(png), send(png)]), [first, first])
   const second = await send(await photo('#aa3322')); assert.notStrictEqual(second, first)

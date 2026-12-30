@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
+import { AgreeTo } from '@/components/AgreeTo';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { LiveMessage } from '@/components/LiveMessage';
 import { send } from '@/components/websites-ui';
@@ -71,6 +72,7 @@ export function GetReady({ site, url, onLook, onOpened }: { site: Website; url: 
     { key: 'terms', done: o.terms, title: 'Paying and exchanges', body: <button type="button" className="link-btn min-h-11 text-left" onClick={() => goTo('site-terms')}>Write how customers pay, get their things and change them</button> },
     { key: 'seen', done: o.seen, title: 'You looked at it', body: <p className="m-0">Check the photos, prices and words, best on a phone.</p> },
     { key: 'plan', done: o.plan !== 'none', title: o.plan === 'paid' ? 'Your plan is paid' : o.plan === 'trial' ? 'Your 14 free days start when you open it' : 'It needs a plan', body: <Link href="/settings/your-plan" className="link-btn inline-flex min-h-11 items-center">See your plan and speak to Vyra</Link> },
+    ...(o.agreement ? [{ key: 'agree', done: o.agreed, title: o.agreed ? 'You agreed to how it works' : 'How it works, and what it costs', body: <div className="mt-2"><AgreeTo agreement={o.agreement} busy={busy} what="go on" onAgree={() => act({ action: 'agree', version: o.agreement!.version, price: o.agreement!.price })} /></div> }] : []),
   ];
   const left = steps.filter((s) => !s.done).length;
 

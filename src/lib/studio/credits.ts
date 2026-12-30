@@ -4,7 +4,10 @@
 // A single shop (today's Grace Shop) has no credits: `creditsOn()` is false and nothing here runs.
 import type { Prisma, PrismaClient, StudioEntryKind } from '@prisma/client'
 import { currentBusiness, multiBusiness } from '@/lib/business-context'
+import { hasAgreed, studioAgreement } from '@/lib/plans/agreements'
 import { studioIsOff } from '@/lib/plans/service'
+import { STUDIO } from '@/lib/plans/stages'
+import { openRequest } from './requests'
 import { WebsiteError } from '@/lib/website/error'
 import { FREE_BEFORE_REVIEW, type Reason } from './again'
 import { PHOTO_CREDITS, quote, unitPrice, type StudioBalance, type Unit } from './prices'
@@ -112,11 +115,16 @@ export async function redo(tx: Tx, draftId: number, unit: Unit, reason: Reason, 
   await hold(tx, now, PHOTO_CREDITS, { eventId: `draft-${draftId}-${unit}-hold-${(await count(tx, draftId, unit, 'HOLD')) + 1}`, draftId, unit, actor })
 }
 
+/** Vyra's own number, for the owner's screens. */
+export const vyraContact = (): string | null => (process.env.VYRA_SUPPORT_WHATSAPP ?? '').replace(/\D/g, '') || null
+
 export async function readBalance(db: PrismaClient): Promise<StudioBalance> {
   const [off, account, used, rows] = await db.$transaction(async (tx) => [
     await studioIsOff(tx), await tx.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), await usedThisMonth(tx), await tx.studioEntry.findMany({ orderBy: { id: 'desc' }, take: 20 }),
   ] as const, { isolationLevel: 'RepeatableRead' })
+  const [agreed, request] = await Promise.all([hasAgreed(db, STUDIO, studioAgreement), openRequest(db)])
   return {
+    agreement: agreed ? null : studioAgreement, request, contact: vyraContact(),
     available: account.available, held: account.held, monthlyLimit: account.monthlyLimit, usedThisMonth: used, sample: sampleAi(), off,
     recent: rows.map((r) => ({ id: r.id, kind: r.kind, credits: Math.abs(r.available || r.held), unit: r.unit, draftId: r.draftId, at: r.createdAt.toISOString() })),
   }

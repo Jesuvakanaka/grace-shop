@@ -9,8 +9,10 @@ import { useToast } from '@/components/Toast';
 import { ProductPicture } from '@/components/ProductPicture';
 import type { CaptureDraftDto } from '@/lib/capture/drafts';
 import { LiveMessage } from '@/components/LiveMessage';
+import { AgreeTo } from '@/components/AgreeTo';
+import { send } from '@/components/websites-ui';
 import { StudioCredits, StudioQuote, useStudio } from '@/components/StudioCredits';
-import { quote } from '@/lib/studio/prices';
+import { quote, type StudioBalance } from '@/lib/studio/prices';
 import { photoStyle } from '@/lib/studio/photo-style';
 
 const REFERENCE_MAX = 3;
@@ -474,6 +476,16 @@ export default function CapturePage() {
     }
   };
 
+  const agree = async () => {
+    if (!studio?.agreement) return;
+    setSubmitting(true);
+    setFormError(null);
+    const r = await send<{ balance: StudioBalance }>('/api/studio/credits', 'POST', { action: 'agree', version: studio.agreement.version, price: studio.agreement.price });
+    setSubmitting(false);
+    if (r.ok) setStudio(r.data.balance);
+    else setFormError(r.data.error || 'Could not save. Try again.');
+  };
+
   const thing = studio ? 'product' : 'piece';
   // How the photos will be made; null on a single shop, or before the owner has said what it is.
   const style = studio && subject ? photoStyle({ subject, audience, notes }) : null;
@@ -488,7 +500,13 @@ export default function CapturePage() {
       {studio && <StudioCredits balance={studio} onChange={setStudio} />}
       {studio === null && <HouseModelCard />}
 
-      {studio?.off ? (
+      {studio?.agreement && !studio.off ? (
+        <section className="card mb-6 flex flex-col gap-3 p-4" aria-labelledby="studio-start" data-testid="studio-start">
+          <h2 id="studio-start" className="m-0 text-lg font-semibold">Before you start</h2>
+          <AgreeTo agreement={studio.agreement} busy={submitting} what="start" onAgree={agree} />
+          <LiveMessage tone="error" className="text-sm text-rose-700">{formError}</LiveMessage>
+        </section>
+      ) : studio?.off ? (
         <div className="card mb-6 flex flex-col items-start gap-3 p-4" data-testid="capture-off">
           <p className="m-0 font-medium text-slate-900">AI photos are off.</p>
           <p className="m-0 text-sm text-slate-700">Your credits and finished photos are kept. You can still add products yourself.</p>

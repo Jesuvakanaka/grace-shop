@@ -1,21 +1,37 @@
 // ZP-1666: writes Studio credits for one business, after somebody at Vyra has checked the money. There is no way to do this
 // from the app. The reference is the payment's own number: the same one is never counted twice.
+//   npx tsx server/studio-credits.ts requests          who asked for credits, and what they have to pay
 //   npx tsx server/studio-credits.ts <business id> <fund|refund|reversal> <credits> <reference> <who>
 import { PrismaClient } from '@prisma/client'
 import { post, readBalance, replay } from '../src/lib/studio/credits'
+import { answerRequest, openRequest } from '../src/lib/studio/requests'
 import { readDirectory } from './directory'
 
 const KIND = { fund: 'FUND', refund: 'REFUND', reversal: 'REVERSAL' } as const
+async function requests() {
+  let count = 0
+  for (const b of readDirectory(process.env)) {
+    const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
+    try {
+      const r = await openRequest(db)
+      if (r) { count++; console.log(`${b.id} | ${b.name} | ${r.credits} credits, $${r.usd.toFixed(2)} | asked ${r.at.slice(0, 10)}\n  After the money is checked: npx tsx server/studio-credits.ts ${b.id} fund ${r.credits} <reference> <who>`) }
+    } catch { process.exitCode = 1; console.log(`${b.id}: COULD NOT BE READ`) } finally { await db.$disconnect() }
+  }
+  console.log(`${count} request(s).`)
+}
 async function main() {
+  if (process.argv[2] === 'requests' && process.argv.length === 3) return requests()
   const [id, what, credits, reference, who] = process.argv.slice(2)
   const entry = readDirectory(process.env).find((b) => b.id === id)
-  if (!entry || !Object.hasOwn(KIND, what) || !/^\d+$/.test(credits ?? '') || !reference?.trim() || !who?.trim()) throw new Error('Use: <business id> <fund|refund|reversal> <credits> <reference> <who>')
+  if (!entry || !Object.hasOwn(KIND, what) || !/^\d+$/.test(credits ?? '') || !reference?.trim() || !who?.trim()) throw new Error('Use: requests, or <business id> <fund|refund|reversal> <credits> <reference> <who>')
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try {
     const { repeated } = await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())
+    const other = what === 'fund' && !repeated ? await answerRequest(db, Number(credits)) : null
     const b = await readBalance(db), r = await replay(db)
     if (r.available !== b.available || r.held !== b.held) throw new Error('The balance does not match its journal. Stop and look at it.')
     console.log(`${repeated ? 'Already written before; nothing changed. ' : ''}${id}: ${b.available} credits, ${b.held} set aside.`)
+    if (other) console.log(`LOOK AT THIS: the owner asked for ${other} credits, not ${credits}. Their request stays open.`)
   } finally { await db.$disconnect() }
 }
 main().catch((e: unknown) => { console.error(e instanceof Error && !e.name.startsWith('PrismaClient') ? e.message : 'The database refused.'); process.exit(1) })
