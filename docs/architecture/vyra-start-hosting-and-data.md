@@ -30,6 +30,12 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
 - `server/backup.ts` saves one business and brings it back, tested on the real server program: docs/deployment/vyra-backup.md.
 - 30 databases read at once: 3 connections each used 90 of Postgres's 100; 1 each used 30 and was no slower. That was reads only,
   so the server starts with 3 each; lower it, or add a connection pooler, before about 25 active businesses.
+- Load, 30 December (`experiments/vs11-isolation/load/`): 20 shops, 40 websites, 250 products each, one core, small drawn photos. A
+  visit is 3 pages and 6 photos. Before: 3 visits a second and 999 MB, of the 1 GB the server has on Google. After three changes:
+  about 10 to 12 visits a second and 560 MB. The changes: one small read decides if a photo may be shown, a page unpacks the kept
+  catalogue once, and memory is limited (`MALLOC_ARENA_MAX`, `--max-old-space-size`). 100 people browsing with pauses: half the pages
+  came within 0.2 s; when all 100 arrived in the same moment, the slowest twentieth took up to 2.4 s, and photos up to 6 s.
+  Not measured: Google itself, real photos (the first time each size is made costs far more), and orders or AI work at the same time.
 - Migrations run per database, about 1.4 s each when there is nothing to do. Releases need a loop that stops and reports
   on the first failure.
 

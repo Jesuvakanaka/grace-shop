@@ -207,7 +207,7 @@ export function createEventsHandler(options: EventsHandlerOptions = {}) {
       const slugs = [...new Set(batch.events.map((e) => e.slug).filter((s): s is string => s !== null))]
       const rows = slugs.length
         ? await db.product.findMany({
-            where: { ...(await onThisSite(PUBLIC_PRODUCT_WHERE)), slug: { in: slugs } },
+            where: { ...(onThisSite(PUBLIC_PRODUCT_WHERE)), slug: { in: slugs } },
             select: { id: true, slug: true, sizes: true, colours: true },
           })
         : []

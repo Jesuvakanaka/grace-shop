@@ -20,6 +20,6 @@ RUN initdb -D /demo/pg -U grace --auth=trust -E UTF8 --locale=C.UTF-8 > /dev/nul
   && { pg_ctl -D /demo/pg -w -o "-c listen_addresses=localhost -c unix_socket_directories=/tmp" -l /tmp/pg.log start || { cat /tmp/pg.log; exit 1; }; } \
   && VYRA_DEMO_PASSWORD_HASH="$(cat "$OWNER_HASH_FILE")" node --import tsx experiments/vs11-isolation/cloud/seed.ts \
   && pg_ctl -D /demo/pg -w -m fast stop && rm -f /tmp/pg.log
-ENV NODE_ENV=production PORT=8080
+ENV NODE_ENV=production MALLOC_ARENA_MAX=2 PORT=8080
 EXPOSE 8080
 CMD ["sh", "experiments/vs11-isolation/cloud/start.sh"]

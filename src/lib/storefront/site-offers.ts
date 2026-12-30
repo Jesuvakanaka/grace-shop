@@ -14,9 +14,9 @@ export async function liveSiteOffers(): Promise<Map<number, SiteOffer> | null> {
 }
 
 /** `where`, limited to the products this website offers. */
-export async function onThisSite<W extends Omit<Prisma.ProductWhereInput, 'id'>>(where: W): Promise<W & { id?: { in: number[] } }> {
-  const offers = await liveSiteOffers()
-  return offers ? { ...where, id: { in: [...offers.keys()] } } : where
+export function onThisSite<W extends Omit<Prisma.ProductWhereInput, 'websiteOffers'>>(where: W): W & Pick<Prisma.ProductWhereInput, 'websiteOffers'> {
+  const site = currentSite()
+  return site ? { ...where, websiteOffers: { some: { websiteId: site.id, live: true } } } : where
 }
 
 /** The product row as this website shows it. Everything else (stock, sizes, description) stays the product's own. */

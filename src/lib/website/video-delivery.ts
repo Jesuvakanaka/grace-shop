@@ -51,7 +51,7 @@ export async function isPublicVideoAsset(db: Db, kind: VideoAssetKind, key: stri
     where: {
       status: 'READY',
       ...(kind === 'video' ? { videoKey: key } : { posterKey: key }),
-      product: await onThisSite(PUBLIC_PRODUCT_WHERE),
+      product: onThisSite(PUBLIC_PRODUCT_WHERE),
     },
     select: { id: true },
   })

@@ -89,7 +89,7 @@ export type CatalogueLoadOptions = {
 /** Every public product as a DTO, plus the old slugs of public products. */
 export async function loadPublicCatalogue(db: Db, options: CatalogueLoadOptions = {}): Promise<PublicCatalogue> {
   const offers = await liveSiteOffers()
-  const where = await onThisSite(PUBLIC_PRODUCT_WHERE)
+  const where = onThisSite(PUBLIC_PRODUCT_WHERE)
   const [rows, redirects] = await Promise.all([
     db.product.findMany({ where, select: PRODUCT_SELECT }) as Promise<PublicProductRow[]>,
     db.productSlugRedirect.findMany({
@@ -107,7 +107,7 @@ export async function loadPublicCatalogue(db: Db, options: CatalogueLoadOptions 
 /** Published categories, by sortOrder then name. */
 export async function loadPublicCategories(db: Db): Promise<PublicCategory[]> {
   // On a website with its own choice of products, only the categories it has something in.
-  const onSite = currentSite() ? { products: { some: await onThisSite(PUBLIC_PRODUCT_WHERE) } } : {}
+  const onSite = currentSite() ? { products: { some: onThisSite(PUBLIC_PRODUCT_WHERE) } } : {}
   const rows = await db.category.findMany({
     where: { published: true, ...onSite },
     select: CATEGORY_SELECT,
@@ -171,17 +171,13 @@ export async function getPublishedCategory(db: Db, slug: string): Promise<Public
 export async function isPublicImageKey(db: Db, key: string): Promise<boolean> {
   if (!isValidImageKey(key)) return false
   if (currentBrand().logoKey === key) return true
-  const offers = await liveSiteOffers()
-  const where = await onThisSite(PUBLIC_PRODUCT_WHERE)
+  const site = currentSite()
+  // The pictures this website's own offers use, not every picture of the product. Nearly every request ends here, so it is one small read.
+  if (site && (await db.websiteOffer.findFirst({ where: { websiteId: site.id, live: true, imageKeys: { has: key }, product: PUBLIC_PRODUCT_WHERE }, select: { productId: true } }))) return true
+  const where = onThisSite(PUBLIC_PRODUCT_WHERE)
   const [image, category, settings, review] = await Promise.all([
-    offers
-      ? // The pictures this website's own offers use, not every picture of the product.
-        db.product.findFirst({
-          where: { ...PUBLIC_PRODUCT_WHERE, id: { in: [...offers.values()].filter((o) => o.imageKeys.includes(key)).map((o) => o.productId) } },
-          select: { id: true },
-        })
-      : db.productImage.findFirst({ where: { imageKey: key, product: where }, select: { id: true } }),
-    db.category.findFirst({ where: { heroImageKey: key, published: true, ...(offers ? { products: { some: where } } : {}) }, select: { id: true } }),
+    site ? null : db.productImage.findFirst({ where: { imageKey: key, product: where }, select: { id: true } }),
+    db.category.findFirst({ where: { heroImageKey: key, published: true, ...(site ? { products: { some: where } } : {}) }, select: { id: true } }),
     isSettingsImageKey(db, key),
     // ZP-508: a customer's review photo, only when APPROVED, with consent, on a public piece.
     db.review.findFirst({

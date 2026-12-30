@@ -156,7 +156,7 @@ export function createLovesHandler(options: LovesHandlerOptions = {}) {
       return empty(503)
     }
     try {
-      const piece = await db.product.findFirst({ where: { ...(await onThisSite(PUBLIC_PRODUCT_WHERE)), slug }, select: { id: true } })
+      const piece = await db.product.findFirst({ where: { ...(onThisSite(PUBLIC_PRODUCT_WHERE)), slug }, select: { id: true } })
       if (!piece) return empty(404)
       await setLove(db, piece.id, loveHash(key, device, piece.id), on)
       return empty(204)
