@@ -1,0 +1,23 @@
+✓ Running next.config.ts took 79ms
+⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+✔ every answer tells the browser what is allowed: pages, files, pictures, questions, mistakes (7161.16394ms)
+✔ search engines: a test copy hides every website; the live server shows the open ones, each its own pages (459.995559ms)
+⨯ upstream image http://localhost:5432/ hostname resolved to private IP ["127.0.0.1"] If this is expected and you understand SSRF risk, use images.dangerouslyAllowLocalIP = true to continue.
+⨯ upstream image http://localhost:5432/ hostname resolved to private IP ["127.0.0.1"] If this is expected and you understand SSRF risk, use images.dangerouslyAllowLocalIP = true to continue.
+⨯ upstream image http://localhost:5432/ hostname resolved to private IP ["127.0.0.1"] If this is expected and you understand SSRF risk, use images.dangerouslyAllowLocalIP = true to continue.
+# 1182 strange requests
+✔ strange addresses and questions: never a breakdown, never a private word (9844.443952ms)
+✔ ordinary public pages and what a phone asks behind them carry no private word (944.905484ms)
+✔ tricks with headers and methods do not open the back office (412.413561ms)
+✔ one visitor who asks without end is slowed down, and others are not (3028.0434ms)
+# pages opened: {"a.localhost phone":11,"a.localhost computer":11,"a2.localhost phone":13,"a2.localhost computer":13,"b.localhost phone":11,"b.localhost computer":11,"admin-a.localhost phone":45,"admin-a.localhost computer":45,"admin-b.localhost phone":45,"admin-b.localhost computer":45}
+✔ in a real browser every page works under these rules: nothing blocked, no error (107889.336264ms)
+✔ a shared link shows its own product, price and the way to ask before any script has come, and the same afterwards (1731.610756ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132948.114853

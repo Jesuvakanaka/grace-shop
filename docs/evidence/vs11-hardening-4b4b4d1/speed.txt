@@ -1,0 +1,14 @@
+✓ Running next.config.ts took 51ms
+⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+| Website | Page | Speed | Ease of use | Good practice | Search | Main picture (s) | Jumps | Busy (ms) | Weight (KB) |
+| -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
+| Msasa Style | Home | 79 | 100 | 96 | 100 | 4.2 | 0.038 | 243 | 568 |
+| Msasa Style | List | 77 | 100 | 96 | 100 | 4.3 | 0.038 | 250 | 572 |
+| Msasa Style | Product | 88 | 100 | 100 | 100 | 1.9 | 0.000 | 397 | 811 |
+| Msasa Tech | Home | 95 | 100 | 100 | 100 | 2.0 | 0.000 | 183 | 398 |
+| Msasa Tech | List | 95 | 100 | 100 | 100 | 1.8 | 0.000 | 211 | 499 |
+| Msasa Tech | Product | 95 | 100 | 100 | 100 | 1.9 | 0.003 | 214 | 523 |
+
+Below the gate of ZP-495:
+Msasa Style Home: font-size
+Msasa Style List: font-size
