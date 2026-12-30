@@ -30,9 +30,13 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
 - `server/backup.ts` saves one business and brings it back, tested on the real server program: docs/deployment/vyra-backup.md.
 - Connections, 30 December: 20 busy shops on two copies of the server, 3 connections each, went past Postgres's 100, and about one
   request in six failed. With 2 each nothing failed and it was no slower (100 visitors at once, about 20 visits a second).
-  So: 2 for each shop on each server, `setup.sh` allows 200, and `server/migrate.ts` stops a release that would need more. That is
-  22 shops with a limit of 100 and 47 with 200. After that: a second database server, or a pooler. For a moment during a release
-  the old and new servers both run and can use double: 200 covers that up to 25 busy shops.
+  So each shop has 2 on each server. A database login that carries another number stops the server and the release (an independent
+  review found on ad969ef that a login with 3 was kept while the check counted 2). `server/migrate.ts` stops a release, before it
+  changes anything, unless the database server allows: shops x 2 connections x 2 servers x 2 (old and new servers during a release)
+  + 10. That is 11 shops with a limit of 100 and 23 with the 200 that `setup.sh` asks for. After that: a higher limit with more
+  memory, a second database server (they are counted apart), or a pooler. Tried with four copies of the server on a limit of 100:
+  20 shops failed about 1 request in 4, 11 shops failed none and used 88. The guard was tried on a real small Postgres: 3 shops are
+  refused at a limit of 33 with no table made, and go through at 34.
 - Load, 30 December (`experiments/vs11-isolation/load/`): 20 shops, 40 websites, 250 products each, one core, small drawn photos. A
   visit is 3 pages and 6 photos. Before: 3 visits a second and 999 MB, of the 1 GB the server has on Google. After three changes:
   about 10 to 12 visits a second and 560 MB. The changes: one small read decides if a photo may be shown, a page unpacks the kept

@@ -61,6 +61,7 @@ test('each business gets its own database and login, which opens no other; a sec
 })
 test('updates stop at the first database that fails, then finish; set-up runs once', () => {
   const bad = run('server/migrate.ts', { VYRA_DB_OWNER_MSASA: 'postgresql://nobody:x@localhost:1/none' }); assert.strictEqual(bad.code, 1); assert.match(bad.out, /msasa: FAILED\. Not started: jaca, tino/)
+  const more = run('server/migrate.ts', { VYRA_DB_JACA: `${url(DBS[1])}${url(DBS[1]).includes('?') ? '&' : '?'}connection_limit=3` }); assert.strictEqual(more.code, 1); assert.match(more.out, /may not set its own connection_limit/); assert.doesNotMatch(more.out, /pppp|up to date/)
   const good = run('server/migrate.ts'); assert.strictEqual(good.code, 0, good.out); assert.match(good.out, /jaca: up to date \(2 of 3\)/)
   const shop = (id: string, websites: object[], password: string) => run('server/new-shop.ts', { VYRA_SHOP: JSON.stringify({ id, owner: { username: 'owner', fullName: 'Tendai Moyo' }, websites }), VYRA_OWNER_PASSWORD: password })
   const two = [{ id: 'style', name: 'Msasa Style', sells: 'fashion' }, { id: 'tech', name: 'Msasa Tech', sells: 'other' }]

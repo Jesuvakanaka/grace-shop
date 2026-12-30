@@ -16,17 +16,27 @@ export interface DirectoryEntry {
 }
 /** The copies of the server Google may run at once: --max-instances in deploy-vyra.yml. */
 export const SERVERS = 2
+/** While a release swaps servers, the old copies and the new ones run together, each with its own connections. */
+export const RELEASES_AT_ONCE = 2
 /**
  * Connections for each business on each server. Three were no faster. Never one: a save that also reads outside its
- * transaction would wait for itself. docs/architecture/vyra-start-hosting-and-data.md.
+ * transaction would wait for itself. This is the only number there is: a login that carries another one is refused, so the
+ * check below counts what is really used. docs/architecture/vyra-start-hosting-and-data.md.
  */
 export const CONNECTIONS_EACH = 2
-const SPARE = 10 // for releases, backups and Google's own checks
+/** For the release job, backups, a person looking, and the ones Postgres and Google keep for themselves. */
+export const SPARE = 10
 
+export const connectionsNeeded = (businesses: number): number => businesses * CONNECTIONS_EACH * SERVERS * RELEASES_AT_ONCE + SPARE
 /** Why this many businesses may not run on a database server that allows `most` connections, or null when they may. */
 export function tooManyBusinesses(most: number, businesses: number): string | null {
-  const needed = businesses * CONNECTIONS_EACH * SERVERS + SPARE
-  return needed <= most ? null : `The database server allows ${most} connections, and ${businesses} businesses need ${needed}. Past that, every shop fails at random. Raise the limit first (deploy/vyra/setup.sh). Nothing was changed.`
+  const needed = connectionsNeeded(businesses)
+  return needed <= most ? null : `The database server allows ${most} connections, and ${businesses} businesses can need ${needed} during a release. Past that, every shop fails at random. Raise the limit first (deploy/vyra/setup.sh). Nothing was changed.`
+}
+/** The database server an address leads to. Businesses on the same one share its connections. */
+export function databaseServer(url: string): string {
+  const u = new URL(url)
+  return u.searchParams.get('host') ?? `${u.hostname}:${u.port || 5432}`
 }
 export const databaseVariable = (id: string): string => `VYRA_DB_${id.toUpperCase().replaceAll('-', '_')}`
 
@@ -53,7 +63,9 @@ export function readDirectory(env: Record<string, string | undefined>): Director
     let database: URL
     try { database = new URL(env[variable] ?? '') } catch { throw new Error(`${id}: ${variable} is missing or is not an address.`) } // never print the value
     if (!/^postgres(ql)?:$/.test(database.protocol) || database.pathname.length < 2) throw new Error(`${id}: ${variable} must be a Postgres address with a database name.`)
-    if (!database.searchParams.has('connection_limit')) database.searchParams.set('connection_limit', String(CONNECTIONS_EACH))
+    const limits = database.searchParams.getAll('connection_limit')
+    if (limits.length > 1 || (limits.length && limits[0] !== String(CONNECTIONS_EACH))) throw new Error(`${id}: ${variable} may not set its own connection_limit. Every business has ${CONNECTIONS_EACH} on each server; the release check counts on that.`)
+    database.searchParams.set('connection_limit', String(CONNECTIONS_EACH))
     once('database variable', variable, id)
     once('database', `${database.searchParams.get('host') ?? database.host}${database.pathname}`, id)
     once('photo storage', photos.trim(), id)

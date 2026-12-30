@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { PrismaClient } from '@prisma/client'
-import { databaseVariable, readDirectory, tooManyBusinesses } from './directory'
+import { databaseServer, databaseVariable, readDirectory, tooManyBusinesses } from './directory'
 
 const env = process.env
 async function enoughConnections(url: string, businesses: number) {
@@ -18,7 +18,8 @@ async function enoughConnections(url: string, businesses: number) {
 
 async function main() {
   const list = readDirectory(env)
-  await enoughConnections(list[0].databaseUrl, list.length)
+  const servers = Map.groupBy(list, (b) => databaseServer(b.databaseUrl))
+  for (const on of servers.values()) await enoughConnections(on[0].databaseUrl, on.length)
   for (const [i, b] of list.entries()) {
     const url = env[databaseVariable(b.id).replace('VYRA_DB_', 'VYRA_DB_OWNER_')] ?? b.databaseUrl
     try {
