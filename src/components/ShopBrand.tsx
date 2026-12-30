@@ -1,21 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import { useBrand } from '@/components/BrandProvider';
 import { brandInitial, isVyra } from '@/lib/brand';
 import { publicSettingsImageUrl } from '@/lib/site-settings/dto';
 
 /* eslint-disable @next/next/no-img-element -- static brand SVGs and small public logo pictures, no optimisation needed */
 
-/** The shop's logo, or its first letter when it has none. Decorative: the name is always next to it. */
+/** The shop's logo, or its first letter when it has none or the picture does not load. Decorative: the name is always next to it. */
 export function ShopLogo({ size, className = '' }: { size: number; className?: string }) {
   const brand = useBrand();
   const src = publicSettingsImageUrl(brand.logoKey);
-  if (src) return <img src={src} alt="" width={size} height={size} style={{ width: size, height: size }} className={`shrink-0 object-contain ${className}`} />;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (src && failed !== src) return <img ref={(img) => { if (img?.complete && !img.naturalWidth) setFailed(src); }} onError={() => setFailed(src)} src={src} alt="" width={size} height={size} style={{ width: size, height: size }} className={`shrink-0 object-contain ${className}`} />;
   return (
     <span
       aria-hidden="true"
       style={{ width: size, height: size, fontSize: size * 0.5 }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-brand-olive font-medium leading-none text-white ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-brand-olive font-medium leading-none text-white ${className.replace('bg-white', '')}`}
     >
       {brandInitial(brand)}
     </span>

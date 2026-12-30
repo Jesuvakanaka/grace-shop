@@ -149,7 +149,7 @@ export default function ReportsHubPage() {
 
             {/* Content Sections */}
             {reportData.type === 'products' && (
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="overflow-x-auto print:overflow-visible" role="region" aria-label="Report table" tabIndex={0}>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">
@@ -186,7 +186,7 @@ export default function ReportsHubPage() {
             )}
 
             {reportData.type === 'sales' && (
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="overflow-x-auto print:overflow-visible" role="region" aria-label="Report table" tabIndex={0}>
               <p className="text-sm mb-3">Sales on this day, adjusted for refunds to date. Voided refunds are shown for history only.</p>
               <div className="flex flex-wrap gap-4 font-semibold mb-4">
                 {Object.entries(saleTotals(reportData.rows)).map(([key, amount]) =>
@@ -233,7 +233,7 @@ export default function ReportsHubPage() {
             )}
 
             {reportData.type === 'expenses' && (
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="overflow-x-auto print:overflow-visible" role="region" aria-label="Report table" tabIndex={0}>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">
@@ -311,7 +311,7 @@ export default function ReportsHubPage() {
             )}
 
             {reportData.type === 'debtors' && (
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="overflow-x-auto print:overflow-visible" role="region" aria-label="Report table" tabIndex={0}>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">
@@ -341,7 +341,7 @@ export default function ReportsHubPage() {
             )}
 
             {reportData.type === 'creditors' && (
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="overflow-x-auto print:overflow-visible" role="region" aria-label="Report table" tabIndex={0}>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">
@@ -422,7 +422,7 @@ export default function ReportsHubPage() {
             )}
 
             {reportData.type === 'ledger' && (
-              <div className="overflow-x-auto print:overflow-visible">
+              <div className="overflow-x-auto print:overflow-visible" role="region" aria-label="Report table" tabIndex={0}>
               <table className="table w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 print:border-black">

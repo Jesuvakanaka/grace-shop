@@ -32,7 +32,7 @@ export default function ImportHistoryPage() {
         </button>
       </div>
 
-      <div className="card p-6 table-container">
+      <div className="card p-6 table-container" role="region" aria-label="Import history" tabIndex={0}>
         <table className="table w-full" data-testid="import-history-table">
           <thead>
             <tr className="bg-brand-cream-100 text-slate-600">

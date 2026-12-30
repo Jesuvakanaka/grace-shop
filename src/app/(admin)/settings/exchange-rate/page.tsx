@@ -114,7 +114,7 @@ export default function ExchangeRatePage() {
 
       <div className="card p-6">
         <h2 className="text-xl font-semibold mb-4 text-slate-900">Exchange Rate History</h2>
-        <div className="table-container">
+        <div className="table-container" role="region" aria-label="Exchange rate history" tabIndex={0}>
           <table className="table w-full" data-testid="exchange-rate-history-table">
             <thead>
               <tr className="bg-brand-cream-100 text-slate-600">

@@ -582,6 +582,12 @@ body {
 html:has([data-design]) {
   scroll-padding-top: 130px;
 }
+/* Nor does the bar at the bottom of a product page cover what the keyboard reached. */
+@media (max-width: 1023px) {
+  html:has([data-testid="product-bar"]) {
+    scroll-padding-bottom: 90px;
+  }
+}
 [data-design="technology"] {
   --font-serif: var(--font-sans);
 }
@@ -655,6 +661,12 @@ html:has([data-design]) {
 }
 .sf-img[data-failed] {
   visibility: hidden;
+}
+.sf-nophoto {
+  display: none;
+}
+:has(.sf-img[data-failed]) > .sf-fallback > .sf-nophoto {
+  display: block;
 }
 .sf-img::before {
   content: "";

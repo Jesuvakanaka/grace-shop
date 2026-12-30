@@ -131,7 +131,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 /** A table that scrolls sideways inside its card on a phone (the page never does). */
 export function ScrollTable({ children, caption }: { children: React.ReactNode; caption: string }) {
   return (
-    <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0">
+    <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         {children}

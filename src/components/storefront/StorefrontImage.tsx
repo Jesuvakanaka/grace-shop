@@ -1,6 +1,8 @@
 "use client";
 
 import type { CSSProperties, ReactNode, SyntheticEvent } from "react";
+import { useBrand } from "@/components/BrandProvider";
+import { isVyra } from "@/lib/brand";
 import { Mark } from "./Brand";
 import { cn } from "./cn";
 import type { StorefrontImageData } from "./types";
@@ -108,12 +110,15 @@ export function StorefrontImg({
 
 /** The cream tile with the VYRA mark, shown while loading and if a photo fails. */
 export function ImageFallback({ className }: { className?: string }) {
+  const brand = useBrand();
   return (
     <div
       aria-hidden="true"
-      className={cn("absolute inset-0 flex items-center justify-center bg-brand-cream-100", className)}
+      className={cn("sf-fallback absolute inset-0 flex items-center justify-center bg-brand-cream-100", className)}
     >
       <Mark tone="mono" className="h-1/5 w-1/5 max-h-20 max-w-20 text-brand-cream-300" />
+      {/* Another shop has no drawing for this: words, only when the photo failed (globals.css). */}
+      {isVyra(brand) ? null : <span className="sf-nophoto px-3 text-center text-sm text-brand-ink-soft">No photo right now</span>}
     </div>
   );
 }

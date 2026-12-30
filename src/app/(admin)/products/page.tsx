@@ -605,21 +605,17 @@ export default function ProductsPage() {
             {filtered.map((p) => (
               <div
                 key={p.id}
-                className="list-row"
+                className="list-row relative"
                 data-item-number={p.itemNumber}
                 onClick={() => mayEdit && edit(p)}
-                onKeyDown={(e) => e.key === 'Enter' && mayEdit && edit(p)}
-                role={mayEdit ? 'button' : undefined}
-                tabIndex={mayEdit ? 0 : undefined}
               >
                 {isOwner && (
                   // The label gives the checkbox a 44px tap area without moving it.
-                  <label className="-m-3 p-3 shrink-0 inline-flex cursor-pointer" onClick={e => e.stopPropagation()}>
+                  <label className="-m-3 p-3 shrink-0 inline-flex cursor-pointer relative z-10" onClick={e => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       className="h-5 w-5 shrink-0"
                       checked={selected.has(p.id)}
-                      onKeyDown={e => e.stopPropagation()}
                       onChange={() => toggleSelected(p.id)}
                       aria-label={`Select ${p.itemNumber}`}
                       data-testid="product-select"
@@ -632,7 +628,10 @@ export default function ProductsPage() {
                   <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 shrink-0">📦</div>
                 )}
                 <div className="flex-1 min-w-0">
-                  <p className={`font-medium text-slate-900 ${hasWebsites ? 'break-words' : 'truncate'}`}>{nameOf(p)}</p>
+                  <p className={`font-medium text-slate-900 ${hasWebsites ? 'break-words' : 'truncate'}`}>
+                    {/* The name is the button; it covers the whole row. The click goes up to the row. */}
+                    {mayEdit ? <button type="button" className={`max-w-full text-left after:absolute after:inset-0 after:min-h-11 after:rounded-[inherit] ${hasWebsites ? 'break-words' : 'block truncate'}`}>{nameOf(p)}</button> : nameOf(p)}
+                  </p>
                   <p className="text-sm text-slate-500">#{p.itemNumber} · {formatCurrency(p.sellingPriceUsd)}</p>
                   {!hasWebsites && (
                     <p className="text-xs text-slate-500" data-testid="product-wholesale">

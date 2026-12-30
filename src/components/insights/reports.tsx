@@ -544,7 +544,7 @@ function Heatmap({ cells }: { cells: InsightsReport['sources']['heatmap'] }) {
     : 'No visits.';
   return (
     <figure className="min-w-0">
-      <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0">
+      <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0" role="region" aria-label="Visits by weekday and hour" tabIndex={0}>
         <div role="img" aria-label={`Visits by weekday and hour (Harare). ${summary}`} className="inline-grid gap-[2px] min-w-[560px] w-full" style={{ gridTemplateColumns: '2.5rem repeat(24, minmax(0, 1fr))' }}>
           <div />
           {Array.from({ length: 24 }, (_, h) => (
