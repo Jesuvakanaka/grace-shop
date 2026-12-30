@@ -1,0 +1,27 @@
+$ node --import tsx --test --test-force-exit --test-reporter=tap experiments/vs11-isolation/colours-migration.test.ts
+commit 6b115fbde24652e9b4f283ce28a89f22ca3d686a   0 changed files
+
+TAP version 13
+# Subtest: as it was that day: up, back and up again; websites keep what they had
+ok 1 - as it was that day: up, back and up again; websites keep what they had
+  ---
+  duration_ms: 5852.879377
+  type: 'test'
+  ...
+# Subtest: with everything built since: up, back and up again; websites keep what they had
+ok 2 - with everything built since: up, back and up again; websites keep what they had
+  ---
+  duration_ms: 6224.989641
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12780.221599
+
+exit code 0

@@ -1,0 +1,268 @@
+$ node --import tsx --test --test-force-exit --test-reporter=tap --test-concurrency=1 tests/team-access.test.ts tests/host-routing.test.ts
+commit b948e4d274a614aff3c86563a15cf6c7590aa571   0 changed files
+
+TAP version 13
+# Subtest: normalizeHost
+    # Subtest: lowercases and strips the port
+    ok 1 - lowercases and strips the port
+      ---
+      duration_ms: 0.741038
+      type: 'test'
+      ...
+    # Subtest: trims whitespace and a trailing dot
+    ok 2 - trims whitespace and a trailing dot
+      ---
+      duration_ms: 0.102393
+      type: 'test'
+      ...
+    # Subtest: handles bracketed IPv6 with and without a port
+    ok 3 - handles bracketed IPv6 with and without a port
+      ---
+      duration_ms: 0.094719
+      type: 'test'
+      ...
+    # Subtest: missing or empty Host header gives null
+    ok 4 - missing or empty Host header gives null
+      ---
+      duration_ms: 0.17182
+      type: 'test'
+      ...
+    1..4
+ok 1 - normalizeHost
+  ---
+  duration_ms: 2.044391
+  type: 'suite'
+  ...
+# Subtest: parseHostList
+    # Subtest: comma-separated, lowercased, ports dropped, blanks ignored
+    ok 1 - comma-separated, lowercased, ports dropped, blanks ignored
+      ---
+      duration_ms: 0.884664
+      type: 'test'
+      ...
+    # Subtest: unset or empty gives an empty list
+    ok 2 - unset or empty gives an empty list
+      ---
+      duration_ms: 0.210359
+      type: 'test'
+      ...
+    1..2
+ok 2 - parseHostList
+  ---
+  duration_ms: 1.228519
+  type: 'suite'
+  ...
+# Subtest: classifyHost
+    # Subtest: storefront host, regardless of case and port
+    ok 1 - storefront host, regardless of case and port
+      ---
+      duration_ms: 0.295218
+      type: 'test'
+      ...
+    # Subtest: www. prefix matches the bare listed host
+    ok 2 - www. prefix matches the bare listed host
+      ---
+      duration_ms: 0.087779
+      type: 'test'
+      ...
+    # Subtest: www. is only stripped as a prefix, not matched loosely
+    ok 3 - www. is only stripped as a prefix, not matched loosely
+      ---
+      duration_ms: 0.139035
+      type: 'test'
+      ...
+    # Subtest: admin host is admin
+    ok 4 - admin host is admin
+      ---
+      duration_ms: 0.228397
+      type: 'test'
+      ...
+    # Subtest: unknown host falls back to admin (run.app URL, tag URLs, probes keep working)
+    ok 5 - unknown host falls back to admin (run.app URL, tag URLs, probes keep working)
+      ---
+      duration_ms: 0.080477
+      type: 'test'
+      ...
+    # Subtest: missing Host header is admin
+    ok 6 - missing Host header is admin
+      ---
+      duration_ms: 0.052003
+      type: 'test'
+      ...
+    # Subtest: no env: every host is admin, even one that looks like a shop
+    ok 7 - no env: every host is admin, even one that looks like a shop
+      ---
+      duration_ms: 0.045878
+      type: 'test'
+      ...
+    # Subtest: a host listed as both storefront and admin is storefront (least exposure)
+    ok 8 - a host listed as both storefront and admin is storefront (least exposure)
+      ---
+      duration_ms: 0.05107
+      type: 'test'
+      ...
+    1..8
+ok 3 - classifyHost
+  ---
+  duration_ms: 1.236651
+  type: 'suite'
+  ...
+# Subtest: decideHostRouting: storefront host
+    # Subtest: matrix
+    ok 1 - matrix
+      ---
+      duration_ms: 0.673269
+      type: 'test'
+      ...
+    # Subtest: /site and /site/ redirect to /
+    ok 2 - /site and /site/ redirect to /
+      ---
+      duration_ms: 0.092491
+      type: 'test'
+      ...
+    # Subtest: /sitemap.xml and /siteinfo are not mistaken for the /site prefix
+    ok 3 - /sitemap.xml and /siteinfo are not mistaken for the /site prefix
+      ---
+      duration_ms: 0.084059
+      type: 'test'
+      ...
+    # Subtest: public files pass through
+    ok 4 - public files pass through
+      ---
+      duration_ms: 0.14853
+      type: 'test'
+      ...
+    # Subtest: every other /api path is 404, including near-misses of the public prefixes
+    ok 5 - every other /api path is 404, including near-misses of the public prefixes
+      ---
+      duration_ms: 0.242263
+      type: 'test'
+      ...
+    # Subtest: every admin page section (and its children) is 404
+    ok 6 - every admin page section (and its children) is 404
+      ---
+      duration_ms: 0.24397
+      type: 'test'
+      ...
+    # Subtest: admin sections are matched case-insensitively
+    ok 7 - admin sections are matched case-insensitively
+      ---
+      duration_ms: 0.063897
+      type: 'test'
+      ...
+    # Subtest: a file-like path below an admin section is still 404, not a static pass
+    ok 8 - a file-like path below an admin section is still 404, not a static pass
+      ---
+      duration_ms: 0.049164
+      type: 'test'
+      ...
+    # Subtest: www. storefront host routes the same
+    ok 9 - www. storefront host routes the same
+      ---
+      duration_ms: 0.056332
+      type: 'test'
+      ...
+    1..9
+ok 4 - decideHostRouting: storefront host
+  ---
+  duration_ms: 1.818996
+  type: 'suite'
+  ...
+# Subtest: decideHostRouting: admin host and no env are unchanged
+    # Subtest: admin host: every path passes through with noindex
+    ok 1 - admin host: every path passes through with noindex
+      ---
+      duration_ms: 0.179668
+      type: 'test'
+      ...
+    # Subtest: unknown host with env set: every path passes through with noindex
+    ok 2 - unknown host with env set: every path passes through with noindex
+      ---
+      duration_ms: 0.063068
+      type: 'test'
+      ...
+    # Subtest: missing Host with env set: every path passes through with noindex
+    ok 3 - missing Host with env set: every path passes through with noindex
+      ---
+      duration_ms: 0.043493
+      type: 'test'
+      ...
+    # Subtest: no env, shop-looking host: every path passes through with noindex
+    ok 4 - no env, shop-looking host: every path passes through with noindex
+      ---
+      duration_ms: 0.046105
+      type: 'test'
+      ...
+    # Subtest: no env, localhost: every path passes through with noindex
+    ok 5 - no env, localhost: every path passes through with noindex
+      ---
+      duration_ms: 1.522404
+      type: 'test'
+      ...
+    # Subtest: no env, missing Host: every path passes through with noindex
+    ok 6 - no env, missing Host: every path passes through with noindex
+      ---
+      duration_ms: 0.104865
+      type: 'test'
+      ...
+    1..6
+ok 5 - decideHostRouting: admin host and no env are unchanged
+  ---
+  duration_ms: 2.147527
+  type: 'suite'
+  ...
+# Subtest: ADMIN_PAGE_SECTIONS stays in sync with the admin pages
+    # Subtest: every top-level admin page directory is in the block-list
+    ok 1 - every top-level admin page directory is in the block-list
+      ---
+      duration_ms: 0.558722
+      type: 'test'
+      ...
+    # Subtest: no admin page directory is left at the app root (it would render without AuthProvider)
+# Subtest: somebody who adds products: that and nothing else
+ok 6 - somebody who adds products: that and nothing else
+  ---
+  duration_ms: 2.559465
+  type: 'test'
+  ...
+# Subtest: somebody who only looks changes nothing
+ok 7 - somebody who only looks changes nothing
+  ---
+  duration_ms: 2.797399
+  type: 'test'
+  ...
+# Subtest: a manager does not reach the team, the plan, the download, marketing, import or the credit limit
+ok 8 - a manager does not reach the team, the plan, the download, marketing, import or the credit limit
+  ---
+  duration_ms: 89.609273
+  type: 'test'
+  ...
+# Subtest: Vyra’s help sees products and websites and nothing with a customer in it; changing is a short list of its own
+ok 9 - Vyra’s help sees products and websites and nothing with a customer in it; changing is a short list of its own
+  ---
+  duration_ms: 1.652377
+  type: 'test'
+  ...
+# Subtest: an unknown kind of person may do nothing
+ok 10 - an unknown kind of person may do nothing
+  ---
+  duration_ms: 1.217374
+  type: 'test'
+  ...
+# Subtest: everybody has a first page they may open, and can change their own password
+ok 11 - everybody has a first page they may open, and can change their own password
+  ---
+  duration_ms: 0.295724
+  type: 'test'
+  ...
+1..11
+# tests 36
+# suites 5
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 589.565283
+
+exit code 0

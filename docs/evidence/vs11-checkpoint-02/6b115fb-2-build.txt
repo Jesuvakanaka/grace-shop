@@ -1,0 +1,802 @@
+$ env GRACE_MULTI_BUSINESS=true npx next build
+commit 6b115fbde24652e9b4f283ce28a89f22ca3d686a   0 changed files
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 31ms
+- Experiments (use with caution):
+  · proxyClientMaxBodySize: 16777216
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 16.4s
+  Running TypeScript ...
+  Finished TypeScript in 29.0s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/138) ...
+  Generating static pages using 3 workers (34/138) 
+  Generating static pages using 3 workers (68/138) 
+  Generating static pages using 3 workers (103/138) 
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedCategories (src/lib/storefront/cached.ts:109:14)
+    at <unknown> (src/lib/storefront/shell.ts:25:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+✓ Generating static pages using 3 workers (138/138) in 666ms
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at l (src/lib/site-settings/public.ts:51:26)
+    at <unknown> (src/lib/storefront/shell.ts:24:5)
+    at D (src/app/site/layout.tsx:51:61)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at getReviewsIndex (src/lib/storefront/cached.ts:118:14)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:89)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+Error: No business is set for this work.
+    at i (src/lib/business-context.ts:85:24)
+    at <unknown> (src/lib/business-context.ts:108:13)
+    at <unknown> (src/lib/business-cache.ts:16:19)
+    at listPublishedProducts (src/lib/storefront/cached.ts:95:35)
+    at i (src/lib/storefront/menu-data.ts:20:26)
+    at <unknown> (src/lib/storefront/menu-data.ts:27:73)
+    at D (src/app/site/layout.tsx:51:77)
+  83 |   const store = (globalThis as Record<symbol, unknown>)[BUSINESS_STORE] as { getStore(): Business | undefined } | undefined
+  84 |   const business = store?.getStore()
+> 85 |   if (!business) throw new Error('No business is set for this work.')
+     |                        ^
+  86 |   return business
+  87 | }
+  88 |
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /api/auth/change-password
+├ ƒ /api/auth/join
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/second-step
+├ ƒ /api/auth/session
+├ ƒ /api/auth/setup
+├ ƒ /api/business/export
+├ ƒ /api/business/messages
+├ ƒ /api/business/plan
+├ ƒ /api/business/team
+├ ƒ /api/capture
+├ ƒ /api/capture/[id]
+├ ƒ /api/capture/[id]/approve
+├ ƒ /api/capture/[id]/regenerate
+├ ƒ /api/capture/[id]/run
+├ ƒ /api/capture/house-model
+├ ƒ /api/cash
+├ ƒ /api/closing
+├ ƒ /api/closing/[id]/close
+├ ƒ /api/creditors
+├ ƒ /api/creditors/[id]
+├ ƒ /api/creditors/[id]/payment
+├ ƒ /api/dashboard
+├ ƒ /api/debtors
+├ ƒ /api/debtors/[id]
+├ ƒ /api/debtors/[id]/payment
+├ ƒ /api/exchange-rate
+├ ƒ /api/expenses
+├ ƒ /api/expenses/categories
+├ ƒ /api/health
+├ ƒ /api/images/[key]
+├ ƒ /api/images/public/[key]
+├ ƒ /api/import/cancel
+├ ƒ /api/import/confirm
+├ ƒ /api/import/history
+├ ƒ /api/import/templates/[type]
+├ ƒ /api/import/upload
+├ ƒ /api/insights
+├ ƒ /api/marketing/ads
+├ ƒ /api/marketing/ads/[id]
+├ ƒ /api/marketing/ads/[id]/draft
+├ ƒ /api/marketing/ads/[id]/sync
+├ ƒ /api/marketing/ads/[id]/transition
+├ ƒ /api/marketing/audiences
+├ ƒ /api/marketing/audiences/[id]
+├ ƒ /api/marketing/audit
+├ ƒ /api/marketing/broadcasts
+├ ƒ /api/marketing/broadcasts/[id]
+├ ƒ /api/marketing/broadcasts/[id]/recipients
+├ ƒ /api/marketing/broadcasts/[id]/transition
+├ ƒ /api/marketing/budget
+├ ƒ /api/marketing/campaigns
+├ ƒ /api/marketing/campaigns/[id]
+├ ƒ /api/marketing/catalogue
+├ ƒ /api/marketing/channels
+├ ƒ /api/marketing/channels/[id]/disconnect
+├ ƒ /api/marketing/channels/[id]/sync-products
+├ ƒ /api/marketing/channels/connect
+├ ƒ /api/marketing/contacts
+├ ƒ /api/marketing/contacts/[id]
+├ ƒ /api/marketing/contacts/[id]/consent
+├ ƒ /api/marketing/contacts/[id]/erase
+├ ƒ /api/marketing/contacts/export
+├ ƒ /api/marketing/contacts/import
+├ ƒ /api/marketing/content
+├ ƒ /api/marketing/content/[id]
+├ ƒ /api/marketing/content/[id]/draft
+├ ƒ /api/marketing/content/[id]/posts
+├ ƒ /api/marketing/enquiries
+├ ƒ /api/marketing/enquiries/[id]
+├ ƒ /api/marketing/enquiries/[id]/contact
+├ ƒ /api/marketing/enquiries/[id]/reply
+├ ƒ /api/marketing/enquiries/[id]/status
+├ ƒ /api/marketing/follow-ups
+├ ƒ /api/marketing/follow-ups/[id]
+├ ƒ /api/marketing/halt
+├ ƒ /api/marketing/message-suggestions
+├ ƒ /api/marketing/partners
+├ ƒ /api/marketing/partners/[id]
+├ ƒ /api/marketing/partners/[id]/kit
+├ ƒ /api/marketing/plan
+├ ƒ /api/marketing/plan/apply
+├ ƒ /api/marketing/posts
+├ ƒ /api/marketing/posts/[id]
+├ ƒ /api/marketing/posts/[id]/transition
+├ ƒ /api/marketing/products
+├ ƒ /api/marketing/products/[id]/profile
+├ ƒ /api/marketing/products/[id]/profile/confirm
+├ ƒ /api/marketing/quick/advert
+├ ƒ /api/marketing/quick/advert/cap
+├ ƒ /api/marketing/quick/connections/test
+├ ƒ /api/marketing/quick/lines
+├ ƒ /api/marketing/quick/media
+├ ƒ /api/marketing/quick/pieces
+├ ƒ /api/marketing/quick/send
+├ ƒ /api/marketing/recommendations
+├ ƒ /api/marketing/recommendations/[id]
+├ ƒ /api/marketing/recommendations/generate
+├ ƒ /api/marketing/results
+├ ƒ /api/marketing/results/advice
+├ ƒ /api/marketing/results/sync
+├ ƒ /api/marketing/results/truth
+├ ƒ /api/marketing/sales
+├ ƒ /api/marketing/sales/[id]/attribution
+├ ƒ /api/marketing/settings
+├ ƒ /api/marketing/status
+├ ƒ /api/marketing/suggestions
+├ ƒ /api/products
+├ ƒ /api/products/[id]
+├ ƒ /api/products/[id]/capture
+├ ƒ /api/public/brand-icon
+├ ƒ /api/public/events
+├ ƒ /api/public/loves
+├ ƒ /api/public/marketing/feed.csv
+├ ƒ /api/public/marketing/feed.xml
+├ ƒ /api/public/marketing/unsubscribe
+├ ƒ /api/public/products
+├ ƒ /api/public/reviews
+├ ƒ /api/public/reviews/photo
+├ ƒ /api/sale-refunds/[id]/void
+├ ƒ /api/sales
+├ ƒ /api/sales/[id]
+├ ƒ /api/sales/[id]/cancel
+├ ƒ /api/sales/[id]/refunds
+├ ƒ /api/shop-day
+├ ƒ /api/stock-movements
+├ ƒ /api/stock-movements/adjust
+├ ƒ /api/studio/archive
+├ ƒ /api/studio/credits
+├ ƒ /api/upload
+├ ƒ /api/videos/[key]
+├ ƒ /api/videos/public/[key]
+├ ƒ /api/website/add-product
+├ ƒ /api/website/categories
+├ ƒ /api/website/categories/[id]
+├ ƒ /api/website/edit-product/[id]
+├ ƒ /api/website/products
+├ ƒ /api/website/products/[id]
+├ ƒ /api/website/products/[id]/images
+├ ƒ /api/website/products/[id]/images/[imageId]
+├ ƒ /api/website/products/[id]/loves
+├ ƒ /api/website/products/[id]/preview-token
+├ ƒ /api/website/products/[id]/publish
+├ ƒ /api/website/products/[id]/video
+├ ƒ /api/website/products/[id]/video/chunks/[index]
+├ ƒ /api/website/products/[id]/video/uploads
+├ ƒ /api/website/products/bulk
+├ ƒ /api/website/reviews
+├ ƒ /api/website/reviews/[id]
+├ ƒ /api/website/reviews/count
+├ ƒ /api/website/reviews/invites
+├ ƒ /api/website/settings
+├ ƒ /api/website/sites
+├ ƒ /api/website/sites/[site]
+├ ƒ /api/website/sites/[site]/look
+├ ƒ /api/website/sites/[site]/open
+├ ƒ /api/website/sites/[site]/own
+├ ƒ /api/website/sites/[site]/products/[id]
+├ ○ /apple-icon.png
+├ ƒ /capture
+├ ƒ /capture/[id]
+├ ƒ /cash
+├ ƒ /closing
+├ ƒ /creditors
+├ ƒ /daily-log
+├ ƒ /debtors
+├ ƒ /expenses
+├ ○ /icon.svg
+├ ƒ /import
+├ ƒ /import/history
+├ ƒ /insights
+├ ƒ /join
+├ ƒ /manifest.webmanifest
+├ ƒ /marketing
+├ ƒ /marketing/activity
+├ ƒ /marketing/ads
+├ ƒ /marketing/approvals
+├ ƒ /marketing/audiences
+├ ƒ /marketing/campaigns
+├ ƒ /marketing/campaigns/[id]
+├ ƒ /marketing/channels
+├ ƒ /marketing/contacts
+├ ƒ /marketing/content
+├ ƒ /marketing/content/[id]
+├ ƒ /marketing/content/new
+├ ƒ /marketing/enquiries
+├ ƒ /marketing/enquiries/[id]
+├ ƒ /marketing/follow-ups
+├ ƒ /marketing/messages
+├ ƒ /marketing/messages/[id]
+├ ƒ /marketing/partners
+├ ƒ /marketing/quick
+├ ƒ /marketing/quick/connections
+├ ƒ /marketing/results
+├ ƒ /marketing/settings
+├ ƒ /products
+├ ƒ /reports
+├ ƒ /sales
+├ ƒ /settings/exchange-rate
+├ ƒ /settings/password
+├ ƒ /settings/team
+├ ƒ /settings/your-data
+├ ƒ /settings/your-plan
+├ ƒ /site
+├ ƒ /site/[...missing]
+├ ƒ /site/about
+├ ƒ /site/collections
+├ ƒ /site/collections/[slug]
+├ ƒ /site/list
+├ ƒ /site/new
+├ ƒ /site/p/[slug]
+├ ƒ /site/privacy
+├ ƒ /site/review/[token]
+├ ƒ /site/search
+├ ƒ /site/shop
+├ ƒ /site/terms
+├ ƒ /site/visit
+├ ƒ /stock-ledger
+├ ƒ /website
+├ ƒ /website/add
+├ ƒ /website/categories
+├ ƒ /website/products/[id]
+├ ƒ /website/reviews
+├ ƒ /website/settings
+├ ƒ /website/sites
+├ ƒ /website/sites/[site]
+└ ƒ /website/sites/[site]/own
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+exit code 0

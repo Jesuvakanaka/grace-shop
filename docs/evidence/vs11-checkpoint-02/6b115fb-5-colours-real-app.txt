@@ -1,0 +1,23 @@
+$ node --import tsx --test --test-force-exit --test-reporter=tap --test-name-pattern=own colours experiments/vs11-isolation/real-app.test.ts
+commit 6b115fbde24652e9b4f283ce28a89f22ca3d686a   0 changed files
+
+TAP version 13
+# ✓ Running next.config.ts took 63ms
+# ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+# Subtest: each website has its own colours, and only the owner of that business sets them
+ok 1 - each website has its own colours, and only the owner of that business sets them
+  ---
+  duration_ms: 7257.49748
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8736.613548
+
+exit code 0

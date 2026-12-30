@@ -1,0 +1,164 @@
+$ node --import tsx --test --test-force-exit --test-reporter=tap experiments/vs11-isolation/isolation.test.ts
+commit 6b115fbde24652e9b4f283ce28a89f22ca3d686a   0 changed files
+
+TAP version 13
+# Subtest: one business, two sites
+    # Subtest: the shared product has a different price, title and photo on each site
+    ok 1 - the shared product has a different price, title and photo on each site
+      ---
+      duration_ms: 249.661246
+      type: 'test'
+      ...
+    # Subtest: withdrawing it from A1 leaves A2 and the stock count alone
+    ok 2 - withdrawing it from A1 leaves A2 and the stock count alone
+      ---
+      duration_ms: 99.851115
+      type: 'test'
+      ...
+    # Subtest: a price change on A2 does not change A1
+    ok 3 - a price change on A2 does not change A1
+      ---
+      duration_ms: 15.328493
+      type: 'test'
+      ...
+    1..3
+ok 1 - one business, two sites
+  ---
+  duration_ms: 4912.547485
+  type: 'suite'
+  ...
+# Subtest: WhatsApp enquiry preview
+    # Subtest: several products go to the right shop, and nothing is stored or taken from stock
+    ok 1 - several products go to the right shop, and nothing is stored or taken from stock
+      ---
+      duration_ms: 117.692184
+      type: 'test'
+      ...
+    # Subtest: a product that is only on the other site is refused
+    ok 2 - a product that is only on the other site is refused
+      ---
+      duration_ms: 3.247854
+      type: 'test'
+      ...
+    1..2
+ok 2 - WhatsApp enquiry preview
+  ---
+  duration_ms: 121.248253
+  type: 'suite'
+  ...
+# Subtest: addresses
+    # Subtest: an unknown, missing or switched-off address shows no shop
+    ok 1 - an unknown, missing or switched-off address shows no shop
+      ---
+      duration_ms: 98.926466
+      type: 'test'
+      ...
+    # Subtest: a forwarded address, full address or query cannot change the shop
+    ok 2 - a forwarded address, full address or query cannot change the shop
+      ---
+      duration_ms: 8.305662
+      type: 'test'
+      ...
+    1..2
+ok 3 - addresses
+  ---
+  duration_ms: 107.732893
+  type: 'suite'
+  ...
+# Subtest: B trying to reach A
+    # Subtest: B's sign-in is refused on every back office address of A, and A's on B
+    ok 1 - B's sign-in is refused on every back office address of A, and A's on B
+      ---
+      duration_ms: 83.320687
+      type: 'test'
+      ...
+    # Subtest: the same record number changes only your own record
+    ok 2 - the same record number changes only your own record
+      ---
+      duration_ms: 14.060153
+      type: 'test'
+      ...
+    # Subtest: search and export hold only your own records
+    ok 3 - search and export hold only your own records
+      ---
+      duration_ms: 92.974862
+      type: 'test'
+      ...
+    # Subtest: photos: A's are not served on B, and a photo both hold comes from each one's own folder
+    ok 4 - photos: A's are not served on B, and a photo both hold comes from each one's own folder
+      ---
+      duration_ms: 19.02601
+      type: 'test'
+      ...
+    # Subtest: queued jobs read only their own business, and results cannot be fetched by another
+    ok 5 - queued jobs read only their own business, and results cannot be fetched by another
+      ---
+      duration_ms: 39.676937
+      type: 'test'
+      ...
+    # Subtest: Postgres itself refuses B's login on A's database, and the shared login on both
+    ok 6 - Postgres itself refuses B's login on A's database, and the shared login on both
+      ---
+      duration_ms: 488.12298
+      type: 'test'
+      ...
+    1..6
+ok 4 - B trying to reach A
+  ---
+  duration_ms: 737.853588
+  type: 'suite'
+  ...
+# Subtest: people
+    # Subtest: a viewer can look but not change or export
+    ok 1 - a viewer can look but not change or export
+      ---
+      duration_ms: 26.01469
+      type: 'test'
+      ...
+    # Subtest: someone in both businesses gets the right role in each
+    ok 2 - someone in both businesses gets the right role in each
+      ---
+      duration_ms: 8.037683
+      type: 'test'
+      ...
+    # Subtest: removing access works at once, also for a job already waiting, and only in that business
+    ok 3 - removing access works at once, also for a job already waiting, and only in that business
+      ---
+      duration_ms: 19.459609
+      type: 'test'
+      ...
+    # Subtest: a form posted from another shop's page is refused
+    ok 4 - a form posted from another shop's page is refused
+      ---
+      duration_ms: 2.409092
+      type: 'test'
+      ...
+    1..4
+ok 5 - people
+  ---
+  duration_ms: 56.368188
+  type: 'suite'
+  ...
+# Subtest: adding a product with a photo puts it on that site only
+ok 6 - adding a product with a photo puts it on that site only
+  ---
+  duration_ms: 85.701619
+  type: 'test'
+  ...
+# Subtest: the checks can catch a leak: filing every shop under one cache entry shows A on B
+ok 7 - the checks can catch a leak: filing every shop under one cache entry shows A on B
+  ---
+  duration_ms: 179.09453
+  type: 'test'
+  ...
+1..7
+# tests 19
+# suites 5
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6976.320383
+
+exit code 0

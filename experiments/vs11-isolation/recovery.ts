@@ -1,0 +1,85 @@
+// ZP-975: the two recoveries that were only written down so far, done and timed on this machine with made-up shops.
+//   1. One shop is damaged. The whole database server is made again as it was a moment before (a base copy plus the log of every
+//      change, which is what Google sells as "point in time"), that one shop is taken from it, and the others keep what they did since.
+//   2. One shop moves to a server of its own.
+// It says how the steps fit together and that nothing is lost. It is not Google: not its button, its speed or its photo store.
+//   GRACE_MULTI_BUSINESS=true npx next build     first
+//   npx tsx experiments/vs11-isolation/recovery.ts    as root, with Postgres 16 installed; makes and removes its own database servers
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { chownSync, mkdirSync } from 'node:fs'
+import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { PrismaClient } from '@prisma/client'
+
+const ROOT = path.resolve(__dirname, '../..'), BIN = '/usr/lib/postgresql/16/bin', MAIN = 5451, AGAIN = 5452, OWN = 5453, PW = 'p'.repeat(24), IDS = ['msasa', 'jaca', 'moyo'] as const
+const uid = Number(spawnSync('id', ['-u', 'postgres'], { encoding: 'utf8' }).stdout)
+const pg = (program: string, ...args: string[]) => { const r = spawnSync(path.join(BIN, program), args, { uid, cwd: '/tmp', encoding: 'utf8', env: { PATH: process.env.PATH ?? '', PGPASSWORD: 'admin' } as unknown as NodeJS.ProcessEnv, stdio: ['ignore', 'pipe', 'pipe'] }); if (r.status) throw new Error(`${program}: ${r.stderr || r.stdout}`); return r.stdout }
+const link = (port: number, db: string, login = db, password = PW) => `postgresql://${login}:${password}@localhost:${port}/${db}`
+const seconds = async <T>(what: string, does: () => T | Promise<T>): Promise<T> => { const t = Date.now(), out = await does(); console.log(`${((Date.now() - t) / 1000).toFixed(1).padStart(6)} s  ${what}`); return out }
+const must = (ok: unknown, what: string) => { if (!ok) throw new Error(`NOT RIGHT: ${what}`); console.log(`          right: ${what}`) }
+
+async function main() {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'vyra-recovery-')), log = path.join(dir, 'log'), at = (name: string) => path.join(dir, name)
+  chownSync(dir, uid, uid); mkdirSync(log); chownSync(log, uid, uid)
+  const running: string[] = []; let server: ChildProcess | undefined
+  const up = (name: string) => { pg('pg_ctl', '-D', at(name), '-l', at(`${name}.txt`), '-w', '-t', '120', 'start'); running.push(name) }
+  const make = async (name: string, port: number) => {
+    await writeFile(at('pw'), 'admin'); chownSync(at('pw'), uid, uid); pg('initdb', '-D', at(name), '-U', 'admin', '--pwfile', at('pw'), '-A', 'scram-sha-256')
+    await appendFile(at(`${name}/postgresql.conf`), `\nport=${port}\nunix_socket_directories='${dir}'\narchive_mode=on\narchive_command='cp %p ${log}/%f'\nwal_level=replica\nmax_connections=100\n`); up(name)
+  }
+  const entry = (id: string) => ({ id, name: `Shop ${id}`, office: `office.${id}.example`, websites: { main: `${id}.example` }, photos: at(`photos-${id}`) })
+  const settings = (ids: readonly string[], port: number, more: Record<string, string> = {}) => { const { DATABASE_URL: _a, DIRECT_URL: _b, ...clean } = process.env; return { ...clean, NODE_ENV: 'production', GRACE_ENV: 'test', GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', NEXT_TELEMETRY_DISABLED: '1', JWT_SECRET: 'a'.repeat(40), LOVES_HASH_SECRET: 'b'.repeat(40), MARKETING_TOKEN_KEY: 'c'.repeat(40), OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', VYRA_DIRECTORY: JSON.stringify(ids.map(entry)), VYRA_DB_ADMIN: link(port, 'postgres', 'admin', 'admin'), ...Object.fromEntries(ids.map((id) => [`VYRA_DB_${id.toUpperCase()}`, link(port, id)])), ...more } as NodeJS.ProcessEnv }
+  const vyra = (file: string, env: NodeJS.ProcessEnv, ...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', `server/${file}.ts`, ...args], { cwd: ROOT, env, encoding: 'utf8' }); if (r.status) throw new Error(`${file}: ${r.stdout}${r.stderr}`); return r.stdout }
+  const db = async <T>(port: number, id: string, does: (db: PrismaClient) => Promise<T>): Promise<T> => { const c = new PrismaClient({ datasources: { db: { url: link(port, id) } }, log: [] }); try { return await does(c) } finally { await c.$disconnect() } }
+  /** Every row of every table, as one number for each table. */
+  const print = (port: number, id: string) => db(port, id, async (c) => { const out: Record<string, string> = {}; for (const { t } of await c.$queryRaw<{ t: string }[]>`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`) out[t] = (await c.$queryRawUnsafe<{ h: string }[]>(`SELECT count(*) || ':' || md5(coalesce(string_agg(md5(x::text), '' ORDER BY md5(x::text)), '')) AS h FROM "${t}" x`))[0].h; return JSON.stringify(out) })
+  const add = (id: string, n: number, name: string) => db(MAIN, id, async (c) => { const category = (await c.category.findFirst()) ?? (await c.category.create({ data: { name: 'All', slug: 'all', published: true } })); await c.product.createMany({ data: Array.from({ length: n }, () => ({ itemNumber: randomUUID(), productName: name, sellingPriceUsd: 10, categoryId: category.id, published: true, publishedAt: new Date(), slug: randomUUID() })) }); await c.website.updateMany({ data: { openedAt: new Date(), openedBy: 'rehearsal' } }) })
+  const count = (port: number, id: string, name: string) => db(port, id, (c) => c.product.count({ where: { productName: name } }))
+  const serve = async (env: NodeJS.ProcessEnv, port: number) => { let text = ''; server = spawn(process.execPath, ['--import', 'tsx', 'server/vyra.ts'], { cwd: ROOT, env: { ...env, PORT: String(port) } }); for (const s of [server.stdout!, server.stderr!]) s.on('data', (d) => { text += d }); for (let i = 0; i < 100; i++) { if ((await ask(port, 'any', '/api/health')).status === 200) return; await new Promise((r) => setTimeout(r, 200)) } throw new Error(`the server did not start: ${text}`) }
+  const ask = (port: number, host: string, where: string) => new Promise<{ status: number; text: string }>((r) => http.get({ host: '127.0.0.1', port, path: where, headers: { host } }, (x) => { let text = ''; x.on('data', (d) => { text += d }).on('end', () => r({ status: x.statusCode!, text })) }).on('error', () => r({ status: 0, text: '' })))
+  const halt = () => new Promise<void>((r) => { if (!server || server.exitCode !== null) return r(); server.once('exit', () => r()); server.kill('SIGTERM') })
+  try {
+    const env = settings(IDS, MAIN)
+    await seconds('a database server with three shops, 500 products each', async () => {
+      await make('main', MAIN); vyra('new-database', env); vyra('migrate', env)
+      for (const id of IDS) { vyra('new-shop', { ...env, VYRA_SHOP: JSON.stringify({ id, owner: { username: 'owner', fullName: 'Example' }, websites: [{ id: 'main', name: `Shop ${id}`, sells: 'other' }] }), VYRA_OWNER_PASSWORD: 'made-up-password' }); await add(id, 500, 'Before the copy') }
+    })
+
+    console.log('\n1. One shop is damaged')
+    await seconds('the nightly copy of the whole server', () => pg('pg_basebackup', '-D', at('again'), '-h', 'localhost', '-p', String(MAIN), '-U', 'admin', '-X', 'none', '-c', 'fast'))
+    for (const id of IDS) await add(id, 20, 'After the copy')
+    const good = await print(MAIN, 'msasa'), [{ now }] = await db(MAIN, 'msasa', (c) => c.$queryRaw<{ now: string }[]>`SELECT clock_timestamp()::text AS now`)
+    await new Promise((r) => setTimeout(r, 1500))
+    await db(MAIN, 'msasa', async (c) => { await c.product.updateMany({ data: { sellingPriceUsd: 0, productName: 'Broken' } }); await c.product.deleteMany({ where: { id: { gt: 100 } } }) })
+    for (const id of ['jaca', 'moyo']) await add(id, 7, 'After the damage')
+    const others = [await print(MAIN, 'jaca'), await print(MAIN, 'moyo')]
+    await db(MAIN, 'postgres', (c) => c.$queryRaw`SELECT 1`).catch(() => {}); const root = new PrismaClient({ datasources: { db: { url: link(MAIN, 'postgres', 'admin', 'admin') } }, log: [] }); await root.$queryRaw`SELECT pg_switch_wal()::text`; for (let i = 0; i < 50 && (await root.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready'`)[0].n > BigInt(0); i++) await new Promise((r) => setTimeout(r, 200)); await root.$disconnect()
+    await seconds('the server made again as it was one moment before the damage', async () => {
+      await appendFile(at('again/postgresql.conf'), `\nport=${AGAIN}\narchive_mode=off\nrestore_command='cp ${log}/%f %p'\nrecovery_target_time='${now}'\nrecovery_target_action='promote'\n`); await writeFile(at('again/recovery.signal'), ''); chownSync(at('again/recovery.signal'), uid, uid); up('again')
+      for (let i = 0; i < 300; i++) { const c = new PrismaClient({ datasources: { db: { url: link(AGAIN, 'postgres', 'admin', 'admin') } }, log: [] }); const [{ r }] = await c.$queryRaw<{ r: boolean }[]>`SELECT pg_is_in_recovery() AS r`; await c.$disconnect(); if (!r) return; await new Promise((x) => setTimeout(x, 100)) }
+      throw new Error('it did not finish')
+    })
+    must((await print(AGAIN, 'msasa')) === good, 'the damaged shop is there exactly as it was, also what was added after the nightly copy')
+    const copy = at('copy-msasa')
+    await seconds('that one shop saved from it', () => vyra('backup', settings(IDS, AGAIN), 'save', 'msasa', copy))
+    await seconds('and brought back to the real server', () => vyra('backup', env, 'restore', 'msasa', copy, '--replace'))
+    must((await print(MAIN, 'msasa')) === good, 'every row of the damaged shop is back'); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await count(MAIN, 'jaca', 'After the damage')) === 7, 'the other two shops kept everything, also what they did after the damage')
+
+    console.log('\n2. One shop moves to a server of its own')
+    await serve(env, 4097); must((await ask(4097, 'moyo.example', '/')).status === 200 && (await ask(4097, 'jaca.example', '/')).status === 200, 'both shops open on the shared server')
+    const moved = settings(['moyo'], OWN), left = settings(['msasa', 'jaca'], MAIN)
+    await seconds('its own database server, made and filled', async () => { await make('own', OWN); vyra('new-database', moved) })
+    // Its owner is told: from here until the end of this step the shop is closed, so nothing can be saved in the old place.
+    await seconds('the shop is closed, saved, brought over and open again', async () => { await halt(); vyra('backup', env, 'save', 'moyo', at('copy-moyo')); vyra('backup', moved, 'restore', 'moyo', at('copy-moyo')); vyra('migrate', moved); await serve(moved, 4098) })
+    const page = await ask(4098, 'moyo.example', '/'); must(page.status === 200 && page.text.includes('Shop moyo'), 'it opens on its own server'); must((await ask(4098, 'jaca.example', '/')).status === 404, 'and only that shop is there'); must((await print(OWN, 'moyo')) === others[1], 'every row came along'); await halt()
+    await serve(left, 4097); must((await ask(4097, 'moyo.example', '/')).status === 404 && (await ask(4097, 'jaca.example', '/')).status === 200, 'the shared server goes on without it'); await halt()
+    console.log('\nAll right.')
+  } finally {
+    await halt(); for (const n of running.reverse()) { try { pg('pg_ctl', '-D', at(n), '-m', 'immediate', 'stop') } catch { /* stopped already */ } }
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1) })

@@ -1,0 +1,45 @@
+$ node --import tsx --test --test-force-exit --test-reporter=tap tests/website-colours.test.ts
+commit 6b115fbde24652e9b4f283ce28a89f22ca3d686a   0 changed files
+
+TAP version 13
+# Subtest: contrast is measured the standard way
+ok 1 - contrast is measured the standard way
+  ---
+  duration_ms: 0.848655
+  type: 'test'
+  ...
+# Subtest: every colour, on every background, keeps text readable
+ok 2 - every colour, on every background, keeps text readable
+  ---
+  duration_ms: 135.263748
+  type: 'test'
+  ...
+# Subtest: a website that never chose, and VYRA, keep the green and cream they have
+ok 3 - a website that never chose, and VYRA, keep the green and cream they have
+  ---
+  duration_ms: 1.047226
+  type: 'test'
+  ...
+# Subtest: every shade the shop pages use is one that changes
+ok 4 - every shade the shop pages use is one that changes
+  ---
+  duration_ms: 0.730484
+  type: 'test'
+  ...
+# Subtest: only a plain colour and a known background can be saved
+ok 5 - only a plain colour and a known background can be saved
+  ---
+  duration_ms: 0.615604
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 417.43339
+
+exit code 0

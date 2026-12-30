@@ -1,0 +1,99 @@
+$ node --import tsx --test --test-force-exit --test-reporter=tap experiments/vs11-isolation/vyra-server.test.ts
+commit 483585f23bf61b335e7d2c82d157c09631aed701   0 changed files
+
+TAP version 13
+# Subtest: a wrong setting stops the start with a reason, and shows no login
+ok 1 - a wrong setting stops the start with a reason, and shows no login
+  ---
+  duration_ms: 1068.232904
+  type: 'test'
+  ...
+# Subtest: each business gets its own database and login, which opens no other; a second run changes nothing
+ok 2 - each business gets its own database and login, which opens no other; a second run changes nothing
+  ---
+  duration_ms: 1897.534118
+  type: 'test'
+  ...
+# Subtest: updates stop at the first database that fails, then finish; set-up runs once
+ok 3 - updates stop at the first database that fails, then finish; set-up runs once
+  ---
+  duration_ms: 11265.311848
+  type: 'test'
+  ...
+# Subtest: empty shops open with their own names; unknown addresses show nothing
+ok 4 - empty shops open with their own names; unknown addresses show nothing
+  ---
+  duration_ms: 3742.911716
+  type: 'test'
+  ...
+# Subtest: an owner tries a design at the real server: seen with the link only, and not by the other visitors
+ok 5 - an owner tries a design at the real server: seen with the link only, and not by the other visitors
+  ---
+  duration_ms: 505.333002
+  type: 'test'
+  ...
+# Subtest: an owner adds a product; after a stop and a start it is all still there, and only there
+ok 6 - an owner adds a product; after a stop and a start it is all still there, and only there
+  ---
+  duration_ms: 2835.835406
+  type: 'test'
+  ...
+# Subtest: the Studio without a website: photos survive a stop, nothing is made or paid twice, and a website later shows the same products
+ok 7 - the Studio without a website: photos survive a stop, nothing is made or paid twice, and a website later shows the same products
+  ---
+  duration_ms: 12976.856818
+  type: 'test'
+  ...
+# Subtest: Vyra writes down payments and trials: a late website goes offline and comes back, the others stay
+ok 8 - Vyra writes down payments and trials: a late website goes offline and comes back, the others stay
+  ---
+  duration_ms: 3919.35368
+  type: 'test'
+  ...
+# Subtest: Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays
+ok 9 - Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays
+  ---
+  duration_ms: 4946.834032
+  type: 'test'
+  ...
+# Subtest: an owner who lost the password gets a link from Vyra; it opens only their own business
+ok 10 - an owner who lost the password gets a link from Vyra; it opens only their own business
+  ---
+  duration_ms: 2981.363186
+  type: 'test'
+  ...
+# Subtest: a real server opens nothing for an owner without the second step; a copy with made-up data does
+ok 11 - a real server opens nothing for an owner without the second step; a copy with made-up data does
+  ---
+  duration_ms: 3928.254895
+  type: 'test'
+  ...
+# Subtest: the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody
+ok 12 - the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody
+  ---
+  duration_ms: 6960.925216
+  type: 'test'
+  ...
+# Subtest: a damaged business is brought back from its own backup, photos too, and no other business changes
+ok 13 - a damaged business is brought back from its own backup, photos too, and no other business changes
+  ---
+  duration_ms: 14234.932117
+  type: 'test'
+  ...
+# Subtest: one business's database going away does not stop the other, and it comes back on an empty database
+ok 14 - one business's database going away does not stop the other, and it comes back on an empty database
+  ---
+  duration_ms: 5412.994224
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 77621.78499
+
+exit code 0

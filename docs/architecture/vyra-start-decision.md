@@ -45,7 +45,14 @@ move is an import. Nothing here ties us to Google except the photo store and the
 | A release | Once; the database updates run one by one and stop at the first failure | Repeated |
 | Busy neighbour | Shares the core; 2 connections each keeps it from taking all | No effect |
 
-Moving one business to its own server is a backup, a restore and one line in the list of addresses. The move itself was not rehearsed.
+Moving one business to its own server is a backup, a restore and one line in the list of addresses. Rehearsed on one machine on 30 December
+(`experiments/vs11-isolation/recovery.ts`, 500 small products, no photos): the shop was closed for 5 seconds, every row came along, and the
+shared server went on with the others. Only the shop's address at Google was not part of it.
+
+**How the server starts.** Next's own small package (`standalone`) cannot run a server program of ours, and the business must be known before Next
+sees a request. So the lasting server runs `server/vyra.ts` with the full package set, built with `GRACE_MULTI_BUSINESS=true`; a build without it is
+for one shop only. The price is a larger image and one start command that is ours to keep right at each Next update. It is run for real by
+`vyra-server.test.ts` and the rehearsals, never yet at Google. Grace Shop keeps Next's own package and start.
 
 ## 3. Hosting
 
@@ -70,7 +77,8 @@ Numbers, sources and dates are in the workbook. All the time running, 1 / 10 / 5
 
 | What | Prepared | Tested |
 | --- | --- | --- |
-| Whole database server | Nightly, 14 kept, and to any moment between (`deploy/vyra/setup.sh`) | No. It has not run at Google |
+| Whole database server | Nightly, 14 kept, and to any moment between (`deploy/vyra/setup.sh`) | The method, yes: on this machine a server was made again from its nightly copy and its log as it was one second before the damage (`recovery.ts`). At Google, no |
+| One damaged shop, from the whole server's copy | Those two steps, then `server/backup.ts` | Yes, on this machine: every row back, and the other shops kept what they did after the damage. 3.5 s of computer time with 500 products |
 | One business, photos too | `server/backup.ts` | Yes, on the real server program: damaged, brought back, the others byte for byte the same |
 | Largest loss of data | minutes, if Google's any-moment restore works as sold | No |
 | Time to bring one small business back | 1.2 s for the database with 30 shops present; a person's time comes on top | Locally only |

@@ -1,0 +1,5 @@
+$ npx tsc --noEmit -p .
+commit 483585f23bf61b335e7d2c82d157c09631aed701   0 changed files
+
+
+exit code 0

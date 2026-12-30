@@ -71,10 +71,15 @@ GRACE_MULTI_BUSINESS=true npx next build
 node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 48 checks, about 100 s; one waits 62 s
 ```
 
+## Repeating the evidence
+
+- `evidence.sh <folder>`: checks out the reviewed commits, each clean and on a new empty database, builds them and keeps all output.
+- `recovery.ts`: brings one damaged shop back from a copy of the whole database server, and moves one shop to its own server.
+
 ## The whole first visit (`rehearsal.ts`, ZP-1675)
 
 A program does what an owner, two helpers, a customer and Vyra do, on 360 px screens, with the real server and Vyra's own scripts:
-20 steps from an empty database to two open websites, daily work, AI photos (samples), help, a late payment and stopping. It saves a
+22 steps from an empty database to two open websites, bills with made-up payments, daily work, AI photos (samples), help, a late payment and stopping. It saves a
 picture of each screen to look at. Its browser reaches this machine only, so no message can leave.
 
 ```sh
