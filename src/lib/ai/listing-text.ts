@@ -13,6 +13,8 @@ export const CLAUDE = { input: 400 / 1_000_000, output: 2000 / 1_000_000 }
 // gpt-5.1 in the Nov 2026 test, for about 1 cent a listing.
 // Pricing (developers.openai.com/api/docs/pricing, 2026-11-26): $8 / $40 per million.
 export const OPENAI_LISTING_MODEL = 'gpt-6.2-astra'
+/** Claude's model for the words, and for the second look (studio-check.ts). */
+export const listingModel = (): string => process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5'
 export const GPT = { input: 800 / 1_000_000, output: 4000 / 1_000_000 }
 
 /**
@@ -112,7 +114,7 @@ export async function writeListing(
 
 async function writeWithClaude(opts: ListingInput, client: Pick<Anthropic, 'messages'>): Promise<ListingResult> {
   const msg = await client.messages.create({
-    model: process.env.ANTHROPIC_LISTING_MODEL || 'claude-opus-5-5',
+    model: listingModel(),
     max_tokens: 4000,
     system: redactForModel(opts.system ?? listingSystem(opts.shop || SHOP_NAME)), // ZP-1120 (MM-15-AC4)
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },

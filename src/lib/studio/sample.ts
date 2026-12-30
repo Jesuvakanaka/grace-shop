@@ -7,7 +7,11 @@ export const sampleAi = (): boolean =>
   process.env.VYRA_SAMPLE_AI === 'true' && multiBusiness() && !process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY
 
 /** Three clearly different pictures of the owner's photo: whole, in a setting, close by. */
-export const sampleDeps: Pick<RunDeps, 'writeListing' | 'generateFashionPhoto'> = {
+/** Nobody looks at a made-up picture. The last one is marked, so that the owner sees what a mark is. */
+const SAMPLE_MARK = 'Sample: here a second check tells you what to compare with your own photos.'
+
+export const sampleDeps: Pick<RunDeps, 'writeListing' | 'generateFashionPhoto' | 'check'> = {
+  check: async ({ made }) => ({ model: 'sample', findings: 'photo' in made && made.slot === 2 ? [{ code: 'unclear', sure: false, note: SAMPLE_MARK }] : [] }),
   writeListing: async ({ notes }) => ({
     listing: { publicName: 'Sample product', description: `Sample wording. The real Studio describes what it sees in your photos.${notes ? ` Your note: ${notes}` : ''}`, categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Sample product', details: [] },
     costCents: 0, writer: 'openai',

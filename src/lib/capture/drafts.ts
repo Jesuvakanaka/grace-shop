@@ -4,6 +4,8 @@ import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { parseListingDraft, type ListingDraft } from '@/lib/ai/listing'
 import { photoStyle, type PhotoStyle } from '@/lib/studio/photo-style'
 import { creditsOn, release } from '@/lib/studio/credits'
+import type { CheckShown } from '@/lib/studio/check'
+import { shownChecks } from '@/lib/studio/checks'
 import { WebsiteError } from '@/lib/website/http'
 import { storedOwnerMessage } from './owner-message'
 import { getImageStorage, ImageRejectedError, imageUrlForKey, saveProductImage, type ImageStorage } from '@/lib/storage/images'
@@ -40,6 +42,8 @@ export type CaptureDraftDto = {
   style: PhotoStyle
   listing: ListingDraft | null
   error: string | null
+  /** ZP-1623: what the second look says about each part that is kept. Only on one draft, where credits pay for the work. */
+  checks?: Record<string, CheckShown>
   /** An AI step is running right now. */
   busy: boolean
   aiCostCents: number
@@ -246,7 +250,7 @@ export async function listDrafts(db: PrismaClient, status?: string | null): Prom
 
 export async function getDraft(db: PrismaClient, id: number): Promise<CaptureDraftDto | null> {
   const row = await db.captureDraft.findUnique({ where: { id } })
-  return row ? toDraftDto(row) : null
+  return row ? { ...toDraftDto(row), ...(creditsOn() ? { checks: await shownChecks(db, row) } : {}) } : null
 }
 
 // ─── Edit and reject ──────────────────────────────────────────────────────────

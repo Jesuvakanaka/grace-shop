@@ -6,6 +6,7 @@ import { imageUrlForKey } from '@/lib/storage/keys'
 import { GALLERY_MAX_IMAGES } from '@/lib/website/labels'
 import { WebsiteError } from '@/lib/website/http'
 import { creditsOn, release } from '@/lib/studio/credits'
+import { ownerSaid, shownChecks } from '@/lib/studio/checks'
 import { isBusy, SLOT_COUNT } from './drafts'
 
 export type ApproveResult = {
@@ -18,7 +19,7 @@ export type ApproveResult = {
 export async function approveDraft(
   db: PrismaClient,
   id: number,
-  opts: { publish: boolean; itemNumber?: string | null; username?: string },
+  opts: { publish: boolean; itemNumber?: string | null; username?: string; /** The owner says that they looked at what the check marked. */ looked?: boolean },
 ): Promise<ApproveResult> {
   const itemNumberRaw = opts.itemNumber?.trim()
   if (itemNumberRaw && itemNumberRaw.length > 60) throw new WebsiteError(400, 'The item number is too long.', { field: 'itemNumber' })
@@ -42,6 +43,9 @@ export async function approveDraft(
     if (credits && draft.imageMode === 'AI' && !generated.length) throw new WebsiteError(400, 'There is no finished photo yet.')
     if (!(credits && draft.status === 'FAILED') && draft.imageMode === 'AI' && (generated.length < SLOT_COUNT || generated.some((k) => !k))) {
       throw new WebsiteError(400, 'The model photos are not all ready yet.')
+    }
+    if (credits && !opts.looked && Object.values(await shownChecks(tx, draft)).some((c) => c.verdict !== 'PASSED')) {
+      throw new WebsiteError(400, 'Look at the marked points first, then tick “I looked, and it is right”.', { field: 'looked' })
     }
     // Only the finished photos go on the product. The owner's raw garment photos
     // (on the floor, on a hanger) stay on the draft as the AI's reference.
@@ -118,6 +122,7 @@ export async function approveDraft(
       })
     }
     await tx.captureDraft.update({ where: { id }, data: { status: 'APPROVED', productId: product.id, error: null } })
+    if (credits) await ownerSaid(tx, draft)
     if (credits) await release(tx, id, opts.username ?? 'owner')
     return product.id
   })

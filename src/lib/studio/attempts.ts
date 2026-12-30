@@ -11,7 +11,7 @@ import type { Prisma, PrismaClient, StudioOutcome } from '@prisma/client'
 import { CLAUDE, GPT } from '@/lib/ai/listing-text'
 import { FALLBACK_CENTS, photoCostCents } from '@/lib/ai/openai-images'
 import { WebsiteError } from '@/lib/website/error'
-import type { Unit } from './prices'
+import { checkOf, type CheckUnit, type Unit } from './prices'
 
 export type ProviderClients = { claude?: Pick<Anthropic, 'messages'>; openai?: Pick<OpenAI, 'responses'>; /** ms before each repeat */ waits?: number[] }
 
@@ -19,12 +19,13 @@ export type ProviderClients = { claude?: Pick<Anthropic, 'messages'>; openai?: P
 export const MAX_WASTED = 5
 const WAITS = [2_000, 6_000]
 /** Two writers one after the other, or one photo, must end before the draft may be claimed again (BUSY_STALE_MS, 6 minutes). */
-const TIMEOUT = { listing: 2 * 60_000, photo: 4 * 60_000 }
+const TIMEOUT = { listing: 2 * 60_000, photo: 4 * 60_000, check: 40_000 }
 const MICRO_PER_CENT = 10_000
 /** Booked when no answer came: about what the work costs. */
-const ESTIMATE_CENTS = { listing: 5, photo: FALLBACK_CENTS }
+const ESTIMATE_CENTS = { listing: 5, photo: FALLBACK_CENTS, check: 4 }
+const sort = (unit: string): 'listing' | 'photo' | 'check' => (unit.startsWith('check-') ? 'check' : unit === 'listing' ? 'listing' : 'photo')
 const micro = (cents: number): number => Math.round(cents * MICRO_PER_CENT)
-const estimate = (unit: string): number => micro(unit === 'listing' ? ESTIMATE_CENTS.listing : ESTIMATE_CENTS.photo)
+const estimate = (unit: string): number => micro(ESTIMATE_CENTS[sort(unit)])
 
 export async function needNotPaused(db: PrismaClient): Promise<void> {
   const account = await db.studioAccount.findUnique({ where: { id: 1 }, select: { pausedAt: true } })
@@ -33,7 +34,7 @@ export async function needNotPaused(db: PrismaClient): Promise<void> {
 
 export async function needTriesLeft(db: PrismaClient, draftId: number, unit: Unit): Promise<void> {
   // The draft is claimed, so nothing of it can still be on its way: these were cut off by a stop of the server.
-  await db.studioAttempt.updateMany({ where: { draftId, unit, outcome: 'STARTED' }, data: { outcome: 'UNKNOWN', estimated: true, costMicroUsd: estimate(unit), reason: 'stopped', endedAt: new Date() } })
+  for (const u of [unit, checkOf(unit)]) await db.studioAttempt.updateMany({ where: { draftId, unit: u, outcome: 'STARTED' }, data: { outcome: 'UNKNOWN', estimated: true, costMicroUsd: estimate(u), reason: 'stopped', endedAt: new Date() } })
   const last = await db.studioAttempt.findFirst({ where: { draftId, unit, outcome: 'DELIVERED' }, orderBy: { id: 'desc' }, select: { id: true } })
   const wasted = await db.studioAttempt.count({ where: { draftId, unit, id: { gt: last?.id ?? 0 }, outcome: { in: ['UNUSED', 'UNKNOWN'] } } })
   if (wasted >= MAX_WASTED) throw new WebsiteError(409, `The AI tried this ${unit === 'listing' ? 'description' : 'picture'} ${MAX_WASTED} times and it did not work. You were not charged for it. Reject this one and add the product again with other photos.`)
@@ -56,11 +57,11 @@ export function readFailure(error: unknown): Failure {
 type Answer = { _request_id?: string | null; id?: string }
 type Work<T> = { provider: 'openai' | 'anthropic'; model: string; ask: () => PromiseLike<T>; cents: (answer: T) => number | null }
 
-export function meter(db: PrismaClient, draftId: number, unit: Unit, given: ProviderClients = {}) {
+export function meter(db: PrismaClient, draftId: number, unit: Unit | CheckUnit, given: ProviderClients = {}) {
   let spent = 0
   let answered: number | null = null // the last one that was answered: the only one that can be delivered
-  const waits = given.waits ?? WAITS
-  const timeout = unit === 'listing' ? TIMEOUT.listing : TIMEOUT.photo
+  const waits = given.waits ?? (sort(unit) === 'check' ? WAITS.slice(0, 1) : WAITS)
+  const timeout = TIMEOUT[sort(unit)]
 
   async function record<T extends Answer>(w: Work<T>): Promise<T> {
     for (let turn = 0; ; turn++) {
@@ -109,7 +110,7 @@ export function meter(db: PrismaClient, draftId: number, unit: Unit, given: Prov
     forPhoto: () => (has('openai') ? { client: openai((r) => photoCostCents(r.usage, r.tool_usage?.image_gen)) } : {}),
     spentMicroUsd: () => spent,
     /** In the transaction that saves and charges the result. */
-    delivered: async (tx: Prisma.TransactionClient) => {
+    delivered: async (tx: Prisma.TransactionClient | PrismaClient) => {
       if (answered !== null) await tx.studioAttempt.update({ where: { id: answered }, data: { outcome: 'DELIVERED' } })
     },
   }
@@ -122,6 +123,8 @@ export type CostReport = {
   estimatedUsd: number
   /** Paid for, and the shop got nothing. */
   wastedUsd: number
+  /** Of the cost: the second look at each result (ZP-1623). */
+  checksUsd: number
   /** Results the shop got, and those it paid credits for; the others were free corrections. */
   delivered: number
   charged: number
@@ -141,7 +144,8 @@ export async function readCosts(db: PrismaClient, from: Date, to: Date): Promise
   return {
     tries: { STARTED: count('STARTED'), DELIVERED: count('DELIVERED'), UNUSED: count('UNUSED'), REFUSED: count('REFUSED'), UNKNOWN: count('UNKNOWN') },
     costUsd: usd(tries), estimatedUsd: usd(tries.filter((t) => t.estimated)), wastedUsd: usd(tries.filter((t) => t.outcome !== 'DELIVERED')),
-    delivered: count('DELIVERED'), charged: charges.length, creditsCharged: charges.reduce((n, c) => n - c.held, 0),
+    checksUsd: usd(tries.filter((t) => sort(t.unit) === 'check')),
+    delivered: tries.filter((t) => t.outcome === 'DELIVERED' && sort(t.unit) !== 'check').length, charged: charges.length, creditsCharged: charges.reduce((n, c) => n - c.held, 0),
     unmatched: [...new Set(charges.map((c) => `draft ${c.draftId}, ${c.unit}`).filter((x) => !has.has(x)))],
   }
 }

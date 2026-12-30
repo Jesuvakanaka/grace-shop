@@ -1937,6 +1937,26 @@ model StudioAttempt {
   @@index([startedAt])
 }
 
+// ZP-1623: a second look at each thing the Studio made (src/lib/studio/checks.ts). Never edited or removed (a database trigger).
+model StudioCheck {
+  id               Int      @id @default(autoincrement())
+  draftId          Int // no relation: the record outlives the draft
+  unit             String // as StudioAttempt
+  output           String // SHA-256 of exactly what the maker returned
+  savedAs          String? // the photo's key, or "listing:" and its number; null: not kept
+  references       String // which owner's photos, note and details it was compared with (a short SHA-256)
+  maker            String // the model that made it
+  makerVersion     String // the version of its instructions
+  evaluator        String // the model that looked, "rules" when none did, or "owner"
+  evaluatorVersion String
+  verdict          String // PASSED, LOOK (the owner must look) or REJECTED
+  findings         Json     @default("[]")
+  createdAt        DateTime @default(now())
+
+  @@index([draftId, unit])
+  @@index([createdAt])
+}
+
 // ZP-1558, ZP-992: until when a service is paid (src/lib/plans). "studio", or "website:" and the website's id. No row: no end.
 model ServicePlan {
   service   String    @id

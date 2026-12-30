@@ -205,5 +205,32 @@ is shown, and `src/lib/ai/studio-prompts.ts` holds the instructions. A single sh
 - A picture that repeats one of the set (`src/lib/capture/same-view.ts`) is refused before it is saved or charged.
 - `aiCostCents` also counts a picture that was paid to the provider and then refused.
 
-Not done: a second AI that compares each result with the owner's photos (ZP-1623). The owner checks them on the review screen.
-The new instructions have been tested only with made-up AI; what a real model makes of them is not yet known.
+Every result is also compared with the owner's photos: see the next section. The new instructions have been tested only with made-up AI; what a real model makes of them is not yet known.
+
+## The second look, on such a server (ZP-1623)
+
+Every description and photo is checked before the owner sees it, and the result is written in `StudioCheck`, a record the
+database refuses to edit. A single shop never uses it.
+
+1. Rules without AI (`src/lib/studio/check.ts`): a repeated picture; a price; a promise such as "unlocked" or "warranty" that the
+   owner's note does not make; figures, sizes and materials that are not in the note.
+2. A second AI (`src/lib/ai/studio-check.ts`) compares the result with the owner's own photos. Claude looks at OpenAI's pictures
+   and OpenAI at Claude's words. With one provider the same model looks; the record and the report say so.
+
+| Verdict | When | What happens |
+| --- | --- | --- |
+| `PASSED` | nothing found | kept and charged |
+| `LOOK` | not certain, blurred, a figure not in the note, or nobody could look | kept, charged and marked; the owner ticks that they looked before using it (the server checks this) |
+| `REJECTED` | certain: a changed product, something added, a person, an unseen side, a repeat, an unsupported claim | not kept, not charged; made again once by itself with the reason in the instructions, then the owner is told |
+
+- A record holds: the SHA-256 of what was made, where it is kept, a number for the owner's photos, note and details, the maker's
+  model and version, the checker's model and version, the verdict and what was found.
+- The owner's judgement is a row too (`evaluator` "owner"): used as it was, or "It is not like my product".
+- `npx tsx server/studio-quality.ts [YYYY-MM]`: for each business and version, what was found, what the check missed and what it
+  marked for nothing. Raise the version constants in `studio-prompts.ts` and `studio-check.ts` when their words change.
+- Vyra pays for the look (estimate about 2 to 4 cents each, not measured); the shop does not. It is in `server/studio-costs.ts`.
+- Words the owner edits afterwards are the owner's own and are not checked.
+- `VYRA_SAMPLE_AI`: nobody looks; the third picture is always marked, to show what a mark is.
+
+Not known until a paid trial: how often the check is right with real pictures. Not covered: marketing advice, which is off on
+such a server.

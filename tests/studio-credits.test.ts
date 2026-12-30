@@ -33,6 +33,7 @@ const clear = async () => {
 /** A clearly different picture each time: the same one twice is refused (tests/studio-products.test.ts). */
 const pic = async () => { made++; return Buffer.from(await sharp(Buffer.from(Array.from({ length: 64 }, (_, i) => Math.imul(made * 64 + i + 1, 2654435761) >>> 24)), { raw: { width: 8, height: 8, channels: 1 } }).resize(80, 120, { kernel: 'nearest', fit: 'fill' }).png().toBuffer()) }
 const deps = (): RunDeps => ({
+  check: async () => ({ findings: [], model: 'zp1666-check' }),
   storage,
   writeListing: async () => ({ listing: { publicName: 'Zp1666 dress', description: 'Soft.', categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Dress', details: [] }, costCents: 1, writer: 'claude' }),
   generateFashionPhoto: async () => { if (broken) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } },

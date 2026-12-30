@@ -3,6 +3,9 @@ export const CREDITS_PER_USD = 100
 export const LISTING_CREDITS = 5
 export const PHOTO_CREDITS = 25
 export type Unit = 'listing' | 'photo-0' | 'photo-1' | 'photo-2'
+/** The second look at a part (ZP-1623): Vyra pays for it, the shop never does. */
+export type CheckUnit = `check-${Unit}`
+export const checkOf = (unit: Unit): CheckUnit => `check-${unit}`
 export const unitPrice = (unit: Unit): number => (unit === 'listing' ? LISTING_CREDITS : PHOTO_CREDITS)
 /** The whole quote for one piece. */
 export const quote = (imageMode: 'AI' | 'OWN'): number => LISTING_CREDITS + (imageMode === 'AI' ? 3 * PHOTO_CREDITS : 0)

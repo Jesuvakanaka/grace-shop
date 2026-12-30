@@ -29,7 +29,7 @@ async function main() {
       const paid = r.creditsCharged / CREDITS_PER_USD
       console.log(`${b.id} ${month![0]}${pausedAt ? ' (AI work is stopped)' : ''}
   paid by the shop   ${usd(paid)} (${r.creditsCharged} credits, ${r.charged} parts)
-  cost of the AI     ${usd(r.costUsd)}${r.estimatedUsd ? `, of which ${usd(r.estimatedUsd)} is an estimate` : ''}
+  cost of the AI     ${usd(r.costUsd)}${r.estimatedUsd ? `, of which ${usd(r.estimatedUsd)} is an estimate` : ''}${r.checksUsd ? `, and ${usd(r.checksUsd)} for looking a second time` : ''}
   left               ${usd(paid - r.costUsd)}
   given to the shop  ${r.delivered} parts, ${Math.max(0, r.delivered - r.charged)} of them free corrections
   paid for nothing   ${usd(r.wastedUsd)} (${r.tries.UNUSED} not used, ${r.tries.UNKNOWN} without an answer)

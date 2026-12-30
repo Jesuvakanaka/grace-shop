@@ -8,11 +8,15 @@ import { againFor, readAgain, withAgain } from '@/lib/studio/again'
 import { needStudioOn } from '@/lib/plans/service'
 import { meter, needNotPaused, needTriesLeft, type ProviderClients } from '@/lib/studio/attempts'
 import { sampleAi, sampleDeps } from '@/lib/studio/sample'
-import { generateFashionPhoto } from '@/lib/ai/openai-images'
-import { writeListing } from '@/lib/ai/listing-text'
+import { generateFashionPhoto, PHOTO_MODEL } from '@/lib/ai/openai-images'
+import { LISTING_PROMPT_VERSION, OPENAI_LISTING_MODEL, listingModel, writeListing } from '@/lib/ai/listing-text'
+import { CHECK_VERSION, checkResult, type CheckInput } from '@/lib/ai/studio-check'
+import { RULES_VERSION, UNCHECKED, refusedWords, verdictOf, wordingFindings, type Finding } from '@/lib/studio/check'
+import { listingKey, outputOf, ownerSaid, referencesOf, refusedBefore, seenBefore, writeCheck, type CheckRow } from '@/lib/studio/checks'
+import { checkOf } from '@/lib/studio/prices'
 import { shopIdentity, shopLine } from '@/lib/marketing/ai/shop'
 import { parseListingDraft } from '@/lib/ai/listing'
-import { studioListingSystem, studioPhotoPrompt } from '@/lib/ai/studio-prompts'
+import { PRODUCT_LISTING_VERSION, STUDIO_LISTING_VERSION, STUDIO_PHOTO_VERSION, studioListingSystem, studioPhotoPrompt } from '@/lib/ai/studio-prompts'
 import { sameView } from './same-view'
 import { buildPhotoPrompt, usesHouseModel, type PhotoSlot } from '@/lib/ai/master-prompt'
 import { getImageStorage, saveProductImage, type ImageStorage } from '@/lib/storage/images'
@@ -26,16 +30,21 @@ export { ownerMessage }
 export type RunDeps = {
   writeListing: typeof writeListing
   generateFashionPhoto: typeof generateFashionPhoto
+  /** The second look (ZP-1623). Without it the owner is asked to look. Used only where credits pay for the work. */
+  check?: typeof checkResult
   storage: ImageStorage
   /** The AI providers' own clients, for tests. Used only where credits pay for the work. */
   clients?: ProviderClients
 }
 
-export const defaultDeps = (): RunDeps => ({ writeListing, generateFashionPhoto, ...(sampleAi() ? sampleDeps : {}), storage: getImageStorage() })
+export const defaultDeps = (): RunDeps => ({ writeListing, generateFashionPhoto, check: checkResult, ...(sampleAi() ? sampleDeps : {}), storage: getImageStorage() })
 
 const MISSING_TEXT_KEY = 'No AI key set up for the listing text'
 const MISSING_PHOTO_KEY = 'OpenAI key not set up'
-const SAME_VIEW = 'The AI made the same picture twice, so we did not keep it and you were not charged for it. Tap Retry to make another one.'
+const REPEAT: Finding = { code: 'repeat', sure: true, note: 'It was the same picture as another one of this product.' }
+
+/** A part that the check refused. The first time the Studio simply tries again; after that the owner is told. */
+class Refused extends Error {}
 
 type Step = { kind: 'listing' } | { kind: 'photo'; slot: PhotoSlot } | { kind: 'done' }
 
@@ -84,8 +93,33 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
   if (claim.count === 0) return (await getDraft(db, id))!
 
   let cost = 0
+  let again = false
   const unit = step.kind === 'listing' ? 'listing' : (`photo-${step.slot}` as const)
   const meterOf = creditsOn() ? meter(db, id, unit, deps.clients) : null
+  const checkMeter = creditsOn() ? meter(db, id, checkOf(unit), deps.clients) : null
+  const spent = () => (meterOf?.spentMicroUsd() ?? 0) + (checkMeter?.spentMicroUsd() ?? 0)
+  const refusedEarlier = creditsOn() ? await refusedBefore(db, id, unit) : { times: 0, notes: [] }
+  let checked: CheckRow | null = null
+  /** ZP-1623: `rules` need no AI. What they refuse is not shown to the second AI, which costs money. */
+  const secondLook = async (rules: Finding[], made: CheckInput['made'], about: Pick<CheckInput, 'references' | 'details' | 'maker'>, by: Pick<CheckRow, 'output' | 'maker' | 'makerVersion'>) => {
+    let findings = rules, evaluator = 'rules', evaluatorVersion = RULES_VERSION
+    if (verdictOf(rules) !== 'REJECTED') {
+      try {
+        if (!deps.check) throw new Error('no second check')
+        const seen = await deps.check({ ...about, style: styleOf(row), notes: row.notes, made, clients: checkMeter?.forListing() ?? {} })
+        await checkMeter?.delivered(db)
+        findings = [...rules, ...seen.findings]; evaluator = seen.model; evaluatorVersion = `${CHECK_VERSION}+${RULES_VERSION}`
+      } catch (error) {
+        console.error('[capture] second check failed for draft', id, unit, error instanceof Error ? error.name : '')
+        findings = [...rules, UNCHECKED]
+      }
+    }
+    checked = { ...by, draftId: id, unit, savedAs: null, references: referencesOf(row, about.details), evaluator, evaluatorVersion, findings }
+    if (verdictOf(findings) !== 'REJECTED') return
+    await writeCheck(db, checked)
+    again = refusedEarlier.times === 0
+    throw new Refused(refusedWords(unit, findings))
+  }
   try {
     const data: Prisma.CaptureDraftUpdateInput = {}
     let generatedKeys = slotsOf(row)
@@ -112,12 +146,17 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
         notes: row.notes,
         listingType: row.listingType,
         ...meterOf?.forListing(),
-        ...(credits ? { system: studioListingSystem(style, settings?.shopDescription) } : {}),
+        ...(credits ? { system: studioListingSystem(style, settings?.shopDescription, refusedEarlier.notes) } : {}),
       })
       // Sizes, fabric and care are facts about clothes; for a product they could only be guesses.
       if (style === 'PRODUCT') Object.assign(result.listing, { sizes: null, fabric: null, care: null })
-      data.listing = result.listing as unknown as Prisma.InputJsonValue
       cost = result.costCents
+      if (credits) {
+        await secondLook(wordingFindings(result.listing, row.notes), { listing: result.listing }, { references, details: result.listing.details, maker: result.writer === 'claude' ? 'anthropic' : 'openai' },
+          { output: outputOf(result.listing), maker: sampleAi() ? 'sample' : result.writer === 'claude' ? listingModel() : OPENAI_LISTING_MODEL, makerVersion: style === 'PRODUCT' ? PRODUCT_LISTING_VERSION : `${STUDIO_LISTING_VERSION}/${LISTING_PROMPT_VERSION}` })
+        checked!.savedAs = listingKey(result.listing)
+      }
+      data.listing = result.listing as unknown as Prisma.InputJsonValue
     } else {
       if (!studioStatus().photos) throw new Error(MISSING_PHOTO_KEY)
       if (credits) await reserve(db, row, actor) // a draft from before credits; otherwise already done
@@ -129,20 +168,24 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       const houseKey = style === 'MODEL' && usesHouseModel(row.audience) ? await getHouseModelKey(db) : null
       if (houseKey) references.push(await readBytes(deps.storage, houseKey))
       const wanted = { slot: step.slot, seed: row.id, audience: row.audience, notes: row.notes, details: listing.details, hasFirstPhoto, hasHouseModel: Boolean(houseKey) }
-      const result = await deps.generateFashionPhoto({ ...meterOf?.forPhoto(), references, prompt: credits ? studioPhotoPrompt({ ...wanted, style, again: againFor(row.photoWords, step.slot) }) : buildPhotoPrompt(wanted) })
+      const result = await deps.generateFashionPhoto({ ...meterOf?.forPhoto(), references, prompt: credits ? studioPhotoPrompt({ ...wanted, style, again: againFor(row.photoWords, step.slot), fix: refusedEarlier.notes }) : buildPhotoPrompt(wanted) })
       if (credits) {
         cost = result.costCents // spent, also when the picture is refused
-        for (const key of generatedKeys.filter(Boolean)) {
-          if (await sameView(result.png, await readBytes(deps.storage, key))) throw new Error(SAME_VIEW)
-        }
+        const output = outputOf(result.png)
+        let repeat = await seenBefore(db, id, output)
+        for (const key of generatedKeys.filter(Boolean)) repeat ||= await sameView(result.png, await readBytes(deps.storage, key))
+        await secondLook(repeat ? [REPEAT] : [], { photo: result.png, slot: step.slot }, { references: references.slice(0, row.referenceKeys.length), details: listing.details, maker: 'openai' },
+          { output, maker: sampleAi() ? 'sample' : PHOTO_MODEL, makerVersion: `${STUDIO_PHOTO_VERSION}/${style}` })
       }
       const saved = await saveProductImage(result.png, deps.storage)
       generatedKeys = [...generatedKeys]
       generatedKeys[step.slot] = saved.key
       data.generatedKeys = generatedKeys
+      if (checked) (checked as CheckRow).savedAs = saved.key
       cost = result.costCents
     }
 
+    cost = Math.max(cost, Math.ceil(spent() / 10_000))
     const listingDone = step.kind === 'listing' || Boolean(row.listing)
     const remaining = !listingDone || generatedKeys.some((k) => !k)
     const saved = { where: { id }, data: { ...data, aiCostCents: { increment: cost }, status: remaining ? 'GENERATING' : 'READY', error: null, busySince: null } } satisfies Prisma.CaptureDraftUpdateArgs
@@ -152,13 +195,14 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       await tx.captureDraft.update(saved)
       await charge(tx, id, unit, actor)
       await meterOf?.delivered(tx)
+      if (checked) await writeCheck(tx, checked)
     })
   } catch (error) {
-    if (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message)) {
+    if (!(error instanceof Refused) && (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message))) {
       console.error('[capture] step failed for draft', id, error instanceof Error ? error.message : error)
     }
-    cost = Math.max(cost, Math.ceil((meterOf?.spentMicroUsd() ?? 0) / 10_000)) // an answer that could not be used is paid for too
-    await db.captureDraft.update({ where: { id }, data: { status: 'FAILED', error: ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
+    cost = Math.max(cost, Math.ceil(spent() / 10_000)) // an answer that could not be used is paid for too
+    await db.captureDraft.update({ where: { id }, data: { status: again ? 'GENERATING' : 'FAILED', error: again ? null : error instanceof Refused ? error.message : ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
   }
   return (await getDraft(db, id))!
 }
@@ -183,6 +227,7 @@ export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown
       data: { generatedKeys, status: 'GENERATING', error: null, ...(again ? { photoWords: withAgain(row.photoWords, slot, again) as unknown as Prisma.InputJsonValue } : {}) },
     })
     if (count === 0) throw new WebsiteError(409, 'Someone else just changed this – try again')
+    if (again?.reason === 'error') await ownerSaid(tx, row, `photo-${slot}`)
     if (again) await redo(tx, id, `photo-${slot}`, again.reason, opts.agreed === true, opts.actor ?? 'owner')
   })
   return (await getDraft(db, id))!

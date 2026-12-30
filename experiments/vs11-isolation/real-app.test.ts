@@ -475,7 +475,11 @@ test('Studio credits: each business has its own, and work at one never touches t
   for (const [body, status] of [[{ monthlyLimit: -1 }, 400], [{ available: 9 }, 400], [{ monthlyLimit: 100, available: 9999 }, 200], [{ monthlyLimit: null }, 200]] as const) assert.strictEqual((await asOwner(A, '/api/studio/credits', 'PATCH', body)).status, status, JSON.stringify(body))
   assert.strictEqual((await balance(A)).available, 420)
   // The product comes from the finished photos, on no website until the owner chooses one.
-  const ok = await asOwner(A, `/api/capture/${mine}/approve`, 'POST', { publish: false }); assert.strictEqual(ok.status, 200, ok.text)
+  // ZP-1623: the third sample is marked, so the owner must say that they looked.
+  assert.deepStrictEqual(['listing', 'photo-0', 'photo-1', 'photo-2'].map((u) => d.checks[u].verdict), ['PASSED', 'PASSED', 'PASSED', 'LOOK'])
+  const unseen = await asOwner(A, `/api/capture/${mine}/approve`, 'POST', { publish: false }); assert.strictEqual(unseen.status, 400, unseen.text); assert.strictEqual(JSON.parse(unseen.text).field, 'looked')
+  const ok = await asOwner(A, `/api/capture/${mine}/approve`, 'POST', { publish: false, looked: true }); assert.strictEqual(ok.status, 200, ok.text)
+  assert.deepStrictEqual([await db.a.studioCheck.count(), await db.b.studioCheck.count()], [8, 0])
   assert.deepStrictEqual(JSON.parse((await asOwner(A, `${EDIT}/${JSON.parse(ok.text).productId}`)).text).product.websiteIds, [])
 })
 test('electronics: two versions of one phone, found by their details on their own website only', async () => {

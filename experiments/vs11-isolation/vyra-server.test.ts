@@ -131,7 +131,7 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   assert.strictEqual((await step(first)).busy, true, 'it may still be running, so it is not started again yet')
   await db.captureDraft.update({ where: { id: first }, data: { busySince: new Date(Date.now() - 7 * 60_000) } })
   for (const id of [first, second]) { let d = await step(id); for (let i = 0; i < 4 && d.status !== 'READY'; i++) d = await step(id); assert.strictEqual(d.status, 'READY', d.error ?? '') }
-  const approve = (id: number) => call(T.office, `/api/capture/${id}/approve`, { cookie, body: '{"publish":false}' })
+  const approve = (id: number) => call(T.office, `/api/capture/${id}/approve`, { cookie, body: '{"publish":false,"looked":true}' })
   const [one, again] = await Promise.all([approve(first), approve(first)]); assert.deepStrictEqual([one.status, again.status].sort(), [200, 400]); assert.strictEqual((await approve(second)).status, 200)
   assert.strictEqual(await db.product.count(), 2); assert.deepStrictEqual(await db.studioAccount.findUnique({ where: { id: 1 }, select: { available: true, held: true } }), { available: 40, held: 0 })
   // Everything finished, in one file; nobody else gets it.

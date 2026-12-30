@@ -80,7 +80,14 @@ const RULES: Record<'PRODUCT' | 'GARMENT', string> = {
   ].join('\n'),
 }
 
-type PhotoOptions = Parameters<typeof buildPhotoPrompt>[0] & { style: PhotoStyle; again?: Again | null }
+/** Raise these when the words change, so that results of old and new instructions can be compared (ZP-1623). */
+export const STUDIO_PHOTO_VERSION = 'studio-photo-v2'
+export const STUDIO_LISTING_VERSION = 'studio-listing-v2'
+
+/** What a check found in the version before, for the next try. */
+const fixes = (found: string[] | undefined): string[] => (found?.length ? [`Not like the last try\nA check refused an earlier version for this. Look at the reference photographs again and do not repeat it:\n${found.map((f) => `* ${f}`).join('\n')}`] : [])
+
+type PhotoOptions = Parameters<typeof buildPhotoPrompt>[0] & { style: PhotoStyle; again?: Again | null; fix?: string[] }
 
 /** What the owner and the listing say about this piece, never reworded. */
 function about(thing: string, o: Pick<PhotoOptions, 'notes' | 'details'>): string[] {
@@ -92,8 +99,8 @@ function about(thing: string, o: Pick<PhotoOptions, 'notes' | 'details'>): strin
 }
 
 /** The prompt for one photo. References in this order: the owner's photos, then photo 1 of the set, then the house model LAST. */
-export function studioPhotoPrompt({ style, again, ...o }: PhotoOptions): string {
-  const last = again ? [againPrompt(again)] : []
+export function studioPhotoPrompt({ style, again, fix, ...o }: PhotoOptions): string {
+  const last = [...(again ? [againPrompt(again)] : []), ...fixes(fix)]
   if (style === 'MODEL') {
     return [
       unnamed(buildPhotoPrompt({ ...o, notes: null, details: [] })),
@@ -141,7 +148,10 @@ Customers buy on these words, so a wrong fact is worse than a missing one:
 Choose categoryId only from the categories given, or null if none fits.`
 
 /** `description` is the owner's own line about the shop, when there is one. */
-export function studioListingSystem(style: PhotoStyle, description?: string | null): string {
+export function studioListingSystem(style: PhotoStyle, description?: string | null, fix?: string[]): string {
+  return [listingWords(style, description), ...fixes(fix)].join('\n\n')
+}
+function listingWords(style: PhotoStyle, description?: string | null): string {
   const shop = `an online shop${description?.trim() ? ` (${description.trim().replace(/\.+$/, '')})` : ''}`
   if (style === 'PRODUCT') return productListing(shop)
   const clothes = listingSystem(shop)

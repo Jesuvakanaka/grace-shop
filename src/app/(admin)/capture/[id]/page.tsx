@@ -11,7 +11,20 @@ import { MakeAgain } from './MakeAgain';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SharePhotos } from '@/components/SharePhotos';
 import type { CaptureDraftDto } from '@/lib/capture/drafts';
+import type { CheckShown } from '@/lib/studio/check';
 import { LiveMessage } from '@/components/LiveMessage';
+
+/** What the second check says about one part (ZP-1623). */
+function SecondLook({ check, testId }: { check?: CheckShown; testId: string }) {
+  if (!check) return null;
+  if (check.verdict === 'PASSED') return <p className="m-0 text-sm text-slate-600" data-testid={testId}>✓ Second check: nothing wrong found</p>;
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid={testId}>
+      <p className="m-0 font-semibold">Please look at this</p>
+      <ul className="m-0 list-disc pl-5">{check.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+    </div>
+  );
+}
 
 type Draft = Omit<CaptureDraftDto, 'createdAt' | 'updatedAt'>;
 type ApiError = { error?: string; field?: string };
@@ -96,6 +109,7 @@ export default function CaptureReviewPage() {
   const [askAgain, setAskAgain] = useState<number | null>(null);
   const [sites, setSites] = useState<{ sells: string }[] | null>(null);
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
+  const [looked, setLooked] = useState(false);
   const [itemNumber, setItemNumber] = useState('');
   const [approving, setApproving] = useState<null | 'publish' | 'draft'>(null);
   const [approveError, setApproveError] = useState<ApiError | null>(null);
@@ -193,6 +207,7 @@ export default function CaptureReviewPage() {
   const isProduct = draft.style === 'PRODUCT';
   const slots = SLOT_NAMES[draft.style];
 
+  const marks = [['listing', 'Description'], ...slots.map((name, i) => [`photo-${i}`, name])].flatMap(([unit, name]) => (draft.checks?.[unit]?.verdict === 'LOOK' ? draft.checks[unit].notes.map((note) => ({ name, note })) : []));
   const madeCount = draft.photos.generated.filter(Boolean).length;
   const progress = !draft.listing ? (studio ? 'Writing the description…' : 'Writing listing…') : isAi && madeCount < SLOTS.length ? `Making photo ${madeCount + 1} of ${SLOTS.length}…` : 'Finishing…';
 
@@ -226,6 +241,7 @@ export default function CaptureReviewPage() {
       return false;
     }
     setDraft(r.data.draft);
+    setLooked(false);
     setEdits(null);
     toast.success('Changes saved');
     return true;
@@ -241,7 +257,7 @@ export default function CaptureReviewPage() {
     setApproveError(null);
     if (edits && !(await save())) return;
     setApproving(publish ? 'publish' : 'draft');
-    const r = await send(`/api/capture/${id}/approve`, 'POST', { publish, itemNumber: itemNumber.trim() || null });
+    const r = await send(`/api/capture/${id}/approve`, 'POST', { publish, itemNumber: itemNumber.trim() || null, ...(studio ? { looked } : {}) });
     setApproving(null);
     if (!r.ok) return setApproveError(r.data);
     if (studio) return router.push(`/website/products/${r.data.productId}`); // the owner chooses the websites there
@@ -282,6 +298,7 @@ export default function CaptureReviewPage() {
                 </button>
               )}
             </div>
+            {url && <SecondLook check={draft.checks?.[`photo-${slot}`]} testId={`capture-check-photo-${slot}`} />}
           </div>
         );
       })
@@ -396,6 +413,7 @@ export default function CaptureReviewPage() {
       {editable && (
         <section className="card p-4 space-y-4" data-testid="capture-form">
           <h2 className="text-lg font-semibold">{studio ? 'Description and details' : 'Listing'}</h2>
+          <SecondLook check={draft.checks?.listing} testId="capture-check-listing" />
           <div>
             <label className="label" htmlFor="cap-name">Name</label>
             <input id="cap-name" className="input w-full" maxLength={120} value={form.publicName} onChange={(e) => set('publicName', e.target.value)} />
@@ -493,7 +511,17 @@ export default function CaptureReviewPage() {
           {!studio && !form.categoryId && (
             <p className="text-sm text-amber-800">Pick a category above to publish. Without one the piece is saved as a draft product.</p>
           )}
-          {approveError && <p className="text-sm text-rose-700">{approveError.error}</p>}
+          {marks.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="m-0 font-semibold">Please look at this first</p>
+              <ul className="m-0 mb-1 list-disc pl-5">{marks.map((m) => <li key={m.name + m.note}><strong>{m.name}:</strong> {m.note}</li>)}</ul>
+              <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" className="h-5 w-5 shrink-0" checked={looked} onChange={(e) => { setLooked(e.target.checked); setApproveError(null); }} data-testid="capture-looked" />
+              I looked, and it is right.
+              </label>
+            </div>
+          )}
+          <LiveMessage tone="error" className="text-sm text-rose-700">{approveError?.error ?? null}</LiveMessage>
           {studio && isProduct && <p className="text-sm text-slate-700">{noWebsite ? 'Next you fill in facts such as memory, storage and condition.' : 'Next you choose the websites and fill in facts such as memory, storage and condition.'}</p>}
           {studio && (
             <button type="button" className="btn btn-primary w-full" onClick={() => approve(false)} disabled={!!approving} data-testid="capture-to-websites">
@@ -538,7 +566,7 @@ export default function CaptureReviewPage() {
 
       {studio ? <StudioCredits balance={studio} onChange={setStudio} /> : <p className="text-xs text-slate-600">AI cost estimate: ${(draft.aiCostCents / 100).toFixed(2)}</p>}
 
-      {askAgain !== null && <MakeAgain draftId={draft.id} slot={askAgain} photo={draft.photos.generated[askAgain] ?? null} onClose={() => setAskAgain(null)} onDone={(d) => { setAskAgain(null); setDraft(d as typeof draft); }} />}
+      {askAgain !== null && <MakeAgain draftId={draft.id} slot={askAgain} photo={draft.photos.generated[askAgain] ?? null} onClose={() => setAskAgain(null)} onDone={(d) => { setAskAgain(null); setLooked(false); setDraft(d as typeof draft); }} />}
       <ConfirmDialog
         open={confirmReject}
         title="Reject this draft?"

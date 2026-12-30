@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response
   const id = parseIdParam((await params).id)
   if (!id) return badRequest('Invalid draft id')
-  const body = (await readJson(request)) as { publish?: unknown; itemNumber?: unknown } | undefined
+  const body = (await readJson(request)) as { publish?: unknown; itemNumber?: unknown; looked?: unknown } | undefined
   if (body?.itemNumber !== undefined && body.itemNumber !== null && typeof body.itemNumber !== 'string') {
     return badRequest('itemNumber must be text', 'itemNumber')
   }
@@ -21,6 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const result = await approveDraft(prisma, id, {
       publish: body?.publish === true,
       itemNumber: (body?.itemNumber as string | null | undefined) ?? null,
+      looked: body?.looked === true,
       username: auth.session.username,
     })
     if (result.published) revalidateStorefront({ productSlugs: [result.slug] })
