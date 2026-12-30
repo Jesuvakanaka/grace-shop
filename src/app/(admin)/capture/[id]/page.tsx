@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { StudioCredits, useStudio } from '@/components/StudioCredits';
-import { PHOTO_CREDITS } from '@/lib/studio/prices';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
+import { MakeAgain } from './MakeAgain';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SharePhotos } from '@/components/SharePhotos';
 import type { CaptureDraftDto } from '@/lib/capture/drafts';
@@ -93,7 +93,7 @@ export default function CaptureReviewPage() {
   const router = useRouter();
   // Set where the business has Studio credits and its own websites (ZP-1666).
   const [studio, setStudio] = useStudio(draft ? `${draft.status}${draft.photos.generated.join()}` : '');
-  const [paidRedo, setPaidRedo] = useState<{ slot: number; message: string } | null>(null);
+  const [askAgain, setAskAgain] = useState<number | null>(null);
   const [sites, setSites] = useState<{ sells: string }[] | null>(null);
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
   const [itemNumber, setItemNumber] = useState('');
@@ -231,10 +231,8 @@ export default function CaptureReviewPage() {
     return true;
   };
 
-  const makeAgain = async (slot: number, agreed = false) => {
-    setPaidRedo(null);
-    const r = await send(`/api/capture/${id}/regenerate`, 'POST', { slot, agreed });
-    if (!r.ok && r.status === 409 && r.data.credits) return setPaidRedo({ slot, message: r.data.error });
+  const makeAgain = async (slot: number) => {
+    const r = await send(`/api/capture/${id}/regenerate`, 'POST', { slot });
     if (!r.ok) return toast.error(r.data.error || 'Could not remake this photo');
     setDraft(r.data.draft);
   };
@@ -279,7 +277,7 @@ export default function CaptureReviewPage() {
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-slate-800">{label}</span>
               {draft.status === 'READY' && (
-                <button type="button" className="btn btn-sm btn-secondary" onClick={() => makeAgain(slot)} data-testid={`capture-remake-${slot}`}>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => (studio ? setAskAgain(slot) : makeAgain(slot))} data-testid={`capture-remake-${slot}`}>
                   Make again
                 </button>
               )}
@@ -540,14 +538,7 @@ export default function CaptureReviewPage() {
 
       {studio ? <StudioCredits balance={studio} onChange={setStudio} /> : <p className="text-xs text-slate-600">AI cost estimate: ${(draft.aiCostCents / 100).toFixed(2)}</p>}
 
-      <ConfirmDialog
-        open={!!paidRedo}
-        title="Make this photo again?"
-        message={paidRedo?.message ?? ''}
-        confirmText={`Use ${PHOTO_CREDITS} credits`}
-        onConfirm={() => paidRedo && makeAgain(paidRedo.slot, true)}
-        onCancel={() => setPaidRedo(null)}
-      />
+      {askAgain !== null && <MakeAgain draftId={draft.id} slot={askAgain} photo={draft.photos.generated[askAgain] ?? null} onClose={() => setAskAgain(null)} onDone={(d) => { setAskAgain(null); setDraft(d as typeof draft); }} />}
       <ConfirmDialog
         open={confirmReject}
         title="Reject this draft?"

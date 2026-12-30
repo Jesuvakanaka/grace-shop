@@ -110,15 +110,31 @@ test('own photos: only the description is paid', async () => {
   await fund(5); assert.equal((await run(await draft('OWN'), 1)).status, 'READY'); assert.deepEqual(await amounts(), [0, 0])
 })
 
-test('making a photo again: once free, then only after the owner agrees to the price', async () => {
+// The VS11 offer: "Vyra corrects its errors free of charge. A new creative direction requires a new quote."
+test('a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge', async () => {
+  await fund(80)
+  const id = await draft(), wrong = (words = 'The sleeves are too short') => shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words, actor: 'tendai' })); await run(id, 4); assert.deepEqual(await amounts(), [0, 0])
+  for (let n = 0; n < 3; n++) { await wrong(); await run(id, 1); assert.deepEqual(await amounts(), [0, 0], 'also with no credits left') }
+  await assert.rejects(wrong(), /tell Vyra: a person needs to look/); assert.equal((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).status, 'READY', 'the photo is still there')
+  assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'FREE_REDO' } }), 3); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'CHARGE' } }), 4)
+})
+test('another look is new work from the first time: its price is agreed first, and a mistake in it is free again', async () => {
   await fund(130)
   const id = await draft(); await run(id, 4); assert.deepEqual(await amounts(), [50, 0])
-  await shop(() => regenerateSlot(prisma, id, 1)); await run(id, 1); assert.deepEqual(await amounts(), [50, 0])
-  await assert.rejects(shop(() => regenerateSlot(prisma, id, 1)), /uses 25 credits/)
-  assert.equal((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).status, 'READY', 'the photo is still there')
-  await shop(() => regenerateSlot(prisma, id, 1, { agreed: true })); assert.deepEqual(await amounts(), [25, 25])
+  const look = (agreed: boolean) => shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed }))
+  await assert.rejects(look(false), /uses 25 credits/); assert.deepEqual(await amounts(), [50, 0]); assert.ok((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).generatedKeys[1])
+  await look(true); assert.deepEqual(await amounts(), [25, 25]); await look(true); assert.deepEqual(await amounts(), [25, 25], 'tapped twice, paid once')
   await run(id, 1); assert.deepEqual(await amounts(), [25, 0])
-  await shop(() => regenerateSlot(prisma, id, 0)); assert.deepEqual(await amounts(), [25, 0], 'each photo has its own free correction')
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'One button is missing' })); await run(id, 1); assert.deepEqual(await amounts(), [25, 0])
+})
+test('the owner has to say why, and the words reach the photo\u2019s instructions without loosening the rules', async () => {
+  await fund(80)
+  const id = await draft(); await run(id, 4)
+  for (const o of [{}, { reason: 'gift', words: 'Something' }, { reason: 'error', words: ' ' }, { reason: 'change', words: 'x'.repeat(201), agreed: true }]) await assert.rejects(shop(() => regenerateSlot(prisma, id, 0, o)), (e: { status?: number }) => e.status === 400)
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'error', words: 'The collar is\n round' }))
+  let prompt = ''
+  await shop(() => runNextStep(prisma, id, { ...deps(), generateFashionPhoto: async (o) => { prompt = o.prompt; return { png: await pic(), costCents: 16 } } }))
+  assert.match(prompt, /earlier version of this photograph was wrong\. The owner says: "The collar is round"/)
 })
 
 test('two answers for one photo are charged once', async () => {
@@ -161,4 +177,16 @@ test('AI that no credits pay for is off where businesses share a server, and a s
     const id = await draft(); let d; for (let i = 0; i < 4; i++) d = await runNextStep(prisma, id, deps())
     assert.equal(d!.status, 'READY'); assert.equal(await prisma.studioEntry.count(), 0)
   } finally { process.env.GRACE_MULTI_BUSINESS = 'true' }
+})
+
+// ZP-992/ZP-1666: credits are bought apart from the websites. Nothing about a plan may add, take or lock them.
+test('a trial, a plan, a payment and a change of plan never touch the credits', async () => {
+  const { choosePlan, pay, startTrial } = await import('@/lib/plans/service')
+  const noPlans = () => prisma.$executeRawUnsafe('TRUNCATE "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE')
+  await noPlans(); await fund(80); const before = await prisma.studioEntry.count()
+  await shop(async () => {
+    await startTrial(prisma, 'website:one', 'test'); await choosePlan(prisma, 'website:one', 'essential', 'test')
+    await pay(prisma, 'website:one', '2099-01-31', 'credits-apart-1', 'made up', 'test'); await choosePlan(prisma, 'website:one', 'premium', 'test')
+  })
+  assert.deepEqual(await amounts(), [80, 0]); assert.equal(await prisma.studioEntry.count(), before); await noPlans()
 })

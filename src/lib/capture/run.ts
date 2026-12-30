@@ -4,6 +4,7 @@
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { studioStatus } from '@/lib/ai/config'
 import { charge, creditsOn, redo, reserve } from '@/lib/studio/credits'
+import { againFor, readAgain, withAgain } from '@/lib/studio/again'
 import { needStudioOn } from '@/lib/plans/service'
 import { meter, needNotPaused, needTriesLeft, type ProviderClients } from '@/lib/studio/attempts'
 import { sampleAi, sampleDeps } from '@/lib/studio/sample'
@@ -128,7 +129,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       const houseKey = style === 'MODEL' && usesHouseModel(row.audience) ? await getHouseModelKey(db) : null
       if (houseKey) references.push(await readBytes(deps.storage, houseKey))
       const wanted = { slot: step.slot, seed: row.id, audience: row.audience, notes: row.notes, details: listing.details, hasFirstPhoto, hasHouseModel: Boolean(houseKey) }
-      const result = await deps.generateFashionPhoto({ ...meterOf?.forPhoto(), references, prompt: credits ? studioPhotoPrompt({ ...wanted, style }) : buildPhotoPrompt(wanted) })
+      const result = await deps.generateFashionPhoto({ ...meterOf?.forPhoto(), references, prompt: credits ? studioPhotoPrompt({ ...wanted, style, again: againFor(row.photoWords, step.slot) }) : buildPhotoPrompt(wanted) })
       if (credits) {
         cost = result.costCents // spent, also when the picture is refused
         for (const key of generatedKeys.filter(Boolean)) {
@@ -163,23 +164,26 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
 }
 
 /** Clear one AI photo and queue it to be made again (the next run makes it). */
-export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown, opts: { agreed?: boolean; actor?: string } = {}): Promise<CaptureDraftDto> {
+export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown, opts: { reason?: unknown; words?: unknown; agreed?: boolean; actor?: string } = {}): Promise<CaptureDraftDto> {
   if (slot !== 0 && slot !== 1 && slot !== 2) throw new WebsiteError(400, 'slot must be 0, 1 or 2', { field: 'slot' })
   const row = await db.captureDraft.findUnique({ where: { id } })
   if (!row) throw new WebsiteError(404, 'Draft not found')
   if (row.imageMode !== 'AI') throw new WebsiteError(400, 'This draft uses your own photos.')
-  if (creditsOn()) await needStudioOn(db) // before the old photo goes
+  const again = creditsOn() ? readAgain(opts.reason, opts.words) : null
+  if (typeof again === 'string') throw new WebsiteError(400, again, { field: 'words' })
+  if (again) await needStudioOn(db) // before the old photo goes
   if (row.status === 'APPROVED' || row.status === 'REJECTED') throw new WebsiteError(400, `This draft is ${row.status.toLowerCase()}.`)
   if (isBusy(row)) throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
   const generatedKeys = slotsOf(row)
+  if (again && !generatedKeys[slot]) return toDraftDto(row) // asked for already, and not made yet: never paid twice
   generatedKeys[slot] = ''
   await db.$transaction(async (tx) => {
     const { count } = await tx.captureDraft.updateMany({
       where: { id, updatedAt: row.updatedAt },
-      data: { generatedKeys, status: 'GENERATING', error: null },
+      data: { generatedKeys, status: 'GENERATING', error: null, ...(again ? { photoWords: withAgain(row.photoWords, slot, again) as unknown as Prisma.InputJsonValue } : {}) },
     })
     if (count === 0) throw new WebsiteError(409, 'Someone else just changed this – try again')
-    if (creditsOn()) await redo(tx, id, `photo-${slot}`, opts.agreed === true, opts.actor ?? 'owner')
+    if (again) await redo(tx, id, `photo-${slot}`, again.reason, opts.agreed === true, opts.actor ?? 'owner')
   })
   return (await getDraft(db, id))!
 }

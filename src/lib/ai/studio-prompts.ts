@@ -6,6 +6,7 @@
 //   PRODUCT  a phone or anything else that is not worn
 import { buildPhotoPrompt } from './master-prompt'
 import { listingSystem } from './listing-text'
+import { againPrompt, type Again } from '@/lib/studio/again'
 import type { PhotoStyle } from '@/lib/studio/photo-style'
 
 /** The master prompt was written for one shop. Another business's pictures must not carry that shop's name. */
@@ -79,7 +80,7 @@ const RULES: Record<'PRODUCT' | 'GARMENT', string> = {
   ].join('\n'),
 }
 
-type PhotoOptions = Parameters<typeof buildPhotoPrompt>[0] & { style: PhotoStyle }
+type PhotoOptions = Parameters<typeof buildPhotoPrompt>[0] & { style: PhotoStyle; again?: Again | null }
 
 /** What the owner and the listing say about this piece, never reworded. */
 function about(thing: string, o: Pick<PhotoOptions, 'notes' | 'details'>): string[] {
@@ -91,11 +92,13 @@ function about(thing: string, o: Pick<PhotoOptions, 'notes' | 'details'>): strin
 }
 
 /** The prompt for one photo. References in this order: the owner's photos, then photo 1 of the set, then the house model LAST. */
-export function studioPhotoPrompt({ style, ...o }: PhotoOptions): string {
+export function studioPhotoPrompt({ style, again, ...o }: PhotoOptions): string {
+  const last = again ? [againPrompt(again)] : []
   if (style === 'MODEL') {
     return [
       unnamed(buildPhotoPrompt({ ...o, notes: null, details: [] })),
       ...about('garment', o),
+      ...last,
       'If this garment is made for a child, show the garment alone, without any person.',
     ].join('\n\n')
   }
@@ -109,6 +112,7 @@ export function studioPhotoPrompt({ style, ...o }: PhotoOptions): string {
     ...(o.slot === 1 ? [`The setting\n${PLACES[style][o.seed % PLACES[style].length]}`] : []),
     `This photograph\nMake one single photograph, not a collage.\n${SHOTS[style][o.slot]}`,
     `Leave out swing tags, price tickets, shop stickers and packaging.${style === 'GARMENT' ? ' Keep every label, patch or badge that is sewn onto the garment itself.' : ''}`,
+    ...last,
   ].join('\n\n')
 }
 

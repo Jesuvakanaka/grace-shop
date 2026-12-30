@@ -67,7 +67,7 @@ test('a whole piece: four tries with their real cost, matching the four parts th
   const r = await costs()
   assert.equal(r.costUsd, 0.14); assert.equal(r.creditsCharged, 80); assert.deepEqual([r.delivered, r.charged, r.wastedUsd, r.unmatched], [4, 4, 0, []])
   assert.equal(d.aiCostCents, 0, 'the shop is never told what Vyra pays')
-  await shop(() => regenerateSlot(prisma, id, 1)); await run(id)
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'Wrong colour' })); await run(id)
   const again = await costs(); assert.deepEqual([again.delivered, again.charged, again.costUsd], [5, 4, 0.182]) // the free correction still costs Vyra
 })
 test('the provider is busy: it is asked again, and each time is written down at no cost', async () => {

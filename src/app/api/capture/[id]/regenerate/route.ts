@@ -13,9 +13,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!auth.ok) return auth.response
   const id = parseIdParam((await params).id)
   if (!id) return badRequest('Invalid draft id')
-  const body = (await readJson(request)) as { slot?: unknown; agreed?: unknown } | undefined
+  const body = (await readJson(request)) as { slot?: unknown; reason?: unknown; words?: unknown; agreed?: unknown } | undefined
   try {
-    return NextResponse.json({ draft: await regenerateSlot(prisma, id, body?.slot, { agreed: body?.agreed === true, actor: auth.session.username }) })
+    return NextResponse.json({ draft: await regenerateSlot(prisma, id, body?.slot, { reason: body?.reason, words: body?.words, agreed: body?.agreed === true, actor: auth.session.username }) })
   } catch (error) {
     return errorResponse(error, 'regenerate capture photo')
   }

@@ -6,6 +6,7 @@ import type { Prisma, PrismaClient, StudioEntryKind } from '@prisma/client'
 import { currentBusiness, multiBusiness } from '@/lib/business-context'
 import { studioIsOff } from '@/lib/plans/service'
 import { WebsiteError } from '@/lib/website/error'
+import { FREE_BEFORE_REVIEW, type Reason } from './again'
 import { PHOTO_CREDITS, quote, unitPrice, type StudioBalance, type Unit } from './prices'
 import { sampleAi } from './sample'
 
@@ -95,19 +96,20 @@ export async function release(tx: Tx, draftId: number, actor: string): Promise<n
   return left
 }
 
-/** Making a photo again: the first time is free, after that it is a new quote the owner has to agree to. */
-export async function redo(tx: Tx, draftId: number, unit: Unit, agreed: boolean, actor: string): Promise<void> {
+/**
+ * Making a delivered photo again. Vyra's own mistake is corrected free, each time; another look is a new quote the owner agrees to.
+ * The journal keeps them apart: FREE_REDO for a correction, a HOLD with the photo's name for another look.
+ */
+export async function redo(tx: Tx, draftId: number, unit: Unit, reason: Reason, agreed: boolean, actor: string): Promise<void> {
   const now = await lock(tx)
   if (!(await count(tx, draftId, unit, 'CHARGE'))) return // never delivered: it is still in the first quote
-  const free = await count(tx, draftId, unit, 'FREE_REDO')
-  if (!free) return write(tx, { eventId: `draft-${draftId}-${unit}-free`, kind: 'FREE_REDO', available: 0, held: 0, draftId, unit, actor })
-  if (!agreed) throw new WebsiteError(409, `You have used the free correction for this photo. Making it again uses ${PHOTO_CREDITS} credits.`, { credits: PHOTO_CREDITS })
+  if (reason === 'error') {
+    const before = await count(tx, draftId, unit, 'FREE_REDO')
+    if (before >= FREE_BEFORE_REVIEW) throw new WebsiteError(409, `We corrected this photo ${before} times and it is still not right. You were not charged for that. Please tell Vyra: a person needs to look at it.`, { review: true })
+    return write(tx, { eventId: `draft-${draftId}-${unit}-free-${before + 1}`, kind: 'FREE_REDO', available: 0, held: 0, draftId, unit, actor })
+  }
+  if (!agreed) throw new WebsiteError(409, `Another look is new work. It uses ${PHOTO_CREDITS} credits.`, { credits: PHOTO_CREDITS })
   await hold(tx, now, PHOTO_CREDITS, { eventId: `draft-${draftId}-${unit}-hold-${(await count(tx, draftId, unit, 'HOLD')) + 1}`, draftId, unit, actor })
-}
-
-/** The units whose free correction is used, so the screen can say the price before asking. */
-export async function paidRedos(db: PrismaClient, draftId: number): Promise<string[]> {
-  return (await db.studioEntry.findMany({ where: { draftId, kind: 'FREE_REDO' }, select: { unit: true } })).map((e) => e.unit!)
 }
 
 export async function readBalance(db: PrismaClient): Promise<StudioBalance> {

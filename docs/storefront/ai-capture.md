@@ -142,7 +142,12 @@ window ("Pre-order · ships Feb–Mar 2027"), the WhatsApp button reads
 
 - Prices (VS11 offer, 22 December 2026): description 5, photo 25. The first step of a draft sets the whole quote aside.
 - A delivered part is charged in the same transaction that saves it. Approving or rejecting gives the rest back.
-- "Make again": free once for each photo, then 25 after the owner agrees. **The number of free corrections is an engineering default and needs a commercial decision.**
+- "Make again" asks why (`src/lib/studio/again.ts`), as the offer says: "Vyra corrects its errors free of charge. A new creative direction requires a new quote."
+  - "It is not like my product": free, also with no credits left. The owner says what is wrong and that goes into the photo's instructions.
+  - "I want another look": 25 credits, on the button before anything is made, from the first time.
+  - The journal keeps them apart (`FREE_REDO`, or a `HOLD` for that photo), and the words are kept in `CaptureDraft.photoWords`.
+  - After 3 free corrections of one photo the app stops and asks the owner to tell Vyra; it never charges. **The 3 is an engineering brake on Vyra's cost, not a rule from the offer.**
+  - The owner's own word decides which of the two it is. Nobody checks it.
 - The owner may set a monthly limit. Only `server/studio-credits.ts` adds, reverses or pays back credits; the app cannot.
 - AI that no credits pay for (marketing texts and advice) is off on such a server.
 - `VYRA_SAMPLE_AI=true` without any AI key makes sample pictures and words for a test copy.
