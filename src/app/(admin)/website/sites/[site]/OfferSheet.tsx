@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/Toast';
 import { Sheet } from '@/components/ui/Sheet';
-import { Field, Picture, send, UploadButton } from '@/components/websites-ui';
+import { focusField, Field, Picture, send, UploadButton } from '@/components/websites-ui';
 import { PUBLIC_NAME_MAX } from '@/lib/website/labels';
 import type { WebsiteProduct } from '@/lib/websites/service';
 import { checkOffer, priceFromText } from '@/lib/websites/validate';
@@ -34,7 +34,7 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const check = checkOffer({ title, priceUsd: ask ? null : (priceFromText(price) ?? 0), imageKeys: chosen, live });
-    if (!check.ok) return setErrors(check.errors);
+    if (!check.ok) { setErrors(check.errors); return focusField(check.errors.title ? 'offer-title' : 'offer-price'); }
     setErrors({});
     setSaving(true);
     const r = await send<{ product: WebsiteProduct }>(url, 'PUT', check.value);

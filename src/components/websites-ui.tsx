@@ -32,6 +32,16 @@ export function Field({ id, label, hint, error, children }: { id: string; label:
   );
 }
 
+/** Takes the owner to a field that is not right, with its words in view. */
+export function focusField(id: string | undefined): void {
+  if (!id) return;
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'center' });
+  });
+}
+
 export function Picture({ imageKey, size, alt = '' }: { imageKey: string | null | undefined; size: number; alt?: string }) {
   if (imageKey && isValidImageKey(imageKey)) return <ProductPicture src={imageUrlForKey(imageKey)} alt={alt} size={size} className="rounded-md border border-slate-200" />;
   return <div className="shrink-0 rounded-md border border-dashed border-slate-300 bg-brand-cream-50" style={{ width: size, height: size }} aria-hidden />;

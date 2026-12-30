@@ -71,6 +71,19 @@ GRACE_MULTI_BUSINESS=true npx next build
 node --import tsx --test experiments/vs11-isolation/real-app.test.ts   # 48 checks, about 100 s; one waits 62 s
 ```
 
+## The whole first visit (`rehearsal.ts`, ZP-1675)
+
+A program does what an owner, two helpers, a customer and Vyra do, on 360 px screens, with the real server and Vyra's own scripts:
+20 steps from an empty database to two open websites, daily work, AI photos (samples), help, a late payment and stopping. It saves a
+picture of each screen to look at. Its browser reaches this machine only, so no message can leave.
+
+```sh
+GRACE_MULTI_BUSINESS=true npx next build
+npx tsx experiments/vs11-isolation/rehearsal.ts /tmp/rehearsal   # about 90 s; PLAYWRIGHT_CHROMIUM_PATH when Chromium is elsewhere
+```
+
+Its minutes are a computer's. They do not show that an owner can do it in 15 minutes; only a person on their own phone can.
+
 ## What it does not show
 
 - A preview of a website before saving, a description, address or opening hours per website, or adding a website or its address.

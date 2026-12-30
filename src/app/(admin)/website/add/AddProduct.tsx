@@ -49,6 +49,12 @@ export function AddProduct({ from }: { from: string | null }) {
   );
 }
 
+/** A website that is still private shows nothing to customers yet. */
+function savedOn(on: AddedProduct['shownOn']): string {
+  const names = (open: boolean) => on.filter((w) => w.open === open).map((w) => w.name).join(' and ');
+  return ['Saved.', names(true) && `Customers can see it now on ${names(true)}.`, names(false) && `It is on ${names(false)}. Customers see it when you open that website.`].filter(Boolean).join(' ');
+}
+
 export function Done({ product, form, edited = false, noWebsite = false, onAnother }: { noWebsite?: boolean; product: AddedProduct; form: Form; edited?: boolean; onAnother: () => void }) {
   const title = useRef<HTMLHeadingElement>(null);
   const prepares = useAuth().user?.role === 'CREATOR';
@@ -64,10 +70,11 @@ export function Done({ product, form, edited = false, noWebsite = false, onAnoth
           <p className="text-xs text-slate-500">Item number {product.itemNumber}</p>
         </div>
       </div>
-      <p className="text-slate-900">{on.length ? `Saved. Customers can see it now on ${on.map((w) => w.name).join(' and ')}.` : prepares ? 'Saved. The owner or a manager can now put it on a website.' : noWebsite ? 'Saved. It is in your products.' : 'Saved. No website shows it yet. Change it here when you are ready, and choose a website.'}</p>
+      <p className="text-slate-900">{on.length ? savedOn(on) : prepares ? 'Saved. The owner or a manager can now put it on a website.' : noWebsite ? 'Saved. It is in your products.' : 'Saved. No website shows it yet. Change it here when you are ready, and choose a website.'}</p>
       <div className="space-y-3">
         {on.map((w) => (
-          <a key={w.id} href={w.url} target="_blank" rel="noopener" className="btn btn-secondary min-h-12 w-full">See it on {w.name}</a>
+          w.open ? <a key={w.id} href={w.url} target="_blank" rel="noopener" className="btn btn-secondary min-h-12 w-full">See it on {w.name}</a>
+            : <Link key={w.id} href={`/website/sites/${w.id}`} className="btn btn-secondary min-h-12 w-full">Get {w.name} ready</Link>
         ))}
         {edited ? <Link href="/products" className="btn btn-primary min-h-12 w-full">Back to products</Link>
           : <button type="button" className="btn btn-primary min-h-12 w-full" onClick={onAnother} data-testid="add-another">Add another product</button>}

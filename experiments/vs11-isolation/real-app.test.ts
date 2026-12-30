@@ -320,7 +320,7 @@ test('add a product: it is on the chosen website at once, with its stock, price 
   const r = await asOwner(A, ADD, 'POST', fresh(photos, { description: 'Soft cotton.', sizes: 'S, M', costUsd: 12 }))
   assert.strictEqual(r.status, 201, r.text)
   const { id, itemNumber, shownOn } = added(r)
-  assert.strictEqual(itemNumber, 'P-0001'); assert.deepStrictEqual(shownOn, [{ id: 'a1', name: 'Msasa Style', url: `https://${A1.host}/p/blue-wrap-dress`, wholeCatalogue: false }])
+  assert.strictEqual(itemNumber, 'P-0001'); assert.deepStrictEqual(shownOn, [{ id: 'a1', name: 'Msasa Style', url: `https://${A1.host}/p/blue-wrap-dress`, wholeCatalogue: false, open: true }])
   const page = await call(A1.host, '/p/blue-wrap-dress')
   assert.strictEqual(page.status, 200); assert.match(page.text, /Soft cotton\./); assert.match(page.text, /32\.5/)
   assert.deepStrictEqual([(await call(A2.host, '/p/blue-wrap-dress')).status, (await call(B.shopHost, '/p/blue-wrap-dress')).status], [404, 404])

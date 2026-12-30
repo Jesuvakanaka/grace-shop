@@ -19,7 +19,8 @@ export const sampleDeps: Pick<RunDeps, 'writeListing' | 'generateFashionPhoto' |
   generateFashionPhoto: async ({ references, prompt }) => {
     const { default: sharp } = await import('sharp')
     const close = /\bA close view|only Image 3\b/.test(prompt), setting = /\nThe setting\n|only Image 2\b/.test(prompt)
-    const photo = sharp(references[0])
+    // A little lighter or darker each time, as a real new photo is never the same one again: a repeat is refused.
+    const photo = sharp(references[0]).modulate({ brightness: 0.97 + Math.random() * 0.06 })
     if (close) return { png: await photo.resize(1536, 2304, { fit: 'cover' }).extract({ left: 256, top: 300, width: 1024, height: 1536 }).png().toBuffer(), costCents: 0 }
     const png = await photo.resize(setting ? 640 : 860, setting ? 900 : 1200, { fit: 'inside' }).png().toBuffer()
     const { height = 0, width = 0 } = await sharp(png).metadata()

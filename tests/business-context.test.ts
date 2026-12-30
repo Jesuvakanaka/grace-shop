@@ -55,6 +55,7 @@ const KEY = `products/${'a'.repeat(32)}.webp`
 describe('what an owner types about a website', () => {
   test('details: only sent fields, cleaned; bad ones are refused', () => {
     assert.deepStrictEqual(checkWebsitePatch({ name: '  Msasa  ', whatsappNumber: '+263 77 000 0001', logoKey: null }), { ok: true, value: { name: 'Msasa', whatsappNumber: '+263770000001', logoKey: null } })
+    for (const typed of ['0770000001', '077 000 0001', '263770000001', '+263 77 000 0001']) assert.deepStrictEqual(checkWebsitePatch({ whatsappNumber: typed }), { ok: true, value: { whatsappNumber: '+263770000001' } }, typed)
     for (const bad of [{ name: ' ' }, { name: 'Vyra' }, { name: 'x'.repeat(41) }, { name: 'a\nb' }, { name: 5 }, { tagline: 'x'.repeat(81) }, { logoKey: '../secret' }, { whatsappNumber: '' }, { whatsappNumber: '077 1' }, { host: 'other.example' }, null, []]) assert.strictEqual(checkWebsitePatch(bad).ok, false, JSON.stringify(bad))
   })
   test('a product: price, name and photos are checked', () => {

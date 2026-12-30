@@ -1,4 +1,5 @@
 // ZP-975: checks for what an owner types about a website and its products. Pure; used by the screens and the API.
+import { normalizePhone } from '@/lib/marketing/consent'
 import { DESIGNS, type Design } from '@/lib/brand'
 import type { SiteOffer, WebsitePatch } from '@/lib/business-context'
 import { checkCharacters, validateSiteSettingsInput, type FieldErrors } from '@/lib/site-settings/validate'
@@ -60,8 +61,8 @@ export function checkWebsitePatch(body: unknown): Checked<WebsitePatch> {
     else errors.logoKey = 'Upload the logo again.'
   }
   if ('whatsappNumber' in body) {
-    const r = validateSiteSettingsInput({ whatsappNumber: body.whatsappNumber })
-    if (!r.ok) errors.whatsappNumber = r.errors.whatsappNumber
+    const r = validateSiteSettingsInput({ whatsappNumber: normalizePhone(body.whatsappNumber) ?? body.whatsappNumber }) // 077… is how people write it here
+    if (!r.ok) errors.whatsappNumber = 'Write it like 077 123 4567, or +27 82 123 4567 for another country.'
     else if (!r.value.whatsappNumber) errors.whatsappNumber = 'Enter the WhatsApp number customers should write to.'
     else value.whatsappNumber = r.value.whatsappNumber
   }

@@ -8,7 +8,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { mayOpen } from '@/lib/access';
 import { LiveMessage } from '@/components/LiveMessage';
 import { useToast } from '@/components/Toast';
-import { Field, OwnersOnly, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
+import { focusField, Field, OwnersOnly, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
 import type { Design } from '@/lib/brand';
 import type { Website } from '@/lib/business-context';
 import type { WebsiteProduct } from '@/lib/websites/service';
@@ -186,6 +186,8 @@ async function openLook(url: string, look: object, failed: (message: string) => 
   return null;
 }
 
+const FIELD_IDS = { name: 'site-name', tagline: 'site-tagline', whatsappNumber: 'site-whatsapp', sells: 'site-sells', terms: 'site-terms' };
+
 const formOf = (s: Website) => ({ name: s.name, tagline: s.tagline, logoKey: s.logoKey, whatsappNumber: s.whatsappNumber ?? '', sells: s.sells, design: s.design, mainColour: s.mainColour, background: s.background, terms: s.terms });
 
 function Details({ site, designs, url, onSaved }: { site: Website; designs: Design[]; url: string; onSaved: (s: Website) => void }) {
@@ -208,18 +210,24 @@ function Details({ site, designs, url, onSaved }: { site: Website; designs: Desi
     setLink(await openLook(url, { sells, design, mainColour, background }, toast.error));
   };
 
+  /** The button is far below the fields: go to the first one that is not right. */
+  const showErrors = (all: Errors) => {
+    setErrors(all);
+    focusField(Object.entries(FIELD_IDS).find(([k]) => all[k as keyof Errors])?.[1]);
+  };
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const before = formOf(site);
     const changed = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== before[k as keyof typeof before]));
     if (!Object.keys(changed).length) return toast.info('No changes to save');
     const check = checkWebsitePatch(changed);
-    if (!check.ok) return setErrors(check.errors);
+    if (!check.ok) return showErrors(check.errors);
     setSaving(true);
     const r = await send<{ site: Website }>(url, 'PATCH', check.value);
     setSaving(false);
     if (!r.ok) {
-      setErrors(r.data.fieldErrors ?? {});
+      showErrors(r.data.fieldErrors ?? {});
       toast.error(r.data.error || 'Could not save. Try again.');
       return;
     }
@@ -247,7 +255,7 @@ function Details({ site, designs, url, onSaved }: { site: Website; designs: Desi
         </div>
         <p className="mt-1 text-xs text-rose-700" role="alert">{errors.logoKey}</p>
       </div>
-      <Field id="site-whatsapp" label="WhatsApp number" hint="Customers of this website write to this number. Example: +263 77 123 4567" error={errors.whatsappNumber}>
+      <Field id="site-whatsapp" label="WhatsApp number" hint="Customers of this website write to this number. Example: 077 123 4567" error={errors.whatsappNumber}>
         <input id="site-whatsapp" aria-labelledby="site-whatsapp-label" type="tel" inputMode="tel" className={errors.whatsappNumber ? 'input-error' : 'input'} value={form.whatsappNumber} aria-invalid={!!errors.whatsappNumber} onChange={(e) => set({ whatsappNumber: e.target.value })} />
       </Field>
       <Field id="site-sells" label="What does this website sell?" hint="The website uses words that fit: looks and pieces for fashion, products for anything else." error={errors.sells}>

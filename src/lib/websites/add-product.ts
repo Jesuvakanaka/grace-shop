@@ -24,7 +24,7 @@ export interface AddedProduct {
   id: number
   itemNumber: string
   /** Where it is on show now. */
-  shownOn: { id: string; name: string; url: string; wholeCatalogue: boolean }[]
+  shownOn: { id: string; name: string; url: string; wholeCatalogue: boolean; open: boolean }[]
 }
 
 export async function addProductChoices(db: PrismaClient): Promise<AddProductChoices> {
@@ -110,5 +110,5 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
 export async function shownOn(db: PrismaClient, productId: number, websites: Website[]): Promise<AddedProduct['shownOn']> {
   const { published, category, slug, websiteOffers } = await db.product.findUniqueOrThrow({ where: { id: productId }, select: { published: true, category: { select: { published: true } }, slug: true, websiteOffers: { where: { live: true }, select: { websiteId: true } } } })
   const on = published && category?.published ? websites.filter((w) => w.wholeCatalogue || websiteOffers.some((o) => o.websiteId === w.id)) : []
-  return on.map((w) => ({ id: w.id, name: w.name, url: `https://${w.host}/p/${slug}`, wholeCatalogue: w.wholeCatalogue }))
+  return on.map((w) => ({ id: w.id, name: w.name, url: `https://${w.host}/p/${slug}`, wholeCatalogue: w.wholeCatalogue, open: w.open }))
 }
