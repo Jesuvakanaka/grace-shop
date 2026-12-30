@@ -29,9 +29,9 @@ test('a payment is confirmed for a week, only the newest, and ends the reminder'
 test('a private website: help after 30 days, and no word about paying', () => {
   assert.deepStrictEqual([29, 30, 90].map((privateDays) => due(5, paid, {}, { open: false, privateDays }).map((m) => m.key).join()), ['', 'website:a:private:30', 'website:a:private:30'])
 })
-test('visits and storage from 90%, once a month, and nobody is frightened', () => {
-  const use = (used: number) => ({ use: { visits: { used, limit: 1000 }, storageGb: null } })
-  assert.strictEqual(due(-20, paid, use(899)).length, 0); const [m] = due(-20, paid, use(1200)); assert.strictEqual(m.key, 'all:visits:2027-01'); assert.match(m.text, /^1,200 of 1,000 visits.*Nothing closes and nothing extra is charged/)
+test('visits of its own website from 90%, once a month, and nobody is frightened', () => {
+  const use = (used: number) => ({ use: { websites: { 'website:a': { visits: { used, limit: 1000 } }, 'website:b': { visits: { used: 5000, limit: 1000 } } }, storageGb: null } })
+  assert.strictEqual(due(-20, paid, use(899)).length, 0); const [m] = due(-20, paid, use(1200)); assert.strictEqual(m.key, 'website:a:visits:2027-01'); assert.match(m.text, /^1,200 of 1,000 visits.*Nothing closes and nothing extra is charged/)
 })
 test('the words to send name the owner and the website', () => {
   assert.match(letter('Tendai', due(1)[0]), /^Hello Tendai, this is Vyra\.\n\n\*Style: payment is late\*\nIt was paid until 31 January 2027\./)

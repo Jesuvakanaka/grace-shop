@@ -21,6 +21,7 @@
 import type { PrismaClient } from '@prisma/client'
 import prisma from '@/lib/db'
 import { getSession } from '@/lib/auth'
+import { currentSite } from '@/lib/business-context'
 import { PUBLIC_PRODUCT_WHERE } from '@/lib/storefront/queries'
 import { onThisSite } from '@/lib/storefront/site-offers'
 import { splitOptions } from '@/lib/storefront/product-enquiry'
@@ -215,6 +216,7 @@ export function createEventsHandler(options: EventsHandlerOptions = {}) {
         rows.map((p) => [p.slug as string, { id: p.id, sizes: splitOptions(p.sizes), colours: splitOptions(p.colours) }]),
       )
 
+      const site = currentSite()
       const data = batch.events
         .filter((e) => e.slug === null || pieces.has(e.slug))
         .map((e) => {
@@ -232,6 +234,7 @@ export function createEventsHandler(options: EventsHandlerOptions = {}) {
             page: e.page,
             collection: e.collection,
             props: checkOptions(e, piece),
+            ...(site ? { websiteId: site.id } : {}),
           }
         })
       if (data.length) await db.analyticsEvent.createMany({ data, skipDuplicates: true })

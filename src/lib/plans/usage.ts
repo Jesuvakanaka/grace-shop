@@ -56,7 +56,7 @@ export async function needDesign(db: Db, websiteId: string, design: Design): Pro
 }
 
 /** The websites' numbers together; null as soon as one of them has no limit. */
-const together = (all: { limits: Limits }[], key: 'people' | 'storageGb' | 'visits'): number | null =>
+const together = (all: { limits: Limits }[], key: 'people' | 'storageGb'): number | null =>
   all.length && all.every((x) => x.limits[key] !== null) ? all.reduce((n, x) => n + x.limits[key]!, 0) : null
 /** Helpers in the team and open invitations. The owner does not count. */
 async function peopleNow(db: Db): Promise<number> {
@@ -75,11 +75,9 @@ export async function needPlaceInTeam(db: Prisma.TransactionClient): Promise<voi
 }
 
 export interface PlanUse {
-  websites: Record<string, { tier: string | null; next: { tier: string; from: string } | null; products: Use | null; designOk: boolean }>
+  websites: Record<string, { tier: string | null; next: { tier: string; from: string } | null; products: Use | null; /** Since the first day of this month. */ visits: Use | null; designOk: boolean }>
   people: Use | null
   storageGb: Use | null
-  /** Visits since the first day of this month, all websites together. */
-  visits: Use | null
 }
 /** For the owner's plan. A count that cannot be read is left out; it never closes the screen. */
 export async function planUse(db: PrismaClient): Promise<PlanUse> {
@@ -92,21 +90,15 @@ export async function planUse(db: PrismaClient): Promise<PlanUse> {
     const p = plans.get(websiteService(w.id)), tier = p && tierOn(p, today)
     return [websiteService(w.id), {
       tier: tier ? tierOf(tier).name : null, next: p?.nextTier && p.nextFrom && p.nextFrom > today ? { tier: tierOf(p.nextTier).name, from: p.nextFrom } : null,
-      products: await count(limits.products, () => productsOn(db, w)), designOk: limits.designs.includes(w.design),
+      products: await count(limits.products, () => productsOn(db, w)), visits: await count(limits.visits, () => visitsSince(db, w.id, `${today.slice(0, 8)}01`)), designOk: limits.designs.includes(w.design),
     }] as const
   }))
-  const [people, storageGb, visits] = await Promise.all([
+  const [people, storageGb] = await Promise.all([
     count(together(all, 'people'), () => peopleNow(db)),
     count(together(all, 'storageGb'), async () => Math.round(((await storageBytes()) / 1024 ** 3) * 100) / 100),
-    count(together(all, 'visits'), () => visitsSince(db, `${today.slice(0, 8)}01`)),
   ])
-  return { websites: Object.fromEntries(websites), people, storageGb, visits }
+  return { websites: Object.fromEntries(websites), people, storageGb }
 }
-/** Days that are added up already, and the visits of the days that are not yet. */
-async function visitsSince(db: PrismaClient, first: string): Promise<number> {
-  const [row] = await db.$queryRaw<{ n: bigint }[]>`
-    SELECT (SELECT coalesce(sum(visits), 0) FROM "AnalyticsDailyVisits" WHERE day >= ${shopDayDate(first)}::date)
-         + (SELECT count(*) FROM "AnalyticsEvent" e WHERE e.type = 'visit_start' AND e.day >= ${shopDayDate(first)}::date
-            AND NOT EXISTS (SELECT 1 FROM "AnalyticsDailyVisits" d WHERE d.day = e.day)) AS n`
-  return Number(row.n)
-}
+/** Each website has its own allowance (VS11 offer). The visits themselves are kept 90 days, so a month is always there. */
+const visitsSince = (db: PrismaClient, websiteId: string, first: string): Promise<number> =>
+  db.analyticsEvent.count({ where: { type: 'visit_start', websiteId, day: { gte: shopDayDate(first) } } })

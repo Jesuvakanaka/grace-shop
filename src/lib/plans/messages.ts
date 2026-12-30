@@ -19,7 +19,7 @@ export interface Facts {
   today: string
   websites: { service: string; name: string; open: boolean; privateDays: number; plan: Plan; hold?: boolean }[]
   payments: { id: number; service: string; day: string; paidUntil: string; amount: string | null }[]
-  use?: { visits: Use | null; storageGb: Use | null }
+  use?: { websites: Record<string, { visits: Use | null }>; storageGb: Use | null }
 }
 
 /** What is true today and worth telling. What stopped being true is left out, so nobody is sent an old reminder. */
@@ -47,11 +47,11 @@ export function messagesDue({ today, websites, payments, use }: Facts): Message[
     if (s.stage === 'review' && !w.hold) add('review', s.keptUntil!, 'please decide', `It has been offline for more than ${w.plan.trial ? TRIAL_KEPT_DAYS : 90} days. Everything is still here. Tell us if you want to come back, or download a copy of everything, free. We will write to you again before anything is removed.`)
   }
   const month = today.slice(0, 7)
-  const counted = (kind: 'visits' | 'storage', u: Use | null | undefined, title: string, what: string) => {
-    if (u && ['almost', 'full'].includes(fullness(u))) out.push({ key: `all:${kind}:${month}`, kind, title, text: `${u.used.toLocaleString('en')} of ${u.limit.toLocaleString('en')}${what}. Nothing closes and nothing extra is charged. If this goes on, a bigger plan may suit you better.` })
+  const counted = (of: string, kind: 'visits' | 'storage', u: Use | null | undefined, title: string, what: string) => {
+    if (u && ['almost', 'full'].includes(fullness(u))) out.push({ key: `${of}:${kind}:${month}`, kind, title, text: `${u.used.toLocaleString('en')} of ${u.limit.toLocaleString('en')}${what}. Nothing closes and nothing extra is charged. If this goes on, a bigger plan may suit you better.` })
   }
-  counted('visits', use?.visits, 'Many visits this month', ' visits in your plan are used')
-  counted('storage', use?.storageGb, 'Photos and videos almost full', ' GB in your plan are used')
+  for (const w of websites) counted(w.service, 'visits', use?.websites[w.service]?.visits, `${w.name}: many visits this month`, ` visits in the plan of ${w.name} are used`)
+  counted('all', 'storage', use?.storageGb, 'Photos and videos almost full', ' GB in your plan are used')
   return out
 }
 

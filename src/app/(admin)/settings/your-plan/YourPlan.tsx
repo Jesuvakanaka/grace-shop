@@ -118,6 +118,7 @@ export function YourPlan() {
                   <div className="flex w-full flex-col gap-2 border-t border-slate-200 pt-3" data-testid="plan-tier">
                     {mine.tier && <p className="m-0 text-sm text-slate-800"><strong>{mine.tier} plan</strong>{mine.next ? `. From ${dayText(mine.next.from)}: ${mine.next.tier}.` : ''}</p>}
                     {mine.products && <Gauge label="Products on show" use={mine.products} full="You can still save products. To show another one, take one off first or ask Vyra for a bigger plan." />}
+                    {mine.visits && <Gauge label="Visits this month" use={mine.visits} full="Your website stays open and nothing extra is charged. Vyra will talk to you about it." />}
                     {!mine.designOk && <p className="m-0 text-sm text-slate-800">Your website keeps its design. If you change to another, you cannot go back to this one on your plan.</p>}
                   </div>
                 )}
@@ -129,7 +130,7 @@ export function YourPlan() {
             );
           })}
           {plans && <Messages messages={plans.messages} phone={plans.phone} contact={plans.contact} />}
-          {plans && (plans.use.people || plans.use.storageGb || plans.use.visits) && (
+          {plans && (plans.use.people || plans.use.storageGb) && (
             <section className="card flex flex-col gap-3" data-testid="plan-use" aria-label="What you use">
               <div>
                 <h2 className="m-0 text-base font-semibold text-slate-900">What you use</h2>
@@ -137,7 +138,6 @@ export function YourPlan() {
               </div>
               {plans.use.people && <Gauge label="People besides you" use={plans.use.people} full="Everybody you have stays. To add somebody, remove one first or ask Vyra for a bigger plan." counts />}
               {plans.use.storageGb && <Gauge label="Photos and videos" use={plans.use.storageGb} unit=" GB" full="Your photos stay. Vyra will talk to you about it." />}
-              {plans.use.visits && <Gauge label="Visits this month" use={plans.use.visits} full="Your websites stay open and nothing extra is charged. Vyra will talk to you about it." />}
             </section>
           )}
           {plans && plans.websites.length > 0 && <Compare />}

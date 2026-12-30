@@ -801,7 +801,7 @@ test('a plan that is full refuses one more and hides nothing; the other website 
   const add = (name: string, websiteIds: string[]) => asOwner(A, '/api/website/add-product', 'POST', { name, imageKeys: [imageKey], priceUsd: 5, quantity: 1, categoryId: category, websiteIds })
   const shown = () => db.a.websiteOffer.count({ where: { websiteId: 'a1', live: true, product: { published: true } } })
   try {
-    assert.deepStrictEqual((await mine()).websites[a1], { tier: null, next: null, products: null, designOk: true }) // nothing chosen: as before
+    assert.deepStrictEqual((await mine()).websites[a1], { tier: null, next: null, products: null, visits: null, designOk: true }) // nothing chosen: as before
     await choosePlan(db.a, a1, 'essential', 'vyra', today)
     const need = 148 - (await shown())
     await db.a.product.createMany({ data: Array.from({ length: need }, (_, i) => ({ itemNumber: `FILL-${i}`, productName: `Fill ${i}`, slug: `fill-${i}`, published: true, publishedAt: new Date(), categoryId: category })) })
@@ -908,6 +908,16 @@ test('a website has its own address, hours and story; the other website keeps th
     await asOwner(A, '/api/website/settings', 'PUT', { address: was.address, openingHours: was.openingHours, aboutHeadline: was.aboutHeadline, aboutStory: was.aboutStory, email: was.email })
   }
 })
+test('visits count for the website they were on, and for no other', async () => {
+  const read = async () => { const w = JSON.parse((await asOwner(A, '/api/business/plan', 'GET')).text).use.websites; return [w['website:a1'].visits.used, w['website:a2'].visits.used] as number[] }
+  await choosePlan(db.a, 'website:a1', 'essential', 'vyra'); await choosePlan(db.a, 'website:a2', 'essential', 'vyra')
+  try {
+    const was = await read(), visit = async (host: string, n: number) => {
+      const r = await call(host, '/api/public/events', { json: { v: 1, visit: `10000000-0000-4000-8000-00000000000${n}`, events: [{ id: `20000000-0000-4000-8000-00000000000${n}`, type: 'visit_start', at: Date.now(), page: '/', props: { ref: 'direct', device: 'phone', vw: 360, vh: 780, landing: '/', returning: false } }] }, headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36', 'accept-language': 'en' } }); assert.strictEqual(r.status, 204, r.text) }
+    await visit(A2.host, 1); await visit(A2.host, 2); await visit(A1.host, 3)
+    const now = await read(); assert.deepStrictEqual([now[0] - was[0], now[1] - was[1]], [1, 2])
+  } finally { await db.a.servicePlan.deleteMany() }
+})
 test('people by plan: the websites\u2019 places together; one more is refused, and nobody is put out', async () => {
   const send = (body: object) => asOwner(A, TEAM, 'POST', body), invite = (n: number) => send({ action: 'invite', fullName: `Place ${n}`, phone: `07755502${String(n).padStart(2, '0')}`, role: 'VIEWER' })
   const now = await db.a.user.findMany({ where: { active: true, role: { not: 'OWNER' } } })
@@ -916,7 +926,7 @@ test('people by plan: the websites\u2019 places together; one more is refused, a
     await choosePlan(db.a, 'website:a1', 'essential', 'vyra'); assert.strictEqual((await invite(1)).status, 200, 'one website without a plan: no limit')
     await choosePlan(db.a, 'website:a2', 'plus', 'vyra') // 1 + 3
     assert.deepStrictEqual((await Promise.all([2, 3, 4, 5].map(invite))).map((r) => r.status).sort(), [200, 200, 409, 409])
-    const use = JSON.parse((await asOwner(A, '/api/business/plan', 'GET')).text).use; assert.deepStrictEqual([use.people, use.visits.limit, use.storageGb.limit], [{ used: 4, limit: 4 }, 20000, 20]); assert.ok(use.visits.used >= 1)
+    const use = JSON.parse((await asOwner(A, '/api/business/plan', 'GET')).text).use; assert.deepStrictEqual([use.people, use.storageGb.limit, use.websites['website:a1'].visits.limit, use.websites['website:a2'].visits.limit], [{ used: 4, limit: 4 }, 20, 5000, 15000])
     // The same person again takes no second place; somebody let back needs one.
     const open = await db.a.teamInvite.findFirstOrThrow({ where: { usedAt: null, withdrawnAt: null } }); assert.strictEqual((await send({ action: 'invite', fullName: 'Same', phone: open.phone, role: 'VIEWER' })).status, 200)
     const back = await send({ action: 'let-back', userId: now[1].id }); assert.strictEqual(back.status, 409); assert.match(back.text, /4 people besides you/)

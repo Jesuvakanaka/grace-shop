@@ -817,6 +817,8 @@ model AnalyticsEvent {
   collection String?  @db.VarChar(80)
   /// Type-specific props, validated against EVENT_SPECS.
   props      Json     @default("{}")
+  /// ZP-991: the website of a business with several. Null on a single shop.
+  websiteId  String?  @db.VarChar(64)
 
   @@index([day, type])
   @@index([productId, day])

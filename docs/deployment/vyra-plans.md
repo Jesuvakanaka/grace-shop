@@ -35,7 +35,8 @@ screen says to speak to Vyra.
   20% less; together never more than 30%. `src/lib/plans/tiers.ts` holds the numbers.
 - **A full plan refuses one more product, person or design, and nothing else.** Nothing is hidden, nobody is put out and nothing is
   charged. Storage and visits are only counted. The owner sees a warning from 70%, and on Home from 90%.
-- Products count for each website. People, storage and visits count for the websites of the business together (engineering choice);
+- Products and visits count for each website, as the offer says ("Each website keeps its own allowances"). People and storage still count for
+  the websites of the business together, because a helper and a photo belong to the business: **this needs Michael's decision**;
   if one of them has no plan, there is no limit.
 - A website keeps the design it has on a smaller plan, but cannot come back to it after a change.
 - A trial shows up to 20 products and has every design. A website with no plan written down has no limits.
