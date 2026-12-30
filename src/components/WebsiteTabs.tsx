@@ -2,6 +2,8 @@
 
 import { createContext, useContext, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/components/AuthProvider';
+import { mayOpen } from '@/lib/access';
 
 // The links between the website tools. ZP-975: "Your websites" shows only where a business can have its own websites
 // (src/app/(admin)/layout.tsx says so); today's single shop does not see it.
@@ -21,9 +23,10 @@ const TABS = [
 
 export function WebsiteTabs({ current }: { current: 'sites' | 'categories' | 'reviews' }) {
   const hasWebsites = useHasWebsites();
+  const role = useAuth().user?.role ?? '';
   return (
     <nav className="flex gap-4 text-sm mb-6 border-b border-slate-200 overflow-x-auto" aria-label="Website tools">
-      {TABS.filter((t) => t.id !== 'sites' || hasWebsites).map((t) =>
+      {TABS.filter((t) => (t.id !== 'sites' || hasWebsites) && mayOpen(role, t.href)).map((t) =>
         t.id === current ? (
           <span key={t.id} className="inline-flex shrink-0 items-end max-lg:min-h-11 pb-2 border-b-2 border-brand-olive text-brand-olive-700 font-medium" aria-current="page">
             {t.label}

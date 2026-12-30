@@ -3,6 +3,9 @@
 // businesses, and for them this file decides: what is not written here is refused.
 export type Role = 'OWNER' | 'MANAGER' | 'STAFF' | 'CREATOR' | 'VIEWER'
 export type TeamRole = Exclude<Role, 'OWNER'>
+/** ZP-1557: somebody of Vyra, let in by the owner for a short time. Never a person of the business, and in no list of people. */
+export type HelpRole = 'HELP_LOOK' | 'HELP_CHANGE'
+export const isHelp = (r: string | undefined): r is HelpRole => r === 'HELP_LOOK' || r === 'HELP_CHANGE'
 
 /** In the owner's words, for the screen where they choose. */
 export const TEAM_ROLES: { role: TeamRole; name: string; can: string }[] = [
@@ -12,7 +15,7 @@ export const TEAM_ROLES: { role: TeamRole; name: string; can: string }[] = [
   { role: 'VIEWER', name: 'Only looks', can: 'Sees products, costs, stock, sales, cash and who owes you. Cannot change anything.' },
 ]
 export const isTeamRole = (r: unknown): r is TeamRole => TEAM_ROLES.some((t) => t.role === r)
-export const roleName = (r: string): string => (r === 'OWNER' ? 'Owner' : (TEAM_ROLES.find((t) => t.role === r)?.name ?? r))
+export const roleName = (r: string): string => (r === 'OWNER' ? 'Owner' : isHelp(r) ? 'Vyra help' : (TEAM_ROLES.find((t) => t.role === r)?.name ?? r))
 /** Runs the shop day by day: the owner's screens for products, websites and money. */
 export const runsShop = (r: string | undefined): boolean => r === 'OWNER' || r === 'MANAGER'
 
@@ -33,16 +36,27 @@ const RULES: Record<'MANAGER' | 'CREATOR' | 'VIEWER', (method: string, path: str
     ((method === 'GET' || method === 'PUT') && /^\/api\/website\/edit-product\/\d+$/.test(path)),
   VIEWER: (method, path) => method === 'GET' && (LOOKS.includes(path) || under(path, ['/api/images', '/api/videos'])),
 }
+// What Vyra's help sees and changes. Nothing with a customer in it: no sales, debts, reviews, messages, visits, cash or stock
+// notes. Not the team, the plan, credits, downloads, opening a website, or deleting. What is not written here is refused.
+const HELP_SEES = ['/api/images', '/api/videos', '/api/website/sites', '/api/website/categories', '/api/website/settings', '/api/website/edit-product']
+const HELP_CHANGES = [/^PUT \/api\/website\/edit-product\/\d+$/, /^PATCH \/api\/website\/sites\/[^/]+$/, /^PATCH \/api\/website\/sites\/[^/]+\/own$/, /^PUT \/api\/website\/sites\/[^/]+\/products\/\d+$/, /^POST \/api\/upload$/]
+const helpMayCall = (role: HelpRole, method: string, path: string): boolean =>
+  (method === 'GET' && (path === '/api/products' || path === '/api/website/products' || under(path, HELP_SEES))) || (role === 'HELP_CHANGE' && HELP_CHANGES.some((c) => c.test(`${method} ${path}`)))
+
 export function mayCall(role: string, method: string, path: string): boolean {
+  if (isHelp(role)) return helpMayCall(role, method, path)
   if (!Object.hasOwn(RULES, role)) return false
   return EVERYONE.includes(`${method} ${path}`) || RULES[role as keyof typeof RULES](method, path)
 }
 
-const PAGES: Record<'CREATOR' | 'VIEWER', { exact: string[]; under: string[] }> = {
+const HELP_PAGES = { exact: ['/products', '/website', '/website/categories', '/website/settings'], under: ['/website/products', '/website/sites'] }
+const PAGES: Record<'CREATOR' | 'VIEWER' | HelpRole, { exact: string[]; under: string[] }> = {
   CREATOR: { exact: ['/products', '/website/add', '/settings/password'], under: ['/website/products'] },
   VIEWER: { exact: ['/', '/products', '/stock-ledger', '/reports', '/settings/password'], under: [] },
+  HELP_LOOK: HELP_PAGES,
+  HELP_CHANGE: HELP_PAGES,
 }
-const OWNER_PAGES = ['/marketing', '/import', '/settings/your-data', '/settings/your-plan', '/settings/team']
+const OWNER_PAGES = ['/marketing', '/import', '/settings/your-data', '/settings/your-plan', '/settings/team', '/settings/help']
 /** Whether a back office page is for this person. A page the API refuses would only show errors. */
 export function mayOpen(role: string, href: string): boolean {
   const path = href.split('?')[0]
@@ -53,6 +67,6 @@ export function mayOpen(role: string, href: string): boolean {
   return p.exact.includes(path) || under(path, p.under)
 }
 /** Whether the round + button has anything for this person. */
-export const hasActions = (role: string): boolean => role !== 'VIEWER'
+export const hasActions = (role: string): boolean => role !== 'VIEWER' && !isHelp(role)
 /** Where this person starts. */
 export const homeOf = (role: string): string => (mayOpen(role, '/') ? '/' : '/products')

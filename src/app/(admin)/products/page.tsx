@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { addsProducts } from '@/lib/access';
+import { addsProducts, isHelp } from '@/lib/access';
 import { useAuth } from '@/components/AuthProvider';
 import { ProductPicture } from '@/components/ProductPicture';
 import { QuantityPill } from '@/components/ui/QuantityPill';
@@ -57,9 +57,11 @@ interface Product {
 }
 
 export default function ProductsPage() {
-  const { isOwner, user } = useAuth();
+  const { isOwner: runs, user } = useAuth();
+  // ZP-1557: Vyra's help opens a product from here. Adding, selecting many and deleting are not for them.
+  const help = isHelp(user?.role), isOwner = runs && !help;
   // ZP-1552: with several businesses, somebody who only adds products may add and correct them.
-  const mayEdit = addsProducts(user?.role);
+  const mayEdit = addsProducts(user?.role) || help;
   // ZP-975: a business with its own websites adds and changes products on simpler screens (/website/add, /website/products).
   // What is left here for it is the list, and the extras: video, measurements, reviews, AI help.
   const hasWebsites = useHasWebsites();
@@ -489,7 +491,7 @@ export default function ProductsPage() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">{hasWebsites ? 'Products' : 'Product / Stock Master'}</h1>
-        {mayEdit && (
+        {mayEdit && !help && (
           hasWebsites ? (
             <Link href="/website/add" className="btn btn-primary" data-testid="add-product">Add Product</Link>
           ) : (

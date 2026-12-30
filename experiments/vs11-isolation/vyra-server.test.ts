@@ -10,7 +10,7 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { hashSync } from 'bcryptjs'
 import sharp from 'sharp'
-import { codeAt, stepAt } from '../../src/lib/one-time-code'
+import { codeAt, newSecret, stepAt } from '../../src/lib/one-time-code'
 import { openDb, picture } from './fixture'
 
 const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
@@ -246,6 +246,57 @@ test('the nightly work is done for every business with its own data and photos; 
   const one = night({}, 'jaca', '--date', missed); assert.strictEqual(one.code, 0, one.out); assert.match(one.out, /Done: 1 of 1/); assert.doesNotMatch(one.out, /msasa/); assert.strictEqual(await seen(b), 1)
   assert.match(night({}, 'nobody').out, /no business nobody/); assert.match(night({}, '--date', '2020-01-01').out, /older than 90 days/); assert.match(night({ GRACE_IMAGE_STORAGE: '' }).out, /GRACE_IMAGE_STORAGE/)
   await a.website.update({ where: { id: 'style' }, data: { logoKey: was } }); await a.reviewInvite.deleteMany(); await b.reviewInvite.deleteMany(); await rm(file('a', logo)); for (const key of [unused, logo]) await rm(file('b', key)); await a.$disconnect(); await b.$disconnect()
+})
+test('Vyra comes in only while the owner allows it, sees no customer, and every change is written down', async () => {
+  const HELP = '/api/business/help', secret = newSecret(), staff = (list: object[]) => JSON.stringify(list), rudo = { name: 'rudo', fullName: 'Rudo Example', password: hashSync('q'.repeat(20), 4), code: secret }
+  const a = openDb(url(DBS[0])), b = openDb(url(DBS[1])), owner = (await signIn(A.office, 'first-owner-password')).cookie, password = 'first-owner-password'
+  // Nobody of Vyra is on the list: nobody comes in.
+  let step = stepAt(Date.now()) - 1; const code = () => codeAt(secret, step++)
+  const comeIn = (o: object = {}, host = A.office) => call(host, '/api/auth/help', { body: JSON.stringify({ name: 'rudo', password: 'q'.repeat(20), reason: 'Looking at the price', code: codeAt(secret, stepAt(Date.now())), ...o }) })
+  assert.strictEqual((await comeIn()).status, 401); assert.strictEqual((await call(A.office, '/vyra-help')).status, 200); assert.strictEqual((await call(A.style, '/vyra-help')).status, 404)
+  await stop(); env.VYRA_STAFF = staff([rudo]); await start()
+  const ask = (o: object, cookie = owner, host = A.office) => call(host, HELP, { cookie, body: JSON.stringify({ action: 'open', reason: 'My price does not show', hours: 1, password, ...o }) })
+  const as = (cookie: string, method: string, where: string, body?: object, host = A.office) => new Promise<{ status: number; text: string }>((resolve, reject) => { const sent = body ? JSON.stringify(body) : ''; http.request({ host: '127.0.0.1', port: PORT, path: where, method, headers: { host, cookie, origin: `https://${host}`, 'x-forwarded-proto': 'https', 'sec-fetch-site': 'same-origin', ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(sent) } : {}) } }, (res) => { let text = ''; res.on('data', (d) => { text += d }).on('end', () => resolve({ status: res.statusCode!, text })) }).on('error', reject).end(sent) })
+
+  // The owner has not allowed it, or typed a wrong password: no.
+  const closed = await comeIn({ code: code() }); assert.strictEqual(closed.status, 403, closed.text); assert.match(closed.text, /has not opened this shop/); assert.strictEqual(closed.cookie, '')
+  assert.match((await ask({ password: 'not it' })).text, /password is not right/); assert.match((await ask({ reason: '' })).text, /what you need help with/); assert.match((await ask({ hours: 500 })).text, /how long/); assert.strictEqual(await a.supportAccess.count(), 0)
+  const opened = await ask({}); assert.strictEqual(opened.status, 200, opened.text); assert.strictEqual(JSON.parse(opened.text).list[0].mayChange, false, 'only looking, unless the owner ticks more')
+  // Name, password and code are all needed; a code works once.
+  const good = code(); for (const wrong of [{ password: 'x' }, { code: '000000' }, { name: 'owner', password }]) assert.strictEqual((await comeIn({ code: good, ...wrong })).status, 401)
+  assert.match((await comeIn({ code: good, reason: ' ' })).text, /why you come in/)
+  const visit = await comeIn({ code: good }); assert.strictEqual(visit.status, 200, visit.text); const cookie = visit.cookie; assert.strictEqual((await comeIn({ code: good })).status, 401, 'the same code again')
+  assert.match((await as(cookie, 'GET', '/api/auth/session')).text, /"role":"HELP_LOOK".*"helpUntil"/); assert.strictEqual(await a.user.count({ where: { username: { contains: 'rudo' } } }), 0)
+  // Not at another business, and not as a person of this one.
+  assert.strictEqual((await as(cookie, 'GET', '/api/products', undefined, B.office)).status, 401)
+
+  const product = await a.product.findFirstOrThrow({ where: { productName: 'Kite 9' } }), edit = `/api/website/edit-product/${product.id}`, site = '/api/website/sites/tech'
+  for (const where of ['/api/products', '/api/website/products', edit, '/api/website/sites', site, `${site}/own`, '/api/website/settings', '/api/website/categories']) assert.strictEqual((await as(cookie, 'GET', where)).status, 200, where)
+  const never: [string, string][] = [...['/api/sales', '/api/debtors', '/api/creditors', '/api/cash', '/api/closing', '/api/expenses', '/api/dashboard', '/api/stock-movements', '/api/shop-day', '/api/insights', '/api/website/reviews', '/api/marketing/contacts', '/api/business/team', '/api/business/plan', '/api/business/export', HELP, '/api/studio/credits', '/api/studio/archive', '/api/capture', '/api/auth/second-step'].map((p): [string, string] => ['GET', p]),
+    ['POST', HELP], ['POST', '/api/business/team'], ['POST', '/api/business/plan'], ['POST', `${site}/open`], ['DELETE', edit], ['POST', '/api/capture'], ['POST', '/api/auth/change-password'], ['POST', '/api/website/add-product'], ['PUT', '/api/website/settings'], ['POST', '/api/sales']]
+  for (const [method, where] of never) { const r = await as(cookie, method, where, method === 'GET' ? undefined : {}); assert.ok([403, 404].includes(r.status), `${method} ${where}: ${r.status}`) }
+  const refused = await as(cookie, 'PATCH', site, { tagline: 'Changed by Vyra' }); assert.strictEqual(refused.status, 403); assert.match(refused.text, /may not change/); assert.strictEqual(await a.supportChange.count(), 0)
+
+  // The owner ends it: out at the next tap, with the same cookie.
+  assert.strictEqual((await call(A.office, HELP, { cookie: owner, body: '{"action":"end"}' })).status, 200); assert.strictEqual((await as(cookie, 'GET', '/api/products')).status, 401); assert.strictEqual((await as(cookie, 'GET', '/api/auth/session')).status, 401)
+
+  // Changes are a consent of their own, and the old visit does not come back with it.
+  assert.strictEqual((await ask({ mayChange: true, hours: 24 })).status, 200); assert.strictEqual((await as(cookie, 'GET', '/api/products')).status, 401)
+  await new Promise((r) => setTimeout(r, Math.max(0, (step - 1) * 30_000 - Date.now()) + 50)); const second = (await comeIn({ code: code(), reason: 'Putting the price back' })).cookie; assert.match(second, /auth-token=./)
+  const changed = await as(second, 'PATCH', site, { tagline: 'Phones that work' }); assert.strictEqual(changed.status, 200, changed.text); assert.strictEqual((await a.website.findUniqueOrThrow({ where: { id: 'tech' } })).tagline, 'Phones that work')
+  for (const [method, where] of never) { const r = await as(second, method, where, method === 'GET' ? undefined : {}); assert.ok([403, 404].includes(r.status), `${method} ${where}: ${r.status}`) }
+  const seen = JSON.parse((await call(A.office, HELP, { cookie: owner })).text).list; assert.deepStrictEqual(seen.map((x: { open: boolean; visits: { fullName: string; reason: string; changes: { path: string }[] }[] }) => [x.open, x.visits.map((v) => [v.fullName, v.reason, v.changes.map((c) => c.path)])]), [[true, [['Rudo Example', 'Putting the price back', [site]]]], [false, [['Rudo Example', 'Looking at the price', []]]]])
+
+  // The time is over; and nobody can give more time or take a line away, also not in the database.
+  await assert.rejects(a.supportAccess.updateMany({ where: { endedAt: null }, data: { endsAt: new Date(Date.now() + 9 * 86_400_000) } })); await assert.rejects(a.supportAccess.updateMany({ data: { mayChange: true } }))
+  await assert.rejects(a.supportVisit.deleteMany()); await assert.rejects(a.supportChange.updateMany({ data: { path: 'x' } })); await assert.rejects(a.supportAccess.create({ data: { reason: 'x', openedBy: 'x', endsAt: new Date(Date.now() + 9 * 86_400_000), endedAt: new Date(), endedBy: 'x' } }))
+  const old = await a.$transaction(async (tx) => { await tx.supportAccess.updateMany({ where: { endedAt: null }, data: { endedAt: new Date(), endedBy: 'test' } }); return tx.supportAccess.create({ data: { reason: 'Old', openedBy: 'owner', createdAt: new Date(Date.now() - 2 * 3600_000), endsAt: new Date(Date.now() - 3600_000) } }) }); assert.ok(old.id)
+  assert.strictEqual((await as(second, 'GET', '/api/products')).status, 401); assert.strictEqual(JSON.parse((await call(A.office, HELP, { cookie: owner })).text).list[0].open, false)
+  // Somebody who left Vyra is out, though the owner still allows it.
+  assert.strictEqual((await ask({})).status, 200); const next = Math.max(step, stepAt(Date.now()) - 1); step = next; await new Promise((r) => setTimeout(r, Math.max(0, (step - 1) * 30_000 - Date.now()) + 50))
+  const third = (await comeIn({ code: code() })).cookie; assert.strictEqual((await as(third, 'GET', '/api/products')).status, 200); await stop(); env.VYRA_STAFF = staff([{ ...rudo, name: 'tariro' }]); await start(); assert.strictEqual((await as(third, 'GET', '/api/products')).status, 401)
+  // Another business's owner sees nothing of it, and a manager cannot open it.
+  assert.strictEqual(await b.supportAccess.count(), 0); const made = run('server/new-staff.ts'); assert.strictEqual(made.code, 1); delete env.VYRA_STAFF; await a.website.update({ where: { id: 'tech' }, data: { tagline: '' } }); await a.$disconnect(); await b.$disconnect()
 })
 /** Every row, sequence, trigger and index of a business, and every photo: any difference shows. */
 async function everything(dbName: string, folder: string): Promise<Record<string, string>> {

@@ -6,6 +6,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { BUSINESS_STORE, type Business } from '../src/lib/business-context'
+import { staffList } from '../src/lib/support/staff'
 import { readDirectory, type DirectoryEntry } from './directory'
 
 const SECRETS = ['JWT_SECRET', 'LOVES_HASH_SECRET', 'MARKETING_TOKEN_KEY']
@@ -16,6 +17,7 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
   const businesses = readDirectory(env)
   if (env.GRACE_MULTI_BUSINESS !== 'true') throw new Error('GRACE_MULTI_BUSINESS must be true.')
   for (const s of SECRETS) if ((env[s] ?? '').length < 32) throw new Error(`${s} is missing or shorter than 32 characters.`)
+  staffList(env) // a mistake in the list of Vyra's people stops the start, not a sign-in later
   const gcs = env.GRACE_IMAGE_STORAGE === 'gcs'
   if (!gcs && env.GRACE_IMAGE_STORAGE !== 'local') throw new Error('GRACE_IMAGE_STORAGE must be gcs or local.')
   // Nothing may fall back to one shop's database or photos.

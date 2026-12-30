@@ -59,7 +59,16 @@ export async function createToken(userId: number, username: string, role: string
     .sign(getJwtSecret())
 }
 
-export async function verifyToken(token: string): Promise<{ userId: number; username: string; role: string; shop?: string; iat?: number } | null> {
+/** ZP-1557: a visit of Vyra's help. It belongs to no person of the business, and what it may do is read anew on every request. */
+export async function createHelpToken(visit: { id: number; staff: string; endsAt: Date }): Promise<string> {
+  return await new SignJWT({ userId: 0, username: `vyra:${visit.staff}`, role: 'HELP', help: visit.id })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime(visit.endsAt)
+    .sign(getJwtSecret())
+}
+
+export async function verifyToken(token: string): Promise<{ userId: number; username: string; role: string; shop?: string; iat?: number; help?: number } | null> {
   // Resolve the key outside the try: a missing secret is a server misconfiguration
   // and must surface as an error, not be swallowed as "signed out".
   const key = getJwtSecret()
@@ -68,7 +77,7 @@ export async function verifyToken(token: string): Promise<{ userId: number; user
     if (typeof payload.userId !== 'number' || typeof payload.username !== 'string' || typeof payload.role !== 'string') {
       return null
     }
-    return { userId: payload.userId, username: payload.username, role: payload.role, ...(typeof payload.shop === 'string' ? { shop: payload.shop } : {}), ...(typeof payload.iat === 'number' ? { iat: payload.iat } : {}) }
+    return { userId: payload.userId, username: payload.username, role: payload.role, ...(typeof payload.shop === 'string' ? { shop: payload.shop } : {}), ...(typeof payload.iat === 'number' ? { iat: payload.iat } : {}), ...(typeof payload.help === 'number' ? { help: payload.help } : {}) }
   } catch {
     return null
   }

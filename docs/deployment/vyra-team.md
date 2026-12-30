@@ -33,6 +33,8 @@ npx tsx server/new-login.ts <business id> <sign-in name> <phone> <who>
 
 Send the link to that number only. The old password works until a new one is chosen.
 
+Somebody of Vyra in the shop itself: `vyra-support.md`.
+
 ## Not built
 
 Making the second step a duty for managers, a second step for Vyra's own scripts (they need a Google account that may read the settings; that account's own two-step sign-in is the protection today, and nobody has checked that it is on), changing the owner, and reading the `TeamChange` list in the app.

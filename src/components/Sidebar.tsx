@@ -35,6 +35,7 @@ const navItems: { label: string; href: string; icon: string; testId: string; own
   { label: 'Marketing', href: '/marketing', icon: '📣', testId: 'sidebar-marketing', ownerOnly: true, marketing: true },
   { label: 'Exchange Rate', href: '/settings/exchange-rate', icon: '⚙️', testId: 'sidebar-exchange-rate', ownerOnly: true },
   { label: 'Your team', href: '/settings/team', icon: '🧑‍🤝‍🧑', testId: 'sidebar-team', ownerOnly: true, manyBusinesses: true },
+  { label: 'Help from Vyra', href: '/settings/help', icon: '🤝', testId: 'sidebar-help', ownerOnly: true, manyBusinesses: true },
   { label: 'Your plan', href: '/settings/your-plan', icon: '🗓️', testId: 'sidebar-your-plan', ownerOnly: true, manyBusinesses: true },
   { label: 'Download your data', href: '/settings/your-data', icon: '💾', testId: 'sidebar-your-data', ownerOnly: true, manyBusinesses: true },
   { label: 'Change Password', href: '/settings/password', icon: '🔑', testId: 'sidebar-change-password' },

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/components/AuthProvider';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { LiveMessage } from '@/components/LiveMessage';
-import { addsProducts } from '@/lib/access';
+import { addsProducts, isHelp } from '@/lib/access';
 import { OwnersOnly, send } from '@/components/websites-ui';
 import type { AddedProduct } from '@/lib/websites/add-product';
 import type { ProductToEdit } from '@/lib/websites/edit-product';
@@ -15,7 +15,7 @@ import { forgetDraft, ProductForm, type Form } from '../../add/ProductForm';
 
 export function EditProduct({ id }: { id: number }) {
   const { isOwner, user, loading: authLoading } = useAuth();
-  const mayAdd = addsProducts(user?.role);
+  const mayAdd = addsProducts(user?.role) || isHelp(user?.role);
   const [data, setData] = useState<ProductToEdit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
@@ -51,7 +51,7 @@ export function EditProduct({ id }: { id: number }) {
           {isOwner && <p className="mt-4 text-center text-sm">
             <Link href={`/products?edit=${id}&more=1`} className="inline-flex min-h-11 items-center text-slate-600 underline">Video, measurements, reviews and AI help</Link>
           </p>}
-          {isOwner && <Remove product={data.product} deletable={data.canDelete} onDone={(how) => { forgetDraft(id); setGone(how); window.scrollTo(0, 0); }} />}
+          {isOwner && !isHelp(user?.role) && <Remove product={data.product} deletable={data.canDelete} onDone={(how) => { forgetDraft(id); setGone(how); window.scrollTo(0, 0); }} />}
         </>
       ) : (
         !error && <p className="text-slate-500">Loading…</p>

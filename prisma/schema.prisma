@@ -1993,6 +1993,51 @@ model OwnerMessage {
   lastProblem String?
 }
 
+// ZP-1557: the owner lets Vyra look at the shop, for a short time (src/lib/support). It can only be ended, never edited; one
+// at a time (an index and triggers of the migration).
+model SupportAccess {
+  id        Int       @id @default(autoincrement())
+  mayChange Boolean   @default(false)
+  reason    String
+  openedBy  String
+  createdAt DateTime  @default(now())
+  endsAt    DateTime
+  endedAt   DateTime?
+  endedBy   String?
+
+  visits SupportVisit[]
+}
+
+// Somebody of Vyra signed in to the shop. Never edited or removed (a database trigger). A code works once.
+model SupportVisit {
+  id        Int      @id @default(autoincrement())
+  accessId  Int
+  staff     String
+  fullName  String
+  reason    String
+  codeStep  Int
+  createdAt DateTime @default(now())
+  endsAt    DateTime
+
+  access  SupportAccess   @relation(fields: [accessId], references: [id], onDelete: Restrict)
+  changes SupportChange[]
+
+  @@unique([staff, codeStep])
+}
+
+// What they changed. Never edited or removed (a database trigger).
+model SupportChange {
+  id        Int      @id @default(autoincrement())
+  visitId   Int
+  method    String
+  path      String
+  createdAt DateTime @default(now())
+
+  visit SupportVisit @relation(fields: [visitId], references: [id], onDelete: Restrict)
+
+  @@index([visitId])
+}
+
 // ZP-1552: a link that lets one person choose their password (src/lib/team). The link itself is not kept, only its hash.
 model TeamInvite {
   id          Int       @id @default(autoincrement())

@@ -5,12 +5,14 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
+import { isHelp } from '@/lib/access';
 
 /** The Reviews page dispatches this (detail = the new pending count) after every change. */
 export const PENDING_REVIEWS_EVENT = 'vyra:pending-reviews';
 
 export function usePendingReviews(): number {
-  const { isOwner } = useAuth();
+  const { isOwner: runs, user } = useAuth();
+  const isOwner = runs && !isHelp(user?.role); // ZP-1557: reviews are the customers' words, not for Vyra's help
   const pathname = usePathname();
   const [pending, setPending] = useState(0);
 

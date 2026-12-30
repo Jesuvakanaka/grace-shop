@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
+import { mayOpen } from '@/lib/access';
 import { LiveMessage } from '@/components/LiveMessage';
 import { useToast } from '@/components/Toast';
 import { Field, OwnersOnly, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
@@ -22,7 +23,7 @@ type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize
 type Errors = Record<string, string>;
 
 export function SiteEditor({ siteId, openProduct, search }: { siteId: string; openProduct: number | null; search: string }) {
-  const { isOwner, loading: authLoading } = useAuth();
+  const { isOwner, user, loading: authLoading } = useAuth();
   const [site, setSite] = useState<Website | null>(null);
   const [designs, setDesigns] = useState<Design[]>([]);
   const [products, setProducts] = useState<WebsiteProduct[]>([]);
@@ -102,7 +103,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
       <section className="card mt-5" aria-labelledby="products-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="products-title" className="text-lg font-semibold text-slate-900">Products on this website</h2>
-          <Link href={`/website/add?site=${encodeURIComponent(site.id)}`} className="btn btn-primary btn-sm" data-testid="site-add-product">Add product</Link>
+          {mayOpen(user?.role ?? '', '/website/add') && <Link href={`/website/add?site=${encodeURIComponent(site.id)}`} className="btn btn-primary btn-sm" data-testid="site-add-product">Add product</Link>}
         </div>
         {site.wholeCatalogue ? (
           <p className="mt-1 text-sm text-slate-600">

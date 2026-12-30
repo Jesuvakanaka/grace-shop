@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { runsShop } from '@/lib/access';
+import { isHelp, runsShop } from '@/lib/access';
 import { isVyra } from '@/lib/brand';
 import { useBrand } from '@/components/BrandProvider';
 
@@ -13,6 +13,8 @@ interface User {
   role: string;
   /** ZP-1628: an owner who has to turn on the second step before anything else opens. */
   needSecondStep?: boolean;
+  /** ZP-1557: somebody of Vyra, until this moment. */
+  helpUntil?: string;
 }
 
 interface AuthContextType {
@@ -23,7 +25,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   /** Asks the server again who is signed in. */
   refresh: () => Promise<void>;
-  /** The owner, or a manager who runs the shop for them (only with several businesses). */
+  /** The owner, a manager who runs the shop for them, or Vyra's help (only with several businesses). What each may open or save is in access.ts. */
   isOwner: boolean;
   /** Only the owner: the team, the plan, marketing. */
   isTheOwner: boolean;
@@ -117,7 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh: checkSession, isOwner: runsShop(user?.role), isTheOwner: user?.role === 'OWNER' }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refresh: checkSession, isOwner: runsShop(user?.role) || isHelp(user?.role), isTheOwner: user?.role === 'OWNER' }}>
       {children}
     </AuthContext.Provider>
   );

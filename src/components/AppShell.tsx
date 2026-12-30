@@ -1,7 +1,7 @@
 'use client';
 
 import { OfficeMark } from '@/components/ShopBrand';
-import { homeOf, mayOpen } from '@/lib/access';
+import { homeOf, isHelp, mayOpen } from '@/lib/access';
 import { isVyra } from '@/lib/brand';
 import { useBrand } from '@/components/BrandProvider';
 import { useAuth } from '@/components/AuthProvider';
@@ -15,6 +15,8 @@ import { LoadingSpinner } from '@/components/LoadingSpinner';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Harare' });
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading, logout, refresh } = useAuth();
@@ -74,12 +76,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
+        {isHelp(user.role) && (
+          <div className="flex items-center justify-between gap-x-4 border-b border-amber-300 bg-amber-50 px-4 py-1 text-sm text-amber-900" data-testid="help-banner">
+            <span className="py-1">You are helping {brand.name}{user.helpUntil ? ` until ${clock.format(new Date(user.helpUntil))}` : ''}. {user.role === 'HELP_CHANGE' ? 'You may change products and websites. The owner sees what you change.' : 'You may only look. Saving is refused.'}</span>
+            <button type="button" className="link-btn min-h-11 shrink-0" onClick={logout} data-testid="help-leave">Leave</button>
+          </div>
+        )}
+
         <main className="flex-1 overflow-auto lg:pb-0 pb-nav">
           {allowed ? children : start ? null : (
             <div className="p-4 md:p-6">
               <div className="card max-w-lg" data-testid="not-for-you">
                 <h1 className="m-0 text-xl font-bold text-slate-900">This page is not for you</h1>
-                <p className="mt-1 text-sm text-slate-600">If you need it, ask the owner to change what you may do.</p>
+                <p className="mt-1 text-sm text-slate-600">{isHelp(user.role) ? 'Vyra\u2019s help sees products and websites only.' : 'If you need it, ask the owner to change what you may do.'}</p>
                 <Link href={homeOf(user.role)} className="btn btn-primary mt-4 min-h-12 w-full">Go back</Link>
               </div>
             </div>

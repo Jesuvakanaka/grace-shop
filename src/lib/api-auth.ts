@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { mayCall } from '@/lib/access';
+import { isHelp, mayCall } from '@/lib/access';
+import prisma from '@/lib/db';
+import { writeChange } from '@/lib/support/service';
 import { ROLES, type Role, type Session } from '@/lib/auth';
 import { liveSession } from '@/lib/live-session';
 import { OPEN_BEFORE_SECOND_STEP } from '@/lib/second-step-rule';
@@ -41,7 +43,16 @@ export async function authorize(request: Request, roles: readonly Role[] = ANY_R
   // ZP-1552: OWNER and STAFF by the route's own rule; the other roles by the one list in access.ts.
   const allowed = (ROLES as readonly string[]).includes(raw.role) ? (roles as readonly string[]).includes(raw.role) : mayCall(raw.role, request.method, new URL(request.url).pathname);
   if (!allowed) {
-    return { ok: false, response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
+    return { ok: false, response: NextResponse.json({ error: isHelp(raw.role) ? (request.method === 'GET' ? 'Vyra\u2019s help cannot see this.' : 'Vyra\u2019s help may not change this.') : 'Forbidden' }, { status: 403 }) };
+  }
+  // ZP-1557: written down before it is done. If that fails, it is not done.
+  if (isHelp(raw.role) && request.method !== 'GET') {
+    try {
+      await writeChange(prisma, raw.help!, request.method, new URL(request.url).pathname);
+    } catch (error) {
+      console.error('[auth] support change not recorded:', error instanceof Error ? error.name : 'error');
+      return { ok: false, response: NextResponse.json({ error: 'Not saved: it could not be written down.' }, { status: 500 }) };
+    }
   }
   return { ok: true, session: raw as Session };
 }
