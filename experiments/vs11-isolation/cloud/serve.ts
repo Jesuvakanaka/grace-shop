@@ -40,7 +40,10 @@ async function checkLogin() {
 /** One website is paid, the other is two days late, counted from this start: both stay online, and the owner sees the note. */
 async function demoPlans() {
   const db = openDb(state.businessUrls.a), today = planDay()
-  if (!(await db.servicePlan.count())) for (const [i, last] of [25, -2].entries()) await db.servicePlan.create({ data: { service: websiteService(shop.sites[i].key), paidUntil: shopDayDate(addShopDays(today, last)), tier: ['plus', 'essential'][i] } })
+  if (!(await db.servicePlan.count())) {
+    for (const [i, last] of [25, -2].entries()) await db.servicePlan.create({ data: { service: websiteService(shop.sites[i].key), paidUntil: shopDayDate(addShopDays(today, last)), tier: ['plus', 'essential'][i] } })
+    await db.servicePlanChange.create({ data: { service: websiteService(shop.sites[0].key), kind: 'PAID', reference: 'made-up', paidUntil: shopDayDate(addShopDays(today, 25)), note: 'USD 30.00', actor: 'demo' } })
+  }
   await db.$disconnect()
 }
 void checkLogin().then(demoPlans).then(() => startRealApp(state, PORT, {

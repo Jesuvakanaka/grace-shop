@@ -9,6 +9,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { useBrand } from '@/components/BrandProvider';
 import { send } from '@/components/websites-ui';
 import type { OwnerPlans } from '@/lib/plans/stages';
+import { SHOWN_ALREADY } from '@/lib/plans/messages';
 import { fullness } from '@/lib/plans/tiers';
 import { planWords } from '@/lib/plans/words';
 
@@ -24,7 +25,9 @@ export function PlanNotice() {
   const urgent = (plans?.websites ?? []).filter((w) => w.open).map((w) => ({ ...w, words: planWords(w.plan, plans!.today) })).filter((w) => w.words.urgent);
   // ZP-991: a website that can soon show no more products. The offer promises this at 90%.
   const full = (plans?.websites ?? []).flatMap((w) => { const p = plans!.use.websites[w.service]?.products; return p && ['almost', 'full'].includes(fullness(p)) ? [{ ...w, ...p }] : []; });
-  if (!wanted || !(urgent.length || full.length || waiting.length)) return null;
+  // ZP-1668: a new message that none of the lines below says already.
+  const fresh = (plans?.messages ?? []).filter((m) => !m.seen && !SHOWN_ALREADY.has(m.kind));
+  if (!wanted || !(urgent.length || full.length || waiting.length || fresh.length)) return null;
   return (
     <div className="space-y-2" data-testid="plan-notice">
       {urgent.map((w) => (
@@ -33,6 +36,12 @@ export function PlanNotice() {
           <span className="mt-0.5 block">{w.words.short} <span className="underline">See your plan</span></span>
         </Link>
       ))}
+      {fresh.length > 0 && (
+        <Link href="/settings/your-plan#messages" className="block min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800" data-testid="notice-message">
+          <strong className="block">{fresh.length === 1 ? fresh[0].title : `${fresh.length} new messages from Vyra`}</strong>
+          <span className="mt-0.5 block">{fresh.length === 1 ? fresh[0].text : ''} <span className="underline">{fresh.length === 1 ? 'See your messages' : 'Read them'}</span></span>
+        </Link>
+      )}
       {waiting.map((w) => (
         <Link key={w.service} href={`/website/sites/${w.service.replace('website:', '')}`} className="block min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="notice-private">
           <strong className="block">{w.name} is still private</strong>

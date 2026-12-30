@@ -166,6 +166,22 @@ test('Vyra writes down payments and trials: a late website goes offline and come
   assert.strictEqual((await signIn(A.office, 'first-owner-password')).status, 200)
   assert.match(plan('msasa', 'style', 'extend', day(3), 'Payment is being looked into', 'vyra').out, /online/); assert.deepStrictEqual(await status(), [200, 200, 200]); await db.$disconnect()
 })
+test('Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays', async () => {
+  const msg = (...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', 'server/messages.ts', ...args], { cwd: ROOT, env, encoding: 'utf8' }); assert.doesNotMatch(r.stdout + r.stderr, /pppp|first-owner/); return { code: r.status, out: r.stdout + r.stderr } }
+  const db = openDb(url(DBS[0])), day = (n: number) => new Date(new Date(Date.now() + 2 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10))
+  await db.servicePlan.update({ where: { service: 'website:style' }, data: { paidUntil: day(-3) } })
+  const list = msg('list'); assert.strictEqual(list.code, 0, list.out); assert.match(list.out, /Msasa Style: payment is late/); assert.match(list.out, /NO NUMBER/)
+  const id = /(msasa-\d+) \|(?:(?!msasa-\d)[\s\S])*payment is late/.exec(list.out)![1]
+  await db.user.updateMany({ where: { role: 'OWNER' }, data: { phone: '+263775550199' } }); assert.match(msg('list').out, /https:\/\/wa\.me\/263775550199\?text=Hello/)
+  assert.match(msg(id.replace('msasa', 'jaca').replace(/\d+$/, '99999'), 'sent', 'vyra').out, /no such message/); assert.match(msg(id, 'failed', 'vyra').out, /^Use:/); assert.match(msg('tina-1', 'sent', 'vyra').out, /^Use:/)
+  for (let i = 0; i < 3; i++) assert.strictEqual(msg(id, 'failed', 'Number is off', 'vyra').code, 0)
+  assert.match(msg('list').out, /CALL THE OWNER: failed 3 time\(s\), last: Number is off \(vyra\)/)
+  assert.strictEqual(msg(id, 'sent', 'vyra').code, 0); assert.strictEqual(msg(id, 'sent', 'other').code, 0); assert.doesNotMatch(msg('list').out, new RegExp(`${id} `)); assert.match(msg(id, 'failed', 'x', 'vyra').out, /written down as sent/)
+  assert.strictEqual((await db.ownerMessage.findUniqueOrThrow({ where: { id: Number(id.split('-')[1]) } })).sentBy, 'vyra')
+  // Paid in the meantime: the reminder is not sent any more.
+  await db.ownerMessage.updateMany({ data: { sentAt: null, sentBy: null } }); await db.servicePlan.update({ where: { service: 'website:style' }, data: { paidUntil: day(30) } }); assert.doesNotMatch(msg('list').out, /payment is late/)
+  await db.user.updateMany({ where: { role: 'OWNER' }, data: { phone: null } }); await db.$disconnect()
+})
 test('an owner who lost the password gets a link from Vyra; it opens only their own business', async () => {
   const link = (...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', 'server/new-login.ts', ...args], { cwd: ROOT, env, encoding: 'utf8' }); assert.doesNotMatch(r.stdout + r.stderr, /pppp/); return { code: r.status, out: r.stdout + r.stderr } }
   const before = await signIn(T.office, 'third-owner-password'); assert.strictEqual(before.status, 200)

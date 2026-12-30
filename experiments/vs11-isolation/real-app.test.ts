@@ -635,6 +635,27 @@ test('a website that is not paid goes offline on day 8 and comes back when paid;
     await startTrial(db.a, 'website:a2', 'vyra'); await assert.rejects(startTrial(db.a, a1, 'vyra'), /had its free trial/)
   } finally { await db.a.servicePlan.deleteMany() }
 })
+test('the owner gets each message from Vyra once; staff and the other business see none of it', async () => {
+  const PLAN = '/api/business/plan', MSG = '/api/business/messages', today = planDay(), a1 = 'website:a1'
+  const mine = async (who = A) => JSON.parse((await asOwner(who, PLAN, 'GET')).text) as { messages: { id: number; kind: string; title: string; text: string; seen: boolean }[]; phone: string | null }
+  const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]
+  try {
+    await db.a.ownerMessage.deleteMany(); await db.b.ownerMessage.deleteMany()
+    await db.a.servicePlan.create({ data: { service: a1, paidUntil: shopDayDate(addShopDays(today, -2)) } })
+    await Promise.all([1, 2, 3, 4].map(() => mine())) // four screens at once
+    const late = (await mine()).messages.filter((m) => m.kind === 'late'); assert.strictEqual(late.length, 1); assert.match(late[0].title, /payment is late$/); assert.strictEqual(late[0].seen, false)
+    assert.strictEqual((await asOwner(A, MSG, 'POST', { seen: late[0].id })).status, 200); assert.strictEqual((await mine()).messages.find((m) => m.id === late[0].id)!.seen, true)
+    await pay(db.a, a1, addShopDays(today, 30), 'MSG-1', 'USD 15.00', 'vyra'); const got = (await mine()).messages.find((m) => m.kind === 'paid' && !m.seen)!; assert.match(got.text, /We received USD 15\.00\./)
+    assert.ok(!(await mine(B)).messages.some((m) => ['late', 'paid'].includes(m.kind)))
+    // The number: checked, kept, taken away; never on a customer's screen.
+    const bad = await asOwner(A, MSG, 'POST', { phone: '12' }); assert.strictEqual(bad.status, 400); assert.match(bad.text, /WhatsApp number/)
+    assert.strictEqual((await asOwner(A, MSG, 'POST', { phone: '077 555 0199' })).status, 200); assert.strictEqual((await mine()).phone, '+263775550199'); assert.strictEqual((await mine(B)).phone, null)
+    assert.doesNotMatch((await call(A1.host, '/')).text, /775550199/)
+    assert.strictEqual((await asOwner(A, MSG, 'POST', { phone: '' })).status, 200); assert.strictEqual((await mine()).phone, null)
+    for (const body of [{}, { seen: -1 }, { seen: 'x' }, { seen: 2 ** 40 }]) assert.strictEqual((await asOwner(A, MSG, 'POST', body)).status, 400)
+    assert.strictEqual((await call(A.adminHost, MSG, { cookie: staff, json: { seen: 1 } })).status, 403); assert.strictEqual((await call(A.adminHost, MSG, { json: { seen: 1 } })).status, 401)
+  } finally { await db.a.servicePlan.deleteMany(); await db.a.ownerMessage.deleteMany(); await db.b.ownerMessage.deleteMany() }
+})
 test('the owner stops one website and takes it back; staff and other businesses cannot', async () => {
   const PLAN = '/api/business/plan', body = { service: 'website:a2', action: 'stop' }
   const staff = (await call(A.adminHost, '/api/auth/login', { json: { username: 'helper', password: A.password } })).headers['set-cookie']![0].split(';')[0]

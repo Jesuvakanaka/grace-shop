@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { Messages } from './Messages';
 import { useAuth } from '@/components/AuthProvider';
 import { LiveMessage } from '@/components/LiveMessage';
 import { useToast } from '@/components/Toast';
@@ -127,6 +128,7 @@ export function YourPlan() {
               </section>
             );
           })}
+          {plans && <Messages messages={plans.messages} phone={plans.phone} contact={plans.contact} />}
           {plans && (plans.use.people || plans.use.storageGb || plans.use.visits) && (
             <section className="card flex flex-col gap-3" data-testid="plan-use" aria-label="What you use">
               <div>

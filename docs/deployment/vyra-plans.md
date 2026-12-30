@@ -51,11 +51,30 @@ There is no online payment. Check the money first, then write it down (`server/p
     npx tsx server/plans.ts price plus 12 second
     npx tsx server/plans.ts msasa style plan plus tendai
 
-- `list` shows every website of every business. Look at it each morning: nobody is written to automatically yet.
+- `list` shows every website of every business. Nobody is written to automatically: see the next part.
 - The same payment reference counts once. With another date or amount it is refused.
 - `extend` gives days without a payment, for example while one is looked into. `hold` keeps everything whatever the date.
 - Every change is in `ServicePlanChange`, which the database lets nobody edit.
 
+## Messages to owners (ZP-1668)
+The owner reads them in the app: Home, and More, "Your plan". Each step is told once: 7 days before the end, late, offline, 14 days
+before the last kept day, after it, a payment received, private for 30 days, and visits or storage from 90%. They are kept in the
+business's own database (`OwnerMessage`, rules in `src/lib/plans/messages.ts`) and worked out when somebody looks, so no job can fail.
+
+**The app sends nothing.** Each morning a person at Vyra runs the list and sends each message on WhatsApp from Vyra's own number:
+
+    npx tsx server/messages.ts list
+    npx tsx server/messages.ts msasa-12 sent tendai
+    npx tsx server/messages.ts msasa-12 failed "Number is off" tendai
+
+- The list has the owner's name, the words and a WhatsApp link. A reminder that stopped being true, for example because the money
+  came, is not on it. What is sent leaves the list; what failed stays, and after three times it says to call.
+- The number is the one the owner gave under "Your plan". Without it, use Vyra's own records.
+- The list shows phone numbers. Never copy it into Linear or a chat.
+- Visits and storage are told in the app only.
+- All of these are needed for the service, so there is no opt-out. Offers and news would need the owner's yes first; there are none.
+- E-mail and automatic WhatsApp are not built: each needs a sender account, a price and a decision.
+
 A new website is private and uses no day of its plan or trial: see `vyra-opening.md`. `list` says for how many days it has been private.
 
-Not here yet: taking payments, invoices, automatic messages, the price of a part month.
+Not here yet: taking payments, invoices, sending messages by itself, the price of a part month.

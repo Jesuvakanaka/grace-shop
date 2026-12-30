@@ -1975,6 +1975,21 @@ model ServicePlanChange {
   @@unique([service, reference])
 }
 
+// ZP-1668: what Vyra has to tell the owner (src/lib/plans/messages.ts). The key makes each message exist once.
+model OwnerMessage {
+  id          Int       @id @default(autoincrement())
+  key         String    @unique
+  kind        String
+  title       String
+  text        String
+  createdAt   DateTime  @default(now())
+  seenAt      DateTime?
+  sentAt      DateTime? // when a person at Vyra sent it
+  sentBy      String?
+  tries       Int       @default(0) // sending that failed
+  lastProblem String?
+}
+
 // ZP-1552: a link that lets one person choose their password (src/lib/team). The link itself is not kept, only its hash.
 model TeamInvite {
   id          Int       @id @default(autoincrement())

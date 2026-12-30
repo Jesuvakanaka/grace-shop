@@ -56,4 +56,10 @@ export interface OwnerPlans {
   websites: { service: string; name: string; host: string; open: boolean; plan: Plan }[]
   studioOff: boolean
   use: PlanUse
+  /** Newest first. */
+  messages: OwnerMessageRow[]
+  /** Where Vyra may write to this owner. */
+  phone: string | null
 }
+
+export interface OwnerMessageRow { id: number; kind: string; title: string; text: string; day: string; seen: boolean }
