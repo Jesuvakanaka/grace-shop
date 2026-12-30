@@ -36,7 +36,9 @@ if (mode === 'fill') {
   await post('/api/creditors', { creditorName: 'Made-up Supplier', totalAmountOwed: 120 })
   console.log('The shop is filled: 12 products, 4 sales, 1 debt, 1 expense, 1 supplier.')
 } else {
-  await mkdir(out, { recursive: true }); let bad = 0
+  await mkdir(out, { recursive: true }); let bad = 0, expected = 0
+  // Details of electronics (ZP-1673): empty for every product of Grace Shop, and no screen of its own shows it.
+  const KNOWN = /\.specs: new field, null$/
   const files = execFileSync('git', ['-C', checkout, 'ls-files', 'src/app'], { encoding: 'utf8' }).split('\n')
   const screens = files.filter((f) => f.startsWith('src/app/(admin)/') && f.endsWith('/page.tsx')).map((f) => path.dirname(f).replace('src/app/(admin)', '').replace(/\[\w+\]/g, '1') || '/')
   const source = (f: string) => execFileSync('git', ['-C', checkout, 'show', `HEAD:${f}`], { encoding: 'utf8' })
@@ -71,8 +73,8 @@ if (mode === 'fill') {
   }
   for (const lines of await Promise.all([walk('owner', false), walk('owner', true), walk('staff', false), walk('staff', true)])) console.log(lines.join('\n'))
 
-  // What changed between two answers, field by field, once for each kind of row. A moment of the last two minutes is the asking itself.
-  const now = (v: unknown) => typeof v === 'string' && Math.abs(Date.parse(v) - Date.now()) < 120_000
+  // What changed between two answers, field by field, once for each kind of row. A moment since this program began is the asking itself.
+  const now = (v: unknown) => typeof v === 'string' && Date.parse(v) >= NOW.getTime()
   const differences = (s: string, t: string): string[] => {
     const found = new Set<string>()
     const walk = (a: unknown, b: unknown, at: string): void => {
@@ -91,11 +93,11 @@ if (mode === 'fill') {
     const ask = (page: typeof p, url: string) => page.evaluate(async (u) => { const r = await fetch(u); return { status: r.status, kind: r.headers.get('content-type'), text: await r.text() } }, url)
     for (const url of asks) {
       const [x, y] = [await ask(p, url), await ask(q, url)], found = x.text === y.text ? [] : differences(x.text, y.text), same = x.status === y.status && x.kind === y.kind && !found.length
-      if (!same) bad++
-      console.log(`${same ? 'same' : 'DIFFERENT'} ${who ?? 'signed out'} GET ${url}: ${x.status}${same ? '' : ` / ${y.status}: ${found.join('; ')}`}`)
+      const known = !same && x.status === y.status && found.length > 0 && found.every((f) => KNOWN.test(f)); if (known) expected++; else if (!same) bad++
+      console.log(`${same ? 'same' : known ? 'expected' : 'DIFFERENT'} ${who ?? 'signed out'} GET ${url}: ${x.status}${same ? '' : ` / ${y.status}: ${found.join('; ')}`}`)
     }
     await a.close(); await b.close()
   }
-  console.log(`\n${screens.length} screens, 2 people, 2 sizes; ${asks.length} addresses, 3 ways: ${bad} different.`); process.exitCode = bad ? 1 : 0
+  console.log(`\n${screens.length} screens, 2 people, 2 sizes; ${asks.length} addresses, 3 ways: ${expected} with only the new empty field "specs", ${bad} different.`); process.exitCode = bad ? 1 : 0
 }
 await browser.close()

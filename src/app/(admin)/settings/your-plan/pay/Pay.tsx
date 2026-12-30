@@ -23,7 +23,7 @@ export function Pay({ bigger }: { bigger: string | null }) {
   const [plans, setPlans] = useState<OwnerPlans | null>(null);
   const [chosen, setChosen] = useState<Record<string, Tier | null>>({});
   const [months, setMonths] = useState<Months>(1);
-  const [price, setPrice] = useState<Price | null>(null);
+  const [answer, setAnswer] = useState<{ key: string; price: Price } | null>(null);
   const [error, setError] = useState('');
   const [other, setOther] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,14 +46,16 @@ export function Pay({ bigger }: { bigger: string | null }) {
   const picked = Object.entries(chosen).flatMap(([service, tier]) => (tier ? [{ service, tier }] : []));
   const want: Want | null = !picked.length ? null : bigger ? { kind: 'bigger', ...picked[0] } : { kind: 'period', months, websites: picked };
   const key = JSON.stringify(want);
+  // Only the answer to what is chosen now: an old price never stands next to a new choice, not even for a moment.
+  const price = answer?.key === key ? answer.price : null;
   useEffect(() => {
     const turn = ++asked.current;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the old price must not stay next to a new choice
-    setPrice(null); setError(''); setOther(null);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the old mistake must not stay next to a new choice
+    setError(''); setOther(null);
     if (key === 'null') return;
     void send<Price & { number?: string }>('/api/business/bills', 'POST', { action: 'price', want: JSON.parse(key) }).then((r) => {
       if (turn !== asked.current) return;
-      if (r.ok) setPrice(r.data); else setError(r.data.error || 'Could not work out the price. Try again.');
+      if (r.ok) setAnswer({ key, price: r.data }); else setError(r.data.error || 'Could not work out the price. Try again.');
     });
   }, [key]);
 
