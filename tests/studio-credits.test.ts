@@ -11,6 +11,7 @@ process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-anthropic
 
 import sharp from 'sharp'
 import prisma from '../src/lib/db'
+import { addShopDays } from '../src/lib/shop-day'
 import { aiStatus, studioStatus } from '../src/lib/ai/config'
 import { approveDraft } from '../src/lib/capture/approve'
 import { createDraft, rejectDraft } from '../src/lib/capture/drafts'
@@ -181,12 +182,12 @@ test('AI that no credits pay for is off where businesses share a server, and a s
 
 // ZP-992/ZP-1666: credits are bought apart from the websites. Nothing about a plan may add, take or lock them.
 test('a trial, a plan, a payment and a change of plan never touch the credits', async () => {
-  const { choosePlan, pay, startTrial } = await import('@/lib/plans/service')
+  const { choosePlan, pay, planDay, startTrial } = await import('@/lib/plans/service')
   const noPlans = () => prisma.$executeRawUnsafe('TRUNCATE "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE')
   await noPlans(); await fund(80); const before = await prisma.studioEntry.count()
   await shop(async () => {
     await startTrial(prisma, 'website:one', 'test'); await choosePlan(prisma, 'website:one', 'essential', 'test')
-    await pay(prisma, 'website:one', '2099-01-31', 'credits-apart-1', 'made up', 'test'); await choosePlan(prisma, 'website:one', 'premium', 'test')
+    await pay(prisma, 'website:one', addShopDays(planDay(), 60), 'credits-apart-1', 'made up', 'test'); await choosePlan(prisma, 'website:one', 'premium', 'test')
   })
   assert.deepEqual(await amounts(), [80, 0]); assert.equal(await prisma.studioEntry.count(), before); await noPlans()
 })
