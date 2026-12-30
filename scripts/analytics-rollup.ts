@@ -14,38 +14,17 @@
 // Needs DATABASE_URL. Prints only counts.
 // Scheduling: docs/storefront/analytics.md ("Rollup job").
 import { PrismaClient } from '@prisma/client'
-import { parseRollupArgs, runRollup } from '../src/lib/analytics/rollup'
-import { runReviewPhotoCleanup } from '../src/lib/reviews/cleanup-job'
-import { runRanking, splitRankArg } from '../src/lib/ranking/job'
-import { runNightlySteps, type NightlyStep } from '../src/lib/ranking/nightly'
+import { parseRollupArgs } from '../src/lib/analytics/rollup'
+import { nightlySteps } from '../src/lib/nightly'
+import { splitRankArg } from '../src/lib/ranking/job'
+import { runNightlySteps } from '../src/lib/ranking/nightly'
 
 async function main(): Promise<number> {
   const { rank, rest } = splitRankArg(process.argv.slice(2))
   const plan = parseRollupArgs(rest)
   const prisma = new PrismaClient()
   try {
-    const steps: NightlyStep[] = [
-      {
-        name: 'analytics-rollup',
-        run: async () => {
-          const result = await runRollup(prisma, plan)
-          return { from: plan.from, to: plan.to, days: result.days.length, skipped: result.skipped, pruned: result.pruned }
-        },
-      },
-    ]
-    if (rank) {
-      // ZP-506: popularity scores, today's feed ranks and the automatic Featured set.
-      steps.push({
-        name: 'ranking',
-        run: async () => {
-          const r = await runRanking(prisma)
-          return { day: r.day, mode: r.mode, pieces: r.pieces, totalViews: r.totalViews, ranked: r.ranked, featuredChanged: r.featuredChanged.length }
-        },
-      })
-    }
-    // ZP-508: the nightly review-photo sweep always runs.
-    steps.push({ name: 'reviews-cleanup', run: () => runReviewPhotoCleanup(prisma) })
-    return await runNightlySteps(steps)
+    return await runNightlySteps(nightlySteps(prisma, plan, rank))
   } finally {
     await prisma.$disconnect()
   }

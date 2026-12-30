@@ -38,6 +38,10 @@ describe('the list of businesses', () => {
     assert.match(readFileSync('.github/workflows/deploy-vyra.yml', 'utf8'), new RegExp(`--max-instances=${SERVERS} `), 'the sum counts every copy of the server')
     assert.match(readFileSync('deploy/vyra/setup.sh', 'utf8'), /max_connections=200/)
   })
+  it('the server and its nightly job get the database login of every business in the directory', () => {
+    const steps = readFileSync('.github/workflows/deploy-vyra.yml', 'utf8').split(/^      - name: /m), ids = (JSON.parse(readFileSync('deploy/vyra/directory.json', 'utf8')) as { id: string }[]).map((b) => b.id)
+    for (const name of ['Deploy', 'Nightly work']) for (const id of ids) assert.match(steps.find((s) => s.startsWith(`${name}\n`)) ?? '', new RegExp(`--set-secrets="[^"]*${databaseVariable(id)}=`), `${name}: ${id}`)
+  })
   // Independent review, 30 December 2026, finding 01, found on ad969ef: 20 x 2 x 3 + 10 = 130 was let through on a limit of 100.
   it('a login can never carry more connections than the capacity check counts', () => {
     const with3 = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`VYRA_DB_S${i}`, `postgresql://u:secret-a@db/s${i}?connection_limit=3`]))

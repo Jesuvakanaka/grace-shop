@@ -1,0 +1,37 @@
+# ZP-979: starts the nightly work of the lasting Vyra server (server/nightly.ts) at 01:30 in Harare, an hour before Grace Shop's.
+# GitHub keeps timetables only for the main branch: until this file is merged there, a person starts the job by hand
+# (docs/deployment/vyra-nightly.md). A failed night shows as a failed run, and GitHub writes to the person who last changed the timetable.
+name: vyra-nightly
+
+on:
+  schedule:
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: vyra-nightly
+  cancel-in-progress: false
+
+env:
+  PROJECT: project-f4cd7300-6eb7-46cc-be3
+  REGION: africa-south1
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/266452509449/locations/global/workloadIdentityPools/grace-shop-uat/providers/github
+          service_account: vyra-deploy@project-f4cd7300-6eb7-46cc-be3.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          project_id: ${{ env.PROJECT }}
+
+      - run: gcloud run jobs execute vyra-nightly --project="${PROJECT}" --region="${REGION}" --wait

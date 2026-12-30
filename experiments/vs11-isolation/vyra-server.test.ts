@@ -2,8 +2,8 @@
 // and a start again with everything kept. Needs `GRACE_MULTI_BUSINESS=true npm run build` and Postgres on this machine.
 import assert from 'node:assert'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -215,6 +215,37 @@ test('a real server opens nothing for an owner without the second step; a copy w
     const helper = await db.user.create({ data: { username: 'helper-no-code', fullName: 'Helper', role: 'VIEWER', password: hashSync(password, 4) } })
     const h = await call(B.office, '/api/auth/login', { body: JSON.stringify({ username: helper.username, password }) }); assert.strictEqual((await call(B.office, '/api/products', { cookie: h.cookie })).status, 200); await db.user.delete({ where: { id: helper.id } })
   } finally { await stop(); env.GRACE_ENV = 'test'; await start(); await db.user.update({ where: { id: owner.id }, data: { password: owner.password, codeSecret: null, codeFrom: null, codeLast: 0, spareCodes: [], sessionsFrom: null } }); await db.$disconnect() }
+})
+test('the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody', async () => {
+  const [a, b] = [openDb(url(DBS[0])), openDb(url(DBS[1]))], at = (days: number) => new Date(Date.now() - days * 86_400_000), day = (d: Date) => new Date(new Date(d.getTime() + 2 * 3600_000).toISOString().slice(0, 10))
+  const night = (more: Record<string, string> = {}, ...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', 'server/nightly.ts', ...args], { cwd: ROOT, env: { ...env, ...more }, encoding: 'utf8' }); assert.doesNotMatch(r.stdout + r.stderr, /pppp/); return { code: r.status, out: r.stdout + r.stderr } }
+  const visit = (days: number, websiteId: string | null, page = '/') => ({ eventId: randomUUID(), visitId: randomUUID(), deviceId: randomUUID(), type: 'visit_start', occurredAt: at(days), day: day(at(days)), page, websiteId, props: { deviceClass: 'phone', source: 'direct' } })
+  const seen = async (db: typeof a) => (await db.analyticsDailyVisits.findUnique({ where: { day: day(at(1)) } }))?.visits ?? 0
+  await a.analyticsEvent.createMany({ data: [visit(100, 'style'), visit(1, 'style'), visit(1, 'style'), visit(1, 'tech')] }); await b.analyticsEvent.createMany({ data: [visit(100, null), visit(1, null)] })
+  // The same photo names at both businesses. At the first, the links have ended; one of the photos is also a website's logo. At the second, the link still works.
+  const [unused, logo] = ['d', 'e'].map((c) => `products/${c.repeat(32)}.webp`), file = (shop: string, key: string) => path.join(photos, shop, key), there = (shop: string, key: string) => access(file(shop, key)).then(() => true, () => false)
+  for (const shop of ['a', 'b']) for (const key of [unused, logo]) { await mkdir(path.dirname(file(shop, key)), { recursive: true }); await writeFile(file(shop, key), 'x') }
+  const invite = (db: typeof a, key: string, days: number) => db.reviewInvite.create({ data: { tokenHash: createHash('sha256').update(key).digest('hex'), shopOnly: true, expiresAt: at(days), photoKey: key, createdBy: 'test' } })
+  await invite(a, unused, 1); await invite(a, logo, 1); await invite(b, unused, -5); const was = (await a.website.findUniqueOrThrow({ where: { id: 'style' } })).logoKey; await a.website.update({ where: { id: 'style' }, data: { logoKey: logo } })
+
+  // The first business cannot be reached: the others are done, and nothing of the first is touched.
+  const down = night({ VYRA_DB_MSASA: url(DBS[0], DBS[0], 'x'.repeat(24)) }); assert.strictEqual(down.code, 1, down.out); assert.match(down.out, /Done: 2 of 3\. FAILED: msasa\./); assert.match(down.out, /msasa analytics-rollup failed/)
+  assert.deepStrictEqual([await seen(a), await seen(b)], [0, 1]); assert.strictEqual(await a.analyticsEvent.count({ where: { day: day(at(100)) } }), 1); assert.strictEqual(await b.analyticsEvent.count({ where: { day: day(at(100)) } }), 0)
+  assert.deepStrictEqual([await there('a', unused), await there('b', unused)], [true, true])
+
+  // The first hangs: something holds its settings. It is left after the time limit, and the others still get their turn.
+  const slow = await a.$transaction(async (tx) => { await tx.$executeRaw`SELECT 1 FROM "SiteSettings" FOR UPDATE`; await tx.$executeRaw`LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE`; return new Promise<{ code: number | null; out: string }>((resolve) => { const c = spawn(process.execPath, ['--import', 'tsx', 'server/nightly.ts'], { cwd: ROOT, env: { ...env, VYRA_NIGHTLY_SECONDS: '3' } }); let out = ''; c.stdout.on('data', (d) => { out += d }); c.stderr.on('data', (d) => { out += d }); c.on('exit', (code) => resolve({ code, out })) }) }, { timeout: 60_000 })
+  assert.strictEqual(slow.code, 1, slow.out); assert.match(slow.out, /msasa took longer than 3 seconds and was left/); assert.match(slow.out, /Done: 2 of 3\. FAILED: msasa\./)
+
+  const good = night(); assert.strictEqual(good.code, 0, good.out); assert.match(good.out, /Done: 3 of 3\.$/m); assert.doesNotMatch(good.out, /Kite 9|products\//)
+  assert.deepStrictEqual([await seen(a), await seen(b)], [3, 1]); assert.strictEqual(await a.analyticsEvent.count({ where: { day: day(at(100)) } }), 0); assert.strictEqual(await a.analyticsEvent.count({ where: { day: day(at(1)) } }), 3, 'details younger than 90 days stay')
+  assert.deepStrictEqual([await there('a', unused), await there('a', logo), await there('b', unused), await there('b', logo)], [false, true, true, true])
+  assert.strictEqual(await a.reviewInvite.count({ where: { photoKey: { not: null } } }), 0); assert.strictEqual(await b.reviewInvite.count({ where: { photoKey: unused } }), 1)
+  // Again, for one business and for a day that was missed.
+  assert.strictEqual(night({}, 'msasa').code, 0); assert.strictEqual(await seen(a), 3); const missed = day(at(1)).toISOString().slice(0, 10); await b.analyticsDailyVisits.deleteMany()
+  const one = night({}, 'jaca', '--date', missed); assert.strictEqual(one.code, 0, one.out); assert.match(one.out, /Done: 1 of 1/); assert.doesNotMatch(one.out, /msasa/); assert.strictEqual(await seen(b), 1)
+  assert.match(night({}, 'nobody').out, /no business nobody/); assert.match(night({}, '--date', '2020-01-01').out, /older than 90 days/); assert.match(night({ GRACE_IMAGE_STORAGE: '' }).out, /GRACE_IMAGE_STORAGE/)
+  await a.website.update({ where: { id: 'style' }, data: { logoKey: was } }); await a.reviewInvite.deleteMany(); await b.reviewInvite.deleteMany(); await rm(file('a', logo)); for (const key of [unused, logo]) await rm(file('b', key)); await a.$disconnect(); await b.$disconnect()
 })
 /** Every row, sequence, trigger and index of a business, and every photo: any difference shows. */
 async function everything(dbName: string, folder: string): Promise<Record<string, string>> {

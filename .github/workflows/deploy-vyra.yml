@@ -73,6 +73,16 @@ jobs:
           REVISION="$(gcloud run services describe "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --format='value(status.latestReadyRevisionName)')"
           gcloud run services update-traffic "${SERVICE}" --project="${PROJECT}" --region="${REGION}" --set-tags="style=${REVISION},tech=${REVISION},office=${REVISION}" --quiet
 
+      # ZP-979: the nightly work, with the same program and login as the server. Started by vyra-nightly.yml.
+      - name: Nightly work
+        run: |
+          set -euo pipefail
+          gcloud run jobs deploy vyra-nightly --project="${PROJECT}" --region="${REGION}" --image="${IMAGE}:${GITHUB_SHA}" \
+            --service-account="vyra-run@${PROJECT}.iam.gserviceaccount.com" --set-cloudsql-instances="${SQL}" \
+            --set-secrets="VYRA_DB_PILOT=vyra-db-pilot:latest" \
+            --set-env-vars="^@^GRACE_IMAGE_STORAGE=gcs@VYRA_DIRECTORY=$(tr -d '\n' < deploy/vyra/directory.json)" \
+            --command=node --args="--import,tsx,server/nightly.ts" --tasks=1 --max-retries=0 --task-timeout=2h --memory=1Gi --cpu=1 --quiet
+
       - name: Check the shops
         run: |
           set -euo pipefail
