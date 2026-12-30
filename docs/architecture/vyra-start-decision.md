@@ -1,0 +1,100 @@
+# ZP-975 decision record: the program, the separation and the hosting
+
+30 December 2026. Status: proposed for review. Hosting at Google (about $72 a month) and a separate database per business were approved by
+Michael on 27 and 29 December; the choice of program below still needs that approval. How it works: `vyra-start-hosting-and-data.md`.
+Costs: `vyra-hosting-costs.xlsx`. Joining the main code: `vyra-start-integration.md`.
+
+## 1. Program: keep the one we have
+
+**Proposed: keep Next.js, Prisma and PostgreSQL. Do not move to Medusa 2 with Mercur for Vyra Start.** Look again before a shared
+marketplace with checkout, which is what Mercur is made for.
+
+Both were run. Medusa 2.23.2 with `@mercurjs/core` 2.5.1 (22 December 2026) was installed from npm on an empty local Postgres and Redis,
+with two made-up sellers, and removed afterwards. Its screens, a checkout and a website were not built, so nothing is said about them.
+
+| | Medusa 2 + Mercur, measured | Ours, measured |
+| --- | --- | --- |
+| How it separates shops | One database; a seller is a row | A database, login and photo folder for each business |
+| One seller asks as the other | Refused (403) | Refused; other databases cannot be opened by that login |
+| **A seller's own product** | **After approval the second seller lists it and opens it (200).** Products are one catalogue that sellers make offers on | Never visible to another business |
+| Adding a product | Waits for the marketplace's approval, by default | On the owner's websites at once |
+| One website's key | Lists every seller by name | Knows only its own website |
+| Sellers registering | Off by default; a switch turns it on | By Vyra |
+| Own website for each seller | No storefront in the starter; own addresses, colours and WhatsApp not found in its documentation | Built: two websites for one business, three designs |
+| Bring one seller back alone | Not possible from a normal backup: rows of all sellers are mixed | Built and tested |
+| Tables, empty size, first set-up | 233 tables, 23 MB, 51 s | 78 models, about 11 MB |
+| Memory after start, one process | about 700 to 900 MB; its guide asks for two processes of 2 GB each and Redis | 560 MB with 20 shops under load; 763 MB highest; one process, no Redis |
+| Phone product entry, AI photos, WhatsApp | Would have to be built | Built |
+| Checkout, seller payouts | Included, through Stripe | Not built, not part of Vyra Start |
+
+What Mercur would give is checkout, commission and payouts. Vyra Start has none of these, and Stripe payouts in Zimbabwe are an open question
+(product plan, 19 November). What it would cost is the separation that was decided, and building again what exists.
+A separate Medusa for each business would separate them, but needs about 4 GB and Redis for each.
+
+**Way back.** Every business is an ordinary Postgres database and a folder of pictures, and the owner's export is CSV and pictures, so a later
+move is an import. Nothing here ties us to Google except the photo store and the release files.
+
+## 2. One shared server, or one for each business
+
+| | Shared server, own database (chosen) | Own server for each business |
+| --- | --- | --- |
+| Start of the first customer | about $72 a month | about $65 to $72 a month |
+| Tenth customer | about $4.50 more a month | about $65 more a month |
+| A mistake in a query | Cannot reach another business: another database | The same |
+| A break-in to the program | Reaches every business on the server | Reaches one |
+| A release | Once; the database updates run one by one and stop at the first failure | Repeated |
+| Busy neighbour | Shares the core; 2 connections each keeps it from taking all | No effect |
+
+Moving one business to its own server is a backup, a restore and one line in the list of addresses. The move itself was not rehearsed.
+
+## 3. Hosting
+
+Numbers, sources and dates are in the workbook. All the time running, 1 / 10 / 50 businesses, two websites each with 5,000 visits:
+
+| | 1 | 10 | 50 |
+| --- | --- | --- | --- |
+| Google, Johannesburg | $108 | $149 | $431 |
+| Amazon, Cape Town | $133 | $164 | $474 |
+| Microsoft, Johannesburg | database alone $63; the rest is not on its public pages | | |
+| Liquid, Zimbabwe | no public price; a written quote is needed | | |
+
+- Google also sells a server that sleeps when nobody visits; prepared like that, the pilot is about $72. Amazon's equivalent has no sleep.
+- Stay with Google: cheapest of the two that could be priced, already prepared, and the way of releasing to it has worked on the demo.
+- The older monthly figures for 1,000 shops ($1,369, $1,537, $1,753) are not reproduced: at 1,000 visits to a website the workbook gives about $3,300
+  for 1,000 businesses with two websites, because each has its own database and one server holds 23. A pooler or larger servers would lower it. Neither
+  was tried, and no 500 or 1,000-shop benchmark was run.
+- **Still missing for ZP-976:** a Microsoft total, quotes from Liquid and the others, promised uptime and support, volume discounts, labour, support, payment
+  fees and the cost of winning a customer, and speed measured at a provider.
+
+## 4. Backup and recovery
+
+| What | Prepared | Tested |
+| --- | --- | --- |
+| Whole database server | Nightly, 14 kept, and to any moment between (`deploy/vyra/setup.sh`) | No. It has not run at Google |
+| One business, photos too | `server/backup.ts` | Yes, on the real server program: damaged, brought back, the others byte for byte the same |
+| Largest loss of data | minutes, if Google's any-moment restore works as sold | No |
+| Time to bring one small business back | 1.2 s for the database with 30 shops present; a person's time comes on top | Locally only |
+| Standby copy | Not chosen (about $53 more a month) | No |
+
+First job on the lasting server, before a customer: bring one made-up business back from Google's own backup and write down the time.
+
+## 5. Room for growth
+
+Measured: 11 businesses at the database's normal limit and 23 at the prepared one; about 10 visits a second on one core.
+Next steps in order, each needing its own test: a second core; a second database server (counted apart already); a pooler.
+
+## 6. Forecast
+
+Target: end of March 2027. It holds **if the lasting server is switched on by the middle of January**. What decides it is mostly not programming.
+
+| Step | Earliest | Waits for |
+| --- | --- | --- |
+| Finding fixes and this record reviewed | first week of January | ChatGPT's review |
+| Joined to the main code in 7 parts | mid January | Michael's yes to each merge; one full test run |
+| Lasting server on, restore rehearsed, monitored for a week | mid to late January | Michael runs the set-up line; support number |
+| About 30 real products through the AI, with real photos | one day | Michael's yes to about $3 |
+| First customer sets up two private websites | early February | the customer; support hours |
+| 14-day trial, then the first payment | late February to March | the customer |
+| Spare time | about 3 weeks | |
+
+Biggest risks: no customer named yet; support hours and people not decided; the AI's quality and cost on real goods unknown.

@@ -56,8 +56,8 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
 
 ## Not settled
 
-- Medusa 2 + Mercur has not been compared by a working test. Nothing here depends on it.
-- Google against other hosts (ZP-976) and the pilot cost sheet (ZP-1671). Cost estimate: see the plan linked from ZP-975.
+- Compared on 30 December, with the numbers and what is still missing: `vyra-start-decision.md` (Medusa 2 + Mercur, hosts, recovery, forecast),
+  `vyra-hosting-costs.xlsx` and `vyra-start-integration.md`.
 - The release has not run on Google yet, so bringing one business back from Google's own backups is written down but not tried.
 - Scheduled jobs, scripts and AI or Meta keys still work for one business per server (ZP-1666).
 - One program holds every database login, so a break-in to the program itself would reach every business.
