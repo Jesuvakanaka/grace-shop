@@ -37,6 +37,12 @@ export function WebsiteTabs({ current }: { current: 'sites' | 'categories' | 're
           </Link>
         ),
       )}
+      {/* The single shop's own way back, as it always had on Categories. */}
+      {current === 'categories' && !hasWebsites && (
+        <Link href="/products" className="ml-auto inline-flex shrink-0 items-end max-lg:min-h-11 pb-2 text-slate-600 hover:text-slate-900">
+          Products →
+        </Link>
+      )}
     </nav>
   );
 }

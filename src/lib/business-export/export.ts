@@ -5,7 +5,7 @@ import { Prisma, type PrismaClient } from '@prisma/client'
 import { currentBusiness } from '@/lib/business-context'
 import { toCsv } from '@/lib/insights/csv'
 import { exportContacts } from '@/lib/marketing/privacy'
-import { HARARE_OFFSET_MS, storedShopDay } from '@/lib/shop-day'
+import { shopClock, storedShopDay } from '@/lib/shop-day'
 import type { ImageStorage } from '@/lib/storage/images'
 import { imageKeyFromFileName, isValidImageKey } from '@/lib/storage/keys'
 import type { VideoStorage } from '@/lib/storage/videos'
@@ -26,7 +26,7 @@ export const EXPORT_MAX_BYTES = 3_800_000_000
 
 const slug = (s: string): string => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
 /** The shop's own time, e.g. "2026-12-29 14:05". */
-const time = (d: Date | null | undefined): string => (d ? new Date(d.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ') : '')
+const time = (d: Date | null | undefined): string => (d ? shopClock(d) : '')
 const word = (s: string | null | undefined): string => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase().replaceAll('_', ' ') : '')
 const keyOf = (url: string | null): string | null => imageKeyFromFileName(url?.startsWith('/api/images/') ? url.slice('/api/images/'.length) : null)
 

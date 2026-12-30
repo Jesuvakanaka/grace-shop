@@ -46,6 +46,11 @@ export function addShopDays(key: string, n: number): string {
   return utcKey(keyMs(key) + n * DAY_MS)
 }
 
+/** An instant on the shop's clock, e.g. "2026-12-29 14:05". A time to read, not the day it counts for: that is shopDayOf. */
+export function shopClock(t: Date): string {
+  return new Date(t.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ')
+}
+
 /** The shop day of an instant, as YYYY-MM-DD. */
 export function shopDayOf(t: Date, cal: ShopCalendar): string {
   const ms = t.getTime()

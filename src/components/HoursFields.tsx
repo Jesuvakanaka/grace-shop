@@ -2,6 +2,7 @@
 
 // The week of opening hours, for the shop (Site settings) and for a website with its own.
 import { LiveMessage } from '@/components/LiveMessage';
+import { useHasWebsites } from '@/components/WebsiteTabs';
 import { DAYS, DAY_LABELS, type Day, type OpeningHours } from '@/lib/site-settings/schema';
 
 export type DayForm = { closed: boolean; open: string; close: string };
@@ -29,6 +30,8 @@ export function HoursFields({ shown, week, errors, onDay, onHide }: {
   onDay: (day: Day, patch: Partial<DayForm>) => void;
   onHide: () => void;
 }) {
+  // A website's own page is narrower; the single shop's settings keep the room they had.
+  const tight = useHasWebsites() ? '0.5rem' : undefined;
   return (
     <fieldset className="min-w-0 space-y-2" data-testid="opening-hours">
       <legend className="text-sm font-medium text-slate-700 mb-1">Opening hours</legend>
@@ -60,7 +63,7 @@ export function HoursFields({ shown, week, errors, onDay, onHide }: {
                     type="time"
                     aria-label={`${DAY_LABELS[d]} opens`}
                     className={err ? 'input-error' : 'input'}
-                    style={{ width: '8.5rem', minWidth: 0, flexShrink: 1, paddingInline: '0.5rem' }}
+                    style={{ width: '8.5rem', minWidth: 0, flexShrink: 1, paddingInline: tight }}
                     value={h.open}
                     onChange={(e) => onDay(d, { open: e.target.value })}
                     data-testid={`hours-${d}-open`}
@@ -70,7 +73,7 @@ export function HoursFields({ shown, week, errors, onDay, onHide }: {
                     type="time"
                     aria-label={`${DAY_LABELS[d]} closes`}
                     className={err ? 'input-error' : 'input'}
-                    style={{ width: '8.5rem', minWidth: 0, flexShrink: 1, paddingInline: '0.5rem' }}
+                    style={{ width: '8.5rem', minWidth: 0, flexShrink: 1, paddingInline: tight }}
                     value={h.close}
                     onChange={(e) => onDay(d, { close: e.target.value })}
                     data-testid={`hours-${d}-close`}
