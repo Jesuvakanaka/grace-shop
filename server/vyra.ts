@@ -65,6 +65,8 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
       res.end('This shop is not available right now. Please try again in a minute.')
     })
   })
+  // Node hangs up after 5 quiet seconds, which can cross with the next request on the same line. Google hangs up first this way.
+  server.keepAliveTimeout = 620_000
   await new Promise<void>((r) => server.listen(port, listen, r))
   return {
     port: (server.address() as AddressInfo).port,

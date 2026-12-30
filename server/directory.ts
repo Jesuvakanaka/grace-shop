@@ -14,6 +14,20 @@ export interface DirectoryEntry {
   photos: string
   databaseUrl: string
 }
+/** The copies of the server Google may run at once: --max-instances in deploy-vyra.yml. */
+export const SERVERS = 2
+/**
+ * Connections for each business on each server. Three were no faster. Never one: a save that also reads outside its
+ * transaction would wait for itself. docs/architecture/vyra-start-hosting-and-data.md.
+ */
+export const CONNECTIONS_EACH = 2
+const SPARE = 10 // for releases, backups and Google's own checks
+
+/** Why this many businesses may not run on a database server that allows `most` connections, or null when they may. */
+export function tooManyBusinesses(most: number, businesses: number): string | null {
+  const needed = businesses * CONNECTIONS_EACH * SERVERS + SPARE
+  return needed <= most ? null : `The database server allows ${most} connections, and ${businesses} businesses need ${needed}. Past that, every shop fails at random. Raise the limit first (deploy/vyra/setup.sh). Nothing was changed.`
+}
 export const databaseVariable = (id: string): string => `VYRA_DB_${id.toUpperCase().replaceAll('-', '_')}`
 
 const ID = /^[a-z][a-z0-9-]{1,30}$/
@@ -39,8 +53,7 @@ export function readDirectory(env: Record<string, string | undefined>): Director
     let database: URL
     try { database = new URL(env[variable] ?? '') } catch { throw new Error(`${id}: ${variable} is missing or is not an address.`) } // never print the value
     if (!/^postgres(ql)?:$/.test(database.protocol) || database.pathname.length < 2) throw new Error(`${id}: ${variable} must be a Postgres address with a database name.`)
-    // Few, because every business has its own: see docs/architecture/vyra-start-hosting-and-data.md.
-    if (!database.searchParams.has('connection_limit')) database.searchParams.set('connection_limit', '3')
+    if (!database.searchParams.has('connection_limit')) database.searchParams.set('connection_limit', String(CONNECTIONS_EACH))
     once('database variable', variable, id)
     once('database', `${database.searchParams.get('host') ?? database.host}${database.pathname}`, id)
     once('photo storage', photos.trim(), id)

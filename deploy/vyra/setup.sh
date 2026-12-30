@@ -62,10 +62,15 @@ say '4 of 6  The database. This takes 5 to 15 minutes. Leave this window open.'
 if missing gcloud sql instances describe "${SQL}"; then
   gcloud sql instances create "${SQL}" --database-version=POSTGRES_16 --edition=enterprise --cpu=1 --memory=3840MiB --region="${REGION}" \
     --availability-type=zonal --storage-type=SSD --storage-size=10 --storage-auto-increase --backup-start-time=00:00 --enable-point-in-time-recovery \
-    --retained-backups-count=14 --ssl-mode=ENCRYPTED_ONLY --deletion-protection
+    --retained-backups-count=14 --ssl-mode=ENCRYPTED_ONLY --deletion-protection \
+    --database-flags=max_connections=200
 fi
 STATE="$(gcloud sql instances describe "${SQL}" --format='value(state)')"
 [[ "${STATE}" == RUNNABLE ]] || { echo "The database is not ready yet (${STATE}). Wait 10 minutes, then run this again." >&2; exit 1; }
+# Every shop has its own connections: docs/architecture/vyra-start-hosting-and-data.md. Changing this restarts the database once.
+if ! gcloud sql instances describe "${SQL}" --format=json | tr -d ' \n' | grep -q '"name":"max_connections","value":"200"'; then
+  quiet gcloud sql instances patch "${SQL}" --database-flags=max_connections=200
+fi
 
 say '5 of 6  Passwords. They are made here and kept only in Google.'
 SOCKET="/cloudsql/${PROJECT}:${REGION}:${SQL}"

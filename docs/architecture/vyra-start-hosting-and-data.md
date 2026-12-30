@@ -28,8 +28,11 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
 - `scale-check.ts`: with 30 businesses, one was damaged and restored from its own backup in 1.2 s; all 71 tables and 7 photos
   matched, and the other business did not change. An empty business database is about 11 MB.
 - `server/backup.ts` saves one business and brings it back, tested on the real server program: docs/deployment/vyra-backup.md.
-- 30 databases read at once: 3 connections each used 90 of Postgres's 100; 1 each used 30 and was no slower. That was reads only,
-  so the server starts with 3 each; lower it, or add a connection pooler, before about 25 active businesses.
+- Connections, 30 December: 20 busy shops on two copies of the server, 3 connections each, went past Postgres's 100, and about one
+  request in six failed. With 2 each nothing failed and it was no slower (100 visitors at once, about 20 visits a second).
+  So: 2 for each shop on each server, `setup.sh` allows 200, and `server/migrate.ts` stops a release that would need more. That is
+  22 shops with a limit of 100 and 47 with 200. After that: a second database server, or a pooler. For a moment during a release
+  the old and new servers both run and can use double: 200 covers that up to 25 busy shops.
 - Load, 30 December (`experiments/vs11-isolation/load/`): 20 shops, 40 websites, 250 products each, one core, small drawn photos. A
   visit is 3 pages and 6 photos. Before: 3 visits a second and 999 MB, of the 1 GB the server has on Google. After three changes:
   about 10 to 12 visits a second and 560 MB. The changes: one small read decides if a photo may be shown, a page unpacks the kept
