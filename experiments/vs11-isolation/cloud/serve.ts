@@ -30,11 +30,12 @@ a{display:block;background:#fff;border:1px solid #cfc7b2;border-radius:6px;paddi
 
 const secret = () => randomBytes(32).toString('hex') // new at every start: nothing to keep, nothing in the repository
 const state = JSON.parse(readFileSync(process.env.VYRA_DEMO_STATE ?? '/demo/state.json', 'utf8'))
-/** The release's own check signs in as the made-up helper, with a password made for that release. */
+/** The release's own check signs in as an owner made for it, with a password made for that release: only an owner opens a website's settings. */
 async function checkLogin() {
-  if (!process.env.VYRA_DEMO_CHECK_HASH) return
-  const db = openDb(state.businessUrls.a)
-  await db.user.update({ where: { username: 'helper' }, data: { password: process.env.VYRA_DEMO_CHECK_HASH } })
+  const password = process.env.VYRA_DEMO_CHECK_HASH
+  if (!password) return
+  const db = openDb(state.businessUrls.a), username = 'release-check'
+  await db.user.upsert({ where: { username }, update: { password }, create: { username, fullName: 'Vyra release check', role: 'OWNER', password } })
   await db.$disconnect()
 }
 /** One website is paid, the other is two days late, counted from this start: both stay online, and the owner sees the note. */

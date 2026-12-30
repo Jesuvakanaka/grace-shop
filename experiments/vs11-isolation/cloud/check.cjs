@@ -13,6 +13,25 @@ const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', w
   p.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`) })
   const shot = async (n) => { if (out) { await p.waitForTimeout(900); await p.screenshot({ path: `${out}/${n}.png` }) } }
   const tip = async () => { await p.waitForTimeout(900); const b = p.getByRole('button', { name: /got it/i }); if (await b.isVisible().catch(() => false)) await b.click() }
+  // The owner's own way: open the settings, choose, save, open them again. A customer looks each time. At the end all is as it was.
+  const colours = async (guest) => {
+    const pressed = () => p.getByTestId('site-colours-picker').locator('[aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.testid))
+    const seen = async () => { await guest.goto(`${at('style')}/?look=${Date.now()}`); return guest.getByTestId('site-colours').textContent() }
+    const open = async () => { await p.goto(`${at('office')}/website/sites/a1`); await p.getByTestId('site-colours-picker').scrollIntoViewIfNeeded() }
+    const choose = async (colour, background) => {
+      await p.getByTestId(`colour-${colour}`).click(); await p.getByTestId(`background-${background}`).click()
+      const [answer] = await Promise.all([p.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/website/sites/a1')), p.getByRole('button', { name: /^Save/ }).first().click()])
+      need(answer.status() === 200, `the owner saves the colour #${colour}`)
+    }
+    await open(); const was = await pressed(), before = await seen(); need(was.length === 2, `the picker opens and shows the saved choice (${was.join(', ')})`); await shot('8-colours')
+    const [colour, background] = was.map((t) => t.replace(/^(colour|background)-/, '')), other = colour === '1d5fd1' ? '8a2442' : '1d5fd1', paper = background === 'white' ? 'cream' : 'white'
+    await p.getByTestId(`colour-${other}`).click(); need(await seen() === before, 'a customer sees no change before Save')
+    try {
+      await choose(other, paper); await open(); need((await pressed()).join() === `colour-${other},background-${paper}`, 'opened again, the picker shows what was saved'); await shot('9-colours-saved')
+      need((await seen()).includes(`--color-brand-olive:#${other}`), 'a customer sees the new colour')
+    } finally { await open(); await choose(colour, background) }
+    need(await seen() === before, 'the first colours are back')
+  }
   await p.goto(base.href); need(await p.locator('a').count() === 3, 'front page has three links'); await shot('0-front')
   const other = await p.request.get(`${base.origin}/api/products`); need(other.status() === 404, 'the front address holds no shop data')
   need((await p.request.get(`${at('office')}/api/products`)).status() === 401, 'the back office data needs a login')
@@ -35,12 +54,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); console.log('ok', w
     await signIn(process.env.VYRA_DEMO_PASSWORD); await p.waitForFunction(() => !document.querySelector('input[type=password]')); await shot('4-office')
     need((await p.request.get(`${at('office')}/api/products`)).status() === 200, `the ${USER} is signed in`)
     await p.goto(`${at('office')}/products`); await p.getByText('Kite 7').first().waitFor(); await shot('5-products')
-    if (USER === 'owner') { await p.goto(`${at('office')}/website`); await p.getByText('Msasa Tech').first().waitFor(); await shot('6-websites')
+    if (USER !== 'helper') { await p.goto(`${at('office')}/website`); await p.getByText('Msasa Tech').first().waitFor(); await shot('6-websites')
       await p.goto(`${at('office')}/website/sites/a1`); await p.getByTestId('site-try').waitFor(); await p.getByText('Technology', { exact: true }).first().click()
       const [tried] = await Promise.all([ctx.waitForEvent('page'), p.getByTestId('site-try').click()]); await tried.waitForURL(`${at('style')}/`); await tried.getByTestId('shop-header').waitFor()
       need(await tried.getByText('Only you see this').isVisible(), 'the owner sees a new design on their own products'); if (out) await tried.screenshot({ path: `${out}/7-try.png` })
       const guest = await (await browser.newContext()).newPage(); await guest.goto(at('style')); need(await guest.getByTestId('shop-header').count() === 0 && await guest.getByText('Only you see this').count() === 0, 'a customer sees no change')
       await tried.getByRole('link', { name: 'Stop' }).click(); await tried.getByText('Only you see this').waitFor({ state: 'detached' }); need(await tried.getByTestId('shop-header').count() === 0, 'Stop brings the saved design back')
+      await colours(guest)
     }
   }
   need(!errors.length, `no page errors ${errors.join(' | ')}`)
