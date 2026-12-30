@@ -1,6 +1,7 @@
 'use client';
 
 // ZP-1666, ZP-1675: the owner asks for AI credits. Asking adds nothing and takes no money: somebody at Vyra checks the money first.
+import Link from 'next/link';
 import { useState } from 'react';
 import { LiveMessage } from '@/components/LiveMessage';
 import { send } from '@/components/websites-ui';
@@ -33,10 +34,10 @@ export function AskForCredits({ balance: b, onChange }: { balance: StudioBalance
     return (
       <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="ask-open">
         <p className="m-0"><strong>You asked for {count(b.request.credits)}: {usd(b.request.credits)}.</strong> Pay Vyra. When the money has arrived, the credits are added here. Nothing is charged by itself.</p>
-        {b.contact
+        {b.request.bill ? <Link className="btn btn-primary min-h-12" href={`/settings/your-plan/bills/${b.request.bill}`} data-testid="ask-bill">See the bill and how to pay</Link> : b.contact
           ? <a className="btn btn-primary min-h-12" href={`https://wa.me/${b.contact}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener">Ask how to pay on WhatsApp<span className="sr-only"> (opens in a new tab)</span></a>
           : <p className="m-0 font-medium">To pay, speak to your contact at Vyra.</p>}
-        <button type="button" className="link-btn min-h-11 self-start" disabled={busy} onClick={() => act({ action: 'take-back' })} data-testid="ask-back">I do not want them any more</button>
+        {!b.request.saidPaid && <button type="button" className="link-btn min-h-11 self-start" disabled={busy} onClick={() => act({ action: 'take-back' })} data-testid="ask-back">I do not want them any more</button>}
         <LiveMessage tone="error" className="text-xs text-rose-700">{error}</LiveMessage>
       </div>
     );

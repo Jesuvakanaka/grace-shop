@@ -15,7 +15,7 @@ export const ASK_STEP = 100
 export const ASK_MAX = 10_000
 export const usdOf = (credits: number): number => credits / CREDITS_PER_USD
 /** Asked for, and waiting for the money. */
-export interface CreditRequest { id: number; credits: number; usd: number; at: string }
+export interface CreditRequest { id: number; credits: number; usd: number; at: string; bill: string | null; saidPaid: boolean }
 
 /** What the owner's screen shows. `sample`: made-up pictures on a test copy, no AI and no cost. */
 export interface StudioBalance {

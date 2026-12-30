@@ -43,6 +43,7 @@ const open: Page[] = []
 async function main() {
   await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true }); await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true })
   const photos = await mkdtemp(path.join(os.tmpdir(), 'vyra-visit-')); env.VYRA_DIRECTORY = JSON.stringify([{ id: 'moyo', name: 'Moyo Trading', office: OFFICE, websites: { style: STYLE, tech: TECH }, photos }])
+  env.VYRA_BILLING = JSON.stringify({ seller: { name: 'Vyra (made up)', address: '1 Example Road, Harare' }, accounts: [{ id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }], test: true })
   const root = openDb(ADMIN); await root.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`); await root.$executeRawUnsafe(`CREATE DATABASE ${DB}`)
   // The encrypted front that Google gives; phones refuse to keep a sign-in without it.
   const pem = path.join(photos, 'k.pem'), cert = path.join(photos, 'c.pem'); spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=moyo.example', '-keyout', pem, '-out', cert])
@@ -97,10 +98,24 @@ async function main() {
     await o.locator('[data-testid=ready-seen][data-done=true]').waitFor(); await o.getByTestId('ready-open').click(); await o.getByRole('button', { name: 'Open it', exact: true }).click(); await o.getByTestId('just-opened').waitFor(); await shot(o, `${id}-opened`)
     await stranger.goto(host); check(!(await stranger.getByText('opens soon').count()), 'a stranger must see it now'); await stranger.waitForTimeout(1000); await shot(stranger, `${id}-customer`); await c.close()
   }
+  /** From the price on the screen to the receipt. First Vyra types a wrong amount: nothing may happen. */
+  const payBill = async (amount: string, reference: string) => {
+    await o.getByTestId('pay-make').click(); await o.getByTestId('bill-how').waitFor(); await tellPaid(amount, reference)
+  }
+  const tellPaid = async (amount: string, reference: string) => {
+    const number = /V-MOYO-\d+/.exec(o.url())![0], day = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10); await shot(o, `bill-${number.slice(-1)}`); await o.locator('#bill-reference').fill(reference); await o.getByTestId('bill-tell').click(); await o.getByTestId('bill-said').waitFor(); await shot(o, `told-${number.slice(-1)}`, 'bill-said')
+    check(vyra('bills', ['list']).includes(`OWNER SAYS IT IS PAID, payment ${reference}`), 'Vyra must see it'); let refused = ''; try { refused = vyra('bills', ['moyo', 'paid', number, '1.00', 'USD', 'ecocash', day, reference, 'desk']) } catch (e) { refused = String(e) } check(/Nothing was switched on/.test(refused), `a wrong amount: ${refused.slice(0, 200)}`)
+    vyra('bills', ['moyo', 'paid', number, amount, 'USD', 'ecocash', day, reference, 'desk']); await o.reload(); await o.getByTestId('bill-paid').waitFor(); await shot(o, `receipt-${number.slice(-1)}`)
+  }
   await step('Agree, look, and open website 1', openSite('style', S))
   await step('Website 2 has no free trial: pay, then open', async () => {
     await o.goto(`${O}/website/sites/tech`); await o.getByTestId('ready-plan').waitFor(); await shot(o, 'tech-needs-plan', 'ready-plan'); check((await o.getByTestId('ready-plan').getAttribute('data-done')) === 'false', 'the second website has no free trial')
-    const until = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10); vyra('plans', ['moyo', 'tech', 'paid', until, 'ECO-100', 'USD 15.00', 'desk']); await openSite('tech', T)()
+    await o.getByTestId('ready-plan').getByRole('link').click(); await o.getByTestId('bill-new').click(); await o.getByTestId('pay-website:tech-essential').click(); await o.getByTestId('pay-website:style-none').click(); await o.getByTestId('pay-total').waitFor(); await shot(o, 'price', 'pay-price')
+    await payBill('15.00', 'ECO-100'); check((await db.servicePlan.findUnique({ where: { service: 'website:tech' } }))?.tier === 'essential', 'the plan must be the one on the bill'); await o.goto(`${O}/settings/your-plan`); await o.getByText('Your days begin when you open it').waitFor(); await openSite('tech', T)()
+  })
+  await step('A bigger plan in the middle of a period', async () => {
+    await o.goto(`${O}/settings/your-plan`); await o.getByTestId('plan-bigger-website:tech').click(); await o.getByTestId('pay-website:tech-plus').click(); await o.getByTestId('pay-total').waitFor(); await shot(o, 'bigger', 'pay-price')
+    const cost = (await o.getByTestId('pay-total').innerText()).replace('$', ''); check(Number(cost) > 10 && Number(cost) < 15, `the difference for the days left: ${cost}`); await payBill(cost, 'ECO-103'); check((await db.servicePlan.findUnique({ where: { service: 'website:tech' } }))?.tier === 'plus', 'the bigger plan')
   })
 
   const { p: customer } = await phone('customer')
@@ -129,7 +144,7 @@ async function main() {
   })
   await step('AI photos: agree, ask, pretend to pay', async () => {
     await o.goto(`${O}/capture`); await o.getByTestId('agree-yes').click(); await o.getByTestId('capture-form').waitFor(); await o.getByTestId('studio-credits').locator('button').first().click(); await o.getByTestId('ask-500').click(); await o.getByTestId('ask-go').click(); await o.getByTestId('ask-open').waitFor(); await shot(o, 'asked', 'ask-open')
-    check(/500 credits/.test(vyra('studio-credits', ['requests'])), 'Vyra must see the request'); vyra('studio-credits', ['moyo', 'fund', '500', 'ECO-101', 'desk']); await o.reload(); check(/500/.test(await o.getByTestId('studio-available').innerText()), 'the credits must be there')
+    check(/500 credits/.test(vyra('studio-credits', ['requests'])), 'Vyra must see the request'); await o.getByTestId('ask-bill').click(); await o.getByTestId('bill-how').waitFor(); await tellPaid('5.00', 'ECO-101'); await o.goto(`${O}/capture`); await o.getByTestId('studio-available').waitFor(); check(/500/.test(await o.getByTestId('studio-available').innerText()), 'the credits must be there')
   })
   await step('AI photos: make, correct one free, use', async () => {
     await o.getByTestId('capture-subject-PRODUCT').click(); await o.getByTestId('capture-reference-input').setInputFiles([await picture('#6b4a23', mobile)]); await o.waitForTimeout(700); await o.locator('#capture-price').fill('95'); await o.getByTestId('capture-submit').click()
@@ -156,12 +171,13 @@ async function main() {
   await step('A payment is late, and comes', async () => {
     const day = (n: number) => new Date(new Date(Date.now() + 2 * 3600_000 + n * 86_400_000).toISOString().slice(0, 10)); await db.servicePlan.update({ where: { service: 'website:tech' }, data: { paidUntil: day(-3) } }); await customer.goto(T); check(!(await customer.getByText('closed for now').count()), 'online while a little late'); check(/Moyo Tech: payment is late/.test(vyra('messages', ['list'])), 'Vyra must see whom to write to')
     await o.goto(`${O}/`); await o.getByTestId('plan-notice').waitFor(); await shot(o, 'late'); await db.servicePlan.update({ where: { service: 'website:tech' }, data: { paidUntil: day(-9) } }); await customer.goto(T); check(await customer.getByText('closed for now').count(), 'offline after 7 days'); await shot(customer, 'closed')
-    vyra('plans', ['moyo', 'tech', 'paid', day(30).toISOString().slice(0, 10), 'ECO-102', 'USD 15.00', 'desk']); await customer.goto(T); check(!(await customer.getByText('closed for now').count()), 'back after the payment')
+    await o.goto(`${O}/settings/your-plan`); await o.getByRole('link', { name: /^Pay/ }).first().click(); await o.getByTestId('pay-website:style-none').click(); await o.getByTestId('pay-months-3').click(); await o.getByTestId('pay-total').waitFor(); const cost = (await o.getByTestId('pay-total').innerText()).replace('$', ''); await payBill(cost, 'ECO-102'); check(cost === '85.50', `three months of Plus cost 85.50, not ${cost}`); await customer.goto(T); check(!(await customer.getByText('closed for now').count()), 'back after the payment')
   })
   await step('The owner takes a copy and stops one website', async () => {
     await o.goto(`${O}/settings/your-data`); for (let i = 0; i < 5; i++) { const [again] = await Promise.all([o.waitForEvent('download'), o.getByTestId('export-everything').click()]); check(!(await again.failure()), `copy ${i}: ${await again.failure()}`) } const [file] = await Promise.all([o.waitForEvent('download'), o.getByTestId('export-everything').click()]); const where = path.join(photos, 'all.zip'); check(!(await file.failure()), `the copy: ${await file.failure()} ${file.url()}`); await file.saveAs(where); const list = spawnSync('python3', ['-I', '-m', 'zipfile', '-l', where], { encoding: 'utf8' }).stdout; check(/roduct/.test(list) && /\.webp/.test(list), 'products and photos in the copy'); await shot(o, 'copy')
     await o.goto(`${O}/settings/your-plan`); await o.getByTestId('plan-stop-website:style').click(); await o.getByTestId('plan-stop-yes-website:style').click(); await o.getByTestId('plan-keep-website:style').waitFor(); await shot(o, 'stopped'); await customer.goto(S); check(!(await customer.getByText('closed for now').count()), 'it stays until the last day it has'); const ago = (n: number) => new Date(new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10)); await db.servicePlan.update({ where: { service: 'website:style' }, data: { paidUntil: ago(2), stoppedOn: ago(2) } }); await customer.goto(S); check(await customer.getByText('closed for now').count(), 'the stopped website is closed after its last day'); await customer.goto(T); check(!(await customer.getByText('closed for now').count()), 'the other stays open')
   })
+  await step('Everything adds up', async () => { const line = vyra('bills', ['check']); check(/moyo: adds up/.test(line) && /Everything adds up/.test(line), line) })
   await step('The owner signs in again with a code', async () => {
     await o.context().clearCookies(); await o.goto(O); await o.getByTestId('login-username').fill('chipo'); await o.getByTestId('login-password').fill(PASSWORD); await o.getByTestId('login-submit').click(); await o.getByTestId('login-code').fill(await code()); await shot(o, 'sign-in'); await o.getByTestId('login-submit').click(); await o.getByTestId('bottom-nav').waitFor()
   })

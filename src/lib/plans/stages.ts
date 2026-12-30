@@ -16,6 +16,7 @@ export const STUDIO = 'studio'
 export const websiteService = (id: string): string => `website:${id}`
 
 /** Days are "YYYY-MM-DD" in Zimbabwe. */
+import type { Billing } from './bill'
 export interface Plan { paidUntil: string | null; trial: boolean; stoppedOn: string | null }
 export const NO_PLAN: Plan = { paidUntil: null, trial: false, stoppedOn: null }
 
@@ -53,8 +54,10 @@ export interface OwnerPlans {
   today: string
   /** Vyra's WhatsApp number, digits only; null when none is set. */
   contact: string | null
-  websites: { service: string; name: string; host: string; open: boolean; plan: Plan }[]
+  websites: { service: string; name: string; host: string; open: boolean; waiting: boolean; plan: Plan }[]
   studioOff: boolean
+  /** Null when Vyra makes no bills on this server. */
+  billing: Billing | null
   use: PlanUse
   /** Newest first. */
   messages: OwnerMessageRow[]

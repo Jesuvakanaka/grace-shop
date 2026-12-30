@@ -1,6 +1,7 @@
 // ZP-992, ZP-1558: until when each website is paid. For the person at Vyra who has checked the money; there is no way to do
 // this from the app, and nothing here takes money or removes anything. docs/deployment/vyra-plans.md
 //   npx tsx server/plans.ts list
+//   (not on a server with bills: there server/bills.ts checks the payment)
 //   npx tsx server/plans.ts <business> <website> paid <last day> <payment reference> <amount, e.g. "USD 30.00"> <who>
 //   npx tsx server/plans.ts price <essential|plus|premium> <1|3|6|12 months> [second]
 //   npx tsx server/plans.ts <business> <website> plan <essential|plus|premium> <who>
@@ -9,7 +10,7 @@
 //   npx tsx server/plans.ts <business> <website> stop|keep <who>
 //   npx tsx server/plans.ts <business> <website> hold|release|notice <why, or how the owner was told> <who>
 import { PrismaClient } from '@prisma/client'
-import { choosePlan, extend, hold, keep, noteNotice, pay, planDay, readPlans, release, startTrial, stop, type StoredPlan } from '../src/lib/plans/service'
+import { choosePlan, extend, hold, keep, noteNotice, pay, planDay, readPlans, release, startTrial, stop, waitingDays, type StoredPlan } from '../src/lib/plans/service'
 import { planState, websiteService } from '../src/lib/plans/stages'
 import { isTier, MONTHS, priceUsd, tierOf, tierOn, type Months } from '../src/lib/plans/tiers'
 import { WebsiteError } from '../src/lib/website/error'
@@ -41,7 +42,7 @@ async function main() {
     for (const b of businesses) {
       // One business that cannot be read must not hide the others.
       await withDb(b, async (db) => { const plans = await readPlans(db), rows = new Map((await db.website.findMany({ select: { id: true, openedAt: true, createdAt: true } })).map((x) => [x.id, x]))
-        for (const w of Object.keys(b.websites)) { const row = rows.get(w), days = row && !row.openedAt ? Math.floor((Date.now() - row.createdAt.getTime()) / 86_400_000) : null; console.log(`${b.id} ${w}: ${!row ? 'NOT MADE YET' : days !== null ? `PRIVATE for ${days} day(s)${days >= 30 ? ', ask the owner how it is going' : ''} | ` : ''}${row ? line(plans.get(websiteService(w)), today) : ''}`) } }).catch(() => { failed = true; console.log(`${b.id}: COULD NOT BE READ`) })
+        for (const w of Object.keys(b.websites)) { const row = rows.get(w), days = row && !row.openedAt ? Math.floor((Date.now() - row.createdAt.getTime()) / 86_400_000) : null; console.log(`${b.id} ${w}: ${!row ? 'NOT MADE YET' : days !== null ? `PRIVATE for ${days} day(s)${days >= 30 ? ', ask the owner how it is going' : ''} | ` : ''}${row ? (days !== null && (await waitingDays(db, websiteService(w))) ? 'paid; its days begin when it opens' : line(plans.get(websiteService(w)), today)) : ''}`) } }).catch(() => { failed = true; console.log(`${b.id}: COULD NOT BE READ`) })
     }
     if (failed) process.exitCode = 1
     return
@@ -49,6 +50,7 @@ async function main() {
   const entry = businesses.find((b) => b.id === id)
   if (!entry || !Object.hasOwn(COUNT, what ?? '') || rest.length !== COUNT[what] || rest.some((r) => !r.trim())) throw new Error(USE)
   if (!Object.hasOwn(entry.websites, website)) throw new Error(`${id} has no website ${website}. It has: ${Object.keys(entry.websites).join(', ') || 'none'}.`)
+  if (what === 'paid' && process.env.VYRA_BILLING) throw new Error('Payments are checked against a bill: use server/bills.ts.')
   const service = websiteService(website), who = rest.at(-1)!.trim(), [a, b, c] = rest.map((r) => r.trim())
   const plan = await withDb(entry, (db) => ({
     paid: () => pay(db, service, a, b, c, who), plan: () => { if (!isTier(a)) throw new Error('Choose essential, plus or premium.'); return choosePlan(db, service, a, who) }, trial: () => startTrial(db, service, who), extend: () => extend(db, service, a, b, who), stop: () => stop(db, service, who), keep: () => keep(db, service, who),

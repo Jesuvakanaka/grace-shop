@@ -6,7 +6,7 @@ import { fullness, type Use } from './tiers'
 import { dayText, planWords } from './words'
 import { addShopDays } from '@/lib/shop-day'
 
-export type MessageKind = 'soon' | 'stopping' | 'late' | 'offline' | 'kept' | 'review' | 'paid' | 'private' | 'visits' | 'storage' | 'credits'
+export type MessageKind = 'soon' | 'stopping' | 'late' | 'offline' | 'kept' | 'review' | 'paid' | 'back' | 'private' | 'visits' | 'storage' | 'credits'
 export interface Message { key: string; kind: MessageKind; title: string; text: string }
 
 /** Days before the last kept day when the owner is told. */
@@ -19,13 +19,15 @@ export interface Facts {
   today: string
   websites: { service: string; name: string; open: boolean; privateDays: number; plan: Plan; hold?: boolean }[]
   payments: { id: number; service: string; day: string; paidUntil: string; amount: string | null }[]
+  /** Bills that were paid or whose money went back. */
+  bills?: { number: string; day: string; back: boolean; amount: string; lines: string[] }[]
   /** AI credits that Vyra added. */
   credits?: { id: number; day: string; credits: number }[]
   use?: { websites: Record<string, { visits: Use | null }>; storageGb: Use | null }
 }
 
 /** What is true today and worth telling. What stopped being true is left out, so nobody is sent an old reminder. */
-export function messagesDue({ today, websites, payments, credits, use }: Facts): Message[] {
+export function messagesDue({ today, websites, payments, bills, credits, use }: Facts): Message[] {
   const out: Message[] = []
   for (const w of websites) {
     const add = (kind: MessageKind, of: string, title: string, text: string) => out.push({ key: `${w.service}:${kind}:${of}`, kind, title: `${w.name}: ${title}`, text })
@@ -48,6 +50,9 @@ export function messagesDue({ today, websites, payments, credits, use }: Facts):
     // A person at Vyra decides what comes next; during a hold nothing is said.
     if (s.stage === 'review' && !w.hold) add('review', s.keptUntil!, 'please decide', `It has been offline for more than ${w.plan.trial ? TRIAL_KEPT_DAYS : 90} days. Everything is still here. Tell us if you want to come back, or download a copy of everything, free. We will write to you again before anything is removed.`)
   }
+  for (const b of bills ?? []) if (b.day >= addShopDays(today, -PAID_DAYS)) out.push(b.back
+    ? { key: `bill:back:${b.number}`, kind: 'back', title: `The money for bill ${b.number} went back`, text: `${b.amount} was returned, so what it paid for ended: ${b.lines.join('. ')}. Your products and photos are safe. Speak to us if you did not expect this.` }
+    : { key: `bill:paid:${b.number}`, kind: 'paid', title: 'Payment received', text: `Thank you. We received ${b.amount} for bill ${b.number}. ${b.lines.join('. ')}. Your receipt is under "Your plan".` })
   for (const c of credits ?? []) if (c.day >= addShopDays(today, -PAID_DAYS)) out.push({ key: `studio:credits:${c.id}`, kind: 'credits', title: 'AI credits added', text: `Thank you. ${c.credits.toLocaleString('en')} AI credits were added. You can use them now under "Add with AI".` })
   const month = today.slice(0, 7)
   const counted = (of: string, kind: 'visits' | 'storage', u: Use | null | undefined, title: string, what: string) => {

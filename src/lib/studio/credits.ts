@@ -41,22 +41,27 @@ async function usedThisMonth(tx: Tx): Promise<number> {
   return Math.max(0, rows.reduce((n, r) => n - (r._sum.held ?? 0) - (r._sum.available ?? 0), 0))
 }
 
+type Posting = 'FUND' | 'REVERSAL' | 'REFUND'
 /** Money that has really arrived, a wrong charge undone, or credits paid back in money. The same event counts once. */
-export async function post(db: PrismaClient, kind: 'FUND' | 'REVERSAL' | 'REFUND', credits: number, eventId: string, actor: string): Promise<{ repeated: boolean }> {
+export const post = (db: PrismaClient, kind: Posting, credits: number, eventId: string, actor: string): Promise<{ repeated: boolean }> => db.$transaction((tx) => postIn(tx, kind, credits, eventId, actor))
+export async function postIn(tx: Tx, kind: Posting, credits: number, eventId: string, actor: string): Promise<{ repeated: boolean }> {
   if (!Number.isInteger(credits) || credits <= 0) throw new Error('Credits must be a whole number above 0.')
   if (!eventId.trim()) throw new Error('A reference is needed, so the same payment is never counted twice.')
-  const change = kind === 'REFUND' ? -credits : credits
-  return db.$transaction(async (tx) => {
-    const now = await lock(tx)
-    const before = await tx.studioEntry.findUnique({ where: { eventId } })
-    if (before) {
-      if (before.kind !== kind || before.available !== change) throw new Error('This reference was already used for something else.')
-      return { repeated: true }
-    }
-    if (now.available + change < 0) throw new Error('There are not that many credits left to pay back.')
-    await write(tx, { eventId, kind, available: change, held: 0, actor })
-    return { repeated: false }
-  })
+  const change = kind === 'REFUND' ? -credits : credits, now = await lock(tx)
+  const before = await tx.studioEntry.findUnique({ where: { eventId } })
+  if (before) {
+    if (before.kind !== kind || before.available !== change) throw new Error('This reference was already used for something else.')
+    return { repeated: true }
+  }
+  if (now.available + change < 0) throw new Error('There are not that many credits left to pay back.')
+  await write(tx, { eventId, kind, available: change, held: 0, actor })
+  return { repeated: false }
+}
+/** Takes back credits whose money went back, as far as they are not used or set aside; returns how many that was. */
+export async function takeCreditsBack(tx: Tx, credits: number, eventId: string, actor: string): Promise<number> {
+  const some = Math.min((await lock(tx)).available, credits)
+  if (some > 0) await postIn(tx, 'REFUND', some, eventId, actor)
+  return some
 }
 
 async function hold(tx: Tx, now: Awaited<ReturnType<typeof lock>>, credits: number, e: Pick<Entry, 'eventId' | 'draftId' | 'unit' | 'actor'>): Promise<void> {
@@ -135,7 +140,7 @@ export async function setMonthlyLimit(db: PrismaClient, monthlyLimit: number | n
 }
 
 /** The balance worked out again from the journal alone. */
-export async function replay(db: PrismaClient): Promise<{ available: number; held: number }> {
+export async function replay(db: PrismaClient | Tx): Promise<{ available: number; held: number }> {
   const { _sum } = await db.studioEntry.aggregate({ _sum: { available: true, held: true } })
   return { available: _sum.available ?? 0, held: _sum.held ?? 0 }
 }

@@ -5,6 +5,8 @@ import type { Prisma, PrismaClient, ServicePlanChangeKind } from '@prisma/client
 import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } from '@/lib/shop-day'
 import { WebsiteError } from '@/lib/website/error'
 import { canKeep, KEPT_DAYS, NO_PLAN, planState, STUDIO, TRIAL_DAYS, TRIAL_KEPT_DAYS, websiteService, type Plan } from './stages'
+import { daysFrom } from './bill'
+import { paidPeriods } from './periods'
 import { isTier, rank, tierOf, tierOn, type Chosen, type Tier } from './tiers'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -18,7 +20,7 @@ const date = (d: string | null): Date | null => (d ? shopDayDate(d) : null)
 export async function readPlans(db: Db): Promise<Map<string, StoredPlan>> {
   return new Map((await db.servicePlan.findMany()).map((p) => [p.service, { paidUntil: key(p.paidUntil), trial: p.trial, stoppedOn: key(p.stoppedOn), hold: p.hold, noticeOn: key(p.noticeOn), tier: isTier(p.tier) ? p.tier : null, nextTier: isTier(p.nextTier) ? p.nextTier : null, nextFrom: key(p.nextFrom) }]))
 }
-const EMPTY: StoredPlan = { ...NO_PLAN, hold: null, noticeOn: null, tier: null, nextTier: null, nextFrom: null }
+export const NEW_PLAN: StoredPlan = { ...NO_PLAN, hold: null, noticeOn: null, tier: null, nextTier: null, nextFrom: null }
 
 export async function websiteIsOnline(db: Db, websiteId: string, today = planDay()): Promise<boolean> {
   const p = await db.servicePlan.findUnique({ where: { service: websiteService(websiteId) } })
@@ -34,18 +36,18 @@ export async function needStudioOn(db: Db): Promise<void> {
 
 type Change = { kind: ServicePlanChangeKind; plan: StoredPlan; reference?: string; note?: string }
 /** One change at a time for each service: the row is locked, `make` says what changes, and the journal gets a line. */
-async function change(db: PrismaClient, service: string, actor: string, make: (now: StoredPlan, tx: Prisma.TransactionClient) => Promise<Change | null> | Change | null): Promise<StoredPlan> {
-  return db.$transaction(async (tx) => {
-    await tx.servicePlan.createMany({ data: [{ service }], skipDuplicates: true })
-    await tx.$queryRaw`SELECT 1 FROM "ServicePlan" WHERE service = ${service} FOR UPDATE`
-    const now = (await readPlans(tx)).get(service) ?? EMPTY
-    const c = await make(now, tx)
-    if (!c) return now
-    const { paidUntil, trial, stoppedOn, hold, noticeOn, tier, nextTier, nextFrom } = c.plan
-    await tx.servicePlan.update({ where: { service }, data: { paidUntil: date(paidUntil), trial, stoppedOn: date(stoppedOn), hold, noticeOn: date(noticeOn), tier, nextTier, nextFrom: date(nextFrom) } })
-    await tx.servicePlanChange.create({ data: { service, kind: c.kind, reference: c.reference ?? null, paidUntil: date(paidUntil), note: c.note ?? null, actor } })
-    return c.plan
-  })
+type Make = (now: StoredPlan, tx: Prisma.TransactionClient) => Promise<Change | null> | Change | null
+const change = (db: PrismaClient, service: string, actor: string, make: Make): Promise<StoredPlan> => db.$transaction((tx) => changeIn(tx, service, actor, make))
+export async function changeIn(tx: Prisma.TransactionClient, service: string, actor: string, make: Make): Promise<StoredPlan> {
+  await tx.servicePlan.createMany({ data: [{ service }], skipDuplicates: true })
+  await tx.$queryRaw`SELECT 1 FROM "ServicePlan" WHERE service = ${service} FOR UPDATE`
+  const now = (await readPlans(tx)).get(service) ?? NEW_PLAN
+  const c = await make(now, tx)
+  if (!c) return now
+  const { paidUntil, trial, stoppedOn, hold, noticeOn, tier, nextTier, nextFrom } = c.plan
+  await tx.servicePlan.update({ where: { service }, data: { paidUntil: date(paidUntil), trial, stoppedOn: date(stoppedOn), hold, noticeOn: date(noticeOn), tier, nextTier, nextFrom: date(nextFrom) } })
+  await tx.servicePlanChange.create({ data: { service, kind: c.kind, reference: c.reference ?? null, paidUntil: date(paidUntil), note: c.note ?? null, actor } })
+  return c.plan
 }
 
 /** The owner's own two choices. Asking again changes nothing. */
@@ -107,9 +109,12 @@ export const startTrial = (db: PrismaClient, service: string, actor: string, tod
   })
 }
 
+/** Days paid while a website was private: they run from the day it opens. `from`: the first day written on its bill. */
+export const waitingDays = async (db: Db, service: string): Promise<{ from: string } | null> => (await paidPeriods(db, service)).find((p) => p.onOpening) ?? null
 export type TrialState = 'paid' | 'trial' | 'none'
 /** How a private website is paid when it opens: a plan that runs, the business's one free trial, or nothing yet. */
 export async function trialState(db: Db, service: string): Promise<TrialState> {
+  if (await waitingDays(db, service)) return 'paid'
   const p = (await readPlans(db)).get(service)
   if (p?.paidUntil && planState(p, planDay()).online) return 'paid'
   return p?.paidUntil || (await db.servicePlanChange.findFirst({ where: { kind: 'TRIAL' } })) ? 'none' : 'trial'
@@ -118,8 +123,10 @@ export async function trialState(db: Db, service: string): Promise<TrialState> {
 export const startOnOpening = (db: PrismaClient, service: string, actor: string, open: (tx: Prisma.TransactionClient) => Promise<boolean>, today = planDay()) =>
   change(db, service, actor, async (now, tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(992, 1)` // one trial, also when two websites open at the same moment
+    const wait = await waitingDays(tx, service) // read before it is open
     if (!(await open(tx))) return null
-    if (now.paidUntil) return { kind: 'OPENED', plan: now }
+    // Days paid by a bill while it was private begin today, however long that took.
+    if (now.paidUntil) return { kind: 'OPENED', plan: wait && wait.from < today ? { ...now, paidUntil: addShopDays(now.paidUntil, daysFrom(wait.from, today)) } : now }
     const plan = { ...now, paidUntil: addShopDays(today, TRIAL_DAYS - 1), trial: true, stoppedOn: null }
     await tx.servicePlanChange.create({ data: { service, kind: 'TRIAL', paidUntil: date(plan.paidUntil), actor } })
     return { kind: 'OPENED', plan }

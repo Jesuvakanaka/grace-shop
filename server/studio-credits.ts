@@ -14,7 +14,7 @@ async function requests() {
     const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
     try {
       const r = await openRequest(db)
-      if (r) { count++; console.log(`${b.id} | ${b.name} | ${r.credits} credits, $${r.usd.toFixed(2)} | asked ${r.at.slice(0, 10)}\n  After the money is checked: npx tsx server/studio-credits.ts ${b.id} fund ${r.credits} <reference> <who>`) }
+      if (r) { count++; console.log(`${b.id} | ${b.name} | ${r.credits} credits, $${r.usd.toFixed(2)} | asked ${r.at.slice(0, 10)}\n  After the money is checked: npx tsx server/${r.bill ? `bills.ts ${b.id} paid ${r.bill} ${r.usd.toFixed(2)} USD <account> <day> <payment number> <who>` : `studio-credits.ts ${b.id} fund ${r.credits} <reference> <who>`}`) }
     } catch { process.exitCode = 1; console.log(`${b.id}: COULD NOT BE READ`) } finally { await db.$disconnect() }
   }
   console.log(`${count} request(s).`)
@@ -24,6 +24,7 @@ async function main() {
   const [id, what, credits, reference, who] = process.argv.slice(2)
   const entry = readDirectory(process.env).find((b) => b.id === id)
   if (!entry || !Object.hasOwn(KIND, what) || !/^\d+$/.test(credits ?? '') || !reference?.trim() || !who?.trim()) throw new Error('Use: requests, or <business id> <fund|refund|reversal> <credits> <reference> <who>')
+  if (what === 'fund' && process.env.VYRA_BILLING) throw new Error('Payments are checked against a bill: use server/bills.ts.')
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try {
     const { repeated } = await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())

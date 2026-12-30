@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { Bills } from './Bills';
 import { Messages } from './Messages';
 import { useAuth } from '@/components/AuthProvider';
 import { LiveMessage } from '@/components/LiveMessage';
@@ -105,7 +106,7 @@ export function YourPlan() {
           <LiveMessage tone="error" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</LiveMessage>
           {!plans && (error ? <button type="button" className="btn btn-secondary min-h-12" onClick={load}>Try again</button> : <p role="status" className="text-sm text-slate-600">Loading…</p>)}
           {plans?.websites.map((w) => {
-            const words = w.open ? planWords(w.plan, plans.today) : privateWords(w.plan, plans.today), mine = plans.use.websites[w.service];
+            const words = w.open ? planWords(w.plan, plans.today) : privateWords(w.plan, plans.today, w.waiting), mine = plans.use.websites[w.service];
             return (
               <section key={w.service} className="card flex flex-col items-start gap-3" data-testid={`plan-${w.service}`} aria-label={w.name}>
                 <div>
@@ -122,13 +123,15 @@ export function YourPlan() {
                     {!mine.designOk && <p className="m-0 text-sm text-slate-800">Your website keeps its design. If you change to another, you cannot go back to this one on your plan.</p>}
                   </div>
                 )}
-                {words.needsPayment && <VyraButton contact={plans.contact} about={`the plan for ${w.name}`} primary />}
+                {plans.billing && mine?.tier && mine.tier !== TIERS.at(-1)!.name && !w.plan.trial && w.plan.paidUntil && (w.waiting || (w.open && words.title === 'Online')) && <Link href={`/settings/your-plan/pay?bigger=${encodeURIComponent(w.service)}`} className="link-btn" data-testid={`plan-bigger-${w.service}`}>Get a bigger plan now<span className="sr-only">: {w.name}</span></Link>}
+                {words.needsPayment && (plans.billing ? <Link href="/settings/your-plan/pay" className="btn btn-primary min-h-12 w-full">Pay<span className="sr-only"> for {w.name}</span></Link> : <VyraButton contact={plans.contact} about={`the plan for ${w.name}`} primary />)}
                 {w.plan.stoppedOn
                   ? canKeep(w.plan, plans.today) && <button type="button" className="btn btn-primary min-h-12 w-full" onClick={() => act(w.service, 'keep', `${w.name} stays online`)} disabled={saving} data-testid={`plan-keep-${w.service}`}>{words.title === 'Offline' ? 'Put it back online' : 'Keep it online'}</button>
                   : words.title !== 'Offline' && w.open && stopping(w.service, w.name, `${stopWords(w.plan, plans.today)} Your products, stock and sales stay${several ? ', and your other website does not change' : ''}. Stopping costs nothing.`, 'Stop this website', `${w.name} will stop`)}
               </section>
             );
           })}
+          {plans?.billing && plans.websites.length > 0 && <Bills billing={plans.billing} />}
           {plans && <Messages messages={plans.messages} phone={plans.phone} contact={plans.contact} />}
           {plans && (plans.use.people || plans.use.storageGb) && (
             <section className="card flex flex-col gap-3" data-testid="plan-use" aria-label="What you use">
@@ -151,7 +154,7 @@ export function YourPlan() {
                 : stopping(STUDIO, 'AI photos', 'Nothing new is made until you turn them on again. Your credits, finished photos and websites stay.', 'Turn off AI photos', 'AI photos are off')}
             </section>
           )}
-          {plans && !plans.websites.some((w) => planWords(w.plan, plans.today).needsPayment) && <VyraButton contact={plans.contact} about="my plan" />}
+          {plans && (plans.billing || !plans.websites.some((w) => planWords(w.plan, plans.today).needsPayment)) && <VyraButton contact={plans.contact} about="my plan" />}
           <div className="text-sm text-slate-600">Leaving? Take a copy of everything first. It is free. <Link href="/settings/your-data" className="link-btn">Download your data</Link></div>
         </>
       )}

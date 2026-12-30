@@ -153,7 +153,7 @@ window ("Pre-order · ships Feb–Mar 2027"), the WhatsApp button reads
 - `VYRA_SAMPLE_AI=true` without any AI key makes sample pictures and words for a test copy.
 
 **Asking for credits** (`src/lib/studio/requests.ts`): the owner chooses a number, sees the price, and asks. That adds nothing and
-takes no money. `npx tsx server/studio-credits.ts requests` lists who asked. After the money is checked, `fund` with the same number
+takes no money. `npx tsx server/studio-credits.ts requests` lists who asked. With bills on, asking makes a bill and `server/bills.ts` adds the credits (`docs/deployment/vyra-bills.md`). Without bills, after the money is checked, `fund` with the same number
 answers the request, and the owner is told in the app. Another number leaves the request open and says so.
 
 Before the first use the owner agrees to how AI photos work and what they cost (ZP-1667, `docs/deployment/vyra-plans.md`).

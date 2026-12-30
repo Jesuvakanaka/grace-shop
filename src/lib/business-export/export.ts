@@ -10,6 +10,7 @@ import type { ImageStorage } from '@/lib/storage/images'
 import { imageKeyFromFileName, isValidImageKey } from '@/lib/storage/keys'
 import type { VideoStorage } from '@/lib/storage/videos'
 import { CONDITIONS, readSpecs, sizeLabel } from '@/lib/storefront-model/specs'
+import { readBills, viewOf } from '@/lib/plans/bills'
 import { planDay, readPlans } from '@/lib/plans/service'
 import { websiteService } from '@/lib/plans/stages'
 import { tierOf, tierOn } from '@/lib/plans/tiers'
@@ -51,6 +52,7 @@ enquiries.csv         questions from customers that you wrote down
 reviews.csv           customer reviews
 staff.csv             who can sign in. Passwords are never in this file
 credits.csv           AI credits bought and used
+bills-from-vyra.csv   what Vyra asked you to pay, and what you paid
 shop-details.csv      your address, hours, numbers and texts
 website-details.csv   the same for each website, where it has its own
 ${media ? 'photos/               photos and videos, one folder for each product. The folder is named in products.csv\nshop/                 logos and other pictures of your shop\nreviews/              photos customers agreed to show' : 'Photos and videos are not in this file. Choose "With photos and videos" to get them.'}
@@ -120,6 +122,8 @@ export async function readBusiness(db: PrismaClient, actor: string, media: boole
     table('reviews', ['Date', 'Product', 'Stars', 'Stars for the shop', 'Customer', 'Review', 'State', 'Your reply', 'Your private note'], reviews.map((r) => [time(r.createdAt), r.shopOnly ? 'The shop' : of(r.productId)[1], r.stars, r.shopOnly ? r.stars : r.shopStars, r.displayName, r.comment, word(r.status), r.ownerReply, r.privateNote]))
     table('staff', ['Sign-in name', 'Full name', 'Role', 'Can sign in', 'Added'], (await tx.user.findMany({ ...byId, select: { username: true, fullName: true, role: true, active: true, createdAt: true } })).map((u) => [u.username, u.fullName, word(u.role), u.active, time(u.createdAt)]))
     table('credits', ['Date', 'What', 'Credits', 'Set aside', 'Draft'], (await tx.studioEntry.findMany(byId)).map((e) => [time(e.createdAt), word(e.kind), e.available, e.held, e.draftId]))
+
+    table('bills-from-vyra', ['Bill', 'Date', 'What', 'Amount USD', 'State', 'Paid on', 'Payment number'], (await readBills(tx)).flatMap((b) => { const v = viewOf(b, planDay(), false); return v.lines.map((l): Cell[] => [v.number, v.day, l.text, l.cents / 100, word(v.state), v.paid?.day ?? null, v.paid?.reference ?? null]) }))
 
     const s = await tx.siteSettings.findUnique({ where: { id: 1 } })
     const hoursOf = (stored: unknown): string => (stored && typeof stored === 'object' ? Object.entries(stored as Record<string, { closed?: boolean; open?: string; close?: string } | null>).map(([d, h]) => `${word(d)} ${!h || h.closed ? 'closed' : `${h.open}-${h.close}`}`).join('; ') : '')

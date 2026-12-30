@@ -5,6 +5,7 @@ import { HARARE_OFFSET_MS, storedShopDay } from '@/lib/shop-day'
 import { normalizePhone } from '@/lib/marketing/consent'
 import { WebsiteError } from '@/lib/website/error'
 import { readWebsites } from '@/lib/websites/store'
+import { lineText, money, type BillLine, type Granted } from './bill'
 import { messagesDue, type Facts, type Message } from './messages'
 import { planDay, readPlans } from './service'
 import { NO_PLAN, websiteService, type OwnerMessageRow } from './stages'
@@ -14,14 +15,17 @@ const DAY = 86_400_000
 /** Writes down what is new and returns what is true today. Asking twice, or two people at once, changes nothing. */
 export async function syncMessages(db: PrismaClient, hosts: Record<string, string>, use?: Facts['use'], today = planDay()): Promise<Message[]> {
   const localDay = (d: Date) => new Date(d.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10)
-  const [plans, websites, made, paid, added] = await Promise.all([
+  const recent = new Date(Date.now() - 10 * DAY)
+  const [plans, websites, made, paid, added, billed] = await Promise.all([
     readPlans(db), readWebsites(db, hosts), db.website.findMany({ select: { id: true, createdAt: true } }),
-    db.servicePlanChange.findMany({ where: { kind: 'PAID', createdAt: { gte: new Date(Date.now() - 10 * DAY) } } }),
-    db.studioEntry.findMany({ where: { kind: 'FUND', createdAt: { gte: new Date(Date.now() - 10 * DAY) } } }),
+    db.servicePlanChange.findMany({ where: { kind: 'PAID', createdAt: { gte: recent }, OR: [{ reference: null }, { NOT: { reference: { startsWith: 'V-' } } }] } }),
+    db.studioEntry.findMany({ where: { kind: 'FUND', createdAt: { gte: recent }, NOT: { eventId: { startsWith: 'bill-' } } } }),
+    db.vyraBillEntry.findMany({ where: { kind: { in: ['PAID', 'RETURNED'] }, createdAt: { gte: recent } }, include: { bill: { include: { entries: { where: { kind: 'PAID' } } } } } }),
   ])
   const born = new Map(made.map((w) => [w.id, w.createdAt.getTime()]))
   const due = messagesDue({
     today, use,
+    bills: billed.map((e) => ({ number: e.bill.number, day: localDay(e.createdAt), back: e.kind === 'RETURNED', amount: money(e.bill.cents), lines: (e.bill.lines as unknown as BillLine[]).map((l, i) => lineText(l, (e.bill.entries[0].granted as unknown as Granted[])[i])) })),
     credits: added.map((e) => ({ id: e.id, day: localDay(e.createdAt), credits: e.available })),
     websites: websites.map((w) => { const p = plans.get(websiteService(w.id)); return { service: websiteService(w.id), name: w.name, open: w.open, privateDays: Math.floor((Date.now() - born.get(w.id)!) / DAY), plan: p ?? NO_PLAN, hold: !!p?.hold } }),
     payments: paid.map((p) => ({ id: p.id, service: p.service, day: localDay(p.createdAt), paidUntil: storedShopDay(p.paidUntil!), amount: /^USD \d+(\.\d\d)?$/.test(p.note ?? '') ? p.note : null })),

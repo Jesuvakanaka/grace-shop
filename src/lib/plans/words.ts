@@ -1,9 +1,9 @@
 // ZP-1558: the plan in the owner's words. Pure; safe on the client.
-import { addShopDays, formatShopDay } from '@/lib/shop-day'
+import { addShopDays } from '@/lib/shop-day'
+import { dayText } from './day-text'
 import { canKeep, planState, REMIND_DAYS, type Plan } from './stages'
 
-/** "3 January 2027" */
-export const dayText = (key: string): string => formatShopDay(key).replace(/^\S+ /, '')
+export { dayText }
 const before = (key: string): string => dayText(addShopDays(key, -1))
 
 export interface PlanWords {
@@ -34,10 +34,10 @@ export function planWords(p: Plan, today: string): PlanWords {
   return { tone: 'bad', title: 'Offline', short: since, text: `${since} Customers see a short note that the shop is closed for now. ${kept} ${back}`, urgent: true, needsPayment: !canKeep(p, today) }
 }
 
-/** A website its owner has not opened yet. */
-export function privateWords(p: Plan, today: string): PlanWords {
-  const paid = p.paidUntil !== null && planState(p, today).online
-  return { tone: 'soon', title: 'Private', short: '', urgent: false, needsPayment: false, text: `Only you can see it. ${paid ? `Paid until ${dayText(p.paidUntil!)}.` : 'Nothing runs or is charged until you open it.'}` }
+/** A website its owner has not opened yet. `waiting`: paid with a bill, and its days have not begun. */
+export function privateWords(p: Plan, today: string, waiting = false): PlanWords {
+  const paid = p.paidUntil !== null && (waiting || planState(p, today).online)
+  return { tone: 'soon', title: 'Private', short: '', urgent: false, needsPayment: false, text: `Only you can see it. ${paid ? (waiting ? 'It is paid. Your days begin when you open it.' : `Paid until ${dayText(p.paidUntil!)}.`) : 'Nothing runs or is charged until you open it.'}` }
 }
 
 /** What happens if the owner stops it today. */

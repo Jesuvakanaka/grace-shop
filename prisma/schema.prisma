@@ -1982,6 +1982,7 @@ enum ServicePlanChangeKind {
   NOTICE
   PLAN // another plan, or a smaller one from a later day
   OPENED // a private website is open to customers
+  RETURNED // the money of a bill went back, and its days or bigger plan with it
 }
 
 // Never edited or removed (a database trigger).
@@ -2018,6 +2019,42 @@ model StudioCreditRequest {
   createdAt DateTime  @default(now())
   endedAt   DateTime?
   ending    String? // ADDED or TAKEN_BACK
+}
+
+// ZP-1676: Vyra's bills to this business (src/lib/plans/bills.ts); never the shop's own sales. Neither table is ever edited: whether
+// a bill is paid follows from its entries. Paid or cancelled once, returned once, one payment for one bill (indexes of the migration).
+model VyraBill {
+  id              Int             @id // 1, 2, 3, without holes
+  number          String          @unique
+  buyer           String
+  seller          Json
+  payTo           Json // where the money may arrive
+  lines           Json // BillLine[] of src/lib/plans/bill.ts
+  cents           Int
+  currency        String
+  payBy           DateTime?       @db.Date // the last day, for a price that counts days
+  creditRequestId Int?            @unique
+  askedBy         String
+  createdAt       DateTime        @default(now())
+  entries         VyraBillEntry[]
+}
+
+model VyraBillEntry {
+  id        Int       @id @default(autoincrement())
+  billId    Int
+  kind      String // SAID_PAID, PAID, REFUSED, RETURNED or CANCELLED
+  reference String? // the payment's own number
+  cents     Int?
+  currency  String?
+  paidTo    String?
+  paidOn    DateTime? @db.Date
+  granted   Json? // Granted[] of src/lib/plans/bill.ts
+  note      String?
+  actor     String
+  createdAt DateTime  @default(now())
+  bill      VyraBill  @relation(fields: [billId], references: [id], onDelete: Restrict)
+
+  @@index([billId])
 }
 
 // ZP-1668: what Vyra has to tell the owner (src/lib/plans/messages.ts). The key makes each message exist once.

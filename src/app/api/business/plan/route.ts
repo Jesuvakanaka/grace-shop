@@ -6,7 +6,8 @@ import { authorize, OWNER_ONLY } from '@/lib/api-auth'
 import { currentBusiness } from '@/lib/business-context'
 import prisma from '@/lib/db'
 import { readMessages, syncMessages } from '@/lib/plans/message-store'
-import { keep, planDay, readPlans, stop } from '@/lib/plans/service'
+import { ownerBills } from '@/lib/plans/bills'
+import { keep, planDay, readPlans, stop, waitingDays } from '@/lib/plans/service'
 import { NO_PLAN, STUDIO, websiteService, type OwnerPlans } from '@/lib/plans/stages'
 import { planUse } from '@/lib/plans/usage'
 import { vyraContact } from '@/lib/studio/credits'
@@ -14,14 +15,15 @@ import { badRequest, errorResponse, notFound, readJson } from '@/lib/website/htt
 import { readWebsites } from '@/lib/websites/store'
 
 async function ownerPlans(hosts: Record<string, string>, userId: number): Promise<OwnerPlans> {
-  const [plans, websites, use] = await Promise.all([readPlans(prisma), readWebsites(prisma, hosts), planUse(prisma)])
+  const [plans, websites, use, billing] = await Promise.all([readPlans(prisma), readWebsites(prisma, hosts), planUse(prisma), ownerBills(prisma)])
+  const waiting = new Set((await Promise.all(websites.filter((w) => !w.open).map(async (w) => ((await waitingDays(prisma, websiteService(w.id))) ? [w.id] : [])))).flat())
   const of = (service: string) => { const { paidUntil, trial, stoppedOn } = plans.get(service) ?? NO_PLAN; return { paidUntil, trial, stoppedOn } }
   await syncMessages(prisma, hosts, use)
   const [messages, me] = await Promise.all([readMessages(prisma), prisma.user.findUnique({ where: { id: userId }, select: { phone: true } })])
   return {
     today: planDay(), contact: vyraContact(),
-    websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, open: w.open, plan: of(websiteService(w.id)) })),
-    studioOff: !!plans.get(STUDIO)?.stoppedOn, use, messages, phone: me?.phone ?? null,
+    websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, open: w.open, waiting: waiting.has(w.id), plan: of(websiteService(w.id)) })),
+    studioOff: !!plans.get(STUDIO)?.stoppedOn, billing, use, messages, phone: me?.phone ?? null,
   }
 }
 

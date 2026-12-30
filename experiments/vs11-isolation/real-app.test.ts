@@ -14,6 +14,8 @@ import sharp from 'sharp'
 import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
+import { settle } from '../../src/lib/plans/bills'
+import { reconcile } from '../../src/lib/plans/reconcile'
 import { choosePlan, hold, noteNotice, pay, planDay, release, startTrial } from '../../src/lib/plans/service'
 import { codeAt, stepAt } from '../../src/lib/one-time-code'
 import { newLink } from '../../src/lib/team/service'
@@ -638,6 +640,28 @@ test('a website that is not paid goes offline on day 8 and comes back when paid;
     await release(db.a, a1, 'Settled', 'vyra'); assert.strictEqual((await noteNotice(db.a, a1, 'WhatsApp', 'vyra')).noticeOn, today); assert.strictEqual((await pay(db.a, a1, next, 'R-4', 'USD 30.00', 'vyra')).noticeOn, null); assert.strictEqual((await call(A1.host, '/')).status, 200)
     await startTrial(db.a, 'website:a2', 'vyra'); await assert.rejects(startTrial(db.a, a1, 'vyra'), /had its free trial/)
   } finally { await db.a.servicePlan.deleteMany() }
+})
+test('bills: only the owner, only their own, and the price on the screen is the price of the bill', async () => {
+  const BILLS = '/api/business/bills', today = planDay(), want = { kind: 'period', months: 1, websites: [{ service: 'website:a1', tier: 'plus' }, { service: 'website:a2', tier: 'plus' }] }
+  const post = (who: typeof A, body: object) => asOwner(who, BILLS, 'POST', body), bills = async (who: typeof A) => JSON.parse((await asOwner(who, '/api/business/plan', 'GET')).text).billing
+  assert.strictEqual((await post(A, { action: 'price', want })).status, 404, 'no bills without the accounts of Vyra'); assert.strictEqual(await bills(A), null)
+  process.env.VYRA_BILLING = JSON.stringify({ seller: { name: 'Vyra (made up)', address: 'Harare' }, accounts: [{ id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Example' }], test: true })
+  try {
+    await db.a.servicePlan.deleteMany(); const m = await helper('MANAGER', 'biller', '0775550046')
+    for (const [c, code] of [[m.cookie, 403], [undefined, 401]] as const) assert.strictEqual((await call(A.adminHost, BILLS, { cookie: c, json: { action: 'price', want } })).status, code)
+    const price = JSON.parse((await post(A, { action: 'price', want })).text); assert.strictEqual(price.cents, 5400); assert.strictEqual((await bills(A)).bills.length, 0)
+    assert.strictEqual((await post(A, { action: 'make', want, cents: 100 })).status, 409); assert.strictEqual((await post(A, { action: 'make', want })).status, 400); assert.strictEqual((await post(A, { action: 'make', want: { kind: 'setup', service: 'website:a1', level: 'assisted' }, cents: 5000 })).status, 400)
+    assert.strictEqual((await post(B, { action: 'price', want })).status, 404, 'websites of another business')
+    const made = await Promise.all([1, 2, 3].map(() => post(A, { action: 'make', want, cents: 5400 }))); assert.deepStrictEqual(made.map((r) => r.status).sort(), [200, 409, 409]); const { number } = JSON.parse(made.find((r) => r.status === 200)!.text); assert.match(number, /^V-/)
+    for (const action of ['cancel', 'said']) assert.strictEqual((await post(B, { action, number, reference: 'MP-1234' })).status, 404); assert.strictEqual((await bills(B)).bills.length, 0)
+    assert.strictEqual((await post(A, { action: 'said', number, reference: '1' })).status, 400); assert.strictEqual(JSON.parse((await post(A, { action: 'said', number, reference: 'mp 1234' })).text).bills[0].state, 'said'); assert.strictEqual((await post(A, { action: 'paid', number })).status, 400, 'the app cannot say that money arrived')
+    assert.strictEqual(await db.a.servicePlan.count(), 0); assert.strictEqual((await call(A.adminHost, `/settings/your-plan/bills/${number}`, { cookie: cookie.a })).status, 200)
+    const id = /^V-(.+)-\d+$/.exec(number)![1].toLowerCase(), money = { number, cents: 5400, currency: 'USD', paidTo: 'ecocash', paidOn: today, reference: 'MP1234' }; await assert.rejects(settle(db.b, id, money, 'vyra'), /no bill/); await settle(db.a, id, money, 'vyra')
+    const bill = (await bills(A)).bills[0]; assert.deepStrictEqual([bill.state, bill.paid.reference, bill.cents], ['paid', 'MP1234', 5400]); assert.strictEqual(await db.a.servicePlan.count({ where: { tier: 'plus' } }), 2)
+    // Credits: asking makes the bill, taking the wish back cancels it.
+    const CREDITS = '/api/studio/credits'; await db.a.studioCreditRequest.updateMany({ where: { endedAt: null }, data: { endedAt: new Date(), ending: 'TAKEN_BACK' } }); const asked = JSON.parse((await asOwner(A, CREDITS, 'POST', { action: 'ask', credits: 500 })).text).balance.request; assert.match(asked.bill, /^V-/); assert.strictEqual((await bills(A)).bills[0].cents, 500)
+    assert.strictEqual(JSON.parse((await asOwner(A, CREDITS, 'POST', { action: 'take-back' })).text).balance.request, null); assert.strictEqual((await bills(A)).bills[0].state, 'cancelled'); assert.deepStrictEqual((await reconcile(db.a)).wrong, [])
+  } finally { delete process.env.VYRA_BILLING; await db.a.servicePlan.deleteMany() }
 })
 test('the owner gets each message from Vyra once; staff and the other business see none of it', async () => {
   const PLAN = '/api/business/plan', MSG = '/api/business/messages', today = planDay(), a1 = 'website:a1'

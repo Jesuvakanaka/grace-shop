@@ -40,7 +40,7 @@ screen says to speak to Vyra.
   if one of them has no plan, there is no limit.
 - A website keeps the design it has on a smaller plan, but cannot come back to it after a change.
 - A trial shows up to 20 products and has every design. A website with no plan written down has no limits.
-- A bigger plan counts at once, so check the money first; the part of the month is worked out by hand. A smaller plan begins the
+- A bigger plan counts at once, so check the money first (`vyra-bills.md` has the price of the days that are left). A smaller plan begins the
   day after the last paid day.
 
 ## What the owner agrees to (ZP-1667)
@@ -55,7 +55,8 @@ Before a website opens, and before AI photos are used for the first time, the ow
 - Each website, and AI photos, is a yes of its own. One can stop without the other.
 
 ## For Vyra
-There is no online payment. Check the money first, then write it down (`server/plans.ts` has every form):
+There is no online payment. On a server with bills use `server/bills.ts` (`vyra-bills.md`); `paid` below refuses there. Without bills, check the
+money first, then write it down (`server/plans.ts` has every form):
 
     npx tsx server/plans.ts list
     npx tsx server/plans.ts msasa style paid 2027-01-31 ECO-88121 "USD 30.00" tendai
@@ -89,4 +90,6 @@ business's own database (`OwnerMessage`, rules in `src/lib/plans/messages.ts`) a
 
 A new website is private and uses no day of its plan or trial: see `vyra-opening.md`. `list` says for how many days it has been private.
 
-Not here yet: taking payments, invoices, sending messages by itself, the price of a part month.
+Bills, receipts, the price of a part month and money that goes back: see `vyra-bills.md`.
+
+Not here yet: paying inside the app, tax invoices, sending messages by itself.
