@@ -33,7 +33,7 @@ Lighthouse 12, mobile, really slowed line and processor (`--throttling-method=de
 | Electronics | List | 94 | 95 | 1.7 s | 1.8 s |
 | Electronics | Product | 97 | 95 | 1.9 s | 1.9 s |
 
-"Before" is one run each. The figures in bold are **below the gate**. On a first visit the photo is there after about 2 seconds; the help window ("Welcome, swipe up…") opens when the
+"Before" is one run each. The figures in bold are **below the gate**. On a first visit the photo is there after about 2 seconds; the help window (how to move around the feed) opens when the
 program is ready, after about 4, and Lighthouse counts its words as the main thing on the page. Without that window the same page passes. It was not removed: whether new visitors get the help is the
 owner's choice. Lighthouse's calculated mode was used once, before the changes (`simulate`: 80 to 94); it was not repeated.
 
