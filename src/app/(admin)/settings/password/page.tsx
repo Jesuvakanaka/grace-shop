@@ -6,10 +6,10 @@ import { MIN_PASSWORD_LENGTH, validatePasswordChange } from '@/lib/password-poli
 import { LiveMessage } from '@/components/LiveMessage';
 import { useBrand } from '@/components/BrandProvider';
 import { isVyra } from '@/lib/brand';
-import { SecondStep } from './SecondStep';
+import { SecondStep } from '@/components/SecondStep';
 
 export default function ChangePasswordPage() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const severalBusinesses = !isVyra(useBrand());
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -108,7 +108,7 @@ export default function ChangePasswordPage() {
           {saving ? 'Saving...' : 'Change Password'}
         </button>
       </form>
-      {severalBusinesses && user && <SecondStep owner={user.role === 'OWNER'} />}
+      {severalBusinesses && user && <SecondStep owner={user.role === 'OWNER'} onDone={refresh} />}
     </div>
   );
 }

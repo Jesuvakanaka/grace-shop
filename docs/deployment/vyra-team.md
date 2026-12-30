@@ -15,7 +15,7 @@ Only on a server with several businesses. Grace Shop keeps its two roles and its
 
 ## A second step at sign-in (ZP-1647)
 
-Each person may turn it on under **More, Change Password**; nobody has to. After the password they type 6 numbers from a code app (RFC 6238, `src/lib/one-time-code.ts`), or one of 8 spare codes. Rules are in `src/lib/second-step.ts`:
+**The owner must use it** (ZP-1628, `src/lib/second-step-rule.ts`): until it is on, the server answers 403 to everything of theirs except setting it up, and the app shows only that. Only `GRACE_ENV=demo` and `test` (made-up data) leave it open; any other name, or none, keeps the rule. An owner who "turns it off" can only add another phone. Helpers, a manager included, may turn it on under **More, Change Password** and do not have to: the approved rule names the owner and Vyra's own administrators. After the password they type 6 numbers from a code app (RFC 6238, `src/lib/one-time-code.ts`), or one of 8 spare codes. Rules are in `src/lib/second-step.ts`:
 
 - A code works once. A wrong code costs a try of the limit above, and so does asking for it.
 - The app's key is locked with a key made from the business's own signing key; spare codes are kept only as a fingerprint. **If `JWT_SECRET` changes, codes cannot be checked: these people need a new link.** The same goes for a business brought back on a server with another `JWT_SECRET`.
@@ -35,4 +35,4 @@ Send the link to that number only. The old password works until a new one is cho
 
 ## Not built
 
-Making the second step a duty, a second step for Vyra's own scripts, changing the owner, and reading the `TeamChange` list in the app.
+Making the second step a duty for managers, a second step for Vyra's own scripts (they need a Google account that may read the settings; that account's own two-step sign-in is the protection today, and nobody has checked that it is on), changing the owner, and reading the `TeamChange` list in the app.

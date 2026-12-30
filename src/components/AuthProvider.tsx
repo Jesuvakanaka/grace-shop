@@ -11,6 +11,8 @@ interface User {
   username: string;
   fullName: string;
   role: string;
+  /** ZP-1628: an owner who has to turn on the second step before anything else opens. */
+  needSecondStep?: boolean;
 }
 
 interface AuthContextType {
@@ -19,6 +21,8 @@ interface AuthContextType {
   /** True when signed in; false when the person's code is needed too (ZP-1647, only with several businesses). */
   login: (username: string, password: string, step?: { code: string; remember: boolean }) => Promise<boolean>;
   logout: () => Promise<void>;
+  /** Asks the server again who is signed in. */
+  refresh: () => Promise<void>;
   /** The owner, or a manager who runs the shop for them (only with several businesses). */
   isOwner: boolean;
   /** Only the owner: the team, the plan, marketing. */
@@ -30,6 +34,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   login: async () => false,
   logout: async () => {},
+  refresh: async () => {},
   isOwner: false,
   isTheOwner: false,
 });
@@ -76,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let current = true;
     fetch('/api/auth/session').then(async (res) => {
       const next = res.ok ? ((await res.json()) as { user: User }).user : null;
-      if (current && (next || res.status === 401)) setUser((was) => (was && next && was.role === next.role && was.fullName === next.fullName ? was : next));
+      if (current && (next || res.status === 401)) setUser((was) => (was && next && was.role === next.role && was.fullName === next.fullName && !was.needSecondStep === !next.needSecondStep ? was : next));
     }).catch(() => {});
     return () => { current = false; };
   }, [severalBusinesses, signedIn, pathname]);
@@ -112,7 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isOwner: runsShop(user?.role), isTheOwner: user?.role === 'OWNER' }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refresh: checkSession, isOwner: runsShop(user?.role), isTheOwner: user?.role === 'OWNER' }}>
       {children}
     </AuthContext.Provider>
   );

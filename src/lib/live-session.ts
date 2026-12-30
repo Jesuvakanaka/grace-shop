@@ -4,13 +4,14 @@
 import { multiBusiness } from '@/lib/business-context'
 import { getSession } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { ownerNeedsSecondStep } from '@/lib/second-step-rule'
 
 export async function liveSession(request: Request) {
   const session = await getSession(request)
-  if (!session || !multiBusiness()) return session
-  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { username: true, role: true, active: true, sessionsFrom: true } })
+  if (!session || !multiBusiness()) return session && { ...session, needSecondStep: false }
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { username: true, role: true, active: true, sessionsFrom: true, codeFrom: true } })
   if (!user?.active || user.username !== session.username) return null
   // A session's time is in whole seconds.
   if (user.sessionsFrom && (session.iat ?? 0) < Math.floor(user.sessionsFrom.getTime() / 1000)) return null
-  return { ...session, role: user.role }
+  return { ...session, role: user.role, needSecondStep: ownerNeedsSecondStep(user) }
 }

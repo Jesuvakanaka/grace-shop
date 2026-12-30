@@ -9,6 +9,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { BottomNav } from '@/components/BottomNav';
 import { MoreSheet } from '@/components/MoreSheet';
 import { QuickActionSheet } from '@/components/QuickActionSheet';
+import { SecondStep } from '@/components/SecondStep';
 import { LoginPage } from '@/components/LoginPage';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import Link from 'next/link';
@@ -16,7 +17,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, logout, refresh } = useAuth();
   const brand = useBrand();
   // ZP-1552: a page that is not for this person; everybody's own first page instead of an empty one.
   const pathname = usePathname();
@@ -37,6 +38,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return <LoginPage />;
+  }
+
+  // ZP-1628: the server opens nothing for this owner yet, so nothing else is shown.
+  if (user.needSecondStep) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 bg-brand-cream p-4" data-testid="need-second-step">
+        <div className="flex items-center gap-2.5 pt-4">
+          <OfficeMark size={40} className="h-10 w-10 shrink-0" />
+          <h1 className="m-0 text-xl font-bold text-slate-900">Keep your shop safe</h1>
+        </div>
+        <p className="m-0 text-sm text-slate-700">You can see everything in this shop, so your password alone is not enough. Do this once, then your shop opens.</p>
+        <SecondStep owner must onDone={refresh} />
+        <button type="button" className="link-btn min-h-11 self-center" onClick={logout}>Sign out</button>
+      </main>
+    );
   }
 
   return (

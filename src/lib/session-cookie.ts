@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createToken } from '@/lib/auth';
+import { ownerNeedsSecondStep } from '@/lib/second-step-rule';
 
 export const AUTH_COOKIE_NAME = 'auth-token';
 export const AUTH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 hours, same as the JWT expiry
@@ -9,6 +10,7 @@ interface SignedInUser {
   username: string;
   fullName: string;
   role: string;
+  codeFrom?: Date | null;
 }
 
 /**
@@ -25,6 +27,7 @@ export async function signedInResponse(user: SignedInUser): Promise<NextResponse
       username: user.username,
       fullName: user.fullName,
       role: user.role,
+      ...(ownerNeedsSecondStep({ role: user.role, codeFrom: user.codeFrom ?? null }) ? { needSecondStep: true } : {}),
     },
   });
 

@@ -756,7 +756,7 @@ test('second step: the password alone is not enough, a code works once, and a ne
   assert.ok(!JSON.stringify(await row()).includes(secret), 'the key is locked in the database')
   const other = cookieOf(await sign(), 'auth-token')!; await new Promise((r) => setTimeout(r, 1100))
   const on = await post({ action: 'on', code: now(secret) }); assert.strictEqual(on.status, 200, on.text); const { codes } = JSON.parse(on.text) as { codes: string[] }; assert.strictEqual(new Set(codes).size, 8); const mine = cookieOf(on, 'auth-token')!
-  assert.strictEqual((await call(A.adminHost, STEP, { cookie: other })).status, 401, 'other phones are out'); assert.deepStrictEqual(JSON.parse((await call(A.adminHost, STEP, { cookie: mine })).text), { on: true, spare: 8 })
+  assert.strictEqual((await call(A.adminHost, STEP, { cookie: other })).status, 401, 'other phones are out'); assert.deepStrictEqual(JSON.parse((await call(A.adminHost, STEP, { cookie: mine })).text), { on: true, spare: 8, required: false })
   const need = await sign(); assert.strictEqual(need.status, 401); assert.strictEqual(JSON.parse(need.text).needCode, true); assert.strictEqual(need.headers['set-cookie'], undefined); assert.ok(!JSON.parse((await sign({ password: 'wrong' })).text).needCode, 'a wrong password never tells that there is a code')
   assert.strictEqual((await sign({ code: now(secret) })).status, 401, 'the code that turned it on was used'); assert.strictEqual((await sign({ code: '' })).status, 401); assert.strictEqual((await sign({ code: { a: 1 } })).status, 401)
   const next = now(secret, 1), both = await Promise.all([1, 2, 3, 4].map(() => sign({ code: next }))); assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 401, 401, 401], 'one code, one sign-in')

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { mayCall } from '@/lib/access';
 import { ROLES, type Role, type Session } from '@/lib/auth';
 import { liveSession } from '@/lib/live-session';
+import { OPEN_BEFORE_SECOND_STEP } from '@/lib/second-step-rule';
 
 export const OWNER_ONLY: readonly Role[] = ['OWNER'];
 export const ANY_ROLE: readonly Role[] = ROLES;
@@ -32,6 +33,10 @@ export async function authorize(request: Request, roles: readonly Role[] = ANY_R
 
   if (!raw) {
     return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  }
+  // ZP-1628: an owner turns on the second step before anything else opens.
+  if (raw.needSecondStep && !OPEN_BEFORE_SECOND_STEP.includes(new URL(request.url).pathname)) {
+    return { ok: false, response: NextResponse.json({ error: 'Turn on the second step at sign-in first.', needSecondStep: true }, { status: 403 }) };
   }
   // ZP-1552: OWNER and STAFF by the route's own rule; the other roles by the one list in access.ts.
   const allowed = (ROLES as readonly string[]).includes(raw.role) ? (roles as readonly string[]).includes(raw.role) : mayCall(raw.role, request.method, new URL(request.url).pathname);

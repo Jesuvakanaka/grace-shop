@@ -9,6 +9,7 @@ import qrcode from 'qrcode-generator'
 import { getJwtSecret, verifyPassword } from '@/lib/auth'
 import { WebsiteError } from '@/lib/website/error'
 import { appLink, newSecret, stepOf } from '@/lib/one-time-code'
+import { ownerNeedsSecondStep } from '@/lib/second-step-rule'
 
 export const SPARE_CODES = 8
 export const KNOWN_DAYS = 30
@@ -46,8 +47,9 @@ export async function takeCode(db: PrismaClient, user: User, typed: unknown): Pr
   return (await db.user.updateMany({ where: { id: user.id, codeSecret: user.codeSecret, codeLast: { lt: step } }, data: { codeLast: step } })).count === 1
 }
 
-export interface SecondStep { on: boolean; spare: number }
-export const stateOf = (u: Pick<User, 'codeFrom' | 'spareCodes'>): SecondStep => ({ on: u.codeFrom !== null, spare: u.codeFrom ? u.spareCodes.length : 0 })
+/** `required`: this person cannot work without it (ZP-1628), so turning it off only makes room for another phone. */
+export interface SecondStep { on: boolean; spare: number; required: boolean }
+export const stateOf = (u: Pick<User, 'role' | 'codeFrom' | 'spareCodes'>): SecondStep => ({ on: u.codeFrom !== null, spare: u.codeFrom ? u.spareCodes.length : 0, required: ownerNeedsSecondStep({ role: u.role, codeFrom: null }) })
 
 /** The key for the app, shown once. Nothing changes at sign-in until a code from the app was typed. */
 export async function start(db: PrismaClient, user: User, password: unknown, shop: string): Promise<{ secret: string; link: string; square: { size: number; path: string } }> {

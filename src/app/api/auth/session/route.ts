@@ -18,7 +18,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'User not found' }, { status: 401 });
     }
 
-    return NextResponse.json({ user });
+    return NextResponse.json({ user: session.needSecondStep ? { ...user, needSecondStep: true } : user });
   } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }

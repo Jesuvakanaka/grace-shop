@@ -8,7 +8,9 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
+import { hashSync } from 'bcryptjs'
 import sharp from 'sharp'
+import { codeAt, stepAt } from '../../src/lib/one-time-code'
 import { openDb, picture } from './fixture'
 
 const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
@@ -192,6 +194,27 @@ test('an owner who lost the password gets a link from Vyra; it opens only their 
   assert.strictEqual((await join(A.office)).status, 404); await db.$executeRaw`SELECT pg_sleep(1.1)`; assert.strictEqual((await join(T.office)).status, 200); assert.strictEqual((await join(T.office)).status, 404)
   assert.strictEqual((await call(T.office, '/api/auth/session', { cookie: before.cookie })).status, 401); assert.strictEqual((await signIn(T.office, 'third-owner-password')).status, 200)
   assert.deepStrictEqual((await db.teamChange.findMany({ orderBy: { id: 'asc' } })).map((c) => c.kind), ['NEW_LINK', 'NEW_PASSWORD']); await db.$disconnect()
+})
+test('a real server opens nothing for an owner without the second step; a copy with made-up data does', async () => {
+  const STEP = '/api/auth/second-step', db = openDb(url(DBS[1])), owner = await db.user.findFirstOrThrow({ where: { role: 'OWNER' } }), password = 'p'.repeat(24)
+  await db.user.update({ where: { id: owner.id }, data: { password: hashSync(password, 4) } })
+  const sign = (code?: string) => call(B.office, '/api/auth/login', { body: JSON.stringify({ username: owner.username, password, ...(code ? { code } : {}) }) })
+  const waived = await sign(); assert.strictEqual((await call(B.office, '/api/products', { cookie: waived.cookie })).status, 200); assert.doesNotMatch(waived.text, /needSecondStep/)
+  await stop(); env.GRACE_ENV = 'uat'; await start()
+  try {
+    // Somebody signed in from before the rule is held too: it is looked at on every request.
+    const { cookie, text } = await sign(); assert.match(text, /"needSecondStep":true/); assert.match((await call(B.office, '/api/auth/session', { cookie })).text, /"needSecondStep":true/)
+    for (const c of [cookie, waived.cookie]) for (const where of ['/api/products', '/api/dashboard', '/api/business/plan', '/api/business/export', '/api/business/team', '/api/website/sites']) { const r = await call(B.office, where, { cookie: c }); assert.strictEqual(r.status, 403, where); assert.match(r.text, /needSecondStep/) }
+    assert.strictEqual((await call(B.main, '/')).status, 200, 'the customers notice nothing')
+    const post = (json: object, c = cookie) => call(B.office, STEP, { cookie: c, body: JSON.stringify(json) }); assert.match((await call(B.office, STEP, { cookie })).text, /"on":false,"spare":0,"required":true/)
+    const { secret } = JSON.parse((await post({ action: 'start', password })).text), on = await post({ action: 'on', code: codeAt(secret, stepAt(Date.now())) }); assert.strictEqual(on.status, 200, on.text)
+    assert.strictEqual((await call(B.office, '/api/products', { cookie: on.cookie })).status, 200); assert.strictEqual((await sign()).status, 401); assert.strictEqual((await sign(codeAt(secret, stepAt(Date.now()) + 1))).status, 200)
+    // Another phone: turning it off closes the shop for the owner until the new one is on.
+    assert.strictEqual((await post({ action: 'off', password, code: JSON.parse(on.text).codes[0] }, on.cookie)).status, 200); assert.strictEqual((await call(B.office, '/api/products', { cookie: on.cookie })).status, 403)
+    // A helper is not asked for it.
+    const helper = await db.user.create({ data: { username: 'helper-no-code', fullName: 'Helper', role: 'VIEWER', password: hashSync(password, 4) } })
+    const h = await call(B.office, '/api/auth/login', { body: JSON.stringify({ username: helper.username, password }) }); assert.strictEqual((await call(B.office, '/api/products', { cookie: h.cookie })).status, 200); await db.user.delete({ where: { id: helper.id } })
+  } finally { await stop(); env.GRACE_ENV = 'test'; await start(); await db.user.update({ where: { id: owner.id }, data: { password: owner.password, codeSecret: null, codeFrom: null, codeLast: 0, spareCodes: [], sessionsFrom: null } }); await db.$disconnect() }
 })
 /** Every row, sequence, trigger and index of a business, and every photo: any difference shows. */
 async function everything(dbName: string, folder: string): Promise<Record<string, string>> {
