@@ -21,7 +21,9 @@ env:
   GCP_REGION: africa-south1
   WIF_PROVIDER: projects/266452509449/locations/global/workloadIdentityPools/grace-shop-uat/providers/github
   WIF_SERVICE_ACCOUNT: grace-shop-uat-deploy@project-f4cd7300-6eb7-46cc-be3.iam.gserviceaccount.com
-  RUNTIME_SERVICE_ACCOUNT: grace-shop-uat-run@project-f4cd7300-6eb7-46cc-be3.iam.gserviceaccount.com
+  # Its own identity, with no role: deploy/vyra/demo-identity.sh makes it. Until the owner has run that, a release stops at Deploy
+  # and the running copy stays as it is.
+  RUNTIME_SERVICE_ACCOUNT: vyra-demo-run@project-f4cd7300-6eb7-46cc-be3.iam.gserviceaccount.com
   IMAGE: africa-south1-docker.pkg.dev/project-f4cd7300-6eb7-46cc-be3/grace-shop-uat-docker/grace-shop-vyra-demo
   SERVICE: grace-shop-vyra-demo
   # Cloud Run gives every service of this project and region the same ending.
@@ -87,6 +89,11 @@ jobs:
           gcloud run services update-traffic "${SERVICE}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" \
             --set-tags="style=${REVISION},tech=${REVISION},office=${REVISION}" --quiet
           gcloud run services describe "${SERVICE}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --format='yaml(status.url,status.traffic)'
+
+      - name: It must not run as somebody else
+        run: |
+          set -euo pipefail
+          test "$(gcloud run services describe "${SERVICE}" --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --format='value(spec.template.spec.serviceAccountName)')" = "${RUNTIME_SERVICE_ACCOUNT}"
 
       - name: Open it as a customer, on a phone
         run: |
