@@ -1,0 +1,369 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 333ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Interested in query caching in just a few lines of code? Try Accelerate today! https://pris.ly/tip-3-accelerate
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "vs11_joined_before", schema "public" at "localhost:5432"
+
+37 migrations found in prisma/migrations
+
+Applying migration `0_init`
+Applying migration `20261031093852_product_wholesale_fields`
+Applying migration `20261101090000_storefront_website_fields`
+Applying migration `20261101120000_site_settings`
+Applying migration `20261102090000_product_video`
+Applying migration `20261103090000_analytics_events`
+Applying migration `20261104090000_reviews`
+Applying migration `20261105090000_analytics_insights_rollups`
+Applying migration `20261106090000_product_loves`
+Applying migration `20261107090000_popularity_ranking`
+Applying migration `20261108090000_ranking_visit_rollups`
+Applying migration `20261109090000_details_card`
+Applying migration `20261117090000_feed_view_setting`
+Applying migration `20261117100000_feed_view_rollup`
+Applying migration `20261121090000_category_show_last_in_feed`
+Applying migration `20261126090000_ai_product_capture`
+Applying migration `20261126180000_capture_house_model`
+Applying migration `20261126200000_marketing_hub`
+Applying migration `20261126220000_marketing_ads`
+Applying migration `20261126230000_marketing_results`
+Applying migration `20261127000000_marketing_contacts_partners`
+Applying migration `20261127120000_marketing_selling_brief`
+Applying migration `20261128150000_marketing_shop_truth`
+Applying migration `20261128170000_sales_refunds_attribution`
+Applying migration `20261128190000_marketing_enquiries_consent_purpose`
+Applying migration `20261128210000_product_capture_conversation`
+Applying migration `20261128220000_selling_profile_1b`
+Applying migration `20261129000000_marketing_revisions`
+Applying migration `20261129010000_marketing_audit_detail`
+Applying migration `20261129020000_marketing_contact_erase`
+Applying migration `20261129030000_marketing_message_limits`
+Applying migration `20261129040000_marketing_follow_ups`
+Applying migration `20261129050000_marketing_message_suggestions`
+Applying migration `20261130010000_harare_shop_days`
+Applying migration `20261201010000_marketing_quick_post_only`
+Applying migration `20261211010000_multi_store`
+Applying migration `20261212010000_revert_multi_store`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 0_init/
+    └─ migration.sql
+  └─ 20261031093852_product_wholesale_fields/
+    └─ migration.sql
+  └─ 20261101090000_storefront_website_fields/
+    └─ migration.sql
+  └─ 20261101120000_site_settings/
+    └─ migration.sql
+  └─ 20261102090000_product_video/
+    └─ migration.sql
+  └─ 20261103090000_analytics_events/
+    └─ migration.sql
+  └─ 20261104090000_reviews/
+    └─ migration.sql
+  └─ 20261105090000_analytics_insights_rollups/
+    └─ migration.sql
+  └─ 20261106090000_product_loves/
+    └─ migration.sql
+  └─ 20261107090000_popularity_ranking/
+    └─ migration.sql
+  └─ 20261108090000_ranking_visit_rollups/
+    └─ migration.sql
+  └─ 20261109090000_details_card/
+    └─ migration.sql
+  └─ 20261117090000_feed_view_setting/
+    └─ migration.sql
+  └─ 20261117100000_feed_view_rollup/
+    └─ migration.sql
+  └─ 20261121090000_category_show_last_in_feed/
+    └─ migration.sql
+  └─ 20261126090000_ai_product_capture/
+    └─ migration.sql
+  └─ 20261126180000_capture_house_model/
+    └─ migration.sql
+  └─ 20261126200000_marketing_hub/
+    └─ migration.sql
+  └─ 20261126220000_marketing_ads/
+    └─ migration.sql
+  └─ 20261126230000_marketing_results/
+    └─ migration.sql
+  └─ 20261127000000_marketing_contacts_partners/
+    └─ migration.sql
+  └─ 20261127120000_marketing_selling_brief/
+    └─ migration.sql
+  └─ 20261128150000_marketing_shop_truth/
+    └─ migration.sql
+  └─ 20261128170000_sales_refunds_attribution/
+    └─ migration.sql
+  └─ 20261128190000_marketing_enquiries_consent_purpose/
+    └─ migration.sql
+  └─ 20261128210000_product_capture_conversation/
+    └─ migration.sql
+  └─ 20261128220000_selling_profile_1b/
+    └─ migration.sql
+  └─ 20261129000000_marketing_revisions/
+    └─ migration.sql
+  └─ 20261129010000_marketing_audit_detail/
+    └─ migration.sql
+  └─ 20261129020000_marketing_contact_erase/
+    └─ migration.sql
+  └─ 20261129030000_marketing_message_limits/
+    └─ migration.sql
+  └─ 20261129040000_marketing_follow_ups/
+    └─ migration.sql
+  └─ 20261129050000_marketing_message_suggestions/
+    └─ migration.sql
+  └─ 20261130010000_harare_shop_days/
+    └─ migration.sql
+  └─ 20261201010000_marketing_quick_post_only/
+    └─ migration.sql
+  └─ 20261211010000_multi_store/
+    └─ migration.sql
+  └─ 20261212010000_revert_multi_store/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+Seeding database...
+Created default owner user: owner / owner123
+Created default staff user: staff / staff123
+Created default exchange rate: 1 RMB = 0.14 USD
+Expense categories are defined in code: Transport, Food, Utilities, Rent, Supplies, Salary, Communication, Maintenance, Other
+Seeding complete!
+Storefront smoke fixture: 5 published pieces in 2 categories.
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 32ms
+- Experiments (use with caution):
+  · proxyClientMaxBodySize: 16777216
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 12.0s
+  Running TypeScript ...
+  Finished TypeScript in 25.2s ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/123) ...
+  Generating static pages using 3 workers (30/123) 
+  Generating static pages using 3 workers (61/123) 
+  Generating static pages using 3 workers (92/123) 
+✓ Generating static pages using 3 workers (123/123) in 903ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/auth/change-password
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/session
+├ ƒ /api/auth/setup
+├ ƒ /api/capture
+├ ƒ /api/capture/[id]
+├ ƒ /api/capture/[id]/approve
+├ ƒ /api/capture/[id]/regenerate
+├ ƒ /api/capture/[id]/run
+├ ƒ /api/capture/house-model
+├ ƒ /api/cash
+├ ƒ /api/closing
+├ ƒ /api/closing/[id]/close
+├ ƒ /api/creditors
+├ ƒ /api/creditors/[id]
+├ ƒ /api/creditors/[id]/payment
+├ ƒ /api/dashboard
+├ ƒ /api/debtors
+├ ƒ /api/debtors/[id]
+├ ƒ /api/debtors/[id]/payment
+├ ƒ /api/exchange-rate
+├ ƒ /api/expenses
+├ ƒ /api/expenses/categories
+├ ƒ /api/health
+├ ƒ /api/images/[key]
+├ ƒ /api/images/public/[key]
+├ ƒ /api/import/cancel
+├ ƒ /api/import/confirm
+├ ƒ /api/import/history
+├ ƒ /api/import/templates/[type]
+├ ƒ /api/import/upload
+├ ƒ /api/insights
+├ ƒ /api/marketing/ads
+├ ƒ /api/marketing/ads/[id]
+├ ƒ /api/marketing/ads/[id]/draft
+├ ƒ /api/marketing/ads/[id]/sync
+├ ƒ /api/marketing/ads/[id]/transition
+├ ƒ /api/marketing/audiences
+├ ƒ /api/marketing/audiences/[id]
+├ ƒ /api/marketing/audit
+├ ƒ /api/marketing/broadcasts
+├ ƒ /api/marketing/broadcasts/[id]
+├ ƒ /api/marketing/broadcasts/[id]/recipients
+├ ƒ /api/marketing/broadcasts/[id]/transition
+├ ƒ /api/marketing/budget
+├ ƒ /api/marketing/campaigns
+├ ƒ /api/marketing/campaigns/[id]
+├ ƒ /api/marketing/catalogue
+├ ƒ /api/marketing/channels
+├ ƒ /api/marketing/channels/[id]/disconnect
+├ ƒ /api/marketing/channels/[id]/sync-products
+├ ƒ /api/marketing/channels/connect
+├ ƒ /api/marketing/contacts
+├ ƒ /api/marketing/contacts/[id]
+├ ƒ /api/marketing/contacts/[id]/consent
+├ ƒ /api/marketing/contacts/[id]/erase
+├ ƒ /api/marketing/contacts/export
+├ ƒ /api/marketing/contacts/import
+├ ƒ /api/marketing/content
+├ ƒ /api/marketing/content/[id]
+├ ƒ /api/marketing/content/[id]/draft
+├ ƒ /api/marketing/content/[id]/posts
+├ ƒ /api/marketing/enquiries
+├ ƒ /api/marketing/enquiries/[id]
+├ ƒ /api/marketing/enquiries/[id]/contact
+├ ƒ /api/marketing/enquiries/[id]/reply
+├ ƒ /api/marketing/enquiries/[id]/status
+├ ƒ /api/marketing/follow-ups
+├ ƒ /api/marketing/follow-ups/[id]
+├ ƒ /api/marketing/halt
+├ ƒ /api/marketing/message-suggestions
+├ ƒ /api/marketing/partners
+├ ƒ /api/marketing/partners/[id]
+├ ƒ /api/marketing/partners/[id]/kit
+├ ƒ /api/marketing/plan
+├ ƒ /api/marketing/plan/apply
+├ ƒ /api/marketing/posts
+├ ƒ /api/marketing/posts/[id]
+├ ƒ /api/marketing/posts/[id]/transition
+├ ƒ /api/marketing/products
+├ ƒ /api/marketing/products/[id]/profile
+├ ƒ /api/marketing/products/[id]/profile/confirm
+├ ƒ /api/marketing/quick/advert
+├ ƒ /api/marketing/quick/advert/cap
+├ ƒ /api/marketing/quick/connections/test
+├ ƒ /api/marketing/quick/lines
+├ ƒ /api/marketing/quick/media
+├ ƒ /api/marketing/quick/pieces
+├ ƒ /api/marketing/quick/send
+├ ƒ /api/marketing/recommendations
+├ ƒ /api/marketing/recommendations/[id]
+├ ƒ /api/marketing/recommendations/generate
+├ ƒ /api/marketing/results
+├ ƒ /api/marketing/results/advice
+├ ƒ /api/marketing/results/sync
+├ ƒ /api/marketing/results/truth
+├ ƒ /api/marketing/sales
+├ ƒ /api/marketing/sales/[id]/attribution
+├ ƒ /api/marketing/settings
+├ ƒ /api/marketing/status
+├ ƒ /api/marketing/suggestions
+├ ƒ /api/products
+├ ƒ /api/products/[id]
+├ ƒ /api/products/[id]/capture
+├ ƒ /api/public/events
+├ ƒ /api/public/loves
+├ ƒ /api/public/marketing/feed.csv
+├ ƒ /api/public/marketing/feed.xml
+├ ƒ /api/public/marketing/unsubscribe
+├ ƒ /api/public/products
+├ ƒ /api/public/reviews
+├ ƒ /api/public/reviews/photo
+├ ƒ /api/sale-refunds/[id]/void
+├ ƒ /api/sales
+├ ƒ /api/sales/[id]
+├ ƒ /api/sales/[id]/cancel
+├ ƒ /api/sales/[id]/refunds
+├ ƒ /api/shop-day
+├ ƒ /api/stock-movements
+├ ƒ /api/stock-movements/adjust
+├ ƒ /api/upload
+├ ƒ /api/videos/[key]
+├ ƒ /api/videos/public/[key]
+├ ƒ /api/website/categories
+├ ƒ /api/website/categories/[id]
+├ ƒ /api/website/products
+├ ƒ /api/website/products/[id]
+├ ƒ /api/website/products/[id]/images
+├ ƒ /api/website/products/[id]/images/[imageId]
+├ ƒ /api/website/products/[id]/loves
+├ ƒ /api/website/products/[id]/preview-token
+├ ƒ /api/website/products/[id]/publish
+├ ƒ /api/website/products/[id]/video
+├ ƒ /api/website/products/[id]/video/chunks/[index]
+├ ƒ /api/website/products/[id]/video/uploads
+├ ƒ /api/website/products/bulk
+├ ƒ /api/website/reviews
+├ ƒ /api/website/reviews/[id]
+├ ƒ /api/website/reviews/count
+├ ƒ /api/website/reviews/invites
+├ ƒ /api/website/settings
+├ ○ /apple-icon.png
+├ ○ /capture
+├ ƒ /capture/[id]
+├ ○ /cash
+├ ○ /closing
+├ ○ /creditors
+├ ○ /daily-log
+├ ○ /debtors
+├ ○ /expenses
+├ ○ /icon.svg
+├ ○ /import
+├ ○ /import/history
+├ ○ /insights
+├ ○ /manifest.webmanifest
+├ ○ /marketing
+├ ○ /marketing/activity
+├ ○ /marketing/ads
+├ ○ /marketing/approvals
+├ ○ /marketing/audiences
+├ ○ /marketing/campaigns
+├ ƒ /marketing/campaigns/[id]
+├ ○ /marketing/channels
+├ ○ /marketing/contacts
+├ ○ /marketing/content
+├ ƒ /marketing/content/[id]
+├ ○ /marketing/content/new
+├ ○ /marketing/enquiries
+├ ƒ /marketing/enquiries/[id]
+├ ○ /marketing/follow-ups
+├ ○ /marketing/messages
+├ ƒ /marketing/messages/[id]
+├ ○ /marketing/partners
+├ ○ /marketing/quick
+├ ○ /marketing/quick/connections
+├ ○ /marketing/results
+├ ○ /marketing/settings
+├ ○ /products
+├ ○ /reports
+├ ○ /sales
+├ ○ /settings/exchange-rate
+├ ○ /settings/password
+├ ƒ /site
+├ ƒ /site/[...missing]
+├ ƒ /site/about
+├ ƒ /site/collections
+├ ƒ /site/collections/[slug]
+├ ƒ /site/new
+├ ƒ /site/p/[slug]
+├ ƒ /site/privacy
+├ ƒ /site/review/[token]
+├ ƒ /site/shop
+├ ƒ /site/visit
+├ ○ /stock-ledger
+├ ○ /website
+├ ○ /website/categories
+├ ○ /website/reviews
+└ ○ /website/settings
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

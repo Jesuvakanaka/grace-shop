@@ -1,0 +1,4854 @@
+$ node --import tsx --test --test-reporter=tap --test-concurrency=1 tests/a11y-screens.test.ts tests/api-permissions.test.ts tests/business-rules.test.ts tests/daily-log-payloads.test.ts tests/harare-check-db.test.ts tests/import-sales-db.test.ts tests/own-details.test.ts tests/product-preview.test.ts tests/sales-ledger.test.ts tests/shop-day-calendar-db.test.ts tests/sign-in-limit.test.ts tests/studio-attempts.test.ts tests/studio-products.test.ts tests/uat-cycle1-screens.test.ts tests/vyra-identities.test.ts
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   1 changed files
+
+TAP version 13
+# Subtest: the screens are found (a wrong path would make every check below pass on nothing)
+ok 1 - the screens are found (a wrong path would make every check below pass on nothing)
+  ---
+  duration_ms: 0.72127
+  type: 'test'
+  ...
+# Subtest: every field has a label
+    # Subtest: each input, select and textarea has an id tied to a label, an aria-label, or sits inside its label
+    ok 1 - each input, select and textarea has an id tied to a label, an aria-label, or sits inside its label
+      ---
+      duration_ms: 51.542916
+      type: 'test'
+      ...
+    1..1
+ok 2 - every field has a label
+  ---
+  duration_ms: 51.852515
+  type: 'suite'
+  ...
+# Subtest: tap targets are at least 44px on a phone
+    # Subtest: no control is sized to 36 or 40px: the old "almost big enough" sizes
+    ok 1 - no control is sized to 36 or 40px: the old "almost big enough" sizes
+      ---
+      duration_ms: 11.534741
+      type: 'test'
+      ...
+    # Subtest: every button carries a size: a .btn, a word button (.link-btn or .tap), or 44px of its own
+    ok 2 - every button carries a size: a .btn, a word button (.link-btn or .tap), or 44px of its own
+      ---
+      duration_ms: 63.843394
+      type: 'test'
+      ...
+    # Subtest: every link carries a size, or is marked .inline-link inside a sentence
+    ok 3 - every link carries a size, or is marked .inline-link inside a sentence
+      ---
+      duration_ms: 25.104308
+      type: 'test'
+      ...
+    # Subtest: each small inline link opens a place the marketing tabs also reach
+    ok 4 - each small inline link opens a place the marketing tabs also reach
+      ---
+      duration_ms: 15.946013
+      type: 'test'
+      ...
+    # Subtest: a word button is a .link-btn, never a bare underline
+    ok 5 - a word button is a .link-btn, never a bare underline
+      ---
+      duration_ms: 15.368078
+      type: 'test'
+      ...
+    # Subtest: the shared tab bars and small buttons are 44px tall on a phone
+    ok 6 - the shared tab bars and small buttons are 44px tall on a phone
+      ---
+      duration_ms: 0.806015
+      type: 'test'
+      ...
+    1..6
+ok 3 - tap targets are at least 44px on a phone
+  ---
+  duration_ms: 133.304635
+  type: 'suite'
+  ...
+# Subtest: text is readable (4.5:1)
+    # Subtest: the page subtitle on the cream page background
+    ok 1 - the page subtitle on the cream page background
+      ---
+      duration_ms: 0.753055
+      type: 'test'
+      ...
+    # Subtest: the coloured money figures on Day Closing, on their light tiles
+    ok 2 - the coloured money figures on Day Closing, on their light tiles
+      ---
+      duration_ms: 0.889718
+      type: 'test'
+      ...
+    1..2
+ok 4 - text is readable (4.5:1)
+  ---
+  duration_ms: 1.898221
+  type: 'suite'
+  ...
+# Subtest: plain words: no work-ticket codes in what the owner reads
+    # Subtest: no ZP- or MM- code in a string or JSX text of the admin screens, their components or the marketing wording
+    ok 1 - no ZP- or MM- code in a string or JSX text of the admin screens, their components or the marketing wording
+      ---
+      duration_ms: 21.372758
+      type: 'test'
+      ...
+    1..1
+ok 5 - plain words: no work-ticket codes in what the owner reads
+  ---
+  duration_ms: 21.513168
+  type: 'suite'
+  ...
+# Subtest: changes are announced: save, send, refuse and failure messages reach a screen reader
+    # Subtest: a message box shown after an action is a LiveMessage or an alert, not a silent box
+    ok 1 - a message box shown after an action is a LiveMessage or an alert, not a silent box
+      ---
+      duration_ms: 11.929277
+      type: 'test'
+      ...
+    # Subtest: no polite live region is added together with its words (it would often not be read out)
+    ok 2 - no polite live region is added together with its words (it would often not be read out)
+      ---
+      duration_ms: 11.116722
+      type: 'test'
+      ...
+    # Subtest: LiveMessage stays in the page while empty, and takes no room
+    ok 3 - LiveMessage stays in the page while empty, and takes no room
+      ---
+      duration_ms: 109.19733
+      type: 'test'
+      ...
+    1..3
+ok 6 - changes are announced: save, send, refuse and failure messages reach a screen reader
+  ---
+  duration_ms: 132.400067
+  type: 'suite'
+  ...
+# Subtest: states are not told by colour alone
+    # Subtest: a cash variance says short, over or matches in words
+    ok 1 - a cash variance says short, over or matches in words
+      ---
+      duration_ms: 1.783806
+      type: 'test'
+      ...
+    # Subtest: the chosen Quick post piece, line and audience carry a tick, not only a coloured border
+    ok 2 - the chosen Quick post piece, line and audience carry a tick, not only a coloured border
+      ---
+      duration_ms: 0.176746
+      type: 'test'
+      ...
+    # Subtest: the ad limit and the character count say "close" in words, not only in red or amber
+    ok 3 - the ad limit and the character count say "close" in words, not only in red or amber
+      ---
+      duration_ms: 0.142461
+      type: 'test'
+      ...
+    # Subtest: the page you are on is named in every menu, not only highlighted
+    ok 4 - the page you are on is named in every menu, not only highlighted
+      ---
+      duration_ms: 0.179768
+      type: 'test'
+      ...
+    1..4
+ok 7 - states are not told by colour alone
+  ---
+  duration_ms: 2.415579
+  type: 'suite'
+  ...
+# Subtest: API permission matrix (ZP-465)
+    # Subtest: POST /api/auth/login [PUBLIC]: no cookie -> allowed
+    ok 1 - POST /api/auth/login [PUBLIC]: no cookie -> allowed
+      ---
+      duration_ms: 32.633037
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/login [PUBLIC]: tampered token -> allowed (token ignored)
+    ok 2 - POST /api/auth/login [PUBLIC]: tampered token -> allowed (token ignored)
+      ---
+      duration_ms: 1.180801
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/login [PUBLIC]: STAFF -> allowed
+    ok 3 - POST /api/auth/login [PUBLIC]: STAFF -> allowed
+      ---
+      duration_ms: 1.141716
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/login [PUBLIC]: OWNER -> allowed
+    ok 4 - POST /api/auth/login [PUBLIC]: OWNER -> allowed
+      ---
+      duration_ms: 1.047816
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/setup [PUBLIC]: no cookie -> allowed
+    ok 5 - GET /api/auth/setup [PUBLIC]: no cookie -> allowed
+      ---
+      duration_ms: 0.836179
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/setup [PUBLIC]: tampered token -> allowed (token ignored)
+    ok 6 - GET /api/auth/setup [PUBLIC]: tampered token -> allowed (token ignored)
+      ---
+      duration_ms: 0.481607
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/setup [PUBLIC]: STAFF -> allowed
+    ok 7 - GET /api/auth/setup [PUBLIC]: STAFF -> allowed
+      ---
+      duration_ms: 0.523952
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/setup [PUBLIC]: OWNER -> allowed
+    ok 8 - GET /api/auth/setup [PUBLIC]: OWNER -> allowed
+      ---
+      duration_ms: 0.471143
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/change-password [SESSION]: no cookie -> 401
+    ok 9 - POST /api/auth/change-password [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 1.636855
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/change-password [SESSION]: tampered token -> 401
+    ok 10 - POST /api/auth/change-password [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 42.304539
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/change-password [SESSION]: STAFF -> allowed
+    ok 11 - POST /api/auth/change-password [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 24.238979
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/change-password [SESSION]: OWNER -> allowed
+    ok 12 - POST /api/auth/change-password [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 17.723484
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/second-step [SESSION]: no cookie -> 401
+    ok 13 - GET /api/auth/second-step [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.317199
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/second-step [SESSION]: tampered token -> 401
+    ok 14 - GET /api/auth/second-step [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.99906
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/second-step [SESSION]: STAFF -> allowed
+    ok 15 - GET /api/auth/second-step [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.894734
+      type: 'test'
+      ...
+    # Subtest: GET /api/auth/second-step [SESSION]: OWNER -> allowed
+    ok 16 - GET /api/auth/second-step [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.807297
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/second-step [SESSION]: no cookie -> 401
+    ok 17 - POST /api/auth/second-step [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.607751
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/second-step [SESSION]: tampered token -> 401
+    ok 18 - POST /api/auth/second-step [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 1.970886
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/second-step [SESSION]: STAFF -> allowed
+    ok 19 - POST /api/auth/second-step [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.798247
+      type: 'test'
+      ...
+    # Subtest: POST /api/auth/second-step [SESSION]: OWNER -> allowed
+    ok 20 - POST /api/auth/second-step [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.853364
+      type: 'test'
+      ...
+    # Subtest: GET /api/cash [SESSION]: no cookie -> 401
+    ok 21 - GET /api/cash [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.414789
+      type: 'test'
+      ...
+    # Subtest: GET /api/cash [SESSION]: tampered token -> 401
+    ok 22 - GET /api/cash [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.821812
+      type: 'test'
+      ...
+    # Subtest: GET /api/cash [SESSION]: STAFF -> allowed
+    ok 23 - GET /api/cash [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.769415
+      type: 'test'
+      ...
+    # Subtest: GET /api/cash [SESSION]: OWNER -> allowed
+    ok 24 - GET /api/cash [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.546589
+      type: 'test'
+      ...
+    # Subtest: POST /api/cash [SESSION]: no cookie -> 401
+    ok 25 - POST /api/cash [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.430911
+      type: 'test'
+      ...
+    # Subtest: POST /api/cash [SESSION]: tampered token -> 401
+    ok 26 - POST /api/cash [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.620155
+      type: 'test'
+      ...
+    # Subtest: POST /api/cash [SESSION]: STAFF -> allowed
+    ok 27 - POST /api/cash [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.846814
+      type: 'test'
+      ...
+    # Subtest: POST /api/cash [SESSION]: OWNER -> allowed
+    ok 28 - POST /api/cash [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.74756
+      type: 'test'
+      ...
+    # Subtest: GET /api/closing [SESSION]: no cookie -> 401
+    ok 29 - GET /api/closing [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.354895
+      type: 'test'
+      ...
+    # Subtest: GET /api/closing [SESSION]: tampered token -> 401
+    ok 30 - GET /api/closing [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.646894
+      type: 'test'
+      ...
+    # Subtest: GET /api/closing [SESSION]: STAFF -> allowed
+    ok 31 - GET /api/closing [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 102.89213
+      type: 'test'
+      ...
+    # Subtest: GET /api/closing [SESSION]: OWNER -> allowed
+    ok 32 - GET /api/closing [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 16.935762
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing [SESSION]: no cookie -> 401
+    ok 33 - POST /api/closing [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.360576
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing [SESSION]: tampered token -> 401
+    ok 34 - POST /api/closing [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 1.130004
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing [SESSION]: STAFF -> allowed
+    ok 35 - POST /api/closing [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 1.259619
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing [SESSION]: OWNER -> allowed
+    ok 36 - POST /api/closing [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.931949
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing/987654321/close [OWNER]: no cookie -> 401
+    ok 37 - POST /api/closing/987654321/close [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.325577
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing/987654321/close [OWNER]: tampered token -> 401
+    ok 38 - POST /api/closing/987654321/close [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.743237
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing/987654321/close [OWNER]: STAFF -> 403
+    ok 39 - POST /api/closing/987654321/close [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.54336
+      type: 'test'
+      ...
+    # Subtest: POST /api/closing/987654321/close [OWNER]: OWNER -> allowed
+    ok 40 - POST /api/closing/987654321/close [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.725944
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors [SESSION]: no cookie -> 401
+    ok 41 - GET /api/creditors [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.231954
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors [SESSION]: tampered token -> 401
+    ok 42 - GET /api/creditors [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.696945
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors [SESSION]: STAFF -> allowed
+    ok 43 - GET /api/creditors [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.91208
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors [SESSION]: OWNER -> allowed
+    ok 44 - GET /api/creditors [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 2.028409
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors [OWNER]: no cookie -> 401
+    ok 45 - POST /api/creditors [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.464378
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors [OWNER]: tampered token -> 401
+    ok 46 - POST /api/creditors [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.951658
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors [OWNER]: STAFF -> 403
+    ok 47 - POST /api/creditors [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.122016
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors [OWNER]: OWNER -> allowed
+    ok 48 - POST /api/creditors [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.605826
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors/987654321 [SESSION]: no cookie -> 401
+    ok 49 - GET /api/creditors/987654321 [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.541877
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors/987654321 [SESSION]: tampered token -> 401
+    ok 50 - GET /api/creditors/987654321 [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 1.274149
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors/987654321 [SESSION]: STAFF -> allowed
+    ok 51 - GET /api/creditors/987654321 [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 3.686886
+      type: 'test'
+      ...
+    # Subtest: GET /api/creditors/987654321 [SESSION]: OWNER -> allowed
+    ok 52 - GET /api/creditors/987654321 [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 10.855267
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors/987654321/payment [SESSION]: no cookie -> 401
+    ok 53 - POST /api/creditors/987654321/payment [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.408893
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors/987654321/payment [SESSION]: tampered token -> 401
+    ok 54 - POST /api/creditors/987654321/payment [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.749771
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors/987654321/payment [SESSION]: STAFF -> allowed
+    ok 55 - POST /api/creditors/987654321/payment [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.775835
+      type: 'test'
+      ...
+    # Subtest: POST /api/creditors/987654321/payment [SESSION]: OWNER -> allowed
+    ok 56 - POST /api/creditors/987654321/payment [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.757427
+      type: 'test'
+      ...
+    # Subtest: GET /api/dashboard [SESSION]: no cookie -> 401
+    ok 57 - GET /api/dashboard [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.301936
+      type: 'test'
+      ...
+    # Subtest: GET /api/dashboard [SESSION]: tampered token -> 401
+    ok 58 - GET /api/dashboard [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.717454
+      type: 'test'
+      ...
+    # Subtest: GET /api/dashboard [SESSION]: STAFF -> allowed
+    ok 59 - GET /api/dashboard [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 13.372612
+      type: 'test'
+      ...
+    # Subtest: GET /api/dashboard [SESSION]: OWNER -> allowed
+    ok 60 - GET /api/dashboard [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 7.563283
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors [SESSION]: no cookie -> 401
+    ok 61 - GET /api/debtors [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.264208
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors [SESSION]: tampered token -> 401
+    ok 62 - GET /api/debtors [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.665464
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors [SESSION]: STAFF -> allowed
+    ok 63 - GET /api/debtors [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.279094
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors [SESSION]: OWNER -> allowed
+    ok 64 - GET /api/debtors [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 4.258914
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors [SESSION]: no cookie -> 401
+    ok 65 - POST /api/debtors [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.268082
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors [SESSION]: tampered token -> 401
+    ok 66 - POST /api/debtors [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.848989
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors [SESSION]: STAFF -> allowed
+    ok 67 - POST /api/debtors [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 1.487714
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors [SESSION]: OWNER -> allowed
+    ok 68 - POST /api/debtors [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 1.3634
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors/987654321 [SESSION]: no cookie -> 401
+    ok 69 - GET /api/debtors/987654321 [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.383647
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors/987654321 [SESSION]: tampered token -> 401
+    ok 70 - GET /api/debtors/987654321 [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 1.126925
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors/987654321 [SESSION]: STAFF -> allowed
+    ok 71 - GET /api/debtors/987654321 [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.765556
+      type: 'test'
+      ...
+    # Subtest: GET /api/debtors/987654321 [SESSION]: OWNER -> allowed
+    ok 72 - GET /api/debtors/987654321 [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 2.33421
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors/987654321/payment [SESSION]: no cookie -> 401
+    ok 73 - POST /api/debtors/987654321/payment [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.419161
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors/987654321/payment [SESSION]: tampered token -> 401
+    ok 74 - POST /api/debtors/987654321/payment [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.815201
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors/987654321/payment [SESSION]: STAFF -> allowed
+    ok 75 - POST /api/debtors/987654321/payment [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.599793
+      type: 'test'
+      ...
+    # Subtest: POST /api/debtors/987654321/payment [SESSION]: OWNER -> allowed
+    ok 76 - POST /api/debtors/987654321/payment [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 1.346686
+      type: 'test'
+      ...
+    # Subtest: GET /api/exchange-rate [SESSION]: no cookie -> 401
+    ok 77 - GET /api/exchange-rate [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.267012
+      type: 'test'
+      ...
+    # Subtest: GET /api/exchange-rate [SESSION]: tampered token -> 401
+    ok 78 - GET /api/exchange-rate [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 1.111627
+      type: 'test'
+      ...
+    # Subtest: GET /api/exchange-rate [SESSION]: STAFF -> allowed
+    ok 79 - GET /api/exchange-rate [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.32809
+      type: 'test'
+      ...
+    # Subtest: GET /api/exchange-rate [SESSION]: OWNER -> allowed
+    ok 80 - GET /api/exchange-rate [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 1.770521
+      type: 'test'
+      ...
+    # Subtest: POST /api/exchange-rate [OWNER]: no cookie -> 401
+    ok 81 - POST /api/exchange-rate [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.414219
+      type: 'test'
+      ...
+    # Subtest: POST /api/exchange-rate [OWNER]: tampered token -> 401
+    ok 82 - POST /api/exchange-rate [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.309975
+      type: 'test'
+      ...
+    # Subtest: POST /api/exchange-rate [OWNER]: STAFF -> 403
+    ok 83 - POST /api/exchange-rate [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.513298
+      type: 'test'
+      ...
+    # Subtest: POST /api/exchange-rate [OWNER]: OWNER -> allowed
+    ok 84 - POST /api/exchange-rate [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.969241
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses/categories [SESSION]: no cookie -> 401
+    ok 85 - GET /api/expenses/categories [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.246243
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses/categories [SESSION]: tampered token -> 401
+    ok 86 - GET /api/expenses/categories [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.726359
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses/categories [SESSION]: STAFF -> allowed
+    ok 87 - GET /api/expenses/categories [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.830866
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses/categories [SESSION]: OWNER -> allowed
+    ok 88 - GET /api/expenses/categories [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 7.942347
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses [SESSION]: no cookie -> 401
+    ok 89 - GET /api/expenses [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.388404
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses [SESSION]: tampered token -> 401
+    ok 90 - GET /api/expenses [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.640124
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses [SESSION]: STAFF -> allowed
+    ok 91 - GET /api/expenses [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.511855
+      type: 'test'
+      ...
+    # Subtest: GET /api/expenses [SESSION]: OWNER -> allowed
+    ok 92 - GET /api/expenses [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 1.758282
+      type: 'test'
+      ...
+    # Subtest: POST /api/expenses [SESSION]: no cookie -> 401
+    ok 93 - POST /api/expenses [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.492479
+      type: 'test'
+      ...
+    # Subtest: POST /api/expenses [SESSION]: tampered token -> 401
+    ok 94 - POST /api/expenses [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.687924
+      type: 'test'
+      ...
+    # Subtest: POST /api/expenses [SESSION]: STAFF -> allowed
+    ok 95 - POST /api/expenses [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.707312
+      type: 'test'
+      ...
+    # Subtest: POST /api/expenses [SESSION]: OWNER -> allowed
+    ok 96 - POST /api/expenses [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.611024
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/cancel [OWNER]: no cookie -> 401
+    ok 97 - POST /api/import/cancel [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.310176
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/cancel [OWNER]: tampered token -> 401
+    ok 98 - POST /api/import/cancel [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.608633
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/cancel [OWNER]: STAFF -> 403
+    ok 99 - POST /api/import/cancel [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.56382
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/cancel [OWNER]: OWNER -> allowed
+    ok 100 - POST /api/import/cancel [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.492706
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/confirm [OWNER]: no cookie -> 401
+    ok 101 - POST /api/import/confirm [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.32662
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/confirm [OWNER]: tampered token -> 401
+    ok 102 - POST /api/import/confirm [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.564098
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/confirm [OWNER]: STAFF -> 403
+    ok 103 - POST /api/import/confirm [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.584467
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/confirm [OWNER]: OWNER -> allowed
+    ok 104 - POST /api/import/confirm [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.286026
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/history [OWNER]: no cookie -> 401
+    ok 105 - GET /api/import/history [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.460504
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/history [OWNER]: tampered token -> 401
+    ok 106 - GET /api/import/history [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.293576
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/history [OWNER]: STAFF -> 403
+    ok 107 - GET /api/import/history [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.847152
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/history [OWNER]: OWNER -> allowed
+    ok 108 - GET /api/import/history [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.940928
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/templates/PRODUCT_LIST [OWNER]: no cookie -> 401
+    ok 109 - GET /api/import/templates/PRODUCT_LIST [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.350865
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/templates/PRODUCT_LIST [OWNER]: tampered token -> 401
+    ok 110 - GET /api/import/templates/PRODUCT_LIST [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.689395
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/templates/PRODUCT_LIST [OWNER]: STAFF -> 403
+    ok 111 - GET /api/import/templates/PRODUCT_LIST [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.706046
+      type: 'test'
+      ...
+    # Subtest: GET /api/import/templates/PRODUCT_LIST [OWNER]: OWNER -> allowed
+    ok 112 - GET /api/import/templates/PRODUCT_LIST [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.822211
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/upload [OWNER]: no cookie -> 401
+    ok 113 - POST /api/import/upload [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.378617
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/upload [OWNER]: tampered token -> 401
+    ok 114 - POST /api/import/upload [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.840754
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/upload [OWNER]: STAFF -> 403
+    ok 115 - POST /api/import/upload [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.69187
+      type: 'test'
+      ...
+    # Subtest: POST /api/import/upload [OWNER]: OWNER -> allowed
+    ok 116 - POST /api/import/upload [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.555983
+      type: 'test'
+      ...
+    # Subtest: GET /api/products [SESSION]: no cookie -> 401
+    ok 117 - GET /api/products [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.38288
+      type: 'test'
+      ...
+    # Subtest: GET /api/products [SESSION]: tampered token -> 401
+    ok 118 - GET /api/products [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.775676
+      type: 'test'
+      ...
+    # Subtest: GET /api/products [SESSION]: STAFF -> allowed
+    ok 119 - GET /api/products [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 4.119139
+      type: 'test'
+      ...
+    # Subtest: GET /api/products [SESSION]: OWNER -> allowed
+    ok 120 - GET /api/products [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 2.424757
+      type: 'test'
+      ...
+    # Subtest: POST /api/products [OWNER]: no cookie -> 401
+    ok 121 - POST /api/products [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.477221
+      type: 'test'
+      ...
+    # Subtest: POST /api/products [OWNER]: tampered token -> 401
+    ok 122 - POST /api/products [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.79401
+      type: 'test'
+      ...
+    # Subtest: POST /api/products [OWNER]: STAFF -> 403
+    ok 123 - POST /api/products [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.738868
+      type: 'test'
+      ...
+    # Subtest: POST /api/products [OWNER]: OWNER -> allowed
+    ok 124 - POST /api/products [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.798058
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321 [SESSION]: no cookie -> 401
+    ok 125 - GET /api/products/987654321 [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.314499
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321 [SESSION]: tampered token -> 401
+    ok 126 - GET /api/products/987654321 [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.772217
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321 [SESSION]: STAFF -> allowed
+    ok 127 - GET /api/products/987654321 [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.685155
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321 [SESSION]: OWNER -> allowed
+    ok 128 - GET /api/products/987654321 [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 2.619719
+      type: 'test'
+      ...
+    # Subtest: PUT /api/products/987654321 [OWNER]: no cookie -> 401
+    ok 129 - PUT /api/products/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.555614
+      type: 'test'
+      ...
+    # Subtest: PUT /api/products/987654321 [OWNER]: tampered token -> 401
+    ok 130 - PUT /api/products/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.798515
+      type: 'test'
+      ...
+    # Subtest: PUT /api/products/987654321 [OWNER]: STAFF -> 403
+    ok 131 - PUT /api/products/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.627302
+      type: 'test'
+      ...
+    # Subtest: PUT /api/products/987654321 [OWNER]: OWNER -> allowed
+    ok 132 - PUT /api/products/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.704157
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/products/987654321 [OWNER]: no cookie -> 401
+    ok 133 - DELETE /api/products/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.386114
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/products/987654321 [OWNER]: tampered token -> 401
+    ok 134 - DELETE /api/products/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.608665
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/products/987654321 [OWNER]: STAFF -> 403
+    ok 135 - DELETE /api/products/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.80066
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/products/987654321 [OWNER]: OWNER -> allowed
+    ok 136 - DELETE /api/products/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 31.526726
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales [SESSION]: no cookie -> 401
+    ok 137 - GET /api/sales [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.549197
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales [SESSION]: tampered token -> 401
+    ok 138 - GET /api/sales [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 2.580803
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales [SESSION]: STAFF -> allowed
+    ok 139 - GET /api/sales [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 6.313678
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales [SESSION]: OWNER -> allowed
+    ok 140 - GET /api/sales [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 9.455803
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales [SESSION]: no cookie -> 401
+    ok 141 - POST /api/sales [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.33758
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales [SESSION]: tampered token -> 401
+    ok 142 - POST /api/sales [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 1.392222
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales [SESSION]: STAFF -> allowed
+    ok 143 - POST /api/sales [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 1.273658
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales [SESSION]: OWNER -> allowed
+    ok 144 - POST /api/sales [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.847851
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales/987654321 [SESSION]: no cookie -> 401
+    ok 145 - GET /api/sales/987654321 [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.246433
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales/987654321 [SESSION]: tampered token -> 401
+    ok 146 - GET /api/sales/987654321 [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.830513
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales/987654321 [SESSION]: STAFF -> allowed
+    ok 147 - GET /api/sales/987654321 [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 2.588127
+      type: 'test'
+      ...
+    # Subtest: GET /api/sales/987654321 [SESSION]: OWNER -> allowed
+    ok 148 - GET /api/sales/987654321 [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 2.084363
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/refunds [OWNER]: no cookie -> 401
+    ok 149 - POST /api/sales/987654321/refunds [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.280289
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/refunds [OWNER]: tampered token -> 401
+    ok 150 - POST /api/sales/987654321/refunds [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.675421
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/refunds [OWNER]: STAFF -> 403
+    ok 151 - POST /api/sales/987654321/refunds [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.492079
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/refunds [OWNER]: OWNER -> allowed
+    ok 152 - POST /api/sales/987654321/refunds [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.267913
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/cancel [OWNER]: no cookie -> 401
+    ok 153 - POST /api/sales/987654321/cancel [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.320647
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/cancel [OWNER]: tampered token -> 401
+    ok 154 - POST /api/sales/987654321/cancel [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.559104
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/cancel [OWNER]: STAFF -> 403
+    ok 155 - POST /api/sales/987654321/cancel [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.530634
+      type: 'test'
+      ...
+    # Subtest: POST /api/sales/987654321/cancel [OWNER]: OWNER -> allowed
+    ok 156 - POST /api/sales/987654321/cancel [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.839119
+      type: 'test'
+      ...
+    # Subtest: POST /api/sale-refunds/987654321/void [OWNER]: no cookie -> 401
+    ok 157 - POST /api/sale-refunds/987654321/void [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.261258
+      type: 'test'
+      ...
+    # Subtest: POST /api/sale-refunds/987654321/void [OWNER]: tampered token -> 401
+    ok 158 - POST /api/sale-refunds/987654321/void [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.757622
+      type: 'test'
+      ...
+    # Subtest: POST /api/sale-refunds/987654321/void [OWNER]: STAFF -> 403
+    ok 159 - POST /api/sale-refunds/987654321/void [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.711865
+      type: 'test'
+      ...
+    # Subtest: POST /api/sale-refunds/987654321/void [OWNER]: OWNER -> allowed
+    ok 160 - POST /api/sale-refunds/987654321/void [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.849587
+      type: 'test'
+      ...
+    # Subtest: GET /api/stock-movements [SESSION]: no cookie -> 401
+    ok 161 - GET /api/stock-movements [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.334642
+      type: 'test'
+      ...
+    # Subtest: GET /api/stock-movements [SESSION]: tampered token -> 401
+    ok 162 - GET /api/stock-movements [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.826785
+      type: 'test'
+      ...
+    # Subtest: GET /api/stock-movements [SESSION]: STAFF -> allowed
+    ok 163 - GET /api/stock-movements [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 0.526111
+      type: 'test'
+      ...
+    # Subtest: GET /api/stock-movements [SESSION]: OWNER -> allowed
+    ok 164 - GET /api/stock-movements [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.566701
+      type: 'test'
+      ...
+    # Subtest: POST /api/stock-movements/adjust [OWNER]: no cookie -> 401
+    ok 165 - POST /api/stock-movements/adjust [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.274461
+      type: 'test'
+      ...
+    # Subtest: POST /api/stock-movements/adjust [OWNER]: tampered token -> 401
+    ok 166 - POST /api/stock-movements/adjust [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.617235
+      type: 'test'
+      ...
+    # Subtest: POST /api/stock-movements/adjust [OWNER]: STAFF -> 403
+    ok 167 - POST /api/stock-movements/adjust [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 11.745176
+      type: 'test'
+      ...
+    # Subtest: POST /api/stock-movements/adjust [OWNER]: OWNER -> allowed
+    ok 168 - POST /api/stock-movements/adjust [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.254565
+      type: 'test'
+      ...
+    # Subtest: POST /api/upload [OWNER]: no cookie -> 401
+    ok 169 - POST /api/upload [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.400055
+      type: 'test'
+      ...
+    # Subtest: POST /api/upload [OWNER]: tampered token -> 401
+    ok 170 - POST /api/upload [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.265153
+      type: 'test'
+      ...
+    # Subtest: POST /api/upload [OWNER]: STAFF -> 403
+    ok 171 - POST /api/upload [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.734751
+      type: 'test'
+      ...
+    # Subtest: POST /api/upload [OWNER]: OWNER -> allowed
+    ok 172 - POST /api/upload [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.93531
+      type: 'test'
+      ...
+    # Subtest: GET /api/images/00000000000000000000000000000000.webp [SESSION]: no cookie -> 401
+    ok 173 - GET /api/images/00000000000000000000000000000000.webp [SESSION]: no cookie -> 401
+      ---
+      duration_ms: 0.509099
+      type: 'test'
+      ...
+    # Subtest: GET /api/images/00000000000000000000000000000000.webp [SESSION]: tampered token -> 401
+    ok 174 - GET /api/images/00000000000000000000000000000000.webp [SESSION]: tampered token -> 401
+      ---
+      duration_ms: 0.854433
+      type: 'test'
+      ...
+    # Subtest: GET /api/images/00000000000000000000000000000000.webp [SESSION]: STAFF -> allowed
+    ok 175 - GET /api/images/00000000000000000000000000000000.webp [SESSION]: STAFF -> allowed
+      ---
+      duration_ms: 1.54252
+      type: 'test'
+      ...
+    # Subtest: GET /api/images/00000000000000000000000000000000.webp [SESSION]: OWNER -> allowed
+    ok 176 - GET /api/images/00000000000000000000000000000000.webp [SESSION]: OWNER -> allowed
+      ---
+      duration_ms: 0.89489
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/settings [OWNER]: no cookie -> 401
+    ok 177 - GET /api/website/settings [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.398527
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/settings [OWNER]: tampered token -> 401
+    ok 178 - GET /api/website/settings [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.083238
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/settings [OWNER]: STAFF -> 403
+    ok 179 - GET /api/website/settings [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.727544
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/settings [OWNER]: OWNER -> allowed
+    ok 180 - GET /api/website/settings [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.444585
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/settings [OWNER]: no cookie -> 401
+    ok 181 - PUT /api/website/settings [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.417884
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/settings [OWNER]: tampered token -> 401
+    ok 182 - PUT /api/website/settings [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.595071
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/settings [OWNER]: STAFF -> 403
+    ok 183 - PUT /api/website/settings [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.625216
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/settings [OWNER]: OWNER -> allowed
+    ok 184 - PUT /api/website/settings [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.427036
+      type: 'test'
+      ...
+    # Subtest: GET /api/studio/credits [OWNER]: no cookie -> 401
+    ok 185 - GET /api/studio/credits [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.35636
+      type: 'test'
+      ...
+    # Subtest: GET /api/studio/credits [OWNER]: tampered token -> 401
+    ok 186 - GET /api/studio/credits [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.273556
+      type: 'test'
+      ...
+    # Subtest: GET /api/studio/credits [OWNER]: STAFF -> 403
+    ok 187 - GET /api/studio/credits [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.572384
+      type: 'test'
+      ...
+    # Subtest: GET /api/studio/credits [OWNER]: OWNER -> allowed
+    ok 188 - GET /api/studio/credits [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.500646
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/studio/credits [OWNER]: no cookie -> 401
+    ok 189 - PATCH /api/studio/credits [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.229908
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/studio/credits [OWNER]: tampered token -> 401
+    ok 190 - PATCH /api/studio/credits [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.407858
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/studio/credits [OWNER]: STAFF -> 403
+    ok 191 - PATCH /api/studio/credits [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.504748
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/studio/credits [OWNER]: OWNER -> allowed
+    ok 192 - PATCH /api/studio/credits [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.511345
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture [OWNER]: no cookie -> 401
+    ok 193 - GET /api/capture [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 1.36044
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture [OWNER]: tampered token -> 401
+    ok 194 - GET /api/capture [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.6904
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture [OWNER]: STAFF -> 403
+    ok 195 - GET /api/capture [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 3.167471
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture [OWNER]: OWNER -> allowed
+    ok 196 - GET /api/capture [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.018501
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture [OWNER]: no cookie -> 401
+    ok 197 - POST /api/capture [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.922437
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture [OWNER]: tampered token -> 401
+    ok 198 - POST /api/capture [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.982961
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture [OWNER]: STAFF -> 403
+    ok 199 - POST /api/capture [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 4.598594
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture [OWNER]: OWNER -> allowed
+    ok 200 - POST /api/capture [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.178019
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/house-model [OWNER]: no cookie -> 401
+    ok 201 - GET /api/capture/house-model [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 1.473629
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/house-model [OWNER]: tampered token -> 401
+    ok 202 - GET /api/capture/house-model [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.834727
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/house-model [OWNER]: STAFF -> 403
+    ok 203 - GET /api/capture/house-model [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.780766
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/house-model [OWNER]: OWNER -> allowed
+    ok 204 - GET /api/capture/house-model [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.148294
+      type: 'test'
+      ...
+    # Subtest: PUT /api/capture/house-model [OWNER]: no cookie -> 401
+    ok 205 - PUT /api/capture/house-model [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.338592
+      type: 'test'
+      ...
+    # Subtest: PUT /api/capture/house-model [OWNER]: tampered token -> 401
+    ok 206 - PUT /api/capture/house-model [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.158553
+      type: 'test'
+      ...
+    # Subtest: PUT /api/capture/house-model [OWNER]: STAFF -> 403
+    ok 207 - PUT /api/capture/house-model [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.540684
+      type: 'test'
+      ...
+    # Subtest: PUT /api/capture/house-model [OWNER]: OWNER -> allowed
+    ok 208 - PUT /api/capture/house-model [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.937644
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/house-model [OWNER]: no cookie -> 401
+    ok 209 - DELETE /api/capture/house-model [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 2.13792
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/house-model [OWNER]: tampered token -> 401
+    ok 210 - DELETE /api/capture/house-model [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.141776
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/house-model [OWNER]: STAFF -> 403
+    ok 211 - DELETE /api/capture/house-model [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.068085
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/house-model [OWNER]: OWNER -> allowed
+    ok 212 - DELETE /api/capture/house-model [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.947911
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/987654321 [OWNER]: no cookie -> 401
+    ok 213 - GET /api/capture/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.333483
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/987654321 [OWNER]: tampered token -> 401
+    ok 214 - GET /api/capture/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 3.383778
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/987654321 [OWNER]: STAFF -> 403
+    ok 215 - GET /api/capture/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.542327
+      type: 'test'
+      ...
+    # Subtest: GET /api/capture/987654321 [OWNER]: OWNER -> allowed
+    ok 216 - GET /api/capture/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.634329
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/capture/987654321 [OWNER]: no cookie -> 401
+    ok 217 - PATCH /api/capture/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.283922
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/capture/987654321 [OWNER]: tampered token -> 401
+    ok 218 - PATCH /api/capture/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.020059
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/capture/987654321 [OWNER]: STAFF -> 403
+    ok 219 - PATCH /api/capture/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.627314
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/capture/987654321 [OWNER]: OWNER -> allowed
+    ok 220 - PATCH /api/capture/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.076129
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/987654321 [OWNER]: no cookie -> 401
+    ok 221 - DELETE /api/capture/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.220741
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/987654321 [OWNER]: tampered token -> 401
+    ok 222 - DELETE /api/capture/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.190397
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/987654321 [OWNER]: STAFF -> 403
+    ok 223 - DELETE /api/capture/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.361361
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/capture/987654321 [OWNER]: OWNER -> allowed
+    ok 224 - DELETE /api/capture/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 8.224395
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/run [OWNER]: no cookie -> 401
+    ok 225 - POST /api/capture/987654321/run [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.4297
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/run [OWNER]: tampered token -> 401
+    ok 226 - POST /api/capture/987654321/run [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.319233
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/run [OWNER]: STAFF -> 403
+    ok 227 - POST /api/capture/987654321/run [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.700127
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/run [OWNER]: OWNER -> allowed
+    ok 228 - POST /api/capture/987654321/run [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.628238
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/regenerate [OWNER]: no cookie -> 401
+    ok 229 - POST /api/capture/987654321/regenerate [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.361322
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/regenerate [OWNER]: tampered token -> 401
+    ok 230 - POST /api/capture/987654321/regenerate [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.606672
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/regenerate [OWNER]: STAFF -> 403
+    ok 231 - POST /api/capture/987654321/regenerate [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.282779
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/regenerate [OWNER]: OWNER -> allowed
+    ok 232 - POST /api/capture/987654321/regenerate [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.285589
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/approve [OWNER]: no cookie -> 401
+    ok 233 - POST /api/capture/987654321/approve [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.651172
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/approve [OWNER]: tampered token -> 401
+    ok 234 - POST /api/capture/987654321/approve [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.8208
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/approve [OWNER]: STAFF -> 403
+    ok 235 - POST /api/capture/987654321/approve [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.603321
+      type: 'test'
+      ...
+    # Subtest: POST /api/capture/987654321/approve [OWNER]: OWNER -> allowed
+    ok 236 - POST /api/capture/987654321/approve [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 9.981381
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/settings [OWNER]: no cookie -> 401
+    ok 237 - GET /api/marketing/settings [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.651462
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/settings [OWNER]: tampered token -> 401
+    ok 238 - GET /api/marketing/settings [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.235796
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/settings [OWNER]: STAFF -> 403
+    ok 239 - GET /api/marketing/settings [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.920773
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/settings [OWNER]: OWNER -> allowed
+    ok 240 - GET /api/marketing/settings [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 16.172423
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/settings [OWNER]: no cookie -> 401
+    ok 241 - PUT /api/marketing/settings [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.496084
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/settings [OWNER]: tampered token -> 401
+    ok 242 - PUT /api/marketing/settings [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.764579
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/settings [OWNER]: STAFF -> 403
+    ok 243 - PUT /api/marketing/settings [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.004294
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/settings [OWNER]: OWNER -> allowed
+    ok 244 - PUT /api/marketing/settings [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.011078
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/channels [OWNER]: no cookie -> 401
+    ok 245 - GET /api/marketing/channels [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.322093
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/channels [OWNER]: tampered token -> 401
+    ok 246 - GET /api/marketing/channels [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.255012
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/channels [OWNER]: STAFF -> 403
+    ok 247 - GET /api/marketing/channels [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.203861
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/channels [OWNER]: OWNER -> allowed
+    ok 248 - GET /api/marketing/channels [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 11.009266
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/connect [OWNER]: no cookie -> 401
+    ok 249 - POST /api/marketing/channels/connect [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.379054
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/connect [OWNER]: tampered token -> 401
+    ok 250 - POST /api/marketing/channels/connect [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.174654
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/connect [OWNER]: STAFF -> 403
+    ok 251 - POST /api/marketing/channels/connect [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.072407
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/connect [OWNER]: OWNER -> allowed
+    ok 252 - POST /api/marketing/channels/connect [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.520987
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/disconnect [OWNER]: no cookie -> 401
+    ok 253 - POST /api/marketing/channels/987654321/disconnect [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.639776
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/disconnect [OWNER]: tampered token -> 401
+    ok 254 - POST /api/marketing/channels/987654321/disconnect [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 4.737978
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/disconnect [OWNER]: STAFF -> 403
+    ok 255 - POST /api/marketing/channels/987654321/disconnect [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 5.424243
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/disconnect [OWNER]: OWNER -> allowed
+    ok 256 - POST /api/marketing/channels/987654321/disconnect [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 9.407324
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/sync-products [OWNER]: no cookie -> 401
+    ok 257 - POST /api/marketing/channels/987654321/sync-products [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.488959
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/sync-products [OWNER]: tampered token -> 401
+    ok 258 - POST /api/marketing/channels/987654321/sync-products [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.773316
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/sync-products [OWNER]: STAFF -> 403
+    ok 259 - POST /api/marketing/channels/987654321/sync-products [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.974368
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/channels/987654321/sync-products [OWNER]: OWNER -> allowed
+    ok 260 - POST /api/marketing/channels/987654321/sync-products [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.871978
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns [OWNER]: no cookie -> 401
+    ok 261 - GET /api/marketing/campaigns [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.854929
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns [OWNER]: tampered token -> 401
+    ok 262 - GET /api/marketing/campaigns [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.839829
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns [OWNER]: STAFF -> 403
+    ok 263 - GET /api/marketing/campaigns [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 16.486585
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns [OWNER]: OWNER -> allowed
+    ok 264 - GET /api/marketing/campaigns [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 8.166997
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/campaigns [OWNER]: no cookie -> 401
+    ok 265 - POST /api/marketing/campaigns [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.416765
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/campaigns [OWNER]: tampered token -> 401
+    ok 266 - POST /api/marketing/campaigns [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.601585
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/campaigns [OWNER]: STAFF -> 403
+    ok 267 - POST /api/marketing/campaigns [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.492737
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/campaigns [OWNER]: OWNER -> allowed
+    ok 268 - POST /api/marketing/campaigns [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.795396
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns/987654321 [OWNER]: no cookie -> 401
+    ok 269 - GET /api/marketing/campaigns/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.219131
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns/987654321 [OWNER]: tampered token -> 401
+    ok 270 - GET /api/marketing/campaigns/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.478235
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns/987654321 [OWNER]: STAFF -> 403
+    ok 271 - GET /api/marketing/campaigns/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.546423
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/campaigns/987654321 [OWNER]: OWNER -> allowed
+    ok 272 - GET /api/marketing/campaigns/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.836699
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/campaigns/987654321 [OWNER]: no cookie -> 401
+    ok 273 - PATCH /api/marketing/campaigns/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.304291
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/campaigns/987654321 [OWNER]: tampered token -> 401
+    ok 274 - PATCH /api/marketing/campaigns/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.742649
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/campaigns/987654321 [OWNER]: STAFF -> 403
+    ok 275 - PATCH /api/marketing/campaigns/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.484478
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/campaigns/987654321 [OWNER]: OWNER -> allowed
+    ok 276 - PATCH /api/marketing/campaigns/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.930857
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/campaigns/987654321 [OWNER]: no cookie -> 401
+    ok 277 - DELETE /api/marketing/campaigns/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.297456
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/campaigns/987654321 [OWNER]: tampered token -> 401
+    ok 278 - DELETE /api/marketing/campaigns/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.553056
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/campaigns/987654321 [OWNER]: STAFF -> 403
+    ok 279 - DELETE /api/marketing/campaigns/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.475104
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/campaigns/987654321 [OWNER]: OWNER -> allowed
+    ok 280 - DELETE /api/marketing/campaigns/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.276402
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content [OWNER]: no cookie -> 401
+    ok 281 - GET /api/marketing/content [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.433649
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content [OWNER]: tampered token -> 401
+    ok 282 - GET /api/marketing/content [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.696831
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content [OWNER]: STAFF -> 403
+    ok 283 - GET /api/marketing/content [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.713846
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content [OWNER]: OWNER -> allowed
+    ok 284 - GET /api/marketing/content [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 6.678668
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content [OWNER]: no cookie -> 401
+    ok 285 - POST /api/marketing/content [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.345625
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content [OWNER]: tampered token -> 401
+    ok 286 - POST /api/marketing/content [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.354947
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content [OWNER]: STAFF -> 403
+    ok 287 - POST /api/marketing/content [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.128918
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content [OWNER]: OWNER -> allowed
+    ok 288 - POST /api/marketing/content [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.527017
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content/987654321 [OWNER]: no cookie -> 401
+    ok 289 - GET /api/marketing/content/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.373503
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content/987654321 [OWNER]: tampered token -> 401
+    ok 290 - GET /api/marketing/content/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.276062
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content/987654321 [OWNER]: STAFF -> 403
+    ok 291 - GET /api/marketing/content/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.841104
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/content/987654321 [OWNER]: OWNER -> allowed
+    ok 292 - GET /api/marketing/content/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.923032
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/content/987654321 [OWNER]: no cookie -> 401
+    ok 293 - PATCH /api/marketing/content/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.373538
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/content/987654321 [OWNER]: tampered token -> 401
+    ok 294 - PATCH /api/marketing/content/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.720945
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/content/987654321 [OWNER]: STAFF -> 403
+    ok 295 - PATCH /api/marketing/content/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 2.176974
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/content/987654321 [OWNER]: OWNER -> allowed
+    ok 296 - PATCH /api/marketing/content/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.49044
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/content/987654321 [OWNER]: no cookie -> 401
+    ok 297 - DELETE /api/marketing/content/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.319096
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/content/987654321 [OWNER]: tampered token -> 401
+    ok 298 - DELETE /api/marketing/content/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.798226
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/content/987654321 [OWNER]: STAFF -> 403
+    ok 299 - DELETE /api/marketing/content/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 2.183245
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/content/987654321 [OWNER]: OWNER -> allowed
+    ok 300 - DELETE /api/marketing/content/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.75481
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts [OWNER]: no cookie -> 401
+    ok 301 - GET /api/marketing/posts [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.333728
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts [OWNER]: tampered token -> 401
+    ok 302 - GET /api/marketing/posts [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.403156
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts [OWNER]: STAFF -> 403
+    ok 303 - GET /api/marketing/posts [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.775864
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts [OWNER]: OWNER -> allowed
+    ok 304 - GET /api/marketing/posts [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 8.347609
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts/987654321 [OWNER]: no cookie -> 401
+    ok 305 - GET /api/marketing/posts/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.401659
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts/987654321 [OWNER]: tampered token -> 401
+    ok 306 - GET /api/marketing/posts/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.530174
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts/987654321 [OWNER]: STAFF -> 403
+    ok 307 - GET /api/marketing/posts/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 4.958467
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/posts/987654321 [OWNER]: OWNER -> allowed
+    ok 308 - GET /api/marketing/posts/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 12.719643
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/posts/987654321 [OWNER]: no cookie -> 401
+    ok 309 - PATCH /api/marketing/posts/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.407982
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/posts/987654321 [OWNER]: tampered token -> 401
+    ok 310 - PATCH /api/marketing/posts/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 4.215836
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/posts/987654321 [OWNER]: STAFF -> 403
+    ok 311 - PATCH /api/marketing/posts/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.368107
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/posts/987654321 [OWNER]: OWNER -> allowed
+    ok 312 - PATCH /api/marketing/posts/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.610616
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/posts/987654321/transition [OWNER]: no cookie -> 401
+    ok 313 - POST /api/marketing/posts/987654321/transition [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.52265
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/posts/987654321/transition [OWNER]: tampered token -> 401
+    ok 314 - POST /api/marketing/posts/987654321/transition [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.361077
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/posts/987654321/transition [OWNER]: STAFF -> 403
+    ok 315 - POST /api/marketing/posts/987654321/transition [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.031533
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/posts/987654321/transition [OWNER]: OWNER -> allowed
+    ok 316 - POST /api/marketing/posts/987654321/transition [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.382835
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audit [OWNER]: no cookie -> 401
+    ok 317 - GET /api/marketing/audit [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.340547
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audit [OWNER]: tampered token -> 401
+    ok 318 - GET /api/marketing/audit [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.481684
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audit [OWNER]: STAFF -> 403
+    ok 319 - GET /api/marketing/audit [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.059266
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audit [OWNER]: OWNER -> allowed
+    ok 320 - GET /api/marketing/audit [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 35.509109
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/draft [OWNER]: no cookie -> 401
+    ok 321 - POST /api/marketing/content/987654321/draft [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.460588
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/draft [OWNER]: tampered token -> 401
+    ok 322 - POST /api/marketing/content/987654321/draft [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.890929
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/draft [OWNER]: STAFF -> 403
+    ok 323 - POST /api/marketing/content/987654321/draft [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.528583
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/draft [OWNER]: OWNER -> allowed
+    ok 324 - POST /api/marketing/content/987654321/draft [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.594984
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/suggestions [OWNER]: no cookie -> 401
+    ok 325 - GET /api/marketing/suggestions [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.207802
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/suggestions [OWNER]: tampered token -> 401
+    ok 326 - GET /api/marketing/suggestions [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.60836
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/suggestions [OWNER]: STAFF -> 403
+    ok 327 - GET /api/marketing/suggestions [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.965282
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/suggestions [OWNER]: OWNER -> allowed
+    ok 328 - GET /api/marketing/suggestions [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 5.592015
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan [OWNER]: no cookie -> 401
+    ok 329 - POST /api/marketing/plan [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.33715
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan [OWNER]: tampered token -> 401
+    ok 330 - POST /api/marketing/plan [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.543158
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan [OWNER]: STAFF -> 403
+    ok 331 - POST /api/marketing/plan [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.470272
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan [OWNER]: OWNER -> allowed
+    ok 332 - POST /api/marketing/plan [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.559268
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan/apply [OWNER]: no cookie -> 401
+    ok 333 - POST /api/marketing/plan/apply [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.425121
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan/apply [OWNER]: tampered token -> 401
+    ok 334 - POST /api/marketing/plan/apply [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 4.043394
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan/apply [OWNER]: STAFF -> 403
+    ok 335 - POST /api/marketing/plan/apply [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 2.2707
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/plan/apply [OWNER]: OWNER -> allowed
+    ok 336 - POST /api/marketing/plan/apply [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.787964
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/status [OWNER]: no cookie -> 401
+    ok 337 - GET /api/marketing/status [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.298091
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/status [OWNER]: tampered token -> 401
+    ok 338 - GET /api/marketing/status [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.627249
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/status [OWNER]: STAFF -> 403
+    ok 339 - GET /api/marketing/status [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.388214
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/status [OWNER]: OWNER -> allowed
+    ok 340 - GET /api/marketing/status [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 5.011524
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/products [OWNER]: no cookie -> 401
+    ok 341 - GET /api/marketing/products [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.377409
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/products [OWNER]: tampered token -> 401
+    ok 342 - GET /api/marketing/products [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 4.396845
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/products [OWNER]: STAFF -> 403
+    ok 343 - GET /api/marketing/products [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.619779
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/products [OWNER]: OWNER -> allowed
+    ok 344 - GET /api/marketing/products [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.363111
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/catalogue [OWNER]: no cookie -> 401
+    ok 345 - GET /api/marketing/catalogue [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.348387
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/catalogue [OWNER]: tampered token -> 401
+    ok 346 - GET /api/marketing/catalogue [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.569933
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/catalogue [OWNER]: STAFF -> 403
+    ok 347 - GET /api/marketing/catalogue [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.544669
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/catalogue [OWNER]: OWNER -> allowed
+    ok 348 - GET /api/marketing/catalogue [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.865054
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales [OWNER]: no cookie -> 401
+    ok 349 - GET /api/marketing/sales [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.257662
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales [OWNER]: tampered token -> 401
+    ok 350 - GET /api/marketing/sales [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.689024
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales [OWNER]: STAFF -> 403
+    ok 351 - GET /api/marketing/sales [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.557908
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales [OWNER]: OWNER -> allowed
+    ok 352 - GET /api/marketing/sales [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 12.590868
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales/987654321/attribution [OWNER]: no cookie -> 401
+    ok 353 - GET /api/marketing/sales/987654321/attribution [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.383693
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales/987654321/attribution [OWNER]: tampered token -> 401
+    ok 354 - GET /api/marketing/sales/987654321/attribution [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.835478
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales/987654321/attribution [OWNER]: STAFF -> 403
+    ok 355 - GET /api/marketing/sales/987654321/attribution [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.671514
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/sales/987654321/attribution [OWNER]: OWNER -> allowed
+    ok 356 - GET /api/marketing/sales/987654321/attribution [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.415105
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/sales/987654321/attribution [OWNER]: no cookie -> 401
+    ok 357 - PUT /api/marketing/sales/987654321/attribution [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.412547
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/sales/987654321/attribution [OWNER]: tampered token -> 401
+    ok 358 - PUT /api/marketing/sales/987654321/attribution [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.986479
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/sales/987654321/attribution [OWNER]: STAFF -> 403
+    ok 359 - PUT /api/marketing/sales/987654321/attribution [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.505267
+      type: 'test'
+      ...
+    # Subtest: PUT /api/marketing/sales/987654321/attribution [OWNER]: OWNER -> allowed
+    ok 360 - PUT /api/marketing/sales/987654321/attribution [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.265497
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/products/987654321/profile/confirm [OWNER]: no cookie -> 401
+    ok 361 - POST /api/marketing/products/987654321/profile/confirm [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.283755
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/products/987654321/profile/confirm [OWNER]: tampered token -> 401
+    ok 362 - POST /api/marketing/products/987654321/profile/confirm [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.559125
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/products/987654321/profile/confirm [OWNER]: STAFF -> 403
+    ok 363 - POST /api/marketing/products/987654321/profile/confirm [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.510714
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/products/987654321/profile/confirm [OWNER]: OWNER -> allowed
+    ok 364 - POST /api/marketing/products/987654321/profile/confirm [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.750132
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/posts [OWNER]: no cookie -> 401
+    ok 365 - POST /api/marketing/content/987654321/posts [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.283194
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/posts [OWNER]: tampered token -> 401
+    ok 366 - POST /api/marketing/content/987654321/posts [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.698541
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/posts [OWNER]: STAFF -> 403
+    ok 367 - POST /api/marketing/content/987654321/posts [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.444323
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/content/987654321/posts [OWNER]: OWNER -> allowed
+    ok 368 - POST /api/marketing/content/987654321/posts [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.715813
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences [OWNER]: no cookie -> 401
+    ok 369 - GET /api/marketing/audiences [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.187188
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences [OWNER]: tampered token -> 401
+    ok 370 - GET /api/marketing/audiences [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.540783
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences [OWNER]: STAFF -> 403
+    ok 371 - GET /api/marketing/audiences [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.4023
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences [OWNER]: OWNER -> allowed
+    ok 372 - GET /api/marketing/audiences [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.730619
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/audiences [OWNER]: no cookie -> 401
+    ok 373 - POST /api/marketing/audiences [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.363147
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/audiences [OWNER]: tampered token -> 401
+    ok 374 - POST /api/marketing/audiences [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.717822
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/audiences [OWNER]: STAFF -> 403
+    ok 375 - POST /api/marketing/audiences [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.626988
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/audiences [OWNER]: OWNER -> allowed
+    ok 376 - POST /api/marketing/audiences [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.87301
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences/987654321 [OWNER]: no cookie -> 401
+    ok 377 - GET /api/marketing/audiences/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.273649
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences/987654321 [OWNER]: tampered token -> 401
+    ok 378 - GET /api/marketing/audiences/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.913173
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences/987654321 [OWNER]: STAFF -> 403
+    ok 379 - GET /api/marketing/audiences/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.506366
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/audiences/987654321 [OWNER]: OWNER -> allowed
+    ok 380 - GET /api/marketing/audiences/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.806096
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/audiences/987654321 [OWNER]: no cookie -> 401
+    ok 381 - PATCH /api/marketing/audiences/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.406126
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/audiences/987654321 [OWNER]: tampered token -> 401
+    ok 382 - PATCH /api/marketing/audiences/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.784427
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/audiences/987654321 [OWNER]: STAFF -> 403
+    ok 383 - PATCH /api/marketing/audiences/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.550826
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/audiences/987654321 [OWNER]: OWNER -> allowed
+    ok 384 - PATCH /api/marketing/audiences/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.40841
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/audiences/987654321 [OWNER]: no cookie -> 401
+    ok 385 - DELETE /api/marketing/audiences/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.451005
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/audiences/987654321 [OWNER]: tampered token -> 401
+    ok 386 - DELETE /api/marketing/audiences/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.010662
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/audiences/987654321 [OWNER]: STAFF -> 403
+    ok 387 - DELETE /api/marketing/audiences/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.23599
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/audiences/987654321 [OWNER]: OWNER -> allowed
+    ok 388 - DELETE /api/marketing/audiences/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.848918
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads [OWNER]: no cookie -> 401
+    ok 389 - GET /api/marketing/ads [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.539103
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads [OWNER]: tampered token -> 401
+    ok 390 - GET /api/marketing/ads [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.307403
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads [OWNER]: STAFF -> 403
+    ok 391 - GET /api/marketing/ads [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.623628
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads [OWNER]: OWNER -> allowed
+    ok 392 - GET /api/marketing/ads [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.01871
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads [OWNER]: no cookie -> 401
+    ok 393 - POST /api/marketing/ads [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.320188
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads [OWNER]: tampered token -> 401
+    ok 394 - POST /api/marketing/ads [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.808656
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads [OWNER]: STAFF -> 403
+    ok 395 - POST /api/marketing/ads [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.51298
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads [OWNER]: OWNER -> allowed
+    ok 396 - POST /api/marketing/ads [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.703742
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads/987654321 [OWNER]: no cookie -> 401
+    ok 397 - GET /api/marketing/ads/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.241335
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads/987654321 [OWNER]: tampered token -> 401
+    ok 398 - GET /api/marketing/ads/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.706141
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads/987654321 [OWNER]: STAFF -> 403
+    ok 399 - GET /api/marketing/ads/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.627462
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/ads/987654321 [OWNER]: OWNER -> allowed
+    ok 400 - GET /api/marketing/ads/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.977802
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/ads/987654321 [OWNER]: no cookie -> 401
+    ok 401 - PATCH /api/marketing/ads/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.356475
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/ads/987654321 [OWNER]: tampered token -> 401
+    ok 402 - PATCH /api/marketing/ads/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.482215
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/ads/987654321 [OWNER]: STAFF -> 403
+    ok 403 - PATCH /api/marketing/ads/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.798881
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/ads/987654321 [OWNER]: OWNER -> allowed
+    ok 404 - PATCH /api/marketing/ads/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.911351
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/ads/987654321 [OWNER]: no cookie -> 401
+    ok 405 - DELETE /api/marketing/ads/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.236251
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/ads/987654321 [OWNER]: tampered token -> 401
+    ok 406 - DELETE /api/marketing/ads/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.132283
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/ads/987654321 [OWNER]: STAFF -> 403
+    ok 407 - DELETE /api/marketing/ads/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.605405
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/marketing/ads/987654321 [OWNER]: OWNER -> allowed
+    ok 408 - DELETE /api/marketing/ads/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.513335
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/transition [OWNER]: no cookie -> 401
+    ok 409 - POST /api/marketing/ads/987654321/transition [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.465952
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/transition [OWNER]: tampered token -> 401
+    ok 410 - POST /api/marketing/ads/987654321/transition [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.847364
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/transition [OWNER]: STAFF -> 403
+    ok 411 - POST /api/marketing/ads/987654321/transition [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 10.079718
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/transition [OWNER]: OWNER -> allowed
+    ok 412 - POST /api/marketing/ads/987654321/transition [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.842199
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/sync [OWNER]: no cookie -> 401
+    ok 413 - POST /api/marketing/ads/987654321/sync [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.2758
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/sync [OWNER]: tampered token -> 401
+    ok 414 - POST /api/marketing/ads/987654321/sync [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.4611
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/sync [OWNER]: STAFF -> 403
+    ok 415 - POST /api/marketing/ads/987654321/sync [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.063999
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/sync [OWNER]: OWNER -> allowed
+    ok 416 - POST /api/marketing/ads/987654321/sync [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.580288
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/draft [OWNER]: no cookie -> 401
+    ok 417 - POST /api/marketing/ads/987654321/draft [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.378267
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/draft [OWNER]: tampered token -> 401
+    ok 418 - POST /api/marketing/ads/987654321/draft [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.860986
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/draft [OWNER]: STAFF -> 403
+    ok 419 - POST /api/marketing/ads/987654321/draft [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.345432
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/ads/987654321/draft [OWNER]: OWNER -> allowed
+    ok 420 - POST /api/marketing/ads/987654321/draft [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.441271
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/budget [OWNER]: no cookie -> 401
+    ok 421 - GET /api/marketing/budget [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.23824
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/budget [OWNER]: tampered token -> 401
+    ok 422 - GET /api/marketing/budget [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 3.412974
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/budget [OWNER]: STAFF -> 403
+    ok 423 - GET /api/marketing/budget [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.513432
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/budget [OWNER]: OWNER -> allowed
+    ok 424 - GET /api/marketing/budget [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 9.919615
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results [OWNER]: no cookie -> 401
+    ok 425 - GET /api/marketing/results [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.325112
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results [OWNER]: tampered token -> 401
+    ok 426 - GET /api/marketing/results [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 3.927624
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results [OWNER]: STAFF -> 403
+    ok 427 - GET /api/marketing/results [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 3.151343
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results [OWNER]: OWNER -> allowed
+    ok 428 - GET /api/marketing/results [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 11.3924
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/sync [OWNER]: no cookie -> 401
+    ok 429 - POST /api/marketing/results/sync [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.519575
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/sync [OWNER]: tampered token -> 401
+    ok 430 - POST /api/marketing/results/sync [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.857198
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/sync [OWNER]: STAFF -> 403
+    ok 431 - POST /api/marketing/results/sync [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.631088
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/sync [OWNER]: OWNER -> allowed
+    ok 432 - POST /api/marketing/results/sync [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 12.138548
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/recommendations [OWNER]: no cookie -> 401
+    ok 433 - GET /api/marketing/recommendations [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.377291
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/recommendations [OWNER]: tampered token -> 401
+    ok 434 - GET /api/marketing/recommendations [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.719596
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/recommendations [OWNER]: STAFF -> 403
+    ok 435 - GET /api/marketing/recommendations [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 5.266434
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/recommendations [OWNER]: OWNER -> allowed
+    ok 436 - GET /api/marketing/recommendations [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.774118
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/recommendations/generate [OWNER]: no cookie -> 401
+    ok 437 - POST /api/marketing/recommendations/generate [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.250431
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/recommendations/generate [OWNER]: tampered token -> 401
+    ok 438 - POST /api/marketing/recommendations/generate [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.64172
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/recommendations/generate [OWNER]: STAFF -> 403
+    ok 439 - POST /api/marketing/recommendations/generate [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.651829
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/recommendations/generate [OWNER]: OWNER -> allowed
+    ok 440 - POST /api/marketing/recommendations/generate [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3179.641989
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/recommendations/987654321 [OWNER]: no cookie -> 401
+    ok 441 - PATCH /api/marketing/recommendations/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.436327
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/recommendations/987654321 [OWNER]: tampered token -> 401
+    ok 442 - PATCH /api/marketing/recommendations/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.952068
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/recommendations/987654321 [OWNER]: STAFF -> 403
+    ok 443 - PATCH /api/marketing/recommendations/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.2799
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/recommendations/987654321 [OWNER]: OWNER -> allowed
+    ok 444 - PATCH /api/marketing/recommendations/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.732587
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.csv [PUBLIC]: no cookie -> allowed
+    ok 445 - GET /api/public/marketing/feed.csv [PUBLIC]: no cookie -> allowed
+      ---
+      duration_ms: 6.245082
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.csv [PUBLIC]: tampered token -> allowed (token ignored)
+    ok 446 - GET /api/public/marketing/feed.csv [PUBLIC]: tampered token -> allowed (token ignored)
+      ---
+      duration_ms: 4.777268
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.csv [PUBLIC]: STAFF -> allowed
+    ok 447 - GET /api/public/marketing/feed.csv [PUBLIC]: STAFF -> allowed
+      ---
+      duration_ms: 3.228923
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.csv [PUBLIC]: OWNER -> allowed
+    ok 448 - GET /api/public/marketing/feed.csv [PUBLIC]: OWNER -> allowed
+      ---
+      duration_ms: 3.303507
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.xml [PUBLIC]: no cookie -> allowed
+    ok 449 - GET /api/public/marketing/feed.xml [PUBLIC]: no cookie -> allowed
+      ---
+      duration_ms: 4.814566
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.xml [PUBLIC]: tampered token -> allowed (token ignored)
+    ok 450 - GET /api/public/marketing/feed.xml [PUBLIC]: tampered token -> allowed (token ignored)
+      ---
+      duration_ms: 4.680661
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.xml [PUBLIC]: STAFF -> allowed
+    ok 451 - GET /api/public/marketing/feed.xml [PUBLIC]: STAFF -> allowed
+      ---
+      duration_ms: 3.959012
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/feed.xml [PUBLIC]: OWNER -> allowed
+    ok 452 - GET /api/public/marketing/feed.xml [PUBLIC]: OWNER -> allowed
+      ---
+      duration_ms: 5.190135
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts [OWNER]: no cookie -> 401
+    ok 453 - GET /api/marketing/contacts [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.496306
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts [OWNER]: tampered token -> 401
+    ok 454 - GET /api/marketing/contacts [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.720087
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts [OWNER]: STAFF -> 403
+    ok 455 - GET /api/marketing/contacts [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.473847
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts [OWNER]: OWNER -> allowed
+    ok 456 - GET /api/marketing/contacts [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.266935
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts [OWNER]: no cookie -> 401
+    ok 457 - POST /api/marketing/contacts [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.360135
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts [OWNER]: tampered token -> 401
+    ok 458 - POST /api/marketing/contacts [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.63611
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts [OWNER]: STAFF -> 403
+    ok 459 - POST /api/marketing/contacts [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.012062
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts [OWNER]: OWNER -> allowed
+    ok 460 - POST /api/marketing/contacts [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.516407
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts/987654321 [OWNER]: no cookie -> 401
+    ok 461 - GET /api/marketing/contacts/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.248933
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts/987654321 [OWNER]: tampered token -> 401
+    ok 462 - GET /api/marketing/contacts/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.471432
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts/987654321 [OWNER]: STAFF -> 403
+    ok 463 - GET /api/marketing/contacts/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.688795
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/contacts/987654321 [OWNER]: OWNER -> allowed
+    ok 464 - GET /api/marketing/contacts/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.815969
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/contacts/987654321 [OWNER]: no cookie -> 401
+    ok 465 - PATCH /api/marketing/contacts/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.360599
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/contacts/987654321 [OWNER]: tampered token -> 401
+    ok 466 - PATCH /api/marketing/contacts/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.436663
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/contacts/987654321 [OWNER]: STAFF -> 403
+    ok 467 - PATCH /api/marketing/contacts/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.905164
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/contacts/987654321 [OWNER]: OWNER -> allowed
+    ok 468 - PATCH /api/marketing/contacts/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.358513
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/987654321/consent [OWNER]: no cookie -> 401
+    ok 469 - POST /api/marketing/contacts/987654321/consent [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.343775
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/987654321/consent [OWNER]: tampered token -> 401
+    ok 470 - POST /api/marketing/contacts/987654321/consent [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.994663
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/987654321/consent [OWNER]: STAFF -> 403
+    ok 471 - POST /api/marketing/contacts/987654321/consent [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.836098
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/987654321/consent [OWNER]: OWNER -> allowed
+    ok 472 - POST /api/marketing/contacts/987654321/consent [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.417959
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/import [OWNER]: no cookie -> 401
+    ok 473 - POST /api/marketing/contacts/import [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.265967
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/import [OWNER]: tampered token -> 401
+    ok 474 - POST /api/marketing/contacts/import [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.3097
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/import [OWNER]: STAFF -> 403
+    ok 475 - POST /api/marketing/contacts/import [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.468355
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/contacts/import [OWNER]: OWNER -> allowed
+    ok 476 - POST /api/marketing/contacts/import [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.004051
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results/truth [OWNER]: no cookie -> 401
+    ok 477 - GET /api/marketing/results/truth [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.446399
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results/truth [OWNER]: tampered token -> 401
+    ok 478 - GET /api/marketing/results/truth [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.813543
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results/truth [OWNER]: STAFF -> 403
+    ok 479 - GET /api/marketing/results/truth [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.646871
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/results/truth [OWNER]: OWNER -> allowed
+    ok 480 - GET /api/marketing/results/truth [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 43.61201
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/advice [OWNER]: no cookie -> 401
+    ok 481 - POST /api/marketing/results/advice [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.524962
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/advice [OWNER]: tampered token -> 401
+    ok 482 - POST /api/marketing/results/advice [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.832703
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/advice [OWNER]: STAFF -> 403
+    ok 483 - POST /api/marketing/results/advice [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 2.037782
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/results/advice [OWNER]: OWNER -> allowed
+    ok 484 - POST /api/marketing/results/advice [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.022911
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321/capture [OWNER]: no cookie -> 401
+    ok 485 - GET /api/products/987654321/capture [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.3363
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321/capture [OWNER]: tampered token -> 401
+    ok 486 - GET /api/products/987654321/capture [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.870207
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321/capture [OWNER]: STAFF -> 403
+    ok 487 - GET /api/products/987654321/capture [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.728844
+      type: 'test'
+      ...
+    # Subtest: GET /api/products/987654321/capture [OWNER]: OWNER -> allowed
+    ok 488 - GET /api/products/987654321/capture [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.661238
+      type: 'test'
+      ...
+    # Subtest: POST /api/products/987654321/capture [OWNER]: no cookie -> 401
+    ok 489 - POST /api/products/987654321/capture [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.564269
+      type: 'test'
+      ...
+    # Subtest: POST /api/products/987654321/capture [OWNER]: tampered token -> 401
+    ok 490 - POST /api/products/987654321/capture [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.908836
+      type: 'test'
+      ...
+    # Subtest: POST /api/products/987654321/capture [OWNER]: STAFF -> 403
+    ok 491 - POST /api/products/987654321/capture [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.634371
+      type: 'test'
+      ...
+    # Subtest: POST /api/products/987654321/capture [OWNER]: OWNER -> allowed
+    ok 492 - POST /api/products/987654321/capture [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.643699
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries [OWNER]: no cookie -> 401
+    ok 493 - GET /api/marketing/enquiries [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.256051
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries [OWNER]: tampered token -> 401
+    ok 494 - GET /api/marketing/enquiries [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.589006
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries [OWNER]: STAFF -> 403
+    ok 495 - GET /api/marketing/enquiries [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.622111
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries [OWNER]: OWNER -> allowed
+    ok 496 - GET /api/marketing/enquiries [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.731686
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries [OWNER]: no cookie -> 401
+    ok 497 - POST /api/marketing/enquiries [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.274478
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries [OWNER]: tampered token -> 401
+    ok 498 - POST /api/marketing/enquiries [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.96839
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries [OWNER]: STAFF -> 403
+    ok 499 - POST /api/marketing/enquiries [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.532164
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries [OWNER]: OWNER -> allowed
+    ok 500 - POST /api/marketing/enquiries [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.752717
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries/987654321 [OWNER]: no cookie -> 401
+    ok 501 - GET /api/marketing/enquiries/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.330886
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries/987654321 [OWNER]: tampered token -> 401
+    ok 502 - GET /api/marketing/enquiries/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.466418
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries/987654321 [OWNER]: STAFF -> 403
+    ok 503 - GET /api/marketing/enquiries/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.283361
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/enquiries/987654321 [OWNER]: OWNER -> allowed
+    ok 504 - GET /api/marketing/enquiries/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.871195
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/enquiries/987654321 [OWNER]: no cookie -> 401
+    ok 505 - PATCH /api/marketing/enquiries/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.37007
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/enquiries/987654321 [OWNER]: tampered token -> 401
+    ok 506 - PATCH /api/marketing/enquiries/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.619178
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/enquiries/987654321 [OWNER]: STAFF -> 403
+    ok 507 - PATCH /api/marketing/enquiries/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.638204
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/enquiries/987654321 [OWNER]: OWNER -> allowed
+    ok 508 - PATCH /api/marketing/enquiries/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.843865
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/status [OWNER]: no cookie -> 401
+    ok 509 - POST /api/marketing/enquiries/987654321/status [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.27807
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/status [OWNER]: tampered token -> 401
+    ok 510 - POST /api/marketing/enquiries/987654321/status [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.669261
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/status [OWNER]: STAFF -> 403
+    ok 511 - POST /api/marketing/enquiries/987654321/status [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.731481
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/status [OWNER]: OWNER -> allowed
+    ok 512 - POST /api/marketing/enquiries/987654321/status [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.581521
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/contact [OWNER]: no cookie -> 401
+    ok 513 - POST /api/marketing/enquiries/987654321/contact [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.381468
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/contact [OWNER]: tampered token -> 401
+    ok 514 - POST /api/marketing/enquiries/987654321/contact [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.606538
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/contact [OWNER]: STAFF -> 403
+    ok 515 - POST /api/marketing/enquiries/987654321/contact [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.518089
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/contact [OWNER]: OWNER -> allowed
+    ok 516 - POST /api/marketing/enquiries/987654321/contact [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.283882
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/reply [OWNER]: no cookie -> 401
+    ok 517 - POST /api/marketing/enquiries/987654321/reply [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.429485
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/reply [OWNER]: tampered token -> 401
+    ok 518 - POST /api/marketing/enquiries/987654321/reply [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 7.956318
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/reply [OWNER]: STAFF -> 403
+    ok 519 - POST /api/marketing/enquiries/987654321/reply [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.982584
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/enquiries/987654321/reply [OWNER]: OWNER -> allowed
+    ok 520 - POST /api/marketing/enquiries/987654321/reply [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.598711
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts [OWNER]: no cookie -> 401
+    ok 521 - GET /api/marketing/broadcasts [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.222637
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts [OWNER]: tampered token -> 401
+    ok 522 - GET /api/marketing/broadcasts [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.59895
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts [OWNER]: STAFF -> 403
+    ok 523 - GET /api/marketing/broadcasts [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.715507
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts [OWNER]: OWNER -> allowed
+    ok 524 - GET /api/marketing/broadcasts [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.044662
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts [OWNER]: no cookie -> 401
+    ok 525 - POST /api/marketing/broadcasts [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.288015
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts [OWNER]: tampered token -> 401
+    ok 526 - POST /api/marketing/broadcasts [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.08904
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts [OWNER]: STAFF -> 403
+    ok 527 - POST /api/marketing/broadcasts [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.417267
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts [OWNER]: OWNER -> allowed
+    ok 528 - POST /api/marketing/broadcasts [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.138609
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321 [OWNER]: no cookie -> 401
+    ok 529 - GET /api/marketing/broadcasts/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.266151
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321 [OWNER]: tampered token -> 401
+    ok 530 - GET /api/marketing/broadcasts/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.083277
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321 [OWNER]: STAFF -> 403
+    ok 531 - GET /api/marketing/broadcasts/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.814228
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321 [OWNER]: OWNER -> allowed
+    ok 532 - GET /api/marketing/broadcasts/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.030649
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/broadcasts/987654321 [OWNER]: no cookie -> 401
+    ok 533 - PATCH /api/marketing/broadcasts/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.375054
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/broadcasts/987654321 [OWNER]: tampered token -> 401
+    ok 534 - PATCH /api/marketing/broadcasts/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.863872
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/broadcasts/987654321 [OWNER]: STAFF -> 403
+    ok 535 - PATCH /api/marketing/broadcasts/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 3.563577
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/broadcasts/987654321 [OWNER]: OWNER -> allowed
+    ok 536 - PATCH /api/marketing/broadcasts/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.185543
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts/987654321/transition [OWNER]: no cookie -> 401
+    ok 537 - POST /api/marketing/broadcasts/987654321/transition [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.494364
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts/987654321/transition [OWNER]: tampered token -> 401
+    ok 538 - POST /api/marketing/broadcasts/987654321/transition [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.128278
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts/987654321/transition [OWNER]: STAFF -> 403
+    ok 539 - POST /api/marketing/broadcasts/987654321/transition [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.825058
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/broadcasts/987654321/transition [OWNER]: OWNER -> allowed
+    ok 540 - POST /api/marketing/broadcasts/987654321/transition [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.755857
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321/recipients [OWNER]: no cookie -> 401
+    ok 541 - GET /api/marketing/broadcasts/987654321/recipients [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.377171
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321/recipients [OWNER]: tampered token -> 401
+    ok 542 - GET /api/marketing/broadcasts/987654321/recipients [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.721352
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321/recipients [OWNER]: STAFF -> 403
+    ok 543 - GET /api/marketing/broadcasts/987654321/recipients [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.753847
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/broadcasts/987654321/recipients [OWNER]: OWNER -> allowed
+    ok 544 - GET /api/marketing/broadcasts/987654321/recipients [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.404453
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners [OWNER]: no cookie -> 401
+    ok 545 - GET /api/marketing/partners [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.270359
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners [OWNER]: tampered token -> 401
+    ok 546 - GET /api/marketing/partners [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.736004
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners [OWNER]: STAFF -> 403
+    ok 547 - GET /api/marketing/partners [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.582415
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners [OWNER]: OWNER -> allowed
+    ok 548 - GET /api/marketing/partners [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.826359
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/partners [OWNER]: no cookie -> 401
+    ok 549 - POST /api/marketing/partners [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.649175
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/partners [OWNER]: tampered token -> 401
+    ok 550 - POST /api/marketing/partners [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.861036
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/partners [OWNER]: STAFF -> 403
+    ok 551 - POST /api/marketing/partners [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.348433
+      type: 'test'
+      ...
+    # Subtest: POST /api/marketing/partners [OWNER]: OWNER -> allowed
+    ok 552 - POST /api/marketing/partners [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.096019
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321 [OWNER]: no cookie -> 401
+    ok 553 - GET /api/marketing/partners/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.228861
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321 [OWNER]: tampered token -> 401
+    ok 554 - GET /api/marketing/partners/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.237259
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321 [OWNER]: STAFF -> 403
+    ok 555 - GET /api/marketing/partners/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.739219
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321 [OWNER]: OWNER -> allowed
+    ok 556 - GET /api/marketing/partners/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 2.632353
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/partners/987654321 [OWNER]: no cookie -> 401
+    ok 557 - PATCH /api/marketing/partners/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.285825
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/partners/987654321 [OWNER]: tampered token -> 401
+    ok 558 - PATCH /api/marketing/partners/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 2.10167
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/partners/987654321 [OWNER]: STAFF -> 403
+    ok 559 - PATCH /api/marketing/partners/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.650284
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/marketing/partners/987654321 [OWNER]: OWNER -> allowed
+    ok 560 - PATCH /api/marketing/partners/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.844755
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321/kit [OWNER]: no cookie -> 401
+    ok 561 - GET /api/marketing/partners/987654321/kit [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.285
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321/kit [OWNER]: tampered token -> 401
+    ok 562 - GET /api/marketing/partners/987654321/kit [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.613009
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321/kit [OWNER]: STAFF -> 403
+    ok 563 - GET /api/marketing/partners/987654321/kit [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 4.149656
+      type: 'test'
+      ...
+    # Subtest: GET /api/marketing/partners/987654321/kit [OWNER]: OWNER -> allowed
+    ok 564 - GET /api/marketing/partners/987654321/kit [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 4.640052
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/unsubscribe [PUBLIC]: no cookie -> allowed
+    ok 565 - GET /api/public/marketing/unsubscribe [PUBLIC]: no cookie -> allowed
+      ---
+      duration_ms: 0.551735
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/unsubscribe [PUBLIC]: tampered token -> allowed (token ignored)
+    ok 566 - GET /api/public/marketing/unsubscribe [PUBLIC]: tampered token -> allowed (token ignored)
+      ---
+      duration_ms: 0.194936
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/unsubscribe [PUBLIC]: STAFF -> allowed
+    ok 567 - GET /api/public/marketing/unsubscribe [PUBLIC]: STAFF -> allowed
+      ---
+      duration_ms: 0.14518
+      type: 'test'
+      ...
+    # Subtest: GET /api/public/marketing/unsubscribe [PUBLIC]: OWNER -> allowed
+    ok 568 - GET /api/public/marketing/unsubscribe [PUBLIC]: OWNER -> allowed
+      ---
+      duration_ms: 0.479979
+      type: 'test'
+      ...
+    # Subtest: POST /api/public/marketing/unsubscribe [PUBLIC]: no cookie -> allowed
+    ok 569 - POST /api/public/marketing/unsubscribe [PUBLIC]: no cookie -> allowed
+      ---
+      duration_ms: 0.811305
+      type: 'test'
+      ...
+    # Subtest: POST /api/public/marketing/unsubscribe [PUBLIC]: tampered token -> allowed (token ignored)
+    ok 570 - POST /api/public/marketing/unsubscribe [PUBLIC]: tampered token -> allowed (token ignored)
+      ---
+      duration_ms: 0.351521
+      type: 'test'
+      ...
+    # Subtest: POST /api/public/marketing/unsubscribe [PUBLIC]: STAFF -> allowed
+    ok 571 - POST /api/public/marketing/unsubscribe [PUBLIC]: STAFF -> allowed
+      ---
+      duration_ms: 0.280322
+      type: 'test'
+      ...
+    # Subtest: POST /api/public/marketing/unsubscribe [PUBLIC]: OWNER -> allowed
+    ok 572 - POST /api/public/marketing/unsubscribe [PUBLIC]: OWNER -> allowed
+      ---
+      duration_ms: 0.382482
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products [OWNER]: no cookie -> 401
+    ok 573 - GET /api/website/products [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.290401
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products [OWNER]: tampered token -> 401
+    ok 574 - GET /api/website/products [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.441435
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products [OWNER]: STAFF -> 403
+    ok 575 - GET /api/website/products [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.653807
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products [OWNER]: OWNER -> allowed
+    ok 576 - GET /api/website/products [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 6.363489
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/bulk [OWNER]: no cookie -> 401
+    ok 577 - POST /api/website/products/bulk [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.416618
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/bulk [OWNER]: tampered token -> 401
+    ok 578 - POST /api/website/products/bulk [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.89717
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/bulk [OWNER]: STAFF -> 403
+    ok 579 - POST /api/website/products/bulk [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.985171
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/bulk [OWNER]: OWNER -> allowed
+    ok 580 - POST /api/website/products/bulk [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.139996
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products/987654321 [OWNER]: no cookie -> 401
+    ok 581 - GET /api/website/products/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.387835
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products/987654321 [OWNER]: tampered token -> 401
+    ok 582 - GET /api/website/products/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.982159
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products/987654321 [OWNER]: STAFF -> 403
+    ok 583 - GET /api/website/products/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.99361
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/products/987654321 [OWNER]: OWNER -> allowed
+    ok 584 - GET /api/website/products/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.903343
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321 [OWNER]: no cookie -> 401
+    ok 585 - PATCH /api/website/products/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.878576
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321 [OWNER]: tampered token -> 401
+    ok 586 - PATCH /api/website/products/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.804352
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321 [OWNER]: STAFF -> 403
+    ok 587 - PATCH /api/website/products/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.763364
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321 [OWNER]: OWNER -> allowed
+    ok 588 - PATCH /api/website/products/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.413349
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/publish [OWNER]: no cookie -> 401
+    ok 589 - POST /api/website/products/987654321/publish [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.738358
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/publish [OWNER]: tampered token -> 401
+    ok 590 - POST /api/website/products/987654321/publish [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.317526
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/publish [OWNER]: STAFF -> 403
+    ok 591 - POST /api/website/products/987654321/publish [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.583349
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/publish [OWNER]: OWNER -> allowed
+    ok 592 - POST /api/website/products/987654321/publish [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.972669
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/preview-token [OWNER]: no cookie -> 401
+    ok 593 - POST /api/website/products/987654321/preview-token [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.334224
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/preview-token [OWNER]: tampered token -> 401
+    ok 594 - POST /api/website/products/987654321/preview-token [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 1.243647
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/preview-token [OWNER]: STAFF -> 403
+    ok 595 - POST /api/website/products/987654321/preview-token [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 4.685471
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/preview-token [OWNER]: OWNER -> allowed
+    ok 596 - POST /api/website/products/987654321/preview-token [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 9.414342
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/images [OWNER]: no cookie -> 401
+    ok 597 - POST /api/website/products/987654321/images [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.474654
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/images [OWNER]: tampered token -> 401
+    ok 598 - POST /api/website/products/987654321/images [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.838121
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/images [OWNER]: STAFF -> 403
+    ok 599 - POST /api/website/products/987654321/images [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.019426
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/products/987654321/images [OWNER]: OWNER -> allowed
+    ok 600 - POST /api/website/products/987654321/images [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.522663
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/products/987654321/images [OWNER]: no cookie -> 401
+    ok 601 - PUT /api/website/products/987654321/images [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.379512
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/products/987654321/images [OWNER]: tampered token -> 401
+    ok 602 - PUT /api/website/products/987654321/images [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.590222
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/products/987654321/images [OWNER]: STAFF -> 403
+    ok 603 - PUT /api/website/products/987654321/images [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.513902
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/products/987654321/images [OWNER]: OWNER -> allowed
+    ok 604 - PUT /api/website/products/987654321/images [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.248065
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321/images/987654321 [OWNER]: no cookie -> 401
+    ok 605 - PATCH /api/website/products/987654321/images/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.463484
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321/images/987654321 [OWNER]: tampered token -> 401
+    ok 606 - PATCH /api/website/products/987654321/images/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.779249
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321/images/987654321 [OWNER]: STAFF -> 403
+    ok 607 - PATCH /api/website/products/987654321/images/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.680245
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/products/987654321/images/987654321 [OWNER]: OWNER -> allowed
+    ok 608 - PATCH /api/website/products/987654321/images/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 1.035319
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/products/987654321/images/987654321 [OWNER]: no cookie -> 401
+    ok 609 - DELETE /api/website/products/987654321/images/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.384906
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/products/987654321/images/987654321 [OWNER]: tampered token -> 401
+    ok 610 - DELETE /api/website/products/987654321/images/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.85991
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/products/987654321/images/987654321 [OWNER]: STAFF -> 403
+    ok 611 - DELETE /api/website/products/987654321/images/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 1.119184
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/products/987654321/images/987654321 [OWNER]: OWNER -> allowed
+    ok 612 - DELETE /api/website/products/987654321/images/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 5.707292
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/categories [OWNER]: no cookie -> 401
+    ok 613 - GET /api/website/categories [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.328314
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/categories [OWNER]: tampered token -> 401
+    ok 614 - GET /api/website/categories [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.568629
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/categories [OWNER]: STAFF -> 403
+    ok 615 - GET /api/website/categories [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.681448
+      type: 'test'
+      ...
+    # Subtest: GET /api/website/categories [OWNER]: OWNER -> allowed
+    ok 616 - GET /api/website/categories [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 3.48711
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/categories [OWNER]: no cookie -> 401
+    ok 617 - POST /api/website/categories [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.401809
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/categories [OWNER]: tampered token -> 401
+    ok 618 - POST /api/website/categories [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.830798
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/categories [OWNER]: STAFF -> 403
+    ok 619 - POST /api/website/categories [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.692064
+      type: 'test'
+      ...
+    # Subtest: POST /api/website/categories [OWNER]: OWNER -> allowed
+    ok 620 - POST /api/website/categories [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.974759
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/categories [OWNER]: no cookie -> 401
+    ok 621 - PUT /api/website/categories [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.279091
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/categories [OWNER]: tampered token -> 401
+    ok 622 - PUT /api/website/categories [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.584244
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/categories [OWNER]: STAFF -> 403
+    ok 623 - PUT /api/website/categories [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.487267
+      type: 'test'
+      ...
+    # Subtest: PUT /api/website/categories [OWNER]: OWNER -> allowed
+    ok 624 - PUT /api/website/categories [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.583687
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/categories/987654321 [OWNER]: no cookie -> 401
+    ok 625 - PATCH /api/website/categories/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.282771
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/categories/987654321 [OWNER]: tampered token -> 401
+    ok 626 - PATCH /api/website/categories/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.516535
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/categories/987654321 [OWNER]: STAFF -> 403
+    ok 627 - PATCH /api/website/categories/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.492517
+      type: 'test'
+      ...
+    # Subtest: PATCH /api/website/categories/987654321 [OWNER]: OWNER -> allowed
+    ok 628 - PATCH /api/website/categories/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 0.982706
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/categories/987654321 [OWNER]: no cookie -> 401
+    ok 629 - DELETE /api/website/categories/987654321 [OWNER]: no cookie -> 401
+      ---
+      duration_ms: 0.268468
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/categories/987654321 [OWNER]: tampered token -> 401
+    ok 630 - DELETE /api/website/categories/987654321 [OWNER]: tampered token -> 401
+      ---
+      duration_ms: 0.677501
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/categories/987654321 [OWNER]: STAFF -> 403
+    ok 631 - DELETE /api/website/categories/987654321 [OWNER]: STAFF -> 403
+      ---
+      duration_ms: 0.60322
+      type: 'test'
+      ...
+    # Subtest: DELETE /api/website/categories/987654321 [OWNER]: OWNER -> allowed
+    ok 632 - DELETE /api/website/categories/987654321 [OWNER]: OWNER -> allowed
+      ---
+      duration_ms: 5.075496
+      type: 'test'
+      ...
+    # Subtest: 401 and 403 responses use a consistent JSON body
+    ok 633 - 401 and 403 responses use a consistent JSON body
+      ---
+      duration_ms: 2.309197
+      type: 'test'
+      ...
+    # Subtest: misconfigured JWT secret: authorize() returns a generic 500 without the config detail
+    ok 634 - misconfigured JWT secret: authorize() returns a generic 500 without the config detail
+      ---
+      duration_ms: 0.980323
+      type: 'test'
+      ...
+    # Subtest: a token with an unknown role is treated as non-owner
+    ok 635 - a token with an unknown role is treated as non-owner
+      ---
+      duration_ms: 3.479757
+      type: 'test'
+      ...
+    1..635
+ok 8 - API permission matrix (ZP-465)
+  ---
+  duration_ms: 4560.525338
+  type: 'suite'
+  ...
+# Subtest: Business Control MVP Tests
+    # Subtest: 1. Product Master & Pricing Rules
+        # Subtest: Selling price should be automatically calculated as 2x purchase price
+        ok 1 - Selling price should be automatically calculated as 2x purchase price
+          ---
+          duration_ms: 0.931542
+          type: 'test'
+          ...
+        # Subtest: Creating a product should calculate selling price correctly and initialize quantities
+        ok 2 - Creating a product should calculate selling price correctly and initialize quantities
+          ---
+          duration_ms: 13.826347
+          type: 'test'
+          ...
+        # Subtest: Prevent duplicate products with same item number
+        ok 3 - Prevent duplicate products with same item number
+          ---
+          duration_ms: 4.314559
+          type: 'test'
+          ...
+        1..3
+    ok 1 - 1. Product Master & Pricing Rules
+      ---
+      duration_ms: 19.893112
+      type: 'suite'
+      ...
+    # Subtest: 2. Excel Import Mapping & Validation
+        # Subtest: Ignored branded column during row mapping
+        ok 1 - Ignored branded column during row mapping
+          ---
+          duration_ms: 0.78934
+          type: 'test'
+          ...
+        # Subtest: Validation detects missing productName
+        ok 2 - Validation detects missing productName
+          ---
+          duration_ms: 0.421512
+          type: 'test'
+          ...
+        1..2
+    ok 2 - 2. Excel Import Mapping & Validation
+      ---
+      duration_ms: 2.203199
+      type: 'suite'
+      ...
+    # Subtest: 3. Core Sales Loop
+        # Subtest: Cash sale reduces stock, increases cash position
+        ok 1 - Cash sale reduces stock, increases cash position
+          ---
+          duration_ms: 57.195298
+          type: 'test'
+          ...
+        # Subtest: Credit sale reduces stock, increases debtor outstanding balance
+        ok 2 - Credit sale reduces stock, increases debtor outstanding balance
+          ---
+          duration_ms: 33.196383
+          type: 'test'
+          ...
+        # Subtest: Negative stock prevention
+        ok 3 - Negative stock prevention
+          ---
+          duration_ms: 8.377316
+          type: 'test'
+          ...
+        1..3
+    ok 3 - 3. Core Sales Loop
+      ---
+      duration_ms: 99.553837
+      type: 'suite'
+      ...
+    # Subtest: 4. Expenses & Creditors & Debtor Payments
+        # Subtest: Expense reduces cash position
+        ok 1 - Expense reduces cash position
+          ---
+          duration_ms: 19.011873
+          type: 'test'
+          ...
+        # Subtest: Debtor payment reduces debtor balance, increases cash position
+        ok 2 - Debtor payment reduces debtor balance, increases cash position
+          ---
+          duration_ms: 55.737363
+          type: 'test'
+          ...
+        # Subtest: Creditor payment reduces creditor balance, reduces cash position
+        ok 3 - Creditor payment reduces creditor balance, reduces cash position
+          ---
+          duration_ms: 22.790091
+          type: 'test'
+          ...
+        1..3
+    ok 4 - 4. Expenses & Creditors & Debtor Payments
+      ---
+      duration_ms: 97.847846
+      type: 'suite'
+      ...
+    # Subtest: 5. Stock Ledger & Closing Balances
+        # Subtest: Stock ledger correctly reflects movements and daily aggregations
+        ok 1 - Stock ledger correctly reflects movements and daily aggregations
+          ---
+          duration_ms: 16.578018
+          type: 'test'
+          ...
+        # Subtest: Cash Position calculations expected closing and variance
+        ok 2 - Cash Position calculations expected closing and variance
+          ---
+          duration_ms: 9.243942
+          type: 'test'
+          ...
+        # Subtest: End of day closing DRAFT to CLOSED flow
+        ok 3 - End of day closing DRAFT to CLOSED flow
+          ---
+          duration_ms: 43.292787
+          type: 'test'
+          ...
+        1..3
+    ok 5 - 5. Stock Ledger & Closing Balances
+      ---
+      duration_ms: 69.509166
+      type: 'suite'
+      ...
+    1..5
+ok 9 - Business Control MVP Tests
+  ---
+  duration_ms: 431.948507
+  type: 'suite'
+  ...
+# Subtest: 6. Audit fields come from the session (ZP-465)
+    # Subtest: STAFF POST /api/expenses with createdBy "owner" stores the session username and ignores unknown columns
+    ok 1 - STAFF POST /api/expenses with createdBy "owner" stores the session username and ignores unknown columns
+      ---
+      duration_ms: 27.639872
+      type: 'test'
+      ...
+    # Subtest: STAFF POST /api/sales with createdBy "owner" stores the session username
+    ok 2 - STAFF POST /api/sales with createdBy "owner" stores the session username
+      ---
+      duration_ms: 28.403618
+      type: 'test'
+      ...
+    # Subtest: OWNER POST /api/products with createdBy "someone-else" stores the session username
+    ok 3 - OWNER POST /api/products with createdBy "someone-else" stores the session username
+      ---
+      duration_ms: 32.880543
+      type: 'test'
+      ...
+    1..3
+ok 10 - 6. Audit fields come from the session (ZP-465)
+  ---
+  duration_ms: 164.202296
+  type: 'suite'
+  ...
+# [auth/setup] failed: Error: JWT_SECRET must be set to at least 32 characters outside development/test
+#     at getJwtSecret (/tmp/vs11-joined-3a9f22b/single/src/lib/auth.ts:41:9)
+#     at POST (/tmp/vs11-joined-3a9f22b/single/src/app/api/auth/setup/route.ts:28:5)
+#     at async TestContext.<anonymous> (/tmp/vs11-joined-3a9f22b/single/tests/business-rules.test.ts:370:19)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Promise.all (index 0)
+#     at async Suite.run (node:internal/test_runner/test:1442:7)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+# Subtest: 7. Auth routes return generic 500s (ZP-465)
+    # Subtest: setup with a misconfigured JWT secret: generic 500 and no OWNER created
+    ok 1 - setup with a misconfigured JWT secret: generic 500 and no OWNER created
+      ---
+      duration_ms: 11.210914
+      type: 'test'
+      ...
+# [auth/login] failed: Error: JWT_SECRET must be set to at least 32 characters outside development/test
+#     at getJwtSecret (/tmp/vs11-joined-3a9f22b/single/src/lib/auth.ts:41:9)
+#     at createToken (/tmp/vs11-joined-3a9f22b/single/src/lib/auth.ts:59:11)
+#     at signedInResponse (/tmp/vs11-joined-3a9f22b/single/src/lib/session-cookie.ts:22:23)
+#     at POST (/tmp/vs11-joined-3a9f22b/single/src/app/api/auth/login/route.ts:62:18)
+#     at async TestContext.<anonymous> (/tmp/vs11-joined-3a9f22b/single/tests/business-rules.test.ts:388:19)
+#     at async Test.run (node:internal/test_runner/test:1054:7)
+#     at async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+    # Subtest: login with a misconfigured JWT secret: generic 500 without the config message
+    ok 2 - login with a misconfigured JWT secret: generic 500 without the config message
+      ---
+      duration_ms: 228.492578
+      type: 'test'
+      ...
+    # Subtest: malformed JSON body is a 400, not a 500 with a parser message
+    ok 3 - malformed JSON body is a 400, not a 500 with a parser message
+      ---
+      duration_ms: 0.962024
+      type: 'test'
+      ...
+    1..3
+ok 11 - 7. Auth routes return generic 500s (ZP-465)
+  ---
+  duration_ms: 240.878511
+  type: 'suite'
+  ...
+# Subtest: 9. set-user script (rename owner -> margie)
+    # Subtest: first run renames owner to margie and sets the full name, keeping id, role and password
+    ok 1 - first run renames owner to margie and sets the full name, keeping id, role and password
+      ---
+      duration_ms: 9.627477
+      type: 'test'
+      ...
+    # Subtest: second run is a no-op with exit 0
+    ok 2 - second run is a no-op with exit 0
+      ---
+      duration_ms: 2.632169
+      type: 'test'
+      ...
+    # Subtest: when --to exists only the full name changes
+    ok 3 - when --to exists only the full name changes
+      ---
+      duration_ms: 4.010811
+      type: 'test'
+      ...
+    # Subtest: both --from and --to exist as different users: exit 1, nothing changes
+    ok 4 - both --from and --to exist as different users: exit 1, nothing changes
+      ---
+      duration_ms: 101.157757
+      type: 'test'
+      ...
+    # Subtest: neither user exists: exit 1, nothing changes
+    ok 5 - neither user exists: exit 1, nothing changes
+      ---
+      duration_ms: 2.973815
+      type: 'test'
+      ...
+    1..5
+ok 12 - 9. set-user script (rename owner -> margie)
+  ---
+  duration_ms: 221.914982
+  type: 'suite'
+  ...
+# Subtest: sale
+    # Subtest: a cash sale is the price times the quantity, all cash
+    ok 1 - a cash sale is the price times the quantity, all cash
+      ---
+      duration_ms: 2.13628
+      type: 'test'
+      ...
+    # Subtest: a credit sale on an existing account names the account and is all credit
+    ok 2 - a credit sale on an existing account names the account and is all credit
+      ---
+      duration_ms: 0.164071
+      type: 'test'
+      ...
+    # Subtest: a credit sale on a new account asks for one, with the name and phone typed
+    ok 3 - a credit sale on a new account asks for one, with the name and phone typed
+      ---
+      duration_ms: 0.172274
+      type: 'test'
+      ...
+    # Subtest: no product chosen is refused before anything is sent
+    ok 4 - no product chosen is refused before anything is sent
+      ---
+      duration_ms: 0.10617
+      type: 'test'
+      ...
+    1..4
+ok 13 - sale
+  ---
+  duration_ms: 3.474415
+  type: 'suite'
+  ...
+# Subtest: expense
+    # Subtest: sends the amount as a number and empty optional fields as null
+    ok 1 - sends the amount as a number and empty optional fields as null
+      ---
+      duration_ms: 0.215104
+      type: 'test'
+      ...
+    1..1
+ok 14 - expense
+  ---
+  duration_ms: 0.33475
+  type: 'suite'
+  ...
+# Subtest: debtor and creditor payments
+    # Subtest: a debtor payment goes to that debtor
+    ok 1 - a debtor payment goes to that debtor
+      ---
+      duration_ms: 0.263647
+      type: 'test'
+      ...
+    # Subtest: a creditor payment goes to that creditor
+    ok 2 - a creditor payment goes to that creditor
+      ---
+      duration_ms: 0.197047
+      type: 'test'
+      ...
+    # Subtest: no account chosen is refused
+    ok 3 - no account chosen is refused
+      ---
+      duration_ms: 0.145709
+      type: 'test'
+      ...
+    1..3
+ok 15 - debtor and creditor payments
+  ---
+  duration_ms: 0.777566
+  type: 'suite'
+  ...
+# Subtest: report responses
+    # Subtest: each report has a URL, and day reports use the day
+    ok 1 - each report has a URL, and day reports use the day
+      ---
+      duration_ms: 1.567425
+      type: 'test'
+      ...
+    # Subtest: a list report must be a list and a day report an object, or the report is unavailable
+    ok 2 - a list report must be a list and a day report an object, or the report is unavailable
+      ---
+      duration_ms: 1.12389
+      type: 'test'
+      ...
+    1..2
+ok 16 - report responses
+  ---
+  duration_ms: 2.85656
+  type: 'suite'
+  ...
+# Subtest: harare:check
+    # Subtest: says S, keeps closed days before S unchanged, and closed days from S on match what was closed
+    ok 1 - says S, keeps closed days before S unchanged, and closed days from S on match what was closed
+      ---
+      duration_ms: 21.472931
+      type: 'test'
+      ...
+    # Subtest: only reads, and prints dates and totals only (no names, phone numbers or notes)
+    ok 2 - only reads, and prints dates and totals only (no names, phone numbers or notes)
+      ---
+      duration_ms: 22.634867
+      type: 'test'
+      ...
+    # Subtest: a closed day before S that no longer matches what was closed is counted too, and the summary says what the window line proves
+    ok 3 - a closed day before S that no longer matches what was closed is counted too, and the summary says what the window line proves
+      ---
+      duration_ms: 20.603667
+      type: 'test'
+      ...
+    # Subtest: a closed day after S that no longer matches its money is reported plainly
+    ok 4 - a closed day after S that no longer matches its money is reported plainly
+      ---
+      duration_ms: 35.408109
+      type: 'test'
+      ...
+    1..4
+ok 17 - harare:check
+  ---
+  duration_ms: 767.806954
+  type: 'suite'
+  ...
+# Subtest: importedSaleFields (pure)
+    # Subtest: reads what the sales mapper writes: amount and date, a cash sale of the whole amount
+    ok 1 - reads what the sales mapper writes: amount and date, a cash sale of the whole amount
+      ---
+      duration_ms: 2.468645
+      type: 'test'
+      ...
+    # Subtest: older stored rows with the sale names still work, and a split is kept
+    ok 2 - older stored rows with the sale names still work, and a split is kept
+      ---
+      duration_ms: 0.267634
+      type: 'test'
+      ...
+    # Subtest: no date or a bad date means today; no amount means 0
+    ok 3 - no date or a bad date means today; no amount means 0
+      ---
+      duration_ms: 0.164064
+      type: 'test'
+      ...
+    1..3
+ok 18 - importedSaleFields (pure)
+  ---
+  duration_ms: 3.984741
+  type: 'suite'
+  ...
+# Subtest: ZP-1126: importing sales rows into the real ledger
+    # Subtest: the sale keeps its amount and date, the till of that day gets its cash, and the report reconciles
+    ok 1 - the sale keeps its amount and date, the till of that day gets its cash, and the report reconciles
+      ---
+      duration_ms: 188.574475
+      type: 'test'
+      ...
+    # Subtest: the same receipt imported again is skipped and the till does not change
+    ok 2 - the same receipt imported again is skipped and the till does not change
+      ---
+      duration_ms: 13.160454
+      type: 'test'
+      ...
+    # Subtest: a row for a closed day is refused with a reason, and that day keeps its figures
+    ok 3 - a row for a closed day is refused with a reason, and that day keeps its figures
+      ---
+      duration_ms: 25.840765
+      type: 'test'
+      ...
+    1..3
+ok 19 - ZP-1126: importing sales rows into the real ledger
+  ---
+  duration_ms: 228.144666
+  type: 'suite'
+  ...
+# Subtest: no field is in two groups, and every one is a site setting
+ok 20 - no field is in two groups, and every one is a site setting
+  ---
+  duration_ms: 0.741865
+  type: 'test'
+  ...
+# Subtest: half a group, an unknown field and a wrong value are refused, each at its field
+ok 21 - half a group, an unknown field and a wrong value are refused, each at its field
+  ---
+  duration_ms: 1.778833
+  type: 'test'
+  ...
+# Subtest: a kept group is used whole; one that is damaged is the shop’s again
+ok 22 - a kept group is used whole; one that is damaged is the shop’s again
+  ---
+  duration_ms: 0.317465
+  type: 'test'
+  ...
+# Subtest: calls go to the website’s WhatsApp number, unless it has its own phone or none
+ok 23 - calls go to the website’s WhatsApp number, unless it has its own phone or none
+  ---
+  duration_ms: 0.218093
+  type: 'test'
+  ...
+# Subtest: product preview
+    # Subtest: uses the website's own rules for the name, tag, sizes and details
+    ok 1 - uses the website's own rules for the name, tag, sizes and details
+      ---
+      duration_ms: 1.837034
+      type: 'test'
+      ...
+    # Subtest: a website's own name, price and photos win; a hidden price is never shown
+    ok 2 - a website's own name, price and photos win; a hidden price is never shown
+      ---
+      duration_ms: 0.306793
+      type: 'test'
+      ...
+    # Subtest: a website with its own price keeps showing it when the product's price is hidden, as saving does
+    ok 3 - a website with its own price keeps showing it when the product's price is hidden, as saving does
+      ---
+      duration_ms: 0.162485
+      type: 'test'
+      ...
+    # Subtest: an empty form is not an error
+    ok 4 - an empty form is not an error
+      ---
+      duration_ms: 0.175044
+      type: 'test'
+      ...
+    1..4
+ok 24 - product preview
+  ---
+  duration_ms: 3.398786
+  type: 'suite'
+  ...
+# Subtest: ledgerDay
+    # Subtest: is the shop day (ZP-1125): the same day the cash positions and day closing use, late evening included
+    ok 1 - is the shop day (ZP-1125): the same day the cash positions and day closing use, late evening included
+      ---
+      duration_ms: 0.962209
+      type: 'test'
+      ...
+    1..1
+ok 25 - ledgerDay
+  ---
+  duration_ms: 1.752041
+  type: 'suite'
+  ...
+# Subtest: AT-09 money and attribution fixture
+    # Subtest: all-shop collected 105, X 65, the unpaid order collects nothing
+    ok 1 - all-shop collected 105, X 65, the unpaid order collects nothing
+      ---
+      duration_ms: 1.364372
+      type: 'test'
+      ...
+    # Subtest: a later refund of 10 against A: net 95 overall and 55 for X across the period
+    ok 2 - a later refund of 10 against A: net 95 overall and 55 for X across the period
+      ---
+      duration_ms: 0.281732
+      type: 'test'
+      ...
+    # Subtest: the refund lands on its own date, not the sale date
+    ok 3 - the refund lands on its own date, not the sale date
+      ---
+      duration_ms: 0.291067
+      type: 'test'
+      ...
+    # Subtest: processing the same rows twice changes no total (one attribution per sale, one event per row)
+    ok 4 - processing the same rows twice changes no total (one attribution per sale, one event per row)
+      ---
+      duration_ms: 0.21684
+      type: 'test'
+      ...
+    1..4
+ok 26 - AT-09 money and attribution fixture
+  ---
+  duration_ms: 2.344691
+  type: 'suite'
+  ...
+# Subtest: refunds, voids and cancellations
+    # Subtest: a voided refund comes back on the void date and the row still shows
+    ok 1 - a voided refund comes back on the void date and the row still shows
+      ---
+      duration_ms: 0.646476
+      type: 'test'
+      ...
+    # Subtest: a credit refund is never collected money; it lowers what is owed
+    ok 2 - a credit refund is never collected money; it lowers what is owed
+      ---
+      duration_ms: 0.270985
+      type: 'test'
+      ...
+    # Subtest: a cancelled sale counts nowhere, but is counted as cancelled
+    ok 3 - a cancelled sale counts nowhere, but is counted as cancelled
+      ---
+      duration_ms: 0.239868
+      type: 'test'
+      ...
+    1..3
+ok 27 - refunds, voids and cancellations
+  ---
+  duration_ms: 1.367833
+  type: 'suite'
+  ...
+# Subtest: debtor payments are allocated oldest debt first
+    # Subtest: opening balance first, then sales by date; each payment keeps its date; overpayment is not a sale
+    ok 1 - opening balance first, then sales by date; each payment keeps its date; overpayment is not a sale
+      ---
+      duration_ms: 0.503776
+      type: 'test'
+      ...
+    # Subtest: a payment for an unpaid order makes it collected on the payment date, in its own bucket
+    ok 2 - a payment for an unpaid order makes it collected on the payment date, in its own bucket
+      ---
+      duration_ms: 0.400378
+      type: 'test'
+      ...
+    # Subtest: money for an opening balance is all-shop money, never a campaign or an uncredited sale
+    ok 3 - money for an opening balance is all-shop money, never a campaign or an uncredited sale
+      ---
+      duration_ms: 0.284832
+      type: 'test'
+      ...
+    1..3
+ok 28 - debtor payments are allocated oldest debt first
+  ---
+  duration_ms: 1.412711
+  type: 'suite'
+  ...
+# Subtest: attribution in the report
+    # Subtest: unknown, waiting for review, or no campaign: never credited
+    ok 1 - unknown, waiting for review, or no campaign: never credited
+      ---
+      duration_ms: 0.170705
+      type: 'test'
+      ...
+    # Subtest: channels add up to the credited campaigns; customer-reported with no channel is its own row
+    ok 2 - channels add up to the credited campaigns; customer-reported with no channel is its own row
+      ---
+      duration_ms: 0.269758
+      type: 'test'
+      ...
+    # Subtest: a late sale keeps its own date in the report
+    ok 3 - a late sale keeps its own date in the report
+      ---
+      duration_ms: 0.223563
+      type: 'test'
+      ...
+    1..3
+ok 29 - attribution in the report
+  ---
+  duration_ms: 0.796746
+  type: 'suite'
+  ...
+# Subtest: the migration chooses S once and never fails a deploy
+    # Subtest: a database with no days counted from tomorrow on: S is tomorrow in Harare
+    ok 1 - a database with no days counted from tomorrow on: S is tomorrow in Harare
+      ---
+      duration_ms: 110.932179
+      type: 'test'
+      ...
+    # Subtest: today open at the switch (counted on the UTC rule) still gets S: today stays a UTC day
+    ok 2 - today open at the switch (counted on the UTC rule) still gets S: today stays a UTC day
+      ---
+      duration_ms: 42.952019
+      type: 'test'
+      ...
+    # Subtest: a cash position already dated S or later: no row, no error, the shop stays on UTC days
+    ok 3 - a cash position already dated S or later: no row, no error, the shop stays on UTC days
+      ---
+      duration_ms: 18.811974
+      type: 'test'
+      ...
+    # Subtest: a day closing dated after S: no row, no error
+    ok 4 - a day closing dated after S: no row, no error
+      ---
+      duration_ms: 25.286358
+      type: 'test'
+      ...
+    # Subtest: the migration has no step that can fail on existing data, and running it twice changes nothing
+    ok 5 - the migration has no step that can fail on existing data, and running it twice changes nothing
+      ---
+      duration_ms: 32.645331
+      type: 'test'
+      ...
+    # Subtest: the row cannot be changed, removed or emptied, and there is only ever one
+    ok 6 - the row cannot be changed, removed or emptied, and there is only ever one
+      ---
+      duration_ms: 63.714882
+      type: 'test'
+      ...
+    1..6
+ok 30 - the migration chooses S once and never fails a deploy
+  ---
+  duration_ms: 295.745038
+  type: 'suite'
+  ...
+# Subtest: S in this database
+    # Subtest: the migrated test database has its S, and the database refuses to move it
+    ok 1 - the migrated test database has its S, and the database refuses to move it
+      ---
+      duration_ms: 9.355505
+      type: 'test'
+      ...
+    1..1
+ok 31 - S in this database
+  ---
+  duration_ms: 9.782711
+  type: 'suite'
+  ...
+# Subtest: one day function
+    # Subtest: the money paths exist, so the sweep below is not empty
+    ok 1 - the money paths exist, so the sweep below is not empty
+      ---
+      duration_ms: 53.094634
+      type: 'test'
+      ...
+    # Subtest: the sweep finds itself: every file under src that uses a money date column is swept or named with a reason
+    ok 2 - the sweep finds itself: every file under src that uses a money date column is swept or named with a reason
+      ---
+      duration_ms: 51.27238
+      type: 'test'
+      ...
+    # Subtest: no money-path file builds a day from a moment by hand: they all ask shop-day
+    ok 3 - no money-path file builds a day from a moment by hand: they all ask shop-day
+      ---
+      duration_ms: 31.511549
+      type: 'test'
+      ...
+    # Subtest: the day rules live in shop-day.ts only, and only shop-day-db.ts reads the switch day
+    ok 4 - the day rules live in shop-day.ts only, and only shop-day-db.ts reads the switch day
+      ---
+      duration_ms: 18.244723
+      type: 'test'
+      ...
+    # Subtest: no code changes or removes the switch day
+    ok 5 - no code changes or removes the switch day
+      ---
+      duration_ms: 25.449258
+      type: 'test'
+      ...
+    1..5
+ok 32 - one day function
+  ---
+  duration_ms: 179.934579
+  type: 'suite'
+  ...
+# Subtest: five wrong tries, then one a minute; a right password starts afresh
+ok 33 - five wrong tries, then one a minute; a right password starts afresh
+  ---
+  duration_ms: 15.243589
+  type: 'test'
+  ...
+# Subtest: signing in well a thousand times is never slowed down
+ok 34 - signing in well a thousand times is never slowed down
+  ---
+  duration_ms: 11.00812
+  type: 'test'
+  ...
+# Subtest: one stranger at one address cannot keep the owner out, however long
+ok 35 - one stranger at one address cannot keep the owner out, however long
+  ---
+  duration_ms: 36.50409
+  type: 'test'
+  ...
+# Subtest: one address trying many names is slowed down
+ok 36 - one address trying many names is slowed down
+  ---
+  duration_ms: 1.502611
+  type: 'test'
+  ...
+# Subtest: the words
+ok 37 - the words
+  ---
+  duration_ms: 0.252207
+  type: 'test'
+  ...
+# [capture] second check failed for draft 31 listing Error
+# [capture] second check failed for draft 31 photo-0 Error
+# [capture] second check failed for draft 31 photo-1 Error
+# [capture] second check failed for draft 31 photo-2 Error
+# [capture] second check failed for draft 31 photo-1 Error
+# Subtest: a whole piece: four tries with their real cost, matching the four parts the shop paid for
+ok 38 - a whole piece: four tries with their real cost, matching the four parts the shop paid for
+  ---
+  duration_ms: 568.190582
+  type: 'test'
+  ...
+# [capture] second check failed for draft 32 listing Error
+# [capture] second check failed for draft 32 photo-0 Error
+# [capture] step failed for draft 32 429 secret words of the provider
+# [capture] step failed for draft 32 429 secret words of the provider
+# Subtest: the provider is busy: it is asked again, and each time is written down at no cost
+ok 39 - the provider is busy: it is asked again, and each time is written down at no cost
+  ---
+  duration_ms: 214.056437
+  type: 'test'
+  ...
+# [capture] second check failed for draft 33 listing Error
+# [capture] step failed for draft 33 gone
+# [capture] step failed for draft 33 Request timed out.
+# [capture] step failed for draft 33 500 secret words of the provider
+# [capture] second check failed for draft 33 photo-0 Error
+# [capture] second check failed for draft 33 photo-1 Error
+# [capture] second check failed for draft 33 photo-2 Error
+# Subtest: no answer: never asked again by itself, booked at an estimate, and the shop is not charged
+ok 40 - no answer: never asked again by itself, booked at an estimate, and the shop is not charged
+  ---
+  duration_ms: 316.356098
+  type: 'test'
+  ...
+# [capture] second check failed for draft 34 listing Error
+# [capture] step failed for draft 34 The image service returned no picture. Please try again.
+# [capture] second check failed for draft 34 photo-0 Error
+# Subtest: an answer without a picture, and the same picture twice, are paid for and not used
+ok 41 - an answer without a picture, and the same picture twice, are paid for and not used
+  ---
+  duration_ms: 163.368582
+  type: 'test'
+  ...
+# [capture] Claude listing failed, using OpenAI: 400 400 {"error":{}}
+# [capture] second check failed for draft 35 listing Error
+# Subtest: Claude is away: OpenAI writes, and both are written down
+ok 42 - Claude is away: OpenAI writes, and both are written down
+  ---
+  duration_ms: 75.323241
+  type: 'test'
+  ...
+# [capture] second check failed for draft 36 listing Error
+# [capture] second check failed for draft 36 photo-0 Error
+# Subtest: the server stopped in the middle: the try is closed at an estimate before a new one starts
+ok 43 - the server stopped in the middle: the try is closed at an estimate before a new one starts
+  ---
+  duration_ms: 135.112461
+  type: 'test'
+  ...
+# [capture] second check failed for draft 37 listing Error
+# [capture] step failed for draft 37 The image service returned no picture. Please try again.
+# [capture] step failed for draft 37 The image service returned no picture. Please try again.
+# [capture] step failed for draft 37 The image service returned no picture. Please try again.
+# [capture] step failed for draft 37 The image service returned no picture. Please try again.
+# [capture] step failed for draft 37 The image service returned no picture. Please try again.
+# [capture] step failed for draft 37 The AI tried this picture 5 times and it did not work. You were not charged for it. Reject this one and add the product again with other photos.
+# Subtest: a part that keeps failing at Vyra's cost stops, in words the owner understands
+ok 44 - a part that keeps failing at Vyra's cost stops, in words the owner understands
+  ---
+  duration_ms: 193.021164
+  type: 'test'
+  ...
+# [capture] step failed for draft 38 The Studio is paused for now. Your photos are kept and you were not charged. Please try again later.
+# [capture] second check failed for draft 38 listing Error
+# [capture] second check failed for draft 38 photo-0 Error
+# [capture] second check failed for draft 38 photo-1 Error
+# [capture] second check failed for draft 38 photo-2 Error
+# Subtest: the stop: nothing is asked or set aside, and the work goes on afterwards
+ok 45 - the stop: nothing is asked or set aside, and the work goes on afterwards
+  ---
+  duration_ms: 5865.042786
+  type: 'test'
+  ...
+# Subtest: how a draft is photographed: a child is never shown
+ok 46 - how a draft is photographed: a child is never shown
+  ---
+  duration_ms: 92.623589
+  type: 'test'
+  ...
+# Subtest: a product: nothing about clothes or models, the camera layout is kept, facts are not made up
+ok 47 - a product: nothing about clothes or models, the camera layout is kept, facts are not made up
+  ---
+  duration_ms: 0.96586
+  type: 'test'
+  ...
+# Subtest: children's clothes: the garment alone. Adults: the master prompt without the name of another shop
+ok 48 - children's clothes: the garment alone. Adults: the master prompt without the name of another shop
+  ---
+  duration_ms: 2.503782
+  type: 'test'
+  ...
+# Subtest: the same picture is seen again after resizing and saving as JPEG; another view is not
+ok 49 - the same picture is seen again after resizing and saving as JPEG; another view is not
+  ---
+  duration_ms: 519.414998
+  type: 'test'
+  ...
+# [capture] second check failed for draft 39 listing Error
+# [capture] second check failed for draft 39 photo-0 Error
+# [capture] second check failed for draft 39 photo-1 Error
+# [capture] second check failed for draft 39 photo-2 Error
+# Subtest: a phone from photo to finished: its own words, no guessed facts, and one picture made twice is refused and not charged
+ok 50 - a phone from photo to finished: its own words, no guessed facts, and one picture made twice is refused and not charged
+  ---
+  duration_ms: 538.020874
+  type: 'test'
+  ...
+# Subtest: a single shop: nothing changes, whatever is sent
+ok 51 - a single shop: nothing changes, whatever is sent
+  ---
+  duration_ms: 212.959379
+  type: 'test'
+  ...
+# Subtest: Close Day says what is missing, and zero is a count
+ok 52 - Close Day says what is missing, and zero is a count
+  ---
+  duration_ms: 1.28143
+  type: 'test'
+  ...
+# Subtest: the question before locking names the day, the count and the difference
+ok 53 - the question before locking names the day, the count and the difference
+  ---
+  duration_ms: 23.068142
+  type: 'test'
+  ...
+# Subtest: a changed or already closed day is explained
+ok 54 - a changed or already closed day is explained
+  ---
+  duration_ms: 0.577846
+  type: 'test'
+  ...
+# Subtest: the sale form shows the price times the quantity, and finds products by number or name
+ok 55 - the sale form shows the price times the quantity, and finds products by number or name
+  ---
+  duration_ms: 1.43439
+  type: 'test'
+  ...
+# Subtest: states, entries and sales are named in words
+ok 56 - states, entries and sales are named in words
+  ---
+  duration_ms: 0.454695
+  type: 'test'
+  ...
+# Subtest: the test copy and the lasting server have identities of their own, and the test copy gets no secret and no database
+ok 57 - the test copy and the lasting server have identities of their own, and the test copy gets no secret and no database
+  ---
+  duration_ms: 1.051758
+  type: 'test'
+  ...
+# Subtest: without a word it only looks; apply gives no role to the new identity and leaves Grace Shop alone
+ok 58 - without a word it only looks; apply gives no role to the new identity and leaves Grace Shop alone
+  ---
+  duration_ms: 68.579576
+  type: 'test'
+  ...
+# Subtest: it stops when the identity already holds a role, or when Google gives another error
+ok 59 - it stops when the identity already holds a role, or when Google gives another error
+  ---
+  duration_ms: 19.367055
+  type: 'test'
+  ...
+# Subtest: check tells the truth, and undo goes back
+ok 60 - check tells the truth, and undo goes back
+  ---
+  duration_ms: 37.630103
+  type: 'test'
+  ...
+1..60
+# tests 760
+# suites 32
+# pass 760
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 22345.54858
+
+exit code 0

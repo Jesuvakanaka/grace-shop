@@ -1,0 +1,884 @@
+$ npm run test:tz
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   1 changed files
+
+
+> shop@0.1.0 test:tz
+> TZ=Asia/Dubai node --import tsx --test --test-concurrency=1 tests/shop-day*.test.ts tests/import-*.test.ts tests/results-truth-shop-day-db.test.ts tests/cash-position-race.test.ts tests/ledger-write-db.test.ts tests/sales-ledger.test.ts tests/sales-refunds-attribution-db.test.ts tests/insights-report-db.test.ts tests/harare-check-db.test.ts
+
+TAP version 13
+# Subtest: Cash position: concurrent get-or-create for a new day
+    # Subtest: 5 concurrent getOrCreateCashPosition calls all succeed and share one row
+    ok 1 - 5 concurrent getOrCreateCashPosition calls all succeed and share one row
+      ---
+      duration_ms: 229.502714
+      type: 'test'
+      ...
+    # Subtest: 5 concurrent cash expenses on a new day all succeed and every amount is counted
+    ok 2 - 5 concurrent cash expenses on a new day all succeed and every amount is counted
+      ---
+      duration_ms: 103.878927
+      type: 'test'
+      ...
+    1..2
+ok 1 - Cash position: concurrent get-or-create for a new day
+  ---
+  duration_ms: 341.632806
+  type: 'suite'
+  ...
+# Subtest: harare:check
+    # Subtest: says S, keeps closed days before S unchanged, and closed days from S on match what was closed
+    ok 1 - says S, keeps closed days before S unchanged, and closed days from S on match what was closed
+      ---
+      duration_ms: 17.524589
+      type: 'test'
+      ...
+    # Subtest: only reads, and prints dates and totals only (no names, phone numbers or notes)
+    ok 2 - only reads, and prints dates and totals only (no names, phone numbers or notes)
+      ---
+      duration_ms: 16.825663
+      type: 'test'
+      ...
+    # Subtest: a closed day before S that no longer matches what was closed is counted too, and the summary says what the window line proves
+    ok 3 - a closed day before S that no longer matches what was closed is counted too, and the summary says what the window line proves
+      ---
+      duration_ms: 16.333076
+      type: 'test'
+      ...
+    # Subtest: a closed day after S that no longer matches its money is reported plainly
+    ok 4 - a closed day after S that no longer matches its money is reported plainly
+      ---
+      duration_ms: 17.811382
+      type: 'test'
+      ...
+    1..4
+ok 2 - harare:check
+  ---
+  duration_ms: 716.71326
+  type: 'suite'
+  ...
+# Subtest: importedExpenseDate (pure)
+    # Subtest: reads the date the expenses mapper writes
+    ok 1 - reads the date the expenses mapper writes
+      ---
+      duration_ms: 1.304414
+      type: 'test'
+      ...
+    # Subtest: older stored rows with expenseDate still work
+    ok 2 - older stored rows with expenseDate still work
+      ---
+      duration_ms: 0.162682
+      type: 'test'
+      ...
+    # Subtest: a date with a time is Harare time
+    ok 3 - a date with a time is Harare time
+      ---
+      duration_ms: 0.101906
+      type: 'test'
+      ...
+    # Subtest: no date or a bad date means today
+    ok 4 - no date or a bad date means today
+      ---
+      duration_ms: 0.150616
+      type: 'test'
+      ...
+    1..4
+ok 3 - importedExpenseDate (pure)
+  ---
+  duration_ms: 2.55421
+  type: 'suite'
+  ...
+# Subtest: ZP-1127: importing expense rows
+    # Subtest: each expense is saved on the date in the sheet, and shows on that day
+    ok 1 - each expense is saved on the date in the sheet, and shows on that day
+      ---
+      duration_ms: 225.914026
+      type: 'test'
+      ...
+    1..1
+ok 4 - ZP-1127: importing expense rows
+  ---
+  duration_ms: 226.101874
+  type: 'suite'
+  ...
+# Subtest: ZP-1125 follow-up: no expense on a closed day
+    # Subtest: by hand: a cash or a bank expense on a closed day is refused plainly; the day keeps its figures; an open day still works
+    ok 1 - by hand: a cash or a bank expense on a closed day is refused plainly; the day keeps its figures; an open day still works
+      ---
+      duration_ms: 34.156899
+      type: 'test'
+      ...
+    # Subtest: by hand today (the Daily Log): the line says to record it tomorrow with the real date
+    ok 2 - by hand today (the Daily Log): the line says to record it tomorrow with the real date
+      ---
+      duration_ms: 14.545166
+      type: 'test'
+      ...
+    # Subtest: by import: cash and non-cash rows for a closed day are refused with a reason; the rest of the file is imported
+    ok 3 - by import: cash and non-cash rows for a closed day are refused with a reason; the rest of the file is imported
+      ---
+      duration_ms: 28.385544
+      type: 'test'
+      ...
+    1..3
+ok 5 - ZP-1125 follow-up: no expense on a closed day
+  ---
+  duration_ms: 77.548205
+  type: 'suite'
+  ...
+# Subtest: importedSaleFields (pure)
+    # Subtest: reads what the sales mapper writes: amount and date, a cash sale of the whole amount
+    ok 1 - reads what the sales mapper writes: amount and date, a cash sale of the whole amount
+      ---
+      duration_ms: 1.973364
+      type: 'test'
+      ...
+    # Subtest: older stored rows with the sale names still work, and a split is kept
+    ok 2 - older stored rows with the sale names still work, and a split is kept
+      ---
+      duration_ms: 0.165942
+      type: 'test'
+      ...
+    # Subtest: no date or a bad date means today; no amount means 0
+    ok 3 - no date or a bad date means today; no amount means 0
+      ---
+      duration_ms: 0.118665
+      type: 'test'
+      ...
+    1..3
+ok 6 - importedSaleFields (pure)
+  ---
+  duration_ms: 3.146001
+  type: 'suite'
+  ...
+# Subtest: ZP-1126: importing sales rows into the real ledger
+    # Subtest: the sale keeps its amount and date, the till of that day gets its cash, and the report reconciles
+    ok 1 - the sale keeps its amount and date, the till of that day gets its cash, and the report reconciles
+      ---
+      duration_ms: 188.453368
+      type: 'test'
+      ...
+    # Subtest: the same receipt imported again is skipped and the till does not change
+    ok 2 - the same receipt imported again is skipped and the till does not change
+      ---
+      duration_ms: 24.758398
+      type: 'test'
+      ...
+    # Subtest: a row for a closed day is refused with a reason, and that day keeps its figures
+    ok 3 - a row for a closed day is refused with a reason, and that day keeps its figures
+      ---
+      duration_ms: 20.489733
+      type: 'test'
+      ...
+    1..3
+ok 7 - ZP-1126: importing sales rows into the real ledger
+  ---
+  duration_ms: 236.494
+  type: 'suite'
+  ...
+# Subtest: past range (rollups only)
+    # Subtest: not live, no personal data
+    ok 1 - not live, no personal data
+      ---
+      duration_ms: 1.544836
+      type: 'test'
+      ...
+    # Subtest: overview matches raw events
+    ok 2 - overview matches raw events
+      ---
+      duration_ms: 5.943335
+      type: 'test'
+      ...
+    # Subtest: top looks match raw events; small numbers are flagged
+    ok 3 - top looks match raw events; small numbers are flagged
+      ---
+      duration_ms: 1.709368
+      type: 'test'
+      ...
+    # Subtest: photos: mean seconds, reach and the best cover suggestion
+    ok 4 - photos: mean seconds, reach and the best cover suggestion
+      ---
+      duration_ms: 1.481982
+      type: 'test'
+      ...
+    # Subtest: videos match raw events
+    ok 5 - videos match raw events
+      ---
+      duration_ms: 2.04139
+      type: 'test'
+      ...
+    # Subtest: funnel: furthest step per visit, overall and by device / source, matches raw events
+    ok 6 - funnel: furthest step per visit, overall and by device / source, matches raw events
+      ---
+      duration_ms: 2.680804
+      type: 'test'
+      ...
+    # Subtest: feed depth and end of feed
+    ok 7 - feed depth and end of feed
+      ---
+      duration_ms: 2.201149
+      type: 'test'
+      ...
+    # Subtest: demand: restock per sold-out piece by size, picked sizes, Ask-for-price enquiries
+    ok 8 - demand: restock per sold-out piece by size, picked sizes, Ask-for-price enquiries
+      ---
+      duration_ms: 2.226344
+      type: 'test'
+      ...
+    # Subtest: sources, campaigns and the hour x weekday heatmap
+    ok 9 - sources, campaigns and the hour x weekday heatmap
+      ---
+      duration_ms: 4.371327
+      type: 'test'
+      ...
+    # Subtest: health per day matches raw events
+    ok 10 - health per day matches raw events
+      ---
+      duration_ms: 3.649877
+      type: 'test'
+      ...
+    1..10
+ok 8 - past range (rollups only)
+  ---
+  duration_ms: 487.947483
+  type: 'suite'
+  ...
+# Subtest: today (live, read-only)
+    # Subtest: today is computed from raw events and nothing is written
+    ok 1 - today is computed from raw events and nothing is written
+      ---
+      duration_ms: 53.715209
+      type: 'test'
+      ...
+    # Subtest: a range ending today adds the live day to the rollups
+    ok 2 - a range ending today adds the live day to the rollups
+      ---
+      duration_ms: 48.829755
+      type: 'test'
+      ...
+    # Subtest: yesterday is read live while the nightly job has not stored it, then from the rollups
+    ok 3 - yesterday is read live while the nightly job has not stored it, then from the rollups
+      ---
+      duration_ms: 115.595673
+      type: 'test'
+      ...
+    # Subtest: live numbers equal what the nightly job stored, for every report
+    ok 4 - live numbers equal what the nightly job stored, for every report
+      ---
+      duration_ms: 48.670102
+      type: 'test'
+      ...
+    # Subtest: the nightly job committing a live day mid-request does not count it twice (review M2)
+    ok 5 - the nightly job committing a live day mid-request does not count it twice (review M2)
+      ---
+      duration_ms: 32.239165
+      type: 'test'
+      ...
+    1..5
+ok 9 - today (live, read-only)
+  ---
+  duration_ms: 299.572188
+  type: 'suite'
+  ...
+# Subtest: days rolled up before the Insights rollups (review F1)
+    # Subtest: a day with visits but no journey rows is listed as not recalculated
+    ok 1 - a day with visits but no journey rows is listed as not recalculated
+      ---
+      duration_ms: 65.697959
+      type: 'test'
+      ...
+    1..1
+ok 10 - days rolled up before the Insights rollups (review F1)
+  ---
+  duration_ms: 65.892167
+  type: 'suite'
+  ...
+# Subtest: reviews (ZP-508): per week, average stars, pending now
+    # Subtest: counts by Harare week, averages approved stars, counts every pending review; no review text
+    ok 1 - counts by Harare week, averages approved stars, counts every pending review; no review text
+      ---
+      duration_ms: 19.025838
+      type: 'test'
+      ...
+    1..1
+ok 11 - reviews (ZP-508): per week, average stars, pending now
+  ---
+  duration_ms: 38.018133
+  type: 'suite'
+  ...
+# Subtest: reject a mismatched payment and repeated lines exceeding stock before posting
+ok 12 - reject a mismatched payment and repeated lines exceeding stock before posting
+  ---
+  duration_ms: 173.409752
+  type: 'test'
+  ...
+# Subtest: zero survives draft and sign-off, a changed draft cannot close, and signed figures stay final
+ok 13 - zero survives draft and sign-off, a changed draft cannot close, and signed figures stay final
+  ---
+  duration_ms: 154.513849
+  type: 'test'
+  ...
+# Subtest: one last unit can sell only once while recalculating cash
+ok 14 - one last unit can sell only once while recalculating cash
+  ---
+  duration_ms: 51.574831
+  type: 'test'
+  ...
+# Subtest: a racing sale and close cannot both commit against the original draft
+ok 15 - a racing sale and close cannot both commit against the original draft
+  ---
+  duration_ms: 44.069983
+  type: 'test'
+  ...
+# Subtest: concurrent settlements retain both payments and reconcile the till
+ok 16 - concurrent settlements retain both payments and reconcile the till
+  ---
+  duration_ms: 88.158838
+  type: 'test'
+  ...
+# Subtest: a later refund leaves the signed mixed sale intact and closed-day debt collections are refused
+ok 17 - a later refund leaves the signed mixed sale intact and closed-day debt collections are refused
+  ---
+  duration_ms: 102.037615
+  type: 'test'
+  ...
+# Subtest: Marketing Results over shop days
+    # Subtest: a credited sale at 22:30 UTC on the last day of a period after S: count, list and money agree
+    ok 1 - a credited sale at 22:30 UTC on the last day of a period after S: count, list and money agree
+      ---
+      duration_ms: 52.007938
+      type: 'test'
+      ...
+    1..1
+ok 18 - Marketing Results over shop days
+  ---
+  duration_ms: 225.877048
+  type: 'suite'
+  ...
+# Subtest: ledgerDay
+    # Subtest: is the shop day (ZP-1125): the same day the cash positions and day closing use, late evening included
+    ok 1 - is the shop day (ZP-1125): the same day the cash positions and day closing use, late evening included
+      ---
+      duration_ms: 1.082433
+      type: 'test'
+      ...
+    1..1
+ok 19 - ledgerDay
+  ---
+  duration_ms: 5.988466
+  type: 'suite'
+  ...
+# Subtest: AT-09 money and attribution fixture
+    # Subtest: all-shop collected 105, X 65, the unpaid order collects nothing
+    ok 1 - all-shop collected 105, X 65, the unpaid order collects nothing
+      ---
+      duration_ms: 1.286518
+      type: 'test'
+      ...
+    # Subtest: a later refund of 10 against A: net 95 overall and 55 for X across the period
+    ok 2 - a later refund of 10 against A: net 95 overall and 55 for X across the period
+      ---
+      duration_ms: 0.418003
+      type: 'test'
+      ...
+    # Subtest: the refund lands on its own date, not the sale date
+    ok 3 - the refund lands on its own date, not the sale date
+      ---
+      duration_ms: 0.332192
+      type: 'test'
+      ...
+    # Subtest: processing the same rows twice changes no total (one attribution per sale, one event per row)
+    ok 4 - processing the same rows twice changes no total (one attribution per sale, one event per row)
+      ---
+      duration_ms: 0.406822
+      type: 'test'
+      ...
+    1..4
+ok 20 - AT-09 money and attribution fixture
+  ---
+  duration_ms: 2.69476
+  type: 'suite'
+  ...
+# Subtest: refunds, voids and cancellations
+    # Subtest: a voided refund comes back on the void date and the row still shows
+    ok 1 - a voided refund comes back on the void date and the row still shows
+      ---
+      duration_ms: 2.939048
+      type: 'test'
+      ...
+    # Subtest: a credit refund is never collected money; it lowers what is owed
+    ok 2 - a credit refund is never collected money; it lowers what is owed
+      ---
+      duration_ms: 0.428041
+      type: 'test'
+      ...
+    # Subtest: a cancelled sale counts nowhere, but is counted as cancelled
+    ok 3 - a cancelled sale counts nowhere, but is counted as cancelled
+      ---
+      duration_ms: 0.42511
+      type: 'test'
+      ...
+    1..3
+ok 21 - refunds, voids and cancellations
+  ---
+  duration_ms: 4.14188
+  type: 'suite'
+  ...
+# Subtest: debtor payments are allocated oldest debt first
+    # Subtest: opening balance first, then sales by date; each payment keeps its date; overpayment is not a sale
+    ok 1 - opening balance first, then sales by date; each payment keeps its date; overpayment is not a sale
+      ---
+      duration_ms: 0.66749
+      type: 'test'
+      ...
+    # Subtest: a payment for an unpaid order makes it collected on the payment date, in its own bucket
+    ok 2 - a payment for an unpaid order makes it collected on the payment date, in its own bucket
+      ---
+      duration_ms: 0.451546
+      type: 'test'
+      ...
+    # Subtest: money for an opening balance is all-shop money, never a campaign or an uncredited sale
+    ok 3 - money for an opening balance is all-shop money, never a campaign or an uncredited sale
+      ---
+      duration_ms: 0.349791
+      type: 'test'
+      ...
+    1..3
+ok 22 - debtor payments are allocated oldest debt first
+  ---
+  duration_ms: 1.65309
+  type: 'suite'
+  ...
+# Subtest: attribution in the report
+    # Subtest: unknown, waiting for review, or no campaign: never credited
+    ok 1 - unknown, waiting for review, or no campaign: never credited
+      ---
+      duration_ms: 0.203244
+      type: 'test'
+      ...
+    # Subtest: channels add up to the credited campaigns; customer-reported with no channel is its own row
+    ok 2 - channels add up to the credited campaigns; customer-reported with no channel is its own row
+      ---
+      duration_ms: 0.314482
+      type: 'test'
+      ...
+    # Subtest: a late sale keeps its own date in the report
+    ok 3 - a late sale keeps its own date in the report
+      ---
+      duration_ms: 0.284101
+      type: 'test'
+      ...
+    1..3
+ok 23 - attribution in the report
+  ---
+  duration_ms: 0.949626
+  type: 'suite'
+  ...
+# Subtest: AT-09 against the real ledger
+    # Subtest: A linked to X by its tracking tag: all-shop 105, X 65, C collects nothing
+    ok 1 - A linked to X by its tracking tag: all-shop 105, X 65, C collects nothing
+      ---
+      duration_ms: 31.907198
+      type: 'test'
+      ...
+    # Subtest: MM-13-AC1: the same receipt, the same link and the same import never count twice
+    ok 2 - MM-13-AC1: the same receipt, the same link and the same import never count twice
+      ---
+      duration_ms: 45.776096
+      type: 'test'
+      ...
+    # Subtest: a refund of 10 against A on a later day: net 95 overall and 55 for X; a retry adds nothing
+    ok 3 - a refund of 10 against A on a later day: net 95 overall and 55 for X; a retry adds nothing
+      ---
+      duration_ms: 65.050004
+      type: 'test'
+      ...
+    1..3
+ok 24 - AT-09 against the real ledger
+  ---
+  duration_ms: 384.845832
+  type: 'suite'
+  ...
+# Subtest: MM-13-AC5: refunds, unpaid orders and corrections
+    # Subtest: a cash refund cannot exceed what was collected; nothing collected means nothing to refund
+    ok 1 - a cash refund cannot exceed what was collected; nothing collected means nothing to refund
+      ---
+      duration_ms: 26.036574
+      type: 'test'
+      ...
+    # Subtest: a debtor payment makes the order collected on the payment date; a credit refund lowers what is owed
+    ok 2 - a debtor payment makes the order collected on the payment date; a credit refund lowers what is owed
+      ---
+      duration_ms: 113.950273
+      type: 'test'
+      ...
+    # Subtest: returned pieces go back to stock, at most the pieces sold
+    ok 3 - returned pieces go back to stock, at most the pieces sold
+      ---
+      duration_ms: 44.866997
+      type: 'test'
+      ...
+    # Subtest: a mistaken refund is corrected by a void: reversed on the void date, the row and who did it stay
+    ok 4 - a mistaken refund is corrected by a void: reversed on the void date, the row and who did it stay
+      ---
+      duration_ms: 90.216514
+      type: 'test'
+      ...
+    # Subtest: an unpaid order can be cancelled: stock back, nothing owed, counted nowhere, row kept
+    ok 5 - an unpaid order can be cancelled: stock back, nothing owed, counted nowhere, row kept
+      ---
+      duration_ms: 110.744893
+      type: 'test'
+      ...
+    1..5
+ok 25 - MM-13-AC5: refunds, unpaid orders and corrections
+  ---
+  duration_ms: 386.630424
+  type: 'suite'
+  ...
+# Subtest: MM-13-AC2/AC3/AC4: evidence, review and late sales
+    # Subtest: evidence pointing at two campaigns stays unknown until the owner chooses; the choice is recorded
+    ok 1 - evidence pointing at two campaigns stays unknown until the owner chooses; the choice is recorded
+      ---
+      duration_ms: 60.409691
+      type: 'test'
+      ...
+    # Subtest: the source rules: a tag must be real and in a campaign; customer words are required; unknown has no campaign
+    ok 2 - the source rules: a tag must be real and in a campaign; customer words are required; unknown has no campaign
+      ---
+      duration_ms: 37.652136
+      type: 'test'
+      ...
+    # Subtest: a sale after the campaign ended may be linked, keeps its date and says so
+    ok 3 - a sale after the campaign ended may be linked, keeps its date and says so
+      ---
+      duration_ms: 42.698822
+      type: 'test'
+      ...
+    1..3
+ok 26 - MM-13-AC2/AC3/AC4: evidence, review and late sales
+  ---
+  duration_ms: 141.115239
+  type: 'suite'
+  ...
+# Subtest: validator round 1: the till, the day boundary and campaign timing
+    # Subtest: editing the cash screen keeps refunds out of the till; refunds paid cannot be typed over
+    ok 1 - editing the cash screen keeps refunds out of the till; refunds paid cannot be typed over
+      ---
+      duration_ms: 12.965548
+      type: 'test'
+      ...
+    # Subtest: a sale and a refund at 22:30 UTC (00:30 in Harare) land on the same shop day as the till, and reconcile
+    ok 2 - a sale and a refund at 22:30 UTC (00:30 in Harare) land on the same shop day as the till, and reconcile
+      ---
+      duration_ms: 76.192283
+      type: 'test'
+      ...
+    # Subtest: a campaign that began after the sale, or a post that went out after it, cannot be credited
+    ok 3 - a campaign that began after the sale, or a post that went out after it, cannot be credited
+      ---
+      duration_ms: 32.015671
+      type: 'test'
+      ...
+    1..3
+ok 27 - validator round 1: the till, the day boundary and campaign timing
+  ---
+  duration_ms: 121.477522
+  type: 'suite'
+  ...
+# Subtest: MM-13-AC6: totals reconcile to the existing ledger
+    # Subtest: all-shop money equals the cash positions of the same days; billed equals the sale rows; breakdowns add up
+    ok 1 - all-shop money equals the cash positions of the same days; billed equals the sale rows; breakdowns add up
+      ---
+      duration_ms: 13.933633
+      type: 'test'
+      ...
+    1..1
+ok 28 - MM-13-AC6: totals reconcile to the existing ledger
+  ---
+  duration_ms: 14.071216
+  type: 'suite'
+  ...
+# Subtest: the migration chooses S once and never fails a deploy
+    # Subtest: a database with no days counted from tomorrow on: S is tomorrow in Harare
+    ok 1 - a database with no days counted from tomorrow on: S is tomorrow in Harare
+      ---
+      duration_ms: 125.935527
+      type: 'test'
+      ...
+    # Subtest: today open at the switch (counted on the UTC rule) still gets S: today stays a UTC day
+    ok 2 - today open at the switch (counted on the UTC rule) still gets S: today stays a UTC day
+      ---
+      duration_ms: 33.56737
+      type: 'test'
+      ...
+    # Subtest: a cash position already dated S or later: no row, no error, the shop stays on UTC days
+    ok 3 - a cash position already dated S or later: no row, no error, the shop stays on UTC days
+      ---
+      duration_ms: 31.539539
+      type: 'test'
+      ...
+    # Subtest: a day closing dated after S: no row, no error
+    ok 4 - a day closing dated after S: no row, no error
+      ---
+      duration_ms: 21.455181
+      type: 'test'
+      ...
+    # Subtest: the migration has no step that can fail on existing data, and running it twice changes nothing
+    ok 5 - the migration has no step that can fail on existing data, and running it twice changes nothing
+      ---
+      duration_ms: 35.669839
+      type: 'test'
+      ...
+    # Subtest: the row cannot be changed, removed or emptied, and there is only ever one
+    ok 6 - the row cannot be changed, removed or emptied, and there is only ever one
+      ---
+      duration_ms: 79.138847
+      type: 'test'
+      ...
+    1..6
+ok 29 - the migration chooses S once and never fails a deploy
+  ---
+  duration_ms: 328.742173
+  type: 'suite'
+  ...
+# Subtest: S in this database
+    # Subtest: the migrated test database has its S, and the database refuses to move it
+    ok 1 - the migrated test database has its S, and the database refuses to move it
+      ---
+      duration_ms: 21.850467
+      type: 'test'
+      ...
+    1..1
+ok 30 - S in this database
+  ---
+  duration_ms: 22.297546
+  type: 'suite'
+  ...
+# Subtest: one day function
+    # Subtest: the money paths exist, so the sweep below is not empty
+    ok 1 - the money paths exist, so the sweep below is not empty
+      ---
+      duration_ms: 42.279126
+      type: 'test'
+      ...
+    # Subtest: the sweep finds itself: every file under src that uses a money date column is swept or named with a reason
+    ok 2 - the sweep finds itself: every file under src that uses a money date column is swept or named with a reason
+      ---
+      duration_ms: 70.68926
+      type: 'test'
+      ...
+    # Subtest: no money-path file builds a day from a moment by hand: they all ask shop-day
+    ok 3 - no money-path file builds a day from a moment by hand: they all ask shop-day
+      ---
+      duration_ms: 47.351027
+      type: 'test'
+      ...
+    # Subtest: the day rules live in shop-day.ts only, and only shop-day-db.ts reads the switch day
+    ok 4 - the day rules live in shop-day.ts only, and only shop-day-db.ts reads the switch day
+      ---
+      duration_ms: 19.571146
+      type: 'test'
+      ...
+    # Subtest: no code changes or removes the switch day
+    ok 5 - no code changes or removes the switch day
+      ---
+      duration_ms: 31.134727
+      type: 'test'
+      ...
+    1..5
+ok 31 - one day function
+  ---
+  duration_ms: 211.364923
+  type: 'suite'
+  ...
+# Subtest: every minute from S-2 to S+2 (day S is 22 hours)
+    # Subtest: the walk covers five days, and day S has 22 hours of minutes
+    ok 1 - the walk covers five days, and day S has 22 hours of minutes
+      ---
+      duration_ms: 1.183857
+      type: 'test'
+      ...
+    # Subtest: sales list, expenses and stock movements: each minute on the day dayOf names, and nowhere else
+    ok 2 - sales list, expenses and stock movements: each minute on the day dayOf names, and nowhere else
+      ---
+      duration_ms: 688.431181
+      type: 'test'
+      ...
+    # Subtest: day closing figures: the sales and expenses of each day, and day S says it is 22 hours
+    ok 3 - day closing figures: the sales and expenses of each day, and day S says it is 22 hours
+      ---
+      duration_ms: 276.915432
+      type: 'test'
+      ...
+    # Subtest: the marketing sales report: sales, debtor payments, refunds and voids on their own days
+    ok 4 - the marketing sales report: sales, debtor payments, refunds and voids on their own days
+      ---
+      duration_ms: 2528.576809
+      type: 'test'
+      ...
+    # Subtest: the till: for every minute, the cash position opened is the one of the day dayOf names
+    ok 5 - the till: for every minute, the cash position opened is the one of the day dayOf names
+      ---
+      duration_ms: 7139.20866
+      type: 'test'
+      ...
+    1..5
+ok 32 - every minute from S-2 to S+2 (day S is 22 hours)
+  ---
+  duration_ms: 13063.920727
+  type: 'suite'
+  ...
+# Subtest: the real write paths either side of every day boundary
+    # Subtest: sales, refunds, voids, debtor payments and expenses land in the right till and closing
+    ok 1 - sales, refunds, voids, debtor payments and expenses land in the right till and closing
+      ---
+      duration_ms: 1074.886294
+      type: 'test'
+      ...
+    # Subtest: 00:30 in Harare on the day after S: the sale is on that day everywhere, and the dashboard calls it today
+    ok 2 - 00:30 in Harare on the day after S: the sale is on that day everywhere, and the dashboard calls it today
+      ---
+      duration_ms: 692.808458
+      type: 'test'
+      ...
+    1..2
+ok 33 - the real write paths either side of every day boundary
+  ---
+  duration_ms: 1768.056893
+  type: 'suite'
+  ...
+# Subtest: imported sales
+    # Subtest: a date alone stays on that day; a date with a time is Harare time, so 00:30 is on its own date after S
+    ok 1 - a date alone stays on that day; a date with a time is Harare time, so 00:30 is on its own date after S
+      ---
+      duration_ms: 0.739548
+      type: 'test'
+      ...
+    1..1
+ok 34 - imported sales
+  ---
+  duration_ms: 1.076718
+  type: 'suite'
+  ...
+# Subtest: the three kinds of day
+    # Subtest: before S a day is the UTC date, 24 hours
+    ok 1 - before S a day is the UTC date, 24 hours
+      ---
+      duration_ms: 3.069787
+      type: 'test'
+      ...
+    # Subtest: day S runs from 00:00 to 22:00 UTC: 22 hours, ending at midnight in Harare
+    ok 2 - day S runs from 00:00 to 22:00 UTC: 22 hours, ending at midnight in Harare
+      ---
+      duration_ms: 0.246526
+      type: 'test'
+      ...
+    # Subtest: after S a day is midnight to midnight in Harare: 22:00 UTC the day before to 22:00 UTC
+    ok 3 - after S a day is midnight to midnight in Harare: 22:00 UTC the day before to 22:00 UTC
+      ---
+      duration_ms: 0.246984
+      type: 'test'
+      ...
+    # Subtest: with no switch day every day stays the UTC date
+    ok 4 - with no switch day every day stays the UTC date
+      ---
+      duration_ms: 0.159227
+      type: 'test'
+      ...
+    # Subtest: only day S carries a note, in plain words
+    ok 5 - only day S carries a note, in plain words
+      ---
+      duration_ms: 0.408806
+      type: 'test'
+      ...
+    1..5
+ok 35 - the three kinds of day
+  ---
+  duration_ms: 5.018422
+  type: 'suite'
+  ...
+# Subtest: the every-minute walk (pure): S-2 to S+2
+    # Subtest: every minute belongs to exactly one day, the one whose window holds it, and days follow each other with no gap
+    ok 1 - every minute belongs to exactly one day, the one whose window holds it, and days follow each other with no gap
+      ---
+      duration_ms: 51.5876
+      type: 'test'
+      ...
+    # Subtest: a day is stored at its date 00:00 UTC, which is inside its own window, and reads back as the same day
+    ok 2 - a day is stored at its date 00:00 UTC, which is inside its own window, and reads back as the same day
+      ---
+      duration_ms: 0.400095
+      type: 'test'
+      ...
+    # Subtest: a span of days runs from the start of the first to the end of the last
+    ok 3 - a span of days runs from the start of the first to the end of the last
+      ---
+      duration_ms: 0.259595
+      type: 'test'
+      ...
+    1..3
+ok 36 - the every-minute walk (pure): S-2 to S+2
+  ---
+  duration_ms: 52.480713
+  type: 'suite'
+  ...
+# Subtest: days written by people and spreadsheets
+    # Subtest: a day must be a real date written YYYY-MM-DD
+    ok 1 - a day must be a real date written YYYY-MM-DD
+      ---
+      duration_ms: 0.565851
+      type: 'test'
+      ...
+    # Subtest: an imported date alone stays at 00:00 UTC (the same day under both rules)
+    ok 2 - an imported date alone stays at 00:00 UTC (the same day under both rules)
+      ---
+      duration_ms: 0.368895
+      type: 'test'
+      ...
+    # Subtest: an imported date with a time is Harare time, so 00:30 lands on its own date after S
+    ok 3 - an imported date with a time is Harare time, so 00:30 lands on its own date after S
+      ---
+      duration_ms: 0.197397
+      type: 'test'
+      ...
+    # Subtest: a value with its own zone, or a Date, is kept as it is
+    ok 4 - a value with its own zone, or a Date, is kept as it is
+      ---
+      duration_ms: 0.07049
+      type: 'test'
+      ...
+    # Subtest: a spreadsheet date number is a date, its fraction a Harare time
+    ok 5 - a spreadsheet date number is a date, its fraction a Harare time
+      ---
+      duration_ms: 0.066336
+      type: 'test'
+      ...
+    # Subtest: nothing, or words, is no date
+    ok 6 - nothing, or words, is no date
+      ---
+      duration_ms: 0.063515
+      type: 'test'
+      ...
+    # Subtest: the day is written for the owner without moving it a day in any time zone
+    ok 7 - the day is written for the owner without moving it a day in any time zone
+      ---
+      duration_ms: 0.070042
+      type: 'test'
+      ...
+    1..7
+ok 37 - days written by people and spreadsheets
+  ---
+  duration_ms: 1.614595
+  type: 'suite'
+  ...
+1..37
+# tests 108
+# suites 31
+# pass 108
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26317.240047
+
+exit code 0

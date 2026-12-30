@@ -1,0 +1,1173 @@
+$ node --import tsx --test --test-reporter=tap --test-concurrency=1 tests/agree-and-ask.test.ts tests/business-context.test.ts tests/cash-position-race.test.ts tests/electronics-search.test.ts tests/host-routing.test.ts tests/ledger-write-db.test.ts tests/owner-messages.test.ts tests/product-wholesale.test.ts tests/sales-refunds-attribution-db.test.ts tests/shop-day-walk-db.test.ts tests/storefront-install-app.test.ts tests/studio-checks.test.ts tests/team-access.test.ts tests/vyra-bills.test.ts tests/website-colours.test.ts
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   1 changed files
+
+TAP version 13
+# Subtest: the prices on the screen are the offer’s
+ok 1 - the prices on the screen are the offer’s
+  ---
+  duration_ms: 141.905453
+  type: 'test'
+  ...
+# Subtest: a yes counts for the words and the price that were on the screen, once
+ok 2 - a yes counts for the words and the price that were on the screen, once
+  ---
+  duration_ms: 106.60371
+  type: 'test'
+  ...
+# Subtest: AI photos do not start before the owner agreed; credits alone are not a yes
+ok 3 - AI photos do not start before the owner agreed; credits alone are not a yes
+  ---
+  duration_ms: 51.927143
+  type: 'test'
+  ...
+# Subtest: asking for credits adds nothing, and asking twice is one request
+ok 4 - asking for credits adds nothing, and asking twice is one request
+  ---
+  duration_ms: 135.329931
+  type: 'test'
+  ...
+# Subtest: the whole purchase, pretended: asked, listed, paid, added once, and the owner is told once
+ok 5 - the whole purchase, pretended: asked, listed, paid, added once, and the owner is told once
+  ---
+  duration_ms: 1963.789193
+  type: 'test'
+  ...
+# Subtest: one shop on the server (the default)
+    # Subtest: no business, and keys, hosts and memory keys are what they always were
+    ok 1 - no business, and keys, hosts and memory keys are what they always were
+      ---
+      duration_ms: 1.849546
+      type: 'test'
+      ...
+    # Subtest: name, texts and products are VYRA's own, as always
+    ok 2 - name, texts and products are VYRA's own, as always
+      ---
+      duration_ms: 1.489836
+      type: 'test'
+      ...
+    1..2
+ok 6 - one shop on the server (the default)
+  ---
+  duration_ms: 4.352744
+  type: 'suite'
+  ...
+# Subtest: what an owner types about a website
+    # Subtest: details: only sent fields, cleaned; bad ones are refused
+    ok 1 - details: only sent fields, cleaned; bad ones are refused
+      ---
+      duration_ms: 1.531571
+      type: 'test'
+      ...
+    # Subtest: a product: price, name and photos are checked
+    ok 2 - a product: price, name and photos are checked
+      ---
+      duration_ms: 0.863764
+      type: 'test'
+      ...
+    # Subtest: a new product: what is wrong is said field by field, and nothing unknown is let in
+    ok 3 - a new product: what is wrong is said field by field, and nothing unknown is let in
+      ---
+      duration_ms: 0.780465
+      type: 'test'
+      ...
+    # Subtest: a shop that is not a fashion shop speaks of products; VYRA and fashion shops keep every word
+    ok 4 - a shop that is not a fashion shop speaks of products; VYRA and fashion shops keep every word
+      ---
+      duration_ms: 0.307392
+      type: 'test'
+      ...
+    # Subtest: one shop on the server has no websites screens
+    ok 5 - one shop on the server has no websites screens
+      ---
+      duration_ms: 0.854813
+      type: 'test'
+      ...
+    1..5
+ok 7 - what an owner types about a website
+  ---
+  duration_ms: 4.866021
+  type: 'suite'
+  ...
+# Subtest: several businesses on the server
+    # Subtest: work with no business stops instead of using a default shop
+    ok 1 - work with no business stops instead of using a default shop
+      ---
+      duration_ms: 0.815914
+      type: 'test'
+      ...
+    # Subtest: each business has its own keys, addresses and photo folder
+    ok 2 - each business has its own keys, addresses and photo folder
+      ---
+      duration_ms: 1.384174
+      type: 'test'
+      ...
+    # Subtest: the day the shop moved to Harare days is remembered per business
+    ok 3 - the day the shop moved to Harare days is remembered per business
+      ---
+      duration_ms: 1.065607
+      type: 'test'
+      ...
+    # Subtest: texts nobody has changed use the shop's name; changed ones and a website's own settings are kept
+    ok 4 - texts nobody has changed use the shop's name; changed ones and a website's own settings are kept
+      ---
+      duration_ms: 0.734702
+      type: 'test'
+      ...
+    # Subtest: a website shows a product with its own title, price and photos
+    ok 5 - a website shows a product with its own title, price and photos
+      ---
+      duration_ms: 0.315812
+      type: 'test'
+      ...
+    # Subtest: a picture a website uses is never cleaned up
+    ok 6 - a picture a website uses is never cleaned up
+      ---
+      duration_ms: 0.900009
+      type: 'test'
+      ...
+    # Subtest: a shop with no logo uses the first letter of its name
+    ok 7 - a shop with no logo uses the first letter of its name
+      ---
+      duration_ms: 0.124951
+      type: 'test'
+      ...
+    1..7
+ok 8 - several businesses on the server
+  ---
+  duration_ms: 10.62104
+  type: 'suite'
+  ...
+# Subtest: Cash position: concurrent get-or-create for a new day
+    # Subtest: 5 concurrent getOrCreateCashPosition calls all succeed and share one row
+    ok 1 - 5 concurrent getOrCreateCashPosition calls all succeed and share one row
+      ---
+      duration_ms: 140.075829
+      type: 'test'
+      ...
+    # Subtest: 5 concurrent cash expenses on a new day all succeed and every amount is counted
+    ok 2 - 5 concurrent cash expenses on a new day all succeed and every amount is counted
+      ---
+      duration_ms: 61.730167
+      type: 'test'
+      ...
+    1..2
+ok 9 - Cash position: concurrent get-or-create for a new day
+  ---
+  duration_ms: 206.972084
+  type: 'suite'
+  ...
+# Subtest: electronics facts
+    # Subtest: two versions of one phone never look the same, and nothing is said twice
+    ok 1 - two versions of one phone never look the same, and nothing is said twice
+      ---
+      duration_ms: 0.884941
+      type: 'test'
+      ...
+    # Subtest: anything stored that is not a known fact is left out
+    ok 2 - anything stored that is not a known fact is left out
+      ---
+      duration_ms: 0.792436
+      type: 'test'
+      ...
+    # Subtest: the form's facts are checked field by field
+    ok 3 - the form's facts are checked field by field
+      ---
+      duration_ms: 1.11121
+      type: 'test'
+      ...
+    1..3
+ok 10 - electronics facts
+  ---
+  duration_ms: 3.719186
+  type: 'suite'
+  ...
+# Subtest: search on an electronics website
+    # Subtest: finds by name, brand, size and unit, however it is typed
+    ok 1 - finds by name, brand, size and unit, however it is typed
+      ---
+      duration_ms: 10.27643
+      type: 'test'
+      ...
+    # Subtest: filters together: any of one list, all of the lists; one brand spelt two ways is one brand
+    ok 2 - filters together: any of one list, all of the lists; one brand spelt two ways is one brand
+      ---
+      duration_ms: 0.792528
+      type: 'test'
+      ...
+    # Subtest: a hidden price never hints at itself
+    ok 3 - a hidden price never hints at itself
+      ---
+      duration_ms: 1.711443
+      type: 'test'
+      ...
+    # Subtest: the counts say what a tick would give, and a tick can always be taken off
+    ok 4 - the counts say what a tick would give, and a tick can always be taken off
+      ---
+      duration_ms: 0.742521
+      type: 'test'
+      ...
+    # Subtest: a shared address gives the same search, and a strange one is harmless
+    ok 5 - a shared address gives the same search, and a strange one is harmless
+      ---
+      duration_ms: 1.109925
+      type: 'test'
+      ...
+    1..5
+ok 11 - search on an electronics website
+  ---
+  duration_ms: 15.090794
+  type: 'suite'
+  ...
+# Subtest: normalizeHost
+    # Subtest: lowercases and strips the port
+    ok 1 - lowercases and strips the port
+      ---
+      duration_ms: 0.751346
+      type: 'test'
+      ...
+    # Subtest: trims whitespace and a trailing dot
+    ok 2 - trims whitespace and a trailing dot
+      ---
+      duration_ms: 0.129248
+      type: 'test'
+      ...
+    # Subtest: handles bracketed IPv6 with and without a port
+    ok 3 - handles bracketed IPv6 with and without a port
+      ---
+      duration_ms: 0.08589
+      type: 'test'
+      ...
+    # Subtest: missing or empty Host header gives null
+    ok 4 - missing or empty Host header gives null
+      ---
+      duration_ms: 0.212398
+      type: 'test'
+      ...
+    1..4
+ok 12 - normalizeHost
+  ---
+  duration_ms: 2.031202
+  type: 'suite'
+  ...
+# Subtest: parseHostList
+    # Subtest: comma-separated, lowercased, ports dropped, blanks ignored
+    ok 1 - comma-separated, lowercased, ports dropped, blanks ignored
+      ---
+      duration_ms: 0.677152
+      type: 'test'
+      ...
+    # Subtest: unset or empty gives an empty list
+    ok 2 - unset or empty gives an empty list
+      ---
+      duration_ms: 0.128957
+      type: 'test'
+      ...
+    1..2
+ok 13 - parseHostList
+  ---
+  duration_ms: 1.068665
+  type: 'suite'
+  ...
+# Subtest: classifyHost
+    # Subtest: storefront host, regardless of case and port
+    ok 1 - storefront host, regardless of case and port
+      ---
+      duration_ms: 0.243357
+      type: 'test'
+      ...
+    # Subtest: www. prefix matches the bare listed host
+    ok 2 - www. prefix matches the bare listed host
+      ---
+      duration_ms: 0.145428
+      type: 'test'
+      ...
+    # Subtest: www. is only stripped as a prefix, not matched loosely
+    ok 3 - www. is only stripped as a prefix, not matched loosely
+      ---
+      duration_ms: 0.177558
+      type: 'test'
+      ...
+    # Subtest: admin host is admin
+    ok 4 - admin host is admin
+      ---
+      duration_ms: 0.170672
+      type: 'test'
+      ...
+    # Subtest: unknown host falls back to admin (run.app URL, tag URLs, probes keep working)
+    ok 5 - unknown host falls back to admin (run.app URL, tag URLs, probes keep working)
+      ---
+      duration_ms: 0.076119
+      type: 'test'
+      ...
+    # Subtest: missing Host header is admin
+    ok 6 - missing Host header is admin
+      ---
+      duration_ms: 0.05507
+      type: 'test'
+      ...
+    # Subtest: no env: every host is admin, even one that looks like a shop
+    ok 7 - no env: every host is admin, even one that looks like a shop
+      ---
+      duration_ms: 0.060064
+      type: 'test'
+      ...
+    # Subtest: a host listed as both storefront and admin is storefront (least exposure)
+    ok 8 - a host listed as both storefront and admin is storefront (least exposure)
+      ---
+      duration_ms: 0.060568
+      type: 'test'
+      ...
+    1..8
+ok 14 - classifyHost
+  ---
+  duration_ms: 1.285131
+  type: 'suite'
+  ...
+# Subtest: decideHostRouting: storefront host
+    # Subtest: matrix
+    ok 1 - matrix
+      ---
+      duration_ms: 0.668565
+      type: 'test'
+      ...
+    # Subtest: /site and /site/ redirect to /
+    ok 2 - /site and /site/ redirect to /
+      ---
+      duration_ms: 0.096484
+      type: 'test'
+      ...
+    # Subtest: /sitemap.xml and /siteinfo are not mistaken for the /site prefix
+    ok 3 - /sitemap.xml and /siteinfo are not mistaken for the /site prefix
+      ---
+      duration_ms: 0.067303
+      type: 'test'
+      ...
+    # Subtest: public files pass through
+    ok 4 - public files pass through
+      ---
+      duration_ms: 0.098737
+      type: 'test'
+      ...
+    # Subtest: every other /api path is 404, including near-misses of the public prefixes
+    ok 5 - every other /api path is 404, including near-misses of the public prefixes
+      ---
+      duration_ms: 0.148584
+      type: 'test'
+      ...
+    # Subtest: every admin page section (and its children) is 404
+    ok 6 - every admin page section (and its children) is 404
+      ---
+      duration_ms: 0.295222
+      type: 'test'
+      ...
+    # Subtest: admin sections are matched case-insensitively
+    ok 7 - admin sections are matched case-insensitively
+      ---
+      duration_ms: 0.074
+      type: 'test'
+      ...
+    # Subtest: a file-like path below an admin section is still 404, not a static pass
+    ok 8 - a file-like path below an admin section is still 404, not a static pass
+      ---
+      duration_ms: 0.053402
+      type: 'test'
+      ...
+    # Subtest: www. storefront host routes the same
+    ok 9 - www. storefront host routes the same
+      ---
+      duration_ms: 0.059097
+      type: 'test'
+      ...
+    1..9
+ok 15 - decideHostRouting: storefront host
+  ---
+  duration_ms: 1.751705
+  type: 'suite'
+  ...
+# Subtest: decideHostRouting: admin host and no env are unchanged
+    # Subtest: admin host: every path passes through with noindex
+    ok 1 - admin host: every path passes through with noindex
+      ---
+      duration_ms: 0.155662
+      type: 'test'
+      ...
+    # Subtest: unknown host with env set: every path passes through with noindex
+    ok 2 - unknown host with env set: every path passes through with noindex
+      ---
+      duration_ms: 0.060717
+      type: 'test'
+      ...
+    # Subtest: missing Host with env set: every path passes through with noindex
+    ok 3 - missing Host with env set: every path passes through with noindex
+      ---
+      duration_ms: 0.047391
+      type: 'test'
+      ...
+    # Subtest: no env, shop-looking host: every path passes through with noindex
+    ok 4 - no env, shop-looking host: every path passes through with noindex
+      ---
+      duration_ms: 0.053626
+      type: 'test'
+      ...
+    # Subtest: no env, localhost: every path passes through with noindex
+    ok 5 - no env, localhost: every path passes through with noindex
+      ---
+      duration_ms: 0.052653
+      type: 'test'
+      ...
+    # Subtest: no env, missing Host: every path passes through with noindex
+    ok 6 - no env, missing Host: every path passes through with noindex
+      ---
+      duration_ms: 0.122062
+      type: 'test'
+      ...
+    1..6
+ok 16 - decideHostRouting: admin host and no env are unchanged
+  ---
+  duration_ms: 0.672571
+  type: 'suite'
+  ...
+# Subtest: ADMIN_PAGE_SECTIONS stays in sync with the admin pages
+    # Subtest: every top-level admin page directory is in the block-list
+    ok 1 - every top-level admin page directory is in the block-list
+      ---
+      duration_ms: 0.321785
+      type: 'test'
+      ...
+    # Subtest: no admin page directory is left at the app root (it would render without AuthProvider)
+    ok 2 - no admin page directory is left at the app root (it would render without AuthProvider)
+      ---
+      duration_ms: 0.135521
+      type: 'test'
+      ...
+    1..2
+ok 17 - ADMIN_PAGE_SECTIONS stays in sync with the admin pages
+  ---
+  duration_ms: 0.530084
+  type: 'suite'
+  ...
+# Subtest: reject a mismatched payment and repeated lines exceeding stock before posting
+ok 18 - reject a mismatched payment and repeated lines exceeding stock before posting
+  ---
+  duration_ms: 163.277914
+  type: 'test'
+  ...
+# Subtest: zero survives draft and sign-off, a changed draft cannot close, and signed figures stay final
+ok 19 - zero survives draft and sign-off, a changed draft cannot close, and signed figures stay final
+  ---
+  duration_ms: 151.865748
+  type: 'test'
+  ...
+# Subtest: one last unit can sell only once while recalculating cash
+ok 20 - one last unit can sell only once while recalculating cash
+  ---
+  duration_ms: 56.491608
+  type: 'test'
+  ...
+# Subtest: a racing sale and close cannot both commit against the original draft
+ok 21 - a racing sale and close cannot both commit against the original draft
+  ---
+  duration_ms: 37.293478
+  type: 'test'
+  ...
+# Subtest: concurrent settlements retain both payments and reconcile the till
+ok 22 - concurrent settlements retain both payments and reconcile the till
+  ---
+  duration_ms: 64.929135
+  type: 'test'
+  ...
+# Subtest: a later refund leaves the signed mixed sale intact and closed-day debt collections are refused
+ok 23 - a later refund leaves the signed mixed sale intact and closed-day debt collections are refused
+  ---
+  duration_ms: 109.893521
+  type: 'test'
+  ...
+# Subtest: one message for each step, and nothing while all is well
+ok 24 - one message for each step, and nothing while all is well
+  ---
+  duration_ms: 4.760369
+  type: 'test'
+  ...
+# Subtest: the same step keeps its key from day to day; a new period has a new one
+ok 25 - the same step keeps its key from day to day; a new period has a new one
+  ---
+  duration_ms: 0.633104
+  type: 'test'
+  ...
+# Subtest: a payment is confirmed for a week, only the newest, and ends the reminder
+ok 26 - a payment is confirmed for a week, only the newest, and ends the reminder
+  ---
+  duration_ms: 0.6401
+  type: 'test'
+  ...
+# Subtest: a private website: help after 30 days, and no word about paying
+ok 27 - a private website: help after 30 days, and no word about paying
+  ---
+  duration_ms: 0.225022
+  type: 'test'
+  ...
+# Subtest: visits of its own website from 90%, once a month, and nobody is frightened
+ok 28 - visits of its own website from 90%, once a month, and nobody is frightened
+  ---
+  duration_ms: 21.328073
+  type: 'test'
+  ...
+# Subtest: the words to send name the owner and the website
+ok 29 - the words to send name the owner and the website
+  ---
+  duration_ms: 0.377014
+  type: 'test'
+  ...
+# Subtest: parseWholesaleFields (server validation)
+    # Subtest: absent fields are left out so an update does not touch them
+    ok 1 - absent fields are left out so an update does not touch them
+      ---
+      duration_ms: 1.402097
+      type: 'test'
+      ...
+    # Subtest: null and empty string clear the value to null (not 0)
+    ok 2 - null and empty string clear the value to null (not 0)
+      ---
+      duration_ms: 0.219944
+      type: 'test'
+      ...
+    # Subtest: accepts valid numbers and numeric strings
+    ok 3 - accepts valid numbers and numeric strings
+      ---
+      duration_ms: 0.257557
+      type: 'test'
+      ...
+    # Subtest: rejects a negative, non-finite or non-numeric wholesale price
+    ok 4 - rejects a negative, non-finite or non-numeric wholesale price
+      ---
+      duration_ms: 0.39602
+      type: 'test'
+      ...
+    # Subtest: only plain decimal strings are accepted (no hex, exponent or signs)
+    ok 5 - only plain decimal strings are accepted (no hex, exponent or signs)
+      ---
+      duration_ms: 0.218534
+      type: 'test'
+      ...
+    # Subtest: wholesale price and quantity have a sane ceiling of 1,000,000
+    ok 6 - wholesale price and quantity have a sane ceiling of 1,000,000
+      ---
+      duration_ms: 0.136665
+      type: 'test'
+      ...
+    # Subtest: rejects a wholesale minimum quantity that is not a whole number >= 1
+    ok 7 - rejects a wholesale minimum quantity that is not a whole number >= 1
+      ---
+      duration_ms: 0.167859
+      type: 'test'
+      ...
+    1..7
+ok 30 - parseWholesaleFields (server validation)
+  ---
+  duration_ms: 3.693623
+  type: 'suite'
+  ...
+# Subtest: pickProductUpdateFields (no arbitrary body fields reach Prisma)
+    # Subtest: keeps editable fields and drops everything else
+    ok 1 - keeps editable fields and drops everything else
+      ---
+      duration_ms: 0.195051
+      type: 'test'
+      ...
+    1..1
+ok 31 - pickProductUpdateFields (no arbitrary body fields reach Prisma)
+  ---
+  duration_ms: 0.410191
+  type: 'suite'
+  ...
+# Subtest: getMissingProductDetails ("needs details" check, reused by ZP-468)
+    # Subtest: a complete product needs nothing (zero stock is not missing)
+    ok 1 - a complete product needs nothing (zero stock is not missing)
+      ---
+      duration_ms: 0.269345
+      type: 'test'
+      ...
+    # Subtest: a wholesale price of 0 counts as set; null/undefined counts as missing
+    ok 2 - a wholesale price of 0 counts as set; null/undefined counts as missing
+      ---
+      duration_ms: 0.213345
+      type: 'test'
+      ...
+    # Subtest: cost price is missing only when both RMB and USD cost are 0
+    ok 3 - cost price is missing only when both RMB and USD cost are 0
+      ---
+      duration_ms: 0.103031
+      type: 'test'
+      ...
+    # Subtest: retail price missing when selling price USD is 0; reasons come in a stable order
+    ok 4 - retail price missing when selling price USD is 0; reasons come in a stable order
+      ---
+      duration_ms: 0.067176
+      type: 'test'
+      ...
+    1..4
+ok 32 - getMissingProductDetails ("needs details" check, reused by ZP-468)
+  ---
+  duration_ms: 0.887392
+  type: 'suite'
+  ...
+# Subtest: product route handlers
+    # Subtest: STAFF cannot edit wholesale fields (PUT -> 403)
+    ok 1 - STAFF cannot edit wholesale fields (PUT -> 403)
+      ---
+      duration_ms: 16.657315
+      type: 'test'
+      ...
+    # Subtest: STAFF cannot create a product with wholesale fields (POST -> 403)
+    ok 2 - STAFF cannot create a product with wholesale fields (POST -> 403)
+      ---
+      duration_ms: 6.504258
+      type: 'test'
+      ...
+    # Subtest: OWNER PUT with a negative wholesale price -> 400 with a clear message
+    ok 3 - OWNER PUT with a negative wholesale price -> 400 with a clear message
+      ---
+      duration_ms: 13.44185
+      type: 'test'
+      ...
+    # Subtest: OWNER PUT with wholesale minimum quantity 0 -> 400
+    ok 4 - OWNER PUT with wholesale minimum quantity 0 -> 400
+      ---
+      duration_ms: 1.671741
+      type: 'test'
+      ...
+    # Subtest: OWNER PUT with a non-JSON body -> 400, not 500
+    ok 5 - OWNER PUT with a non-JSON body -> 400, not 500
+      ---
+      duration_ms: 2.013901
+      type: 'test'
+      ...
+    # Subtest: OWNER POST with a non-integer wholesale minimum quantity -> 400
+    ok 6 - OWNER POST with a non-integer wholesale minimum quantity -> 400
+      ---
+      duration_ms: 1.584796
+      type: 'test'
+      ...
+    1..6
+ok 33 - product route handlers
+  ---
+  duration_ms: 222.3256
+  type: 'suite'
+  ...
+# Subtest: AT-09 against the real ledger
+    # Subtest: A linked to X by its tracking tag: all-shop 105, X 65, C collects nothing
+    ok 1 - A linked to X by its tracking tag: all-shop 105, X 65, C collects nothing
+      ---
+      duration_ms: 37.956057
+      type: 'test'
+      ...
+    # Subtest: MM-13-AC1: the same receipt, the same link and the same import never count twice
+    ok 2 - MM-13-AC1: the same receipt, the same link and the same import never count twice
+      ---
+      duration_ms: 53.179788
+      type: 'test'
+      ...
+    # Subtest: a refund of 10 against A on a later day: net 95 overall and 55 for X; a retry adds nothing
+    ok 3 - a refund of 10 against A on a later day: net 95 overall and 55 for X; a retry adds nothing
+      ---
+      duration_ms: 62.282893
+      type: 'test'
+      ...
+    1..3
+ok 34 - AT-09 against the real ledger
+  ---
+  duration_ms: 348.444539
+  type: 'suite'
+  ...
+# Subtest: MM-13-AC5: refunds, unpaid orders and corrections
+    # Subtest: a cash refund cannot exceed what was collected; nothing collected means nothing to refund
+    ok 1 - a cash refund cannot exceed what was collected; nothing collected means nothing to refund
+      ---
+      duration_ms: 36.529292
+      type: 'test'
+      ...
+    # Subtest: a debtor payment makes the order collected on the payment date; a credit refund lowers what is owed
+    ok 2 - a debtor payment makes the order collected on the payment date; a credit refund lowers what is owed
+      ---
+      duration_ms: 139.077695
+      type: 'test'
+      ...
+    # Subtest: returned pieces go back to stock, at most the pieces sold
+    ok 3 - returned pieces go back to stock, at most the pieces sold
+      ---
+      duration_ms: 58.722162
+      type: 'test'
+      ...
+    # Subtest: a mistaken refund is corrected by a void: reversed on the void date, the row and who did it stay
+    ok 4 - a mistaken refund is corrected by a void: reversed on the void date, the row and who did it stay
+      ---
+      duration_ms: 90.13711
+      type: 'test'
+      ...
+    # Subtest: an unpaid order can be cancelled: stock back, nothing owed, counted nowhere, row kept
+    ok 5 - an unpaid order can be cancelled: stock back, nothing owed, counted nowhere, row kept
+      ---
+      duration_ms: 108.459366
+      type: 'test'
+      ...
+    1..5
+ok 35 - MM-13-AC5: refunds, unpaid orders and corrections
+  ---
+  duration_ms: 433.919058
+  type: 'suite'
+  ...
+# Subtest: MM-13-AC2/AC3/AC4: evidence, review and late sales
+    # Subtest: evidence pointing at two campaigns stays unknown until the owner chooses; the choice is recorded
+    ok 1 - evidence pointing at two campaigns stays unknown until the owner chooses; the choice is recorded
+      ---
+      duration_ms: 43.156153
+      type: 'test'
+      ...
+    # Subtest: the source rules: a tag must be real and in a campaign; customer words are required; unknown has no campaign
+    ok 2 - the source rules: a tag must be real and in a campaign; customer words are required; unknown has no campaign
+      ---
+      duration_ms: 32.462845
+      type: 'test'
+      ...
+    # Subtest: a sale after the campaign ended may be linked, keeps its date and says so
+    ok 3 - a sale after the campaign ended may be linked, keeps its date and says so
+      ---
+      duration_ms: 43.429286
+      type: 'test'
+      ...
+    1..3
+ok 36 - MM-13-AC2/AC3/AC4: evidence, review and late sales
+  ---
+  duration_ms: 119.467538
+  type: 'suite'
+  ...
+# Subtest: validator round 1: the till, the day boundary and campaign timing
+    # Subtest: editing the cash screen keeps refunds out of the till; refunds paid cannot be typed over
+    ok 1 - editing the cash screen keeps refunds out of the till; refunds paid cannot be typed over
+      ---
+      duration_ms: 18.949275
+      type: 'test'
+      ...
+    # Subtest: a sale and a refund at 22:30 UTC (00:30 in Harare) land on the same shop day as the till, and reconcile
+    ok 2 - a sale and a refund at 22:30 UTC (00:30 in Harare) land on the same shop day as the till, and reconcile
+      ---
+      duration_ms: 78.139689
+      type: 'test'
+      ...
+    # Subtest: a campaign that began after the sale, or a post that went out after it, cannot be credited
+    ok 3 - a campaign that began after the sale, or a post that went out after it, cannot be credited
+      ---
+      duration_ms: 20.416703
+      type: 'test'
+      ...
+    1..3
+ok 37 - validator round 1: the till, the day boundary and campaign timing
+  ---
+  duration_ms: 117.928766
+  type: 'suite'
+  ...
+# Subtest: MM-13-AC6: totals reconcile to the existing ledger
+    # Subtest: all-shop money equals the cash positions of the same days; billed equals the sale rows; breakdowns add up
+    ok 1 - all-shop money equals the cash positions of the same days; billed equals the sale rows; breakdowns add up
+      ---
+      duration_ms: 12.409155
+      type: 'test'
+      ...
+    1..1
+ok 38 - MM-13-AC6: totals reconcile to the existing ledger
+  ---
+  duration_ms: 12.597946
+  type: 'suite'
+  ...
+# Subtest: every minute from S-2 to S+2 (day S is 22 hours)
+    # Subtest: the walk covers five days, and day S has 22 hours of minutes
+    ok 1 - the walk covers five days, and day S has 22 hours of minutes
+      ---
+      duration_ms: 1.16532
+      type: 'test'
+      ...
+    # Subtest: sales list, expenses and stock movements: each minute on the day dayOf names, and nowhere else
+    ok 2 - sales list, expenses and stock movements: each minute on the day dayOf names, and nowhere else
+      ---
+      duration_ms: 658.687267
+      type: 'test'
+      ...
+    # Subtest: day closing figures: the sales and expenses of each day, and day S says it is 22 hours
+    ok 3 - day closing figures: the sales and expenses of each day, and day S says it is 22 hours
+      ---
+      duration_ms: 278.173471
+      type: 'test'
+      ...
+    # Subtest: the marketing sales report: sales, debtor payments, refunds and voids on their own days
+    ok 4 - the marketing sales report: sales, debtor payments, refunds and voids on their own days
+      ---
+      duration_ms: 2319.663708
+      type: 'test'
+      ...
+    # Subtest: the till: for every minute, the cash position opened is the one of the day dayOf names
+    ok 5 - the till: for every minute, the cash position opened is the one of the day dayOf names
+      ---
+      duration_ms: 8535.38253
+      type: 'test'
+      ...
+    1..5
+ok 39 - every minute from S-2 to S+2 (day S is 22 hours)
+  ---
+  duration_ms: 13817.529828
+  type: 'suite'
+  ...
+# Subtest: the real write paths either side of every day boundary
+    # Subtest: sales, refunds, voids, debtor payments and expenses land in the right till and closing
+    ok 1 - sales, refunds, voids, debtor payments and expenses land in the right till and closing
+      ---
+      duration_ms: 968.530166
+      type: 'test'
+      ...
+    # Subtest: 00:30 in Harare on the day after S: the sale is on that day everywhere, and the dashboard calls it today
+    ok 2 - 00:30 in Harare on the day after S: the sale is on that day everywhere, and the dashboard calls it today
+      ---
+      duration_ms: 608.661342
+      type: 'test'
+      ...
+    1..2
+ok 40 - the real write paths either side of every day boundary
+  ---
+  duration_ms: 1577.621742
+  type: 'suite'
+  ...
+# Subtest: imported sales
+    # Subtest: a date alone stays on that day; a date with a time is Harare time, so 00:30 is on its own date after S
+    ok 1 - a date alone stays on that day; a date with a time is Harare time, so 00:30 is on its own date after S
+      ---
+      duration_ms: 0.885664
+      type: 'test'
+      ...
+    1..1
+ok 41 - imported sales
+  ---
+  duration_ms: 1.16953
+  type: 'suite'
+  ...
+# Subtest: manifest
+    # Subtest: the installed app opens the storefront
+    ok 1 - the installed app opens the storefront
+      ---
+      duration_ms: 0.69913
+      type: 'test'
+      ...
+    1..1
+ok 42 - manifest
+  ---
+  duration_ms: 1.503438
+  type: 'suite'
+  ...
+# Subtest: installMode
+    # Subtest: nothing to offer once installed
+    ok 1 - nothing to offer once installed
+      ---
+      duration_ms: 0.147688
+      type: 'test'
+      ...
+    # Subtest: the browser prompt when there is one
+    ok 2 - the browser prompt when there is one
+      ---
+      duration_ms: 0.101056
+      type: 'test'
+      ...
+    # Subtest: the steps on iPhone and iPad
+    ok 3 - the steps on iPhone and iPad
+      ---
+      duration_ms: 0.076152
+      type: 'test'
+      ...
+    # Subtest: hidden when the browser offers no way
+    ok 4 - hidden when the browser offers no way
+      ---
+      duration_ms: 0.107862
+      type: 'test'
+      ...
+    1..4
+ok 43 - installMode
+  ---
+  duration_ms: 0.631978
+  type: 'suite'
+  ...
+# Subtest: isIosDevice
+    # Subtest: iPhone, and an iPad that reports itself as a Mac
+    ok 1 - iPhone, and an iPad that reports itself as a Mac
+      ---
+      duration_ms: 0.355288
+      type: 'test'
+      ...
+    # Subtest: not a Mac without touch, not Android
+    ok 2 - not a Mac without touch, not Android
+      ---
+      duration_ms: 0.177564
+      type: 'test'
+      ...
+    1..2
+ok 44 - isIosDevice
+  ---
+  duration_ms: 0.721818
+  type: 'suite'
+  ...
+# Subtest: menuLoginHref
+    # Subtest: the admin host signs in at its own root
+    ok 1 - the admin host signs in at its own root
+      ---
+      duration_ms: 0.115722
+      type: 'test'
+      ...
+    # Subtest: a storefront host links to the admin host, hidden when none is set
+    ok 2 - a storefront host links to the admin host, hidden when none is set
+      ---
+      duration_ms: 0.15363
+      type: 'test'
+      ...
+    1..2
+ok 45 - menuLoginHref
+  ---
+  duration_ms: 0.437613
+  type: 'suite'
+  ...
+# Subtest: wording rules: the same answer every time, without AI
+ok 46 - wording rules: the same answer every time, without AI
+  ---
+  duration_ms: 110.546743
+  type: 'test'
+  ...
+# Subtest: ugly or unclear is for the owner; a wrong product is refused only when it is certain
+ok 47 - ugly or unclear is for the owner; a wrong product is refused only when it is certain
+  ---
+  duration_ms: 21.426986
+  type: 'test'
+  ...
+# Subtest: each part is looked at by the AI that did not make it, and what was looked at is written down
+ok 48 - each part is looked at by the AI that did not make it, and what was looked at is written down
+  ---
+  duration_ms: 523.38538
+  type: 'test'
+  ...
+# Subtest: a changed product is not kept and not charged; the next try is told why; twice is told to the owner
+ok 49 - a changed product is not kept and not charged; the next try is told why; twice is told to the owner
+  ---
+  duration_ms: 407.760886
+  type: 'test'
+  ...
+# Subtest: not certain: kept, marked, and the owner has to look before using it
+ok 50 - not certain: kept, marked, and the owner has to look before using it
+  ---
+  duration_ms: 356.433258
+  type: 'test'
+  ...
+# [capture] second check failed for draft 31 photo-0 Error
+# [capture] second check failed for draft 31 photo-1 Error
+# Subtest: nobody could look, or the answer makes no sense: the picture is kept and the owner is asked
+ok 51 - nobody could look, or the answer makes no sense: the picture is kept and the owner is asked
+  ---
+  duration_ms: 260.853142
+  type: 'test'
+  ...
+# Subtest: with one provider the same AI has to look, and the record says so
+ok 52 - with one provider the same AI has to look, and the record says so
+  ---
+  duration_ms: 34.237244
+  type: 'test'
+  ...
+# Subtest: children’s clothes: the one who looks refuses any person; for adults a model is right
+ok 53 - children’s clothes: the one who looks refuses any person; for adults a model is right
+  ---
+  duration_ms: 35.747785
+  type: 'test'
+  ...
+# Subtest: an invented promise is refused without paying for a second look, and the writer is told
+ok 54 - an invented promise is refused without paying for a second look, and the writer is told
+  ---
+  duration_ms: 370.294559
+  type: 'test'
+  ...
+# Subtest: the same picture twice is seen without AI, also when it comes back after "make again"
+ok 55 - the same picture twice is seen without AI, also when it comes back after "make again"
+  ---
+  duration_ms: 355.612728
+  type: 'test'
+  ...
+# Subtest: the owner’s word stands next to the check: missed mistakes and false alarms are counted for each version
+ok 56 - the owner’s word stands next to the check: missed mistakes and false alarms are counted for each version
+  ---
+  duration_ms: 710.269616
+  type: 'test'
+  ...
+# Subtest: the record cannot be edited or removed, and a kept part always has its name
+ok 57 - the record cannot be edited or removed, and a kept part always has its name
+  ---
+  duration_ms: 124.824304
+  type: 'test'
+  ...
+# Subtest: a single shop: no check, no mark, no record
+ok 58 - a single shop: no check, no mark, no record
+  ---
+  duration_ms: 35.126826
+  type: 'test'
+  ...
+# Subtest: somebody who adds products: that and nothing else
+ok 59 - somebody who adds products: that and nothing else
+  ---
+  duration_ms: 1.492671
+  type: 'test'
+  ...
+# Subtest: somebody who only looks changes nothing
+ok 60 - somebody who only looks changes nothing
+  ---
+  duration_ms: 0.919198
+  type: 'test'
+  ...
+# Subtest: a manager does not reach the team, the plan, the download, marketing, import or the credit limit
+ok 61 - a manager does not reach the team, the plan, the download, marketing, import or the credit limit
+  ---
+  duration_ms: 50.365158
+  type: 'test'
+  ...
+# Subtest: Vyra’s help sees products and websites and nothing with a customer in it; changing is a short list of its own
+ok 62 - Vyra’s help sees products and websites and nothing with a customer in it; changing is a short list of its own
+  ---
+  duration_ms: 0.947021
+  type: 'test'
+  ...
+# Subtest: an unknown kind of person may do nothing
+ok 63 - an unknown kind of person may do nothing
+  ---
+  duration_ms: 1.004003
+  type: 'test'
+  ...
+# Subtest: everybody has a first page they may open, and can change their own password
+ok 64 - everybody has a first page they may open, and can change their own password
+  ---
+  duration_ms: 0.244662
+  type: 'test'
+  ...
+# Subtest: a period ends the day before the same day of a later month, and never skips one
+ok 65 - a period ends the day before the same day of a later month, and never skips one
+  ---
+  duration_ms: 111.63048
+  type: 'test'
+  ...
+# Subtest: the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+ok 66 - the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+  ---
+  duration_ms: 27.504198
+  type: 'test'
+  ...
+# Subtest: a bigger plan costs the difference for the days that are left, with the same discount
+ok 67 - a bigger plan costs the difference for the days that are left, with the same discount
+  ---
+  duration_ms: 26.827058
+  type: 'test'
+  ...
+# Subtest: one bill for two websites: the second costs 20% less, and paying it switches on both, once
+ok 68 - one bill for two websites: the second costs 20% less, and paying it switches on both, once
+  ---
+  duration_ms: 199.477202
+  type: 'test'
+  ...
+# Subtest: wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+ok 69 - wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+  ---
+  duration_ms: 243.965103
+  type: 'test'
+  ...
+# Subtest: late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+ok 70 - late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+  ---
+  duration_ms: 102.867092
+  type: 'test'
+  ...
+# Subtest: paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+ok 71 - paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+  ---
+  duration_ms: 149.109739
+  type: 'test'
+  ...
+# Subtest: a plan that changed after the bill was made: the payment switches on nothing at all
+ok 72 - a plan that changed after the bill was made: the payment switches on nothing at all
+  ---
+  duration_ms: 106.786985
+  type: 'test'
+  ...
+# Subtest: a private website uses none of its paid days before it opens
+ok 73 - a private website uses none of its paid days before it opens
+  ---
+  duration_ms: 126.211295
+  type: 'test'
+  ...
+# Subtest: credits: only what the owner asked for, only after the money, once
+ok 74 - credits: only what the owner asked for, only after the money, once
+  ---
+  duration_ms: 175.591964
+  type: 'test'
+  ...
+# Subtest: the money goes back: days, plan and unused credits go back once; used credits are named
+ok 75 - the money goes back: days, plan and unused credits go back once; used credits are named
+  ---
+  duration_ms: 240.909458
+  type: 'test'
+  ...
+# Subtest: the check finds what does not add up
+ok 76 - the check finds what does not add up
+  ---
+  duration_ms: 97.02158
+  type: 'test'
+  ...
+# Subtest: what comes from a phone is checked; without Vyra’s accounts there are no bills
+ok 77 - what comes from a phone is checked; without Vyra’s accounts there are no bills
+  ---
+  duration_ms: 37.597062
+  type: 'test'
+  ...
+# Subtest: the whole thing as somebody at Vyra does it
+ok 78 - the whole thing as somebody at Vyra does it
+  ---
+  duration_ms: 3594.203697
+  type: 'test'
+  ...
+# Subtest: contrast is measured the standard way
+ok 79 - contrast is measured the standard way
+  ---
+  duration_ms: 0.848721
+  type: 'test'
+  ...
+# Subtest: every colour, on every background, keeps text readable
+ok 80 - every colour, on every background, keeps text readable
+  ---
+  duration_ms: 141.618011
+  type: 'test'
+  ...
+# Subtest: a website that never chose, and VYRA, keep the green and cream they have
+ok 81 - a website that never chose, and VYRA, keep the green and cream they have
+  ---
+  duration_ms: 1.065942
+  type: 'test'
+  ...
+# Subtest: every shade the shop pages use is one that changes
+ok 82 - every shade the shop pages use is one that changes
+  ---
+  duration_ms: 0.553843
+  type: 'test'
+  ...
+# Subtest: only a plain colour and a known background can be saved
+ok 83 - only a plain colour and a known background can be saved
+  ---
+  duration_ms: 0.476783
+  type: 'test'
+  ...
+1..83
+# tests 160
+# suites 28
+# pass 160
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 33800.796551
+
+exit code 0

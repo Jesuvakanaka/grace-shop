@@ -1,0 +1,82 @@
+$ npx prisma migrate deploy
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   0 changed files
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "vs11_joined_after", schema "public" at "localhost:5432"
+
+58 migrations found in prisma/migrations
+
+Applying migration `20261229120000_business_websites`
+Applying migration `20261229150000_product_specs`
+Applying migration `20261229180000_website_colours`
+Applying migration `20261229200000_studio_credits`
+Applying migration `20261229220000_capture_subject`
+Applying migration `20261230060000_website_design`
+Applying migration `20261230100000_studio_attempts`
+Applying migration `20261230140000_classic_design`
+Applying migration `20261230180000_service_plans`
+Applying migration `20261230220000_team`
+Applying migration `20261230240000_plan_tiers`
+Applying migration `20261230260000_second_step`
+Applying migration `20261230280000_website_open`
+Applying migration `20261230300000_website_own_details`
+Applying migration `20261230320000_owner_messages`
+Applying migration `20261230340000_photo_words`
+Applying migration `20261230360000_visit_website`
+Applying migration `20261230380000_support_access`
+Applying migration `20261231100000_studio_checks`
+Applying migration `20261231120000_agree_and_ask`
+Applying migration `20261231140000_vyra_bills`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261229120000_business_websites/
+    └─ migration.sql
+  └─ 20261229150000_product_specs/
+    └─ migration.sql
+  └─ 20261229180000_website_colours/
+    └─ migration.sql
+  └─ 20261229200000_studio_credits/
+    └─ migration.sql
+  └─ 20261229220000_capture_subject/
+    └─ migration.sql
+  └─ 20261230060000_website_design/
+    └─ migration.sql
+  └─ 20261230100000_studio_attempts/
+    └─ migration.sql
+  └─ 20261230140000_classic_design/
+    └─ migration.sql
+  └─ 20261230180000_service_plans/
+    └─ migration.sql
+  └─ 20261230220000_team/
+    └─ migration.sql
+  └─ 20261230240000_plan_tiers/
+    └─ migration.sql
+  └─ 20261230260000_second_step/
+    └─ migration.sql
+  └─ 20261230280000_website_open/
+    └─ migration.sql
+  └─ 20261230300000_website_own_details/
+    └─ migration.sql
+  └─ 20261230320000_owner_messages/
+    └─ migration.sql
+  └─ 20261230340000_photo_words/
+    └─ migration.sql
+  └─ 20261230360000_visit_website/
+    └─ migration.sql
+  └─ 20261230380000_support_access/
+    └─ migration.sql
+  └─ 20261231100000_studio_checks/
+    └─ migration.sql
+  └─ 20261231120000_agree_and_ask/
+    └─ migration.sql
+  └─ 20261231140000_vyra_bills/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+
+exit code 0

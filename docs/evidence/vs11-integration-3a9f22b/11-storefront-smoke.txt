@@ -1,0 +1,32 @@
+$ npx playwright test -c playwright.smoke.config.ts --trace off
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   1 changed files
+
+[WebServer] ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+
+Running 20 tests using 1 worker
+
+  ✓   1 [phone] › tests/smoke/storefront.spec.ts:39:5 › the feed shows the published pieces with a real link to each (2.2s)
+  -   2 [phone] › tests/smoke/storefront.spec.ts:47:5 › on a computer the arrow keys move between looks
+  ✓   3 [phone] › tests/smoke/storefront.spec.ts:62:5 › a piece's address opens it with its own title and details (1.5s)
+  ✓   4 [phone] › tests/smoke/storefront.spec.ts:71:5 › a piece's old address redirects to its current one (1.3s)
+  ✓   5 [phone] › tests/smoke/storefront.spec.ts:87:7 › /collections/smoke-dresses loads (1.2s)
+  ✓   6 [phone] › tests/smoke/storefront.spec.ts:87:7 › /visit loads (1.1s)
+  ✓   7 [phone] › tests/smoke/storefront.spec.ts:87:7 › /about loads (1.3s)
+  ✓   8 [phone] › tests/smoke/storefront.spec.ts:87:7 › /privacy loads (1.0s)
+  ✓   9 [phone] › tests/smoke/storefront.spec.ts:96:7 › /p/smoke-no-such-piece is a proper not-found page (1.1s)
+  ✓  10 [phone] › tests/smoke/storefront.spec.ts:96:7 › /no-such-page is a proper not-found page (1.1s)
+  ✓  11 [desktop] › tests/smoke/storefront.spec.ts:39:5 › the feed shows the published pieces with a real link to each (1.2s)
+  ✓  12 [desktop] › tests/smoke/storefront.spec.ts:47:5 › on a computer the arrow keys move between looks (2.9s)
+  ✓  13 [desktop] › tests/smoke/storefront.spec.ts:62:5 › a piece's address opens it with its own title and details (1.2s)
+  ✓  14 [desktop] › tests/smoke/storefront.spec.ts:71:5 › a piece's old address redirects to its current one (1.1s)
+  ✓  15 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /collections/smoke-dresses loads (1.0s)
+  ✓  16 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /visit loads (1.0s)
+  ✓  17 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /about loads (1.2s)
+  ✓  18 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /privacy loads (1.0s)
+  ✓  19 [desktop] › tests/smoke/storefront.spec.ts:96:7 › /p/smoke-no-such-piece is a proper not-found page (1.0s)
+  ✓  20 [desktop] › tests/smoke/storefront.spec.ts:96:7 › /no-such-page is a proper not-found page (1.0s)
+
+  1 skipped
+  19 passed (28.5s)
+
+exit code 0

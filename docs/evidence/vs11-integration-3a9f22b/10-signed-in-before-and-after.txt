@@ -1,0 +1,423 @@
+$ npx tsx /home/user/vs11-spike/experiments/vs11-isolation/signed-in.mts compare http://localhost:3301 http://localhost:3302 /tmp/vs11-joined-3a9f22b/before /tmp/joined/pictures
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   0 changed files
+
+same owner-computer-capture-1 (382 letters)
+same owner-computer-capture (840 letters)
+same owner-computer-cash (992 letters)
+same owner-computer-closing (980 letters)
+same owner-computer-creditors (542 letters)
+same owner-computer-daily-log (1280 letters)
+same owner-computer-debtors (534 letters)
+same owner-computer-expenses (539 letters)
+same owner-computer-import-history (456 letters)
+same owner-computer-import (623 letters)
+same owner-computer-insights (2940 letters)
+same owner-computer-marketing-activity (598 letters)
+same owner-computer-marketing-ads (1454 letters)
+same owner-computer-marketing-approvals (736 letters)
+same owner-computer-marketing-audiences (763 letters)
+same owner-computer-marketing-campaigns-1 (548 letters)
+same owner-computer-marketing-campaigns (702 letters)
+same owner-computer-marketing-channels (16254 letters)
+same owner-computer-marketing-contacts (1499 letters)
+same owner-computer-marketing-content-1 (547 letters)
+same owner-computer-marketing-content-new (2723 letters)
+same owner-computer-marketing-content (620 letters)
+same owner-computer-marketing-enquiries-1 (547 letters)
+same owner-computer-marketing-enquiries (1378 letters)
+same owner-computer-marketing-follow-ups (716 letters)
+same owner-computer-marketing-messages-1 (547 letters)
+same owner-computer-marketing-messages (1653 letters)
+same owner-computer-marketing (1704 letters)
+same owner-computer-marketing-partners (994 letters)
+same owner-computer-marketing-quick-connections (1558 letters)
+same owner-computer-marketing-quick (875 letters)
+same owner-computer-marketing-results (4098 letters)
+same owner-computer-marketing-settings (5392 letters)
+same owner-computer-home (806 letters)
+same owner-computer-products (2910 letters)
+same owner-computer-reports (1553 letters)
+same owner-computer-sales (798 letters)
+same owner-computer-settings-exchange-rate (545 letters)
+same owner-computer-settings-password (532 letters)
+same owner-computer-stock-ledger (1349 letters)
+same owner-computer-website-categories (760 letters)
+same owner-computer-website (760 letters)
+same owner-computer-website-reviews (856 letters)
+same owner-computer-website-settings (3516 letters)
+same owner-phone-capture-1 (80 letters)
+same owner-phone-capture (538 letters)
+same owner-phone-cash (690 letters)
+same owner-phone-closing (679 letters)
+same owner-phone-creditors (189 letters)
+same owner-phone-daily-log (978 letters)
+same owner-phone-debtors (172 letters)
+same owner-phone-expenses (191 letters)
+same owner-phone-import-history (154 letters)
+same owner-phone-import (322 letters)
+same owner-phone-insights (2639 letters)
+same owner-phone-marketing-activity (297 letters)
+same owner-phone-marketing-ads (1153 letters)
+same owner-phone-marketing-approvals (434 letters)
+same owner-phone-marketing-audiences (462 letters)
+same owner-phone-marketing-campaigns-1 (246 letters)
+same owner-phone-marketing-campaigns (401 letters)
+same owner-phone-marketing-channels (15952 letters)
+same owner-phone-marketing-contacts (1197 letters)
+same owner-phone-marketing-content-1 (245 letters)
+same owner-phone-marketing-content-new (2421 letters)
+same owner-phone-marketing-content (318 letters)
+same owner-phone-marketing-enquiries-1 (245 letters)
+same owner-phone-marketing-enquiries (1077 letters)
+same owner-phone-marketing-follow-ups (415 letters)
+same owner-phone-marketing-messages-1 (245 letters)
+same owner-phone-marketing-messages (1352 letters)
+same owner-phone-marketing (1402 letters)
+same owner-phone-marketing-partners (693 letters)
+same owner-phone-marketing-quick-connections (1256 letters)
+same owner-phone-marketing-quick (573 letters)
+same owner-phone-marketing-results (3797 letters)
+same owner-phone-marketing-settings (5090 letters)
+same owner-phone-home (520 letters)
+same owner-phone-products (1988 letters)
+same owner-phone-reports (1251 letters)
+same owner-phone-sales (441 letters)
+same owner-phone-settings-exchange-rate (243 letters)
+same owner-phone-settings-password (230 letters)
+same owner-phone-stock-ledger (975 letters)
+same owner-phone-website-categories (459 letters)
+same owner-phone-website (459 letters)
+same owner-phone-website-reviews (555 letters)
+same owner-phone-website-settings (3214 letters)
+same staff-computer-capture-1 (315 letters)
+same staff-computer-capture (315 letters)
+same staff-computer-cash (905 letters)
+same staff-computer-closing (795 letters)
+same staff-computer-creditors (437 letters)
+same staff-computer-daily-log (1193 letters)
+same staff-computer-debtors (447 letters)
+same staff-computer-expenses (452 letters)
+same staff-computer-import-history (70 letters, the same page error in both: r.map is not a function)
+same staff-computer-import (536 letters)
+same staff-computer-insights (316 letters)
+same staff-computer-marketing-activity (309 letters)
+same staff-computer-marketing-ads (309 letters)
+same staff-computer-marketing-approvals (309 letters)
+same staff-computer-marketing-audiences (309 letters)
+same staff-computer-marketing-campaigns-1 (309 letters)
+same staff-computer-marketing-campaigns (309 letters)
+same staff-computer-marketing-channels (309 letters)
+same staff-computer-marketing-contacts (309 letters)
+same staff-computer-marketing-content-1 (309 letters)
+same staff-computer-marketing-content-new (309 letters)
+same staff-computer-marketing-content (309 letters)
+same staff-computer-marketing-enquiries-1 (309 letters)
+same staff-computer-marketing-enquiries (309 letters)
+same staff-computer-marketing-follow-ups (309 letters)
+same staff-computer-marketing-messages-1 (309 letters)
+same staff-computer-marketing-messages (309 letters)
+same staff-computer-marketing (309 letters)
+same staff-computer-marketing-partners (309 letters)
+same staff-computer-marketing-quick-connections (309 letters)
+same staff-computer-marketing-quick (309 letters)
+same staff-computer-marketing-results (309 letters)
+same staff-computer-marketing-settings (309 letters)
+same staff-computer-home (719 letters)
+same staff-computer-products (1417 letters)
+same staff-computer-reports (1466 letters)
+same staff-computer-sales (711 letters)
+same staff-computer-settings-exchange-rate (484 letters)
+same staff-computer-settings-password (445 letters)
+same staff-computer-stock-ledger (1262 letters)
+same staff-computer-website-categories (309 letters)
+same staff-computer-website (309 letters)
+same staff-computer-website-reviews (309 letters)
+same staff-computer-website-settings (346 letters)
+same staff-phone-capture-1 (97 letters)
+same staff-phone-capture (97 letters)
+same staff-phone-cash (686 letters)
+same staff-phone-closing (576 letters)
+same staff-phone-creditors (167 letters)
+same staff-phone-daily-log (974 letters)
+same staff-phone-debtors (168 letters)
+same staff-phone-expenses (187 letters)
+same staff-phone-import-history (70 letters, the same page error in both: r.map is not a function)
+same staff-phone-import (318 letters)
+same staff-phone-insights (98 letters)
+same staff-phone-marketing-activity (91 letters)
+same staff-phone-marketing-ads (91 letters)
+same staff-phone-marketing-approvals (91 letters)
+same staff-phone-marketing-audiences (91 letters)
+same staff-phone-marketing-campaigns-1 (91 letters)
+same staff-phone-marketing-campaigns (91 letters)
+same staff-phone-marketing-channels (91 letters)
+same staff-phone-marketing-contacts (91 letters)
+same staff-phone-marketing-content-1 (91 letters)
+same staff-phone-marketing-content-new (91 letters)
+same staff-phone-marketing-content (91 letters)
+same staff-phone-marketing-enquiries-1 (91 letters)
+same staff-phone-marketing-enquiries (91 letters)
+same staff-phone-marketing-follow-ups (91 letters)
+same staff-phone-marketing-messages-1 (91 letters)
+same staff-phone-marketing-messages (91 letters)
+same staff-phone-marketing (91 letters)
+same staff-phone-marketing-partners (91 letters)
+same staff-phone-marketing-quick-connections (91 letters)
+same staff-phone-marketing-quick (91 letters)
+same staff-phone-marketing-results (91 letters)
+same staff-phone-marketing-settings (91 letters)
+same staff-phone-home (512 letters)
+same staff-phone-products (1209 letters)
+same staff-phone-reports (1247 letters)
+same staff-phone-sales (437 letters)
+same staff-phone-settings-exchange-rate (265 letters)
+same staff-phone-settings-password (226 letters)
+same staff-phone-stock-ledger (971 letters)
+same staff-phone-website-categories (91 letters)
+same staff-phone-website (91 letters)
+same staff-phone-website-reviews (91 letters)
+same staff-phone-website-settings (128 letters)
+same owner GET /api/auth/session: 200
+same owner GET /api/capture/1: 404
+same owner GET /api/capture/house-model: 200
+same owner GET /api/capture: 200
+same owner GET /api/cash: 400
+same owner GET /api/closing: 200
+same owner GET /api/creditors/1: 200
+same owner GET /api/creditors: 200
+expected owner GET /api/dashboard: 200 / 200: .lowStockItems.*.specs: new field, null
+same owner GET /api/debtors/1: 200
+same owner GET /api/debtors: 200
+same owner GET /api/exchange-rate: 200
+same owner GET /api/expenses/categories: 200
+same owner GET /api/expenses: 200
+same owner GET /api/health: 200
+same owner GET /api/images/1: 400
+same owner GET /api/images/public/1: 404
+same owner GET /api/import/history: 200
+same owner GET /api/import/templates/1: 200
+same owner GET /api/insights: 200
+same owner GET /api/marketing/ads/1: 404
+same owner GET /api/marketing/ads: 200
+same owner GET /api/marketing/audiences/1: 404
+same owner GET /api/marketing/audiences: 200
+same owner GET /api/marketing/audit: 200
+same owner GET /api/marketing/broadcasts/1/recipients: 200
+same owner GET /api/marketing/broadcasts/1: 404
+same owner GET /api/marketing/broadcasts: 200
+same owner GET /api/marketing/budget: 200
+same owner GET /api/marketing/campaigns/1: 404
+same owner GET /api/marketing/campaigns: 200
+same owner GET /api/marketing/catalogue: 200
+same owner GET /api/marketing/channels: 200
+same owner GET /api/marketing/contacts/1: 404
+same owner GET /api/marketing/contacts/export: 200
+same owner GET /api/marketing/contacts: 200
+same owner GET /api/marketing/content/1: 404
+same owner GET /api/marketing/content: 200
+same owner GET /api/marketing/enquiries/1: 404
+same owner GET /api/marketing/enquiries: 200
+same owner GET /api/marketing/follow-ups: 200
+same owner GET /api/marketing/halt: 200
+same owner GET /api/marketing/message-suggestions: 200
+same owner GET /api/marketing/partners/1/kit: 404
+same owner GET /api/marketing/partners/1: 404
+same owner GET /api/marketing/partners: 200
+same owner GET /api/marketing/posts/1: 404
+same owner GET /api/marketing/posts: 200
+same owner GET /api/marketing/products/1/profile: 200
+same owner GET /api/marketing/products: 200
+same owner GET /api/marketing/quick/advert/cap: 400
+same owner GET /api/marketing/quick/pieces: 200
+same owner GET /api/marketing/recommendations: 200
+same owner GET /api/marketing/results: 200
+same owner GET /api/marketing/results/truth: 200
+same owner GET /api/marketing/sales/1/attribution: 200
+same owner GET /api/marketing/sales: 400
+same owner GET /api/marketing/settings: 200
+same owner GET /api/marketing/status: 200
+same owner GET /api/marketing/suggestions: 200
+same owner GET /api/products/1/capture: 200
+expected owner GET /api/products/1: 200 / 200: .specs: new field, null
+expected owner GET /api/products: 200 / 200: .*.specs: new field, null
+same owner GET /api/public/marketing/feed.csv: 404
+same owner GET /api/public/marketing/feed.xml: 404
+same owner GET /api/public/marketing/unsubscribe: 400
+same owner GET /api/public/products: 200
+expected owner GET /api/sales/1: 200 / 200: .items.*.product.specs: new field, null
+expected owner GET /api/sales: 200 / 200: .*.items.*.product.specs: new field, null
+same owner GET /api/shop-day: 200
+same owner GET /api/stock-movements: 400
+same owner GET /api/videos/1: 404
+same owner GET /api/videos/public/1: 404
+same owner GET /api/website/categories: 200
+same owner GET /api/website/products/1: 200
+same owner GET /api/website/products/1/video: 200
+same owner GET /api/website/products: 200
+same owner GET /api/website/reviews/count: 200
+same owner GET /api/website/reviews: 200
+same owner GET /api/website/settings: 200
+same staff GET /api/auth/session: 200
+same staff GET /api/capture/1: 403
+same staff GET /api/capture/house-model: 403
+same staff GET /api/capture: 403
+same staff GET /api/cash: 400
+same staff GET /api/closing: 200
+same staff GET /api/creditors/1: 200
+same staff GET /api/creditors: 200
+expected staff GET /api/dashboard: 200 / 200: .lowStockItems.*.specs: new field, null
+same staff GET /api/debtors/1: 200
+same staff GET /api/debtors: 200
+same staff GET /api/exchange-rate: 200
+same staff GET /api/expenses/categories: 200
+same staff GET /api/expenses: 200
+same staff GET /api/health: 200
+same staff GET /api/images/1: 400
+same staff GET /api/images/public/1: 404
+same staff GET /api/import/history: 403
+same staff GET /api/import/templates/1: 403
+same staff GET /api/insights: 403
+same staff GET /api/marketing/ads/1: 403
+same staff GET /api/marketing/ads: 403
+same staff GET /api/marketing/audiences/1: 403
+same staff GET /api/marketing/audiences: 403
+same staff GET /api/marketing/audit: 403
+same staff GET /api/marketing/broadcasts/1/recipients: 403
+same staff GET /api/marketing/broadcasts/1: 403
+same staff GET /api/marketing/broadcasts: 403
+same staff GET /api/marketing/budget: 403
+same staff GET /api/marketing/campaigns/1: 403
+same staff GET /api/marketing/campaigns: 403
+same staff GET /api/marketing/catalogue: 403
+same staff GET /api/marketing/channels: 403
+same staff GET /api/marketing/contacts/1: 403
+same staff GET /api/marketing/contacts/export: 403
+same staff GET /api/marketing/contacts: 403
+same staff GET /api/marketing/content/1: 403
+same staff GET /api/marketing/content: 403
+same staff GET /api/marketing/enquiries/1: 403
+same staff GET /api/marketing/enquiries: 403
+same staff GET /api/marketing/follow-ups: 403
+same staff GET /api/marketing/halt: 403
+same staff GET /api/marketing/message-suggestions: 403
+same staff GET /api/marketing/partners/1/kit: 403
+same staff GET /api/marketing/partners/1: 403
+same staff GET /api/marketing/partners: 403
+same staff GET /api/marketing/posts/1: 403
+same staff GET /api/marketing/posts: 403
+same staff GET /api/marketing/products/1/profile: 403
+same staff GET /api/marketing/products: 403
+same staff GET /api/marketing/quick/advert/cap: 403
+same staff GET /api/marketing/quick/pieces: 403
+same staff GET /api/marketing/recommendations: 403
+same staff GET /api/marketing/results: 403
+same staff GET /api/marketing/results/truth: 403
+same staff GET /api/marketing/sales/1/attribution: 403
+same staff GET /api/marketing/sales: 403
+same staff GET /api/marketing/settings: 403
+same staff GET /api/marketing/status: 403
+same staff GET /api/marketing/suggestions: 403
+same staff GET /api/products/1/capture: 403
+expected staff GET /api/products/1: 200 / 200: .specs: new field, null
+expected staff GET /api/products: 200 / 200: .*.specs: new field, null
+same staff GET /api/public/marketing/feed.csv: 404
+same staff GET /api/public/marketing/feed.xml: 404
+same staff GET /api/public/marketing/unsubscribe: 400
+same staff GET /api/public/products: 200
+expected staff GET /api/sales/1: 200 / 200: .items.*.product.specs: new field, null
+expected staff GET /api/sales: 200 / 200: .*.items.*.product.specs: new field, null
+same staff GET /api/shop-day: 200
+same staff GET /api/stock-movements: 400
+same staff GET /api/videos/1: 404
+same staff GET /api/videos/public/1: 404
+same staff GET /api/website/categories: 403
+same staff GET /api/website/products/1: 403
+same staff GET /api/website/products/1/video: 403
+same staff GET /api/website/products: 403
+same staff GET /api/website/reviews/count: 403
+same staff GET /api/website/reviews: 403
+same staff GET /api/website/settings: 403
+same signed out GET /api/auth/session: 401
+same signed out GET /api/capture/1: 401
+same signed out GET /api/capture/house-model: 401
+same signed out GET /api/capture: 401
+same signed out GET /api/cash: 401
+same signed out GET /api/closing: 401
+same signed out GET /api/creditors/1: 401
+same signed out GET /api/creditors: 401
+same signed out GET /api/dashboard: 401
+same signed out GET /api/debtors/1: 401
+same signed out GET /api/debtors: 401
+same signed out GET /api/exchange-rate: 401
+same signed out GET /api/expenses/categories: 401
+same signed out GET /api/expenses: 401
+same signed out GET /api/health: 200
+same signed out GET /api/images/1: 401
+same signed out GET /api/images/public/1: 404
+same signed out GET /api/import/history: 401
+same signed out GET /api/import/templates/1: 401
+same signed out GET /api/insights: 401
+same signed out GET /api/marketing/ads/1: 401
+same signed out GET /api/marketing/ads: 401
+same signed out GET /api/marketing/audiences/1: 401
+same signed out GET /api/marketing/audiences: 401
+same signed out GET /api/marketing/audit: 401
+same signed out GET /api/marketing/broadcasts/1/recipients: 401
+same signed out GET /api/marketing/broadcasts/1: 401
+same signed out GET /api/marketing/broadcasts: 401
+same signed out GET /api/marketing/budget: 401
+same signed out GET /api/marketing/campaigns/1: 401
+same signed out GET /api/marketing/campaigns: 401
+same signed out GET /api/marketing/catalogue: 401
+same signed out GET /api/marketing/channels: 401
+same signed out GET /api/marketing/contacts/1: 401
+same signed out GET /api/marketing/contacts/export: 401
+same signed out GET /api/marketing/contacts: 401
+same signed out GET /api/marketing/content/1: 401
+same signed out GET /api/marketing/content: 401
+same signed out GET /api/marketing/enquiries/1: 401
+same signed out GET /api/marketing/enquiries: 401
+same signed out GET /api/marketing/follow-ups: 401
+same signed out GET /api/marketing/halt: 401
+same signed out GET /api/marketing/message-suggestions: 401
+same signed out GET /api/marketing/partners/1/kit: 401
+same signed out GET /api/marketing/partners/1: 401
+same signed out GET /api/marketing/partners: 401
+same signed out GET /api/marketing/posts/1: 401
+same signed out GET /api/marketing/posts: 401
+same signed out GET /api/marketing/products/1/profile: 401
+same signed out GET /api/marketing/products: 401
+same signed out GET /api/marketing/quick/advert/cap: 401
+same signed out GET /api/marketing/quick/pieces: 401
+same signed out GET /api/marketing/recommendations: 401
+same signed out GET /api/marketing/results: 401
+same signed out GET /api/marketing/results/truth: 401
+same signed out GET /api/marketing/sales/1/attribution: 401
+same signed out GET /api/marketing/sales: 401
+same signed out GET /api/marketing/settings: 401
+same signed out GET /api/marketing/status: 401
+same signed out GET /api/marketing/suggestions: 401
+same signed out GET /api/products/1/capture: 401
+same signed out GET /api/products/1: 401
+same signed out GET /api/products: 401
+same signed out GET /api/public/marketing/feed.csv: 404
+same signed out GET /api/public/marketing/feed.xml: 404
+same signed out GET /api/public/marketing/unsubscribe: 400
+same signed out GET /api/public/products: 200
+same signed out GET /api/sales/1: 401
+same signed out GET /api/sales: 401
+same signed out GET /api/shop-day: 401
+same signed out GET /api/stock-movements: 401
+same signed out GET /api/videos/1: 401
+same signed out GET /api/videos/public/1: 404
+same signed out GET /api/website/categories: 401
+same signed out GET /api/website/products/1: 401
+same signed out GET /api/website/products/1/video: 401
+same signed out GET /api/website/products: 401
+same signed out GET /api/website/reviews/count: 401
+same signed out GET /api/website/reviews: 401
+same signed out GET /api/website/settings: 401
+
+44 screens, 2 people, 2 sizes; 80 addresses, 3 ways: 10 with only the new empty field "specs", 0 different.
+
+exit code 0

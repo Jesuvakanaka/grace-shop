@@ -1,0 +1,77 @@
+$ npx playwright test -c joined.config.ts auth day-closing day-selection daily-log creditor-payment debtor-payment products reports cash-position
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   1 changed files
+
+[WebServer] ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+
+Running 18 tests using 1 worker
+
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓   1 [chromium] › tests/e2e/auth.spec.ts:10:7 › Authentication and role access › Staff and owner permissions plus logout and unauthenticated redirect (2.8s)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓   2 [chromium] › tests/e2e/cash-position.spec.ts:15:7 › Cash Position Tracker › Expected closing and variance calculations update from counted cash (4.3s)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓   3 [chromium] › tests/e2e/creditor-payment.spec.ts:10:7 › Creditor Creation and Payment › Creates Supplier Bob and records partial payment (1.9s)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓   4 [chromium] › tests/e2e/daily-log-cash-sale.spec.ts:15:7 › Daily Log - Cash Sale › Records cash sale and updates stock, sales log, and dashboard (4.2s)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓   5 [chromium] › tests/e2e/daily-log-credit-sale.spec.ts:16:7 › Daily Log - Credit Sale and Debtor › Records credit sale and debtor outstanding with required validation (5.3s)
+  ✓   6 [chromium] › tests/e2e/daily-log-forms.spec.ts:32:5 › the four Daily Log forms send the right request and clear after success (2.7s)
+  ✓   7 [chromium] › tests/e2e/daily-log-forms.spec.ts:81:5 › a refused entry keeps what was typed, and a tab switch does not lose it (1.3s)
+  ✓   8 [chromium] › tests/e2e/daily-log-forms.spec.ts:109:5 › report switching shows each typed report (987ms)
+  ✓   9 [chromium] › tests/e2e/daily-log-forms.spec.ts:131:5 › a report whose answer is the wrong shape says so instead of showing an empty table (524ms)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓  10 [chromium] › tests/e2e/day-closing.spec.ts:16:7 › End-of-Day Closing › Save draft, close day, and verify lock state (5.9s)
+  ✓  11 [chromium] › tests/e2e/day-selection.spec.ts:48:5 › Closing: Monday answering after Tuesday leaves Tuesday on screen and in the saved draft (1.0s)
+  ✓  12 [chromium] › tests/e2e/day-selection.spec.ts:76:5 › Closing: a day that fails to load clears the previous day and cannot be saved (538ms)
+  ✓  13 [chromium] › tests/e2e/day-selection.spec.ts:90:5 › Cash: Monday answering after Tuesday leaves Tuesday on screen and in the saved till (1.0s)
+  ✓  14 [chromium] › tests/e2e/day-selection.spec.ts:113:5 › Reports: a fast report-type change and a fast ledger product change show the newer choice (1.3s)
+  ✓  15 [chromium] › tests/e2e/day-selection.spec.ts:147:5 › Closing: a sale during closing is explained, the old count is cleared and the day stays open (ZP-1686) (658ms)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓  16 [chromium] › tests/e2e/debtor-payment.spec.ts:16:7 › Debtor Payment using Real File Debtor › Partial debtor payment updates debtor status and cash position (4.2s)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✘  17 [chromium] › tests/e2e/products.spec.ts:10:7 › Product Master and Pricing › Imported products, pricing verification, manual create, duplicate warning (7.3s)
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✓  18 [chromium] › tests/e2e/reports.spec.ts:10:7 › Reports and Print Layouts › Open each report and verify print-friendly layout markers (2.5s)
+
+
+  1) [chromium] › tests/e2e/products.spec.ts:10:7 › Product Master and Pricing › Imported products, pricing verification, manual create, duplicate warning 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('[data-testid="product-row"][data-item-number="1"]').locator('td').nth(2)
+    Expected substring: "55"
+    Received string:    "1"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" with timeout 5000ms
+      - waiting for locator('[data-testid="product-row"][data-item-number="1"]').locator('td').nth(2)
+        14 × locator resolved to <td class="p-2">1</td>
+           - unexpected value "1"
+
+
+      18 |     const item1 = page.locator('[data-testid="product-row"][data-item-number="1"]');
+      19 |     await expect(item1).toContainText('Children');
+    > 20 |     await expect(item1.locator('td').nth(2)).toContainText('55');
+         |                                              ^
+      21 |     await expect(item1.locator('td').nth(4)).toContainText('110');
+      22 |     await expect(item1.locator('td').nth(3)).toContainText('$8.13');
+      23 |     await expect(item1.locator('td').nth(5)).toContainText('$16.26');
+        at /tmp/vs11-joined-3a9f22b/single/tests/e2e/products.spec.ts:20:46
+
+    Error Context: test-results/joined/products-Product-Master-an-c7dd9-al-create-duplicate-warning-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/products.spec.ts:10:7 › Product Master and Pricing › Imported products, pricing verification, manual create, duplicate warning 
+  17 passed (51.8s)
+
+exit code 1

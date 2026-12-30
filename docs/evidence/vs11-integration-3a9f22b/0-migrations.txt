@@ -1,0 +1,193 @@
+$ npx prisma migrate deploy
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   0 changed files
+
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "vs11_joined_single", schema "public" at "localhost:5432"
+
+58 migrations found in prisma/migrations
+
+Applying migration `0_init`
+Applying migration `20261031093852_product_wholesale_fields`
+Applying migration `20261101090000_storefront_website_fields`
+Applying migration `20261101120000_site_settings`
+Applying migration `20261102090000_product_video`
+Applying migration `20261103090000_analytics_events`
+Applying migration `20261104090000_reviews`
+Applying migration `20261105090000_analytics_insights_rollups`
+Applying migration `20261106090000_product_loves`
+Applying migration `20261107090000_popularity_ranking`
+Applying migration `20261108090000_ranking_visit_rollups`
+Applying migration `20261109090000_details_card`
+Applying migration `20261117090000_feed_view_setting`
+Applying migration `20261117100000_feed_view_rollup`
+Applying migration `20261121090000_category_show_last_in_feed`
+Applying migration `20261126090000_ai_product_capture`
+Applying migration `20261126180000_capture_house_model`
+Applying migration `20261126200000_marketing_hub`
+Applying migration `20261126220000_marketing_ads`
+Applying migration `20261126230000_marketing_results`
+Applying migration `20261127000000_marketing_contacts_partners`
+Applying migration `20261127120000_marketing_selling_brief`
+Applying migration `20261128150000_marketing_shop_truth`
+Applying migration `20261128170000_sales_refunds_attribution`
+Applying migration `20261128190000_marketing_enquiries_consent_purpose`
+Applying migration `20261128210000_product_capture_conversation`
+Applying migration `20261128220000_selling_profile_1b`
+Applying migration `20261129000000_marketing_revisions`
+Applying migration `20261129010000_marketing_audit_detail`
+Applying migration `20261129020000_marketing_contact_erase`
+Applying migration `20261129030000_marketing_message_limits`
+Applying migration `20261129040000_marketing_follow_ups`
+Applying migration `20261129050000_marketing_message_suggestions`
+Applying migration `20261130010000_harare_shop_days`
+Applying migration `20261201010000_marketing_quick_post_only`
+Applying migration `20261211010000_multi_store`
+Applying migration `20261212010000_revert_multi_store`
+Applying migration `20261229120000_business_websites`
+Applying migration `20261229150000_product_specs`
+Applying migration `20261229180000_website_colours`
+Applying migration `20261229200000_studio_credits`
+Applying migration `20261229220000_capture_subject`
+Applying migration `20261230060000_website_design`
+Applying migration `20261230100000_studio_attempts`
+Applying migration `20261230140000_classic_design`
+Applying migration `20261230180000_service_plans`
+Applying migration `20261230220000_team`
+Applying migration `20261230240000_plan_tiers`
+Applying migration `20261230260000_second_step`
+Applying migration `20261230280000_website_open`
+Applying migration `20261230300000_website_own_details`
+Applying migration `20261230320000_owner_messages`
+Applying migration `20261230340000_photo_words`
+Applying migration `20261230360000_visit_website`
+Applying migration `20261230380000_support_access`
+Applying migration `20261231100000_studio_checks`
+Applying migration `20261231120000_agree_and_ask`
+Applying migration `20261231140000_vyra_bills`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 0_init/
+    └─ migration.sql
+  └─ 20261031093852_product_wholesale_fields/
+    └─ migration.sql
+  └─ 20261101090000_storefront_website_fields/
+    └─ migration.sql
+  └─ 20261101120000_site_settings/
+    └─ migration.sql
+  └─ 20261102090000_product_video/
+    └─ migration.sql
+  └─ 20261103090000_analytics_events/
+    └─ migration.sql
+  └─ 20261104090000_reviews/
+    └─ migration.sql
+  └─ 20261105090000_analytics_insights_rollups/
+    └─ migration.sql
+  └─ 20261106090000_product_loves/
+    └─ migration.sql
+  └─ 20261107090000_popularity_ranking/
+    └─ migration.sql
+  └─ 20261108090000_ranking_visit_rollups/
+    └─ migration.sql
+  └─ 20261109090000_details_card/
+    └─ migration.sql
+  └─ 20261117090000_feed_view_setting/
+    └─ migration.sql
+  └─ 20261117100000_feed_view_rollup/
+    └─ migration.sql
+  └─ 20261121090000_category_show_last_in_feed/
+    └─ migration.sql
+  └─ 20261126090000_ai_product_capture/
+    └─ migration.sql
+  └─ 20261126180000_capture_house_model/
+    └─ migration.sql
+  └─ 20261126200000_marketing_hub/
+    └─ migration.sql
+  └─ 20261126220000_marketing_ads/
+    └─ migration.sql
+  └─ 20261126230000_marketing_results/
+    └─ migration.sql
+  └─ 20261127000000_marketing_contacts_partners/
+    └─ migration.sql
+  └─ 20261127120000_marketing_selling_brief/
+    └─ migration.sql
+  └─ 20261128150000_marketing_shop_truth/
+    └─ migration.sql
+  └─ 20261128170000_sales_refunds_attribution/
+    └─ migration.sql
+  └─ 20261128190000_marketing_enquiries_consent_purpose/
+    └─ migration.sql
+  └─ 20261128210000_product_capture_conversation/
+    └─ migration.sql
+  └─ 20261128220000_selling_profile_1b/
+    └─ migration.sql
+  └─ 20261129000000_marketing_revisions/
+    └─ migration.sql
+  └─ 20261129010000_marketing_audit_detail/
+    └─ migration.sql
+  └─ 20261129020000_marketing_contact_erase/
+    └─ migration.sql
+  └─ 20261129030000_marketing_message_limits/
+    └─ migration.sql
+  └─ 20261129040000_marketing_follow_ups/
+    └─ migration.sql
+  └─ 20261129050000_marketing_message_suggestions/
+    └─ migration.sql
+  └─ 20261130010000_harare_shop_days/
+    └─ migration.sql
+  └─ 20261201010000_marketing_quick_post_only/
+    └─ migration.sql
+  └─ 20261211010000_multi_store/
+    └─ migration.sql
+  └─ 20261212010000_revert_multi_store/
+    └─ migration.sql
+  └─ 20261229120000_business_websites/
+    └─ migration.sql
+  └─ 20261229150000_product_specs/
+    └─ migration.sql
+  └─ 20261229180000_website_colours/
+    └─ migration.sql
+  └─ 20261229200000_studio_credits/
+    └─ migration.sql
+  └─ 20261229220000_capture_subject/
+    └─ migration.sql
+  └─ 20261230060000_website_design/
+    └─ migration.sql
+  └─ 20261230100000_studio_attempts/
+    └─ migration.sql
+  └─ 20261230140000_classic_design/
+    └─ migration.sql
+  └─ 20261230180000_service_plans/
+    └─ migration.sql
+  └─ 20261230220000_team/
+    └─ migration.sql
+  └─ 20261230240000_plan_tiers/
+    └─ migration.sql
+  └─ 20261230260000_second_step/
+    └─ migration.sql
+  └─ 20261230280000_website_open/
+    └─ migration.sql
+  └─ 20261230300000_website_own_details/
+    └─ migration.sql
+  └─ 20261230320000_owner_messages/
+    └─ migration.sql
+  └─ 20261230340000_photo_words/
+    └─ migration.sql
+  └─ 20261230360000_visit_website/
+    └─ migration.sql
+  └─ 20261230380000_support_access/
+    └─ migration.sql
+  └─ 20261231100000_studio_checks/
+    └─ migration.sql
+  └─ 20261231120000_agree_and_ask/
+    └─ migration.sql
+  └─ 20261231140000_vyra_bills/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+
+exit code 0

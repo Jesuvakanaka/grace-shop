@@ -1,0 +1,29 @@
+$ npx tsx experiments/vs11-isolation/rehearsal.ts /tmp/joined/first-visit
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   0 changed files
+
+✓ Vyra makes the shop: 4.6 s
+✓ The owner signs in with the link and sets up the code: 4.2 s
+✓ Website 1: words, number, colour: 6.2 s
+✓ Website 2: words, number, colour: 6.1 s
+✓ Product for website 1: 2.2 s
+✓ Product for website 2: 2.2 s
+✓ Agree, look, and open website 1: 6.3 s
+✓ Website 2 has no free trial: pay, then open: 13.4 s
+✓ A bigger plan in the middle of a period: 6.0 s
+✓ A customer finds a product and asks on WhatsApp: 0.9 s
+✓ The owner changes a price and the photo: 3.3 s
+✓ Two helpers: one adds products, one only looks: 5.3 s
+✓ One helper is removed and is out at once: 2.4 s
+✓ AI photos: agree, ask, pretend to pay: 5.6 s
+✓ AI photos: make, correct one free, use: 6.5 s
+✓ A sale takes the stock down: 5.5 s
+✓ A product comes off one website: 3.1 s
+✓ Vyra helps, only when let in: 9.0 s
+✓ A payment is late, and comes: 6.4 s
+✓ The owner takes a copy and stops one website: 2.3 s
+✓ Everything adds up: 0.3 s
+✓ The owner signs in again with a code: 1.1 s
+
+22 steps in 1.7 minutes of a computer, 61 pictures in /tmp/joined/first-visit. Nothing wrong.
+
+exit code 0

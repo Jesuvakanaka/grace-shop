@@ -1,0 +1,7 @@
+Seeding database...
+Created default owner user: owner / owner123
+Created default staff user: staff / staff123
+Created default exchange rate: 1 RMB = 0.14 USD
+Expense categories are defined in code: Transport, Food, Utilities, Rent, Supplies, Salary, Communication, Maintenance, Other
+Seeding complete!
+Storefront smoke fixture: 5 published pieces in 2 categories.

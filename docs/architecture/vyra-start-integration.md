@@ -1,5 +1,8 @@
 # Joining Vyra Start to the main code and to the till work
 
+**Later the same day the join with `master` was made for real, for review only:** `vs11/zp-975-integration`, `3a9f22b`, with its tests, the comparison of the
+signed-in screens and the way back in `docs/evidence/vs11-integration-3a9f22b/README.md`. The first row below is the earlier trial. The till is still not joined.
+
 30 December 2026. A plan. Nothing was merged or rebased; the joins below were made in a throwaway copy and deleted.
 Compared: this work `dfb8856` (46 commits, 349 files), `master` `3e241f1` (1 commit, 47 files) and `codex/vyara-pos-integration` `58deaf5`
 (32 commits, 149 files). All three start from `727e354`.

@@ -1,0 +1,43 @@
+$ npx playwright test -c joined.config.ts products
+commit 3e241f1eb8445128856018b683b28f48e84cfc53   1 changed files
+
+[WebServer] ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+
+Running 1 test using 1 worker
+
+Resetting database for E2E tests...
+Database reset and re-seeded successfully.
+  ✘  1 [chromium] › tests/e2e/products.spec.ts:10:7 › Product Master and Pricing › Imported products, pricing verification, manual create, duplicate warning (8.0s)
+
+
+  1) [chromium] › tests/e2e/products.spec.ts:10:7 › Product Master and Pricing › Imported products, pricing verification, manual create, duplicate warning 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('[data-testid="product-row"][data-item-number="1"]').locator('td').nth(2)
+    Expected substring: "55"
+    Received string:    "1"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" with timeout 5000ms
+      - waiting for locator('[data-testid="product-row"][data-item-number="1"]').locator('td').nth(2)
+        14 × locator resolved to <td class="p-2">1</td>
+           - unexpected value "1"
+
+
+      18 |     const item1 = page.locator('[data-testid="product-row"][data-item-number="1"]');
+      19 |     await expect(item1).toContainText('Children');
+    > 20 |     await expect(item1.locator('td').nth(2)).toContainText('55');
+         |                                              ^
+      21 |     await expect(item1.locator('td').nth(4)).toContainText('110');
+      22 |     await expect(item1.locator('td').nth(3)).toContainText('$8.13');
+      23 |     await expect(item1.locator('td').nth(5)).toContainText('$16.26');
+        at /tmp/vs11-joined-3a9f22b/before/tests/e2e/products.spec.ts:20:46
+
+    Error Context: test-results/joined/products-Product-Master-an-c7dd9-al-create-duplicate-warning-chromium/error-context.md
+
+  1 failed
+    [chromium] › tests/e2e/products.spec.ts:10:7 › Product Master and Pricing › Imported products, pricing verification, manual create, duplicate warning 
+
+exit code 1

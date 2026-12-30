@@ -1,0 +1,797 @@
+$ node --import tsx --test --test-reporter=tap --test-concurrency=1 tests/analytics-endpoint-db.test.ts tests/business-export.test.ts tests/cycle2-finance.test.ts tests/enquiry-list.test.ts tests/import-expenses-db.test.ts tests/one-time-code.test.ts tests/plan-tiers.test.ts tests/results-truth-shop-day-db.test.ts tests/service-plans.test.ts tests/shop-day.test.ts tests/storefront-technology.test.ts tests/studio-credits.test.ts tests/uat-cycle1-fixes-db.test.ts tests/vyra-directory.test.ts tests/website-look.test.ts
+commit 3a9f22b69256391cf88d482d626856d13c5653a3   1 changed files
+
+TAP version 13
+# Subtest: POST /api/public/events
+    # Subtest: stores a sendBeacon batch (text/plain) and answers 204 with no body
+    ok 1 - stores a sendBeacon batch (text/plain) and answers 204 with no body
+      ---
+      duration_ms: 41.988726
+      type: 'test'
+      ...
+    # Subtest: accepts fetch with application/json
+    ok 2 - accepts fetch with application/json
+      ---
+      duration_ms: 8.168079
+      type: 'test'
+      ...
+    # Subtest: a retried or replayed batch is stored once (event ids)
+    ok 3 - a retried or replayed batch is stored once (event ids)
+      ---
+      duration_ms: 11.223212
+      type: 'test'
+      ...
+    # Subtest: events about unpublished or unknown pieces are dropped, the rest kept
+    ok 4 - events about unpublished or unknown pieces are dropped, the rest kept
+      ---
+      duration_ms: 10.76826
+      type: 'test'
+      ...
+    # Subtest: invalid events are dropped one by one, valid ones in the same batch kept
+    ok 5 - invalid events are dropped one by one, valid ones in the same batch kept
+      ---
+      duration_ms: 6.152305
+      type: 'test'
+      ...
+    # Subtest: size and colour must be the piece's own options (case-insensitive), else the prop is dropped
+    ok 6 - size and colour must be the piece's own options (case-insensitive), else the prop is dropped
+      ---
+      duration_ms: 13.270593
+      type: 'test'
+      ...
+    # Subtest: bad envelope: 400, nothing stored
+    ok 7 - bad envelope: 400, nothing stored
+      ---
+      duration_ms: 9.285728
+      type: 'test'
+      ...
+    # Subtest: oversized body: 413 (by Content-Length and by actual size)
+    ok 8 - oversized body: 413 (by Content-Length and by actual size)
+      ---
+      duration_ms: 3.162056
+      type: 'test'
+      ...
+    # Subtest: wrong content type: 415
+    ok 9 - wrong content type: 415
+      ---
+      duration_ms: 2.259294
+      type: 'test'
+      ...
+    # Subtest: cross-site or missing Origin: 403, nothing stored
+    ok 10 - cross-site or missing Origin: 403, nothing stored
+      ---
+      duration_ms: 4.228095
+      type: 'test'
+      ...
+    # Subtest: GPC or DNT: 204 and nothing stored
+    ok 11 - GPC or DNT: 204 and nothing stored
+      ---
+      duration_ms: 4.789349
+      type: 'test'
+      ...
+    # Subtest: bots and headless browsers: 204 and nothing stored
+    ok 12 - bots and headless browsers: 204 and nothing stored
+      ---
+      duration_ms: 3.15507
+      type: 'test'
+      ...
+    # Subtest: staff with a valid admin session: 204 and nothing stored; an invalid token is a normal visitor
+    ok 13 - staff with a valid admin session: 204 and nothing stored; an invalid token is a normal visitor
+      ---
+      duration_ms: 26.322371
+      type: 'test'
+      ...
+    # Subtest: only POST is exported
+    ok 14 - only POST is exported
+      ---
+      duration_ms: 10.583257
+      type: 'test'
+      ...
+    1..14
+ok 1 - POST /api/public/events
+  ---
+  duration_ms: 298.368677
+  type: 'suite'
+  ...
+# Subtest: rate limits (in memory; the IP is never stored)
+    # Subtest: per IP, by events: a request costs 1 + its events
+    ok 1 - per IP, by events: a request costs 1 + its events
+      ---
+      duration_ms: 13.503897
+      type: 'test'
+      ...
+    # Subtest: new visit ids per IP per hour
+    ok 2 - new visit ids per IP per hour
+      ---
+      duration_ms: 12.390171
+      type: 'test'
+      ...
+    # Subtest: per visit, by events, whatever the address
+    ok 3 - per visit, by events, whatever the address
+      ---
+      duration_ms: 7.698001
+      type: 'test'
+      ...
+    # Subtest: events per visit per day
+    ok 4 - events per visit per day
+      ---
+      duration_ms: 12.079037
+      type: 'test'
+      ...
+    1..4
+ok 2 - rate limits (in memory; the IP is never stored)
+  ---
+  duration_ms: 46.046742
+  type: 'suite'
+  ...
+# Subtest: a photo that is gone, or one too many, is listed and never left out in silence
+ok 3 - a photo that is gone, or one too many, is listed and never left out in silence
+  ---
+  duration_ms: 11.546451
+  type: 'test'
+  ...
+# Subtest: same names, shared or missing phones and repeat sales retain separate IDs
+ok 4 - same names, shared or missing phones and repeat sales retain separate IDs
+  ---
+  duration_ms: 328.540111
+  type: 'test'
+  ...
+# Subtest: settlements reject excess and concurrent overpayment without extra cash or history
+ok 5 - settlements reject excess and concurrent overpayment without extra cash or history
+  ---
+  duration_ms: 122.083612
+  type: 'test'
+  ...
+# Subtest: cancelled sales and voided refunds do not reduce recognised sales twice
+ok 6 - cancelled sales and voided refunds do not reduce recognised sales twice
+  ---
+  duration_ms: 0.413484
+  type: 'test'
+  ...
+# Subtest: dashboard differentiates errors from confirmed zeros and can recover
+ok 7 - dashboard differentiates errors from confirmed zeros and can recover
+  ---
+  duration_ms: 3.431276
+  type: 'test'
+  ...
+# Subtest: the list kept on the device
+    # Subtest: reads anything strange as nothing, and never more than it should
+    ok 1 - reads anything strange as nothing, and never more than it should
+      ---
+      duration_ms: 1.853557
+      type: 'test'
+      ...
+    # Subtest: adds a choice once, keeps two sizes apart, and joins lines that become the same
+    ok 2 - adds a choice once, keeps two sizes apart, and joins lines that become the same
+      ---
+      duration_ms: 0.722034
+      type: 'test'
+      ...
+    1..2
+ok 8 - the list kept on the device
+  ---
+  duration_ms: 3.360661
+  type: 'suite'
+  ...
+# Subtest: the message
+    # Subtest: names each product with its choice, number, price and address, and the total
+    ok 1 - names each product with its choice, number, price and address, and the total
+      ---
+      duration_ms: 0.447569
+      type: 'test'
+      ...
+    # Subtest: a hidden price or a sold-out product leaves the total out instead of a wrong one
+    ok 2 - a hidden price or a sold-out product leaves the total out instead of a wrong one
+      ---
+      duration_ms: 0.521836
+      type: 'test'
+      ...
+    # Subtest: one product reads as one, and a size the shop dropped is not asked for
+    ok 3 - one product reads as one, and a size the shop dropped is not asked for
+      ---
+      duration_ms: 1.745696
+      type: 'test'
+      ...
+    # Subtest: makes a link only with a usable number and something to ask; a full list stays short enough to open
+    ok 4 - makes a link only with a usable number and something to ask; a full list stays short enough to open
+      ---
+      duration_ms: 0.695219
+      type: 'test'
+      ...
+    1..4
+ok 9 - the message
+  ---
+  duration_ms: 3.643509
+  type: 'suite'
+  ...
+# Subtest: importedExpenseDate (pure)
+    # Subtest: reads the date the expenses mapper writes
+    ok 1 - reads the date the expenses mapper writes
+      ---
+      duration_ms: 1.245202
+      type: 'test'
+      ...
+    # Subtest: older stored rows with expenseDate still work
+    ok 2 - older stored rows with expenseDate still work
+      ---
+      duration_ms: 0.165557
+      type: 'test'
+      ...
+    # Subtest: a date with a time is Harare time
+    ok 3 - a date with a time is Harare time
+      ---
+      duration_ms: 0.144662
+      type: 'test'
+      ...
+    # Subtest: no date or a bad date means today
+    ok 4 - no date or a bad date means today
+      ---
+      duration_ms: 0.143896
+      type: 'test'
+      ...
+    1..4
+ok 10 - importedExpenseDate (pure)
+  ---
+  duration_ms: 2.533625
+  type: 'suite'
+  ...
+# Subtest: ZP-1127: importing expense rows
+    # Subtest: each expense is saved on the date in the sheet, and shows on that day
+    ok 1 - each expense is saved on the date in the sheet, and shows on that day
+      ---
+      duration_ms: 124.796399
+      type: 'test'
+      ...
+    1..1
+ok 11 - ZP-1127: importing expense rows
+  ---
+  duration_ms: 124.983645
+  type: 'suite'
+  ...
+# Subtest: ZP-1125 follow-up: no expense on a closed day
+    # Subtest: by hand: a cash or a bank expense on a closed day is refused plainly; the day keeps its figures; an open day still works
+    ok 1 - by hand: a cash or a bank expense on a closed day is refused plainly; the day keeps its figures; an open day still works
+      ---
+      duration_ms: 51.283534
+      type: 'test'
+      ...
+    # Subtest: by hand today (the Daily Log): the line says to record it tomorrow with the real date
+    ok 2 - by hand today (the Daily Log): the line says to record it tomorrow with the real date
+      ---
+      duration_ms: 18.545341
+      type: 'test'
+      ...
+    # Subtest: by import: cash and non-cash rows for a closed day are refused with a reason; the rest of the file is imported
+    ok 3 - by import: cash and non-cash rows for a closed day are refused with a reason; the rest of the file is imported
+      ---
+      duration_ms: 47.91154
+      type: 'test'
+      ...
+    1..3
+ok 12 - ZP-1125 follow-up: no expense on a closed day
+  ---
+  duration_ms: 118.176639
+  type: 'suite'
+  ...
+# Subtest: the published examples
+ok 13 - the published examples
+  ---
+  duration_ms: 1.520442
+  type: 'test'
+  ...
+# Subtest: 30 seconds before and after count, more does not
+ok 14 - 30 seconds before and after count, more does not
+  ---
+  duration_ms: 2.418493
+  type: 'test'
+  ...
+# Subtest: a key is 32 letters of the app alphabet and new each time; names cannot break the link
+ok 15 - a key is 32 letters of the app alphabet and new each time; names cannot break the link
+  ---
+  duration_ms: 3.855923
+  type: 'test'
+  ...
+# Subtest: all 24 prices, worked out by hand
+ok 16 - all 24 prices, worked out by hand
+  ---
+  duration_ms: 1.782752
+  type: 'test'
+  ...
+# Subtest: allowances: a trial has 20 products, no plan has no limits, a smaller plan begins on its day
+ok 17 - allowances: a trial has 20 products, no plan has no limits, a smaller plan begins on its day
+  ---
+  duration_ms: 0.474027
+  type: 'test'
+  ...
+# Subtest: warnings at 70% and 90%
+ok 18 - warnings at 70% and 90%
+  ---
+  duration_ms: 0.239599
+  type: 'test'
+  ...
+# Subtest: storage: every file of the folder or bucket, and an empty one is nothing
+ok 19 - storage: every file of the folder or bucket, and an empty one is nothing
+  ---
+  duration_ms: 10.204669
+  type: 'test'
+  ...
+# Subtest: Marketing Results over shop days
+    # Subtest: a credited sale at 22:30 UTC on the last day of a period after S: count, list and money agree
+    ok 1 - a credited sale at 22:30 UTC on the last day of a period after S: count, list and money agree
+      ---
+      duration_ms: 64.220547
+      type: 'test'
+      ...
+    1..1
+ok 20 - Marketing Results over shop days
+  ---
+  duration_ms: 204.162283
+  type: 'suite'
+  ...
+# Subtest: overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+ok 21 - overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+  ---
+  duration_ms: 1.954077
+  type: 'test'
+  ...
+# Subtest: stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+ok 22 - stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+  ---
+  duration_ms: 0.28082
+  type: 'test'
+  ...
+# Subtest: no plan: always online; stopping it takes effect after today
+ok 23 - no plan: always online; stopping it takes effect after today
+  ---
+  duration_ms: 0.149514
+  type: 'test'
+  ...
+# Subtest: the owner takes a stop back alone, but not to get round a payment
+ok 24 - the owner takes a stop back alone, but not to get round a payment
+  ---
+  duration_ms: 0.144109
+  type: 'test'
+  ...
+# Subtest: the words give the right last day, and never say that something will be removed by itself
+ok 25 - the words give the right last day, and never say that something will be removed by itself
+  ---
+  duration_ms: 1.267256
+  type: 'test'
+  ...
+# Subtest: the page for customers shows the name safely and does not say why
+ok 26 - the page for customers shows the name safely and does not say why
+  ---
+  duration_ms: 0.420011
+  type: 'test'
+  ...
+# Subtest: the three kinds of day
+    # Subtest: before S a day is the UTC date, 24 hours
+    ok 1 - before S a day is the UTC date, 24 hours
+      ---
+      duration_ms: 2.318149
+      type: 'test'
+      ...
+    # Subtest: day S runs from 00:00 to 22:00 UTC: 22 hours, ending at midnight in Harare
+    ok 2 - day S runs from 00:00 to 22:00 UTC: 22 hours, ending at midnight in Harare
+      ---
+      duration_ms: 0.245948
+      type: 'test'
+      ...
+    # Subtest: after S a day is midnight to midnight in Harare: 22:00 UTC the day before to 22:00 UTC
+    ok 3 - after S a day is midnight to midnight in Harare: 22:00 UTC the day before to 22:00 UTC
+      ---
+      duration_ms: 0.313038
+      type: 'test'
+      ...
+    # Subtest: with no switch day every day stays the UTC date
+    ok 4 - with no switch day every day stays the UTC date
+      ---
+      duration_ms: 0.265775
+      type: 'test'
+      ...
+    # Subtest: only day S carries a note, in plain words
+    ok 5 - only day S carries a note, in plain words
+      ---
+      duration_ms: 0.432433
+      type: 'test'
+      ...
+    1..5
+ok 27 - the three kinds of day
+  ---
+  duration_ms: 4.775658
+  type: 'suite'
+  ...
+# Subtest: the every-minute walk (pure): S-2 to S+2
+    # Subtest: every minute belongs to exactly one day, the one whose window holds it, and days follow each other with no gap
+    ok 1 - every minute belongs to exactly one day, the one whose window holds it, and days follow each other with no gap
+      ---
+      duration_ms: 56.92881
+      type: 'test'
+      ...
+    # Subtest: a day is stored at its date 00:00 UTC, which is inside its own window, and reads back as the same day
+    ok 2 - a day is stored at its date 00:00 UTC, which is inside its own window, and reads back as the same day
+      ---
+      duration_ms: 0.624863
+      type: 'test'
+      ...
+    # Subtest: a span of days runs from the start of the first to the end of the last
+    ok 3 - a span of days runs from the start of the first to the end of the last
+      ---
+      duration_ms: 0.532501
+      type: 'test'
+      ...
+    1..3
+ok 28 - the every-minute walk (pure): S-2 to S+2
+  ---
+  duration_ms: 58.439913
+  type: 'suite'
+  ...
+# Subtest: days written by people and spreadsheets
+    # Subtest: a day must be a real date written YYYY-MM-DD
+    ok 1 - a day must be a real date written YYYY-MM-DD
+      ---
+      duration_ms: 0.909906
+      type: 'test'
+      ...
+    # Subtest: an imported date alone stays at 00:00 UTC (the same day under both rules)
+    ok 2 - an imported date alone stays at 00:00 UTC (the same day under both rules)
+      ---
+      duration_ms: 0.502091
+      type: 'test'
+      ...
+    # Subtest: an imported date with a time is Harare time, so 00:30 lands on its own date after S
+    ok 3 - an imported date with a time is Harare time, so 00:30 lands on its own date after S
+      ---
+      duration_ms: 0.370433
+      type: 'test'
+      ...
+    # Subtest: a value with its own zone, or a Date, is kept as it is
+    ok 4 - a value with its own zone, or a Date, is kept as it is
+      ---
+      duration_ms: 0.121025
+      type: 'test'
+      ...
+    # Subtest: a spreadsheet date number is a date, its fraction a Harare time
+    ok 5 - a spreadsheet date number is a date, its fraction a Harare time
+      ---
+      duration_ms: 0.110206
+      type: 'test'
+      ...
+    # Subtest: nothing, or words, is no date
+    ok 6 - nothing, or words, is no date
+      ---
+      duration_ms: 0.107785
+      type: 'test'
+      ...
+    # Subtest: the day is written for the owner without moving it a day in any time zone
+    ok 7 - the day is written for the owner without moving it a day in any time zone
+      ---
+      duration_ms: 0.089285
+      type: 'test'
+      ...
+    1..7
+ok 29 - days written by people and spreadsheets
+  ---
+  duration_ms: 2.549539
+  type: 'suite'
+  ...
+# Subtest: the front page
+    # Subtest: categories with nothing in them are left out; each has its own picture, else that of a product on sale
+    ok 1 - categories with nothing in them are left out; each has its own picture, else that of a product on sale
+      ---
+      duration_ms: 1.271097
+      type: 'test'
+      ...
+    # Subtest: a brand spelt two ways is one brand, and one brand alone is no choice
+    ok 2 - a brand spelt two ways is one brand, and one brand alone is no choice
+      ---
+      duration_ms: 0.486882
+      type: 'test'
+      ...
+    # Subtest: sold out comes last
+    ok 3 - sold out comes last
+      ---
+      duration_ms: 0.216907
+      type: 'test'
+      ...
+    1..3
+ok 30 - the front page
+  ---
+  duration_ms: 2.687584
+  type: 'suite'
+  ...
+# Subtest: versions of one model
+    # Subtest: the same brand and model, smallest first, with the price and what is sold out
+    ok 1 - the same brand and model, smallest first, with the price and what is sold out
+      ---
+      duration_ms: 0.596459
+      type: 'test'
+      ...
+    # Subtest: new and used are told apart, and two that look the same by colour, else by name
+    ok 2 - new and used are told apart, and two that look the same by colour, else by name
+      ---
+      duration_ms: 0.28723
+      type: 'test'
+      ...
+    # Subtest: similar products: same category, nearest price, never the versions, never sold out
+    ok 3 - similar products: same category, nearest price, never the versions, never sold out
+      ---
+      duration_ms: 1.640806
+      type: 'test'
+      ...
+    1..3
+ok 31 - versions of one model
+  ---
+  duration_ms: 2.812649
+  type: 'suite'
+  ...
+# Subtest: a card carries only what it shows
+ok 32 - a card carries only what it shows
+  ---
+  duration_ms: 0.594262
+  type: 'test'
+  ...
+# Subtest: who has which design
+    # Subtest: VYRA keeps the feed and has no search page
+    ok 1 - VYRA keeps the feed and has no search page
+      ---
+      duration_ms: 0.324037
+      type: 'test'
+      ...
+    # Subtest: the design is separate from what is sold
+    ok 2 - the design is separate from what is sold
+      ---
+      duration_ms: 0.212997
+      type: 'test'
+      ...
+    # Subtest: only a known design is accepted
+    ok 3 - only a known design is accepted
+      ---
+      duration_ms: 0.380015
+      type: 'test'
+      ...
+    # Subtest: its menu leads to pages, and has no guide to the feed
+    ok 4 - its menu leads to pages, and has no guide to the feed
+      ---
+      duration_ms: 1.720839
+      type: 'test'
+      ...
+    1..4
+ok 33 - who has which design
+  ---
+  duration_ms: 2.85196
+  type: 'suite'
+  ...
+# Subtest: a sold-out product's message greets the shop it is in, not VYRA
+ok 34 - a sold-out product's message greets the shop it is in, not VYRA
+  ---
+  duration_ms: 0.715703
+  type: 'test'
+  ...
+# Subtest: 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+ok 35 - 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+  ---
+  duration_ms: 252.679288
+  type: 'test'
+  ...
+# Subtest: three photos and a description use 80, and asking again costs nothing more
+ok 36 - three photos and a description use 80, and asking again costs nothing more
+  ---
+  duration_ms: 297.626787
+  type: 'test'
+  ...
+# [capture] step failed for draft 46 The image service is busy
+# [capture] step failed for draft 46 The image service is busy
+# Subtest: two photos and a description: 55 used and 25 given back when the owner finishes with those
+ok 37 - two photos and a description: 55 used and 25 given back when the owner finishes with those
+  ---
+  duration_ms: 362.529062
+  type: 'test'
+  ...
+# [capture] step failed for draft 47 The writer is busy
+# Subtest: nothing made and thrown away: all 100 come back
+ok 38 - nothing made and thrown away: all 100 come back
+  ---
+  duration_ms: 99.921175
+  type: 'test'
+  ...
+# [capture] step failed for draft 48 This needs 80 credits and you have 79. Your photos are kept. Add credits, then try again.
+# Subtest: not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+ok 39 - not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+  ---
+  duration_ms: 289.097326
+  type: 'test'
+  ...
+# Subtest: own photos: only the description is paid
+ok 40 - own photos: only the description is paid
+  ---
+  duration_ms: 89.041467
+  type: 'test'
+  ...
+# Subtest: a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+ok 41 - a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+  ---
+  duration_ms: 616.861801
+  type: 'test'
+  ...
+# Subtest: another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+ok 42 - another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+  ---
+  duration_ms: 467.465731
+  type: 'test'
+  ...
+# Subtest: the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+ok 43 - the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+  ---
+  duration_ms: 261.403986
+  type: 'test'
+  ...
+# Subtest: two answers for one photo are charged once
+ok 44 - two answers for one photo are charged once
+  ---
+  duration_ms: 450.120083
+  type: 'test'
+  ...
+# Subtest: a payment counts once, and giving back, undoing and paying back are different things
+ok 45 - a payment counts once, and giving back, undoing and paying back are different things
+  ---
+  duration_ms: 93.053404
+  type: 'test'
+  ...
+# [capture] step failed for draft 55 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# Subtest: the owner’s own monthly limit
+ok 46 - the owner’s own monthly limit
+  ---
+  duration_ms: 473.23731
+  type: 'test'
+  ...
+# Subtest: AI that no credits pay for is off where businesses share a server, and a single shop is as before
+ok 47 - AI that no credits pay for is off where businesses share a server, and a single shop is as before
+  ---
+  duration_ms: 88.538799
+  type: 'test'
+  ...
+# Subtest: a trial, a plan, a payment and a change of plan never touch the credits
+ok 48 - a trial, a plan, a payment and a change of plan never touch the credits
+  ---
+  duration_ms: 77.364682
+  type: 'test'
+  ...
+# Subtest: ZP-1686: a count saved before a later cash sale is handed back as "count again", not as the count
+ok 49 - ZP-1686: a count saved before a later cash sale is handed back as "count again", not as the count
+  ---
+  duration_ms: 266.982839
+  type: 'test'
+  ...
+# Subtest: ZP-1686: a credit sale leaves the counted cash standing, because the till did not change
+ok 50 - ZP-1686: a credit sale leaves the counted cash standing, because the till did not change
+  ---
+  duration_ms: 114.937833
+  type: 'test'
+  ...
+# Subtest: ZP-1687: the variance is counted minus expected after later sales and expenses, on Cash Position and the dashboard
+ok 51 - ZP-1687: the variance is counted minus expected after later sales and expenses, on Cash Position and the dashboard
+  ---
+  duration_ms: 70.267783
+  type: 'test'
+  ...
+# Subtest: ZP-1689: opening cash saves without a count, and a count can go back to "not counted"
+ok 52 - ZP-1689: opening cash saves without a count, and a count can go back to "not counted"
+  ---
+  duration_ms: 28.671602
+  type: 'test'
+  ...
+# Subtest: ZP-1688: a sale is only recorded at the retail price, or the wholesale price from its minimum quantity
+ok 53 - ZP-1688: a sale is only recorded at the retail price, or the wholesale price from its minimum quantity
+  ---
+  duration_ms: 85.716868
+  type: 'test'
+  ...
+# Subtest: ZP-1688: a product without a retail price cannot be sold for nothing; an imported price is taken in whole cents
+ok 54 - ZP-1688: a product without a retail price cannot be sold for nothing; an imported price is taken in whole cents
+  ---
+  duration_ms: 33.153551
+  type: 'test'
+  ...
+# Subtest: ZP-1691: a stock movement names its sale and receipt; a new product takes a retail price; items sort as numbers
+ok 55 - ZP-1691: a stock movement names its sale and receipt; a new product takes a retail price; items sort as numbers
+  ---
+  duration_ms: 47.905887
+  type: 'test'
+  ...
+# Subtest: the list of businesses
+    # Subtest: reads each business with its own database, and few connections
+    ok 1 - reads each business with its own database, and few connections
+      ---
+      duration_ms: 1.901707
+      type: 'test'
+      ...
+    # Subtest: two businesses can never share an address, a database, a photo store or an id
+    ok 2 - two businesses can never share an address, a database, a photo store or an id
+      ---
+      duration_ms: 0.841268
+      type: 'test'
+      ...
+    # Subtest: anything missing or misspelt stops the start, and a login is never printed
+    ok 3 - anything missing or misspelt stops the start, and a login is never printed
+      ---
+      duration_ms: 0.501323
+      type: 'test'
+      ...
+    # Subtest: a release stops before the shops together could use up the database connections
+    ok 4 - a release stops before the shops together could use up the database connections
+      ---
+      duration_ms: 0.575875
+      type: 'test'
+      ...
+    # Subtest: the server and its nightly job get the database login of every business in the directory
+    ok 5 - the server and its nightly job get the database login of every business in the directory
+      ---
+      duration_ms: 0.322573
+      type: 'test'
+      ...
+    # Subtest: a login can never carry more connections than the capacity check counts
+    ok 6 - a login can never carry more connections than the capacity check counts
+      ---
+      duration_ms: 0.324237
+      type: 'test'
+      ...
+    # Subtest: a login that brings its own connection limit is refused, whatever it is, unless it is the agreed one
+    ok 7 - a login that brings its own connection limit is refused, whatever it is, unless it is the agreed one
+      ---
+      duration_ms: 0.499105
+      type: 'test'
+      ...
+    # Subtest: while a release swaps servers, the old and new copies together still fit
+    ok 8 - while a release swaps servers, the old and new copies together still fit
+      ---
+      duration_ms: 0.203996
+      type: 'test'
+      ...
+    # Subtest: businesses are counted for the database server they are on
+    ok 9 - businesses are counted for the database server they are on
+      ---
+      duration_ms: 0.31389
+      type: 'test'
+      ...
+    1..9
+ok 56 - the list of businesses
+  ---
+  duration_ms: 6.668445
+  type: 'suite'
+  ...
+# Subtest: a look opens only its own website, until its time is over
+ok 57 - a look opens only its own website, until its time is over
+  ---
+  duration_ms: 20.996559
+  type: 'test'
+  ...
+# Subtest: a sign-in or another signed link is no look, nor is one with a missing or wrong part
+ok 58 - a sign-in or another signed link is no look, nor is one with a missing or wrong part
+  ---
+  duration_ms: 11.969071
+  type: 'test'
+  ...
+# Subtest: the link sets a cookie the page cannot read and goes to the clean address; Stop clears it
+ok 59 - the link sets a cookie the page cannot read and goes to the clean address; Stop clears it
+  ---
+  duration_ms: 3.965344
+  type: 'test'
+  ...
+# Subtest: only the design and colours change, and an ordinary visit changes nothing
+ok 60 - only the design and colours change, and an ordinary visit changes nothing
+  ---
+  duration_ms: 0.305132
+  type: 'test'
+  ...
+1..60
+# tests 112
+# suites 15
+# pass 112
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10758.536517
+
+exit code 0

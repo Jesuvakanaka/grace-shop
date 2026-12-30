@@ -1,0 +1,6 @@
+$ npx tsx /home/user/vs11-spike/experiments/vs11-isolation/signed-in.mts fill http://localhost:3305
+commit 3e241f1eb8445128856018b683b28f48e84cfc53   1 changed files
+
+The shop is filled: 12 products, 4 sales, 1 debt, 1 expense, 1 supplier.
+
+exit code 0
