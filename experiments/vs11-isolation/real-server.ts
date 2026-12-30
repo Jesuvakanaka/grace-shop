@@ -12,6 +12,7 @@ import { REAL, type Logos } from './real-fixture'
 import { settingsOf } from '../../src/lib/websites/own-details'
 import { brandOf, readWebsites } from '../../src/lib/websites/store'
 import { withLook } from '../../src/lib/websites/look'
+import { refuseNonsense, withBaseHeaders } from '../../src/lib/security-headers'
 import { frontDoor } from '../../src/lib/websites/front-door'
 
 const ROOT = path.resolve(__dirname, '..', '..')
@@ -68,6 +69,8 @@ export async function startRealApp(state: State & { logos: Logos }, port = 0, op
     await store.run(context, () => handle(req, res))
   }
   const server = http.createServer((req, res) => {
+    withBaseHeaders(res)
+    if (refuseNonsense(req, res)) return
     serve(req, res).catch((error) => { console.error('[demo]', error); if (!res.headersSent) res.writeHead(500); res.end() })
   })
   await new Promise<void>((r) => server.listen(port, options.listen ?? '127.0.0.1', r))

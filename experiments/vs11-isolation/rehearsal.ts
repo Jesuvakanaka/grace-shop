@@ -52,7 +52,7 @@ async function main() {
   const db = openDb(dbUrl()), browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined, args: ['--no-proxy-server', `--host-resolver-rules=MAP *.moyo.example:443 127.0.0.1:${FRONT}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`] })
   const phone = async (who: string): Promise<{ p: Page; c: BrowserContext }> => {
     const c = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, acceptDownloads: true }), p = await c.newPage()
-    p.on('pageerror', (e) => check(false, `${who}: the page broke: ${e.message}`)); p.on('response', (r) => { if (r.status() >= 500 && !(who !== 'owner' && r.status() === 503)) check(false, `${who}: ${r.status()} ${r.url()}`) }); p.setDefaultTimeout(20_000); open.push(p)
+    p.on('pageerror', (e) => check(false, `${who}: the page broke: ${e.message}`)); p.on('console', (m) => { if (/Content Security Policy|Refused to/.test(m.text())) check(false, `${who}: blocked: ${m.text().slice(0, 300)}`) }); p.on('response', (r) => { if (r.status() >= 500 && !(who !== 'owner' && r.status() === 503)) check(false, `${who}: ${r.status()} ${r.url()}`) }); p.setDefaultTimeout(20_000); open.push(p)
     return { p, c }
   }
   const shot = async (p: Page, name: string, id?: string) => {

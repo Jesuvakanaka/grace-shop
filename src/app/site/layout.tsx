@@ -1,7 +1,9 @@
 import { brandTitle, hasPages, isVyra } from "@/lib/brand";
-import { currentBrand } from "@/lib/business-context";
+import { currentBrand, multiBusiness } from "@/lib/business-context";
+import { mayBeFound } from "@/lib/websites/search-engines";
 import { colourSheet } from "@/lib/websites/colours";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { SiteBaseProvider } from "@/components/storefront";
 import { CatalogueFooter } from "@/components/storefront/catalogue/CatalogueFooter";
 import { CatalogueHeader } from "@/components/storefront/catalogue/CatalogueHeader";
@@ -9,6 +11,7 @@ import { LookNote } from "@/components/storefront/LookNote";
 import { SimpleTopBar } from "@/components/storefront/SimpleTopBar";
 import { StorefrontFrame } from "@/components/storefront/feed/StorefrontFrame";
 import { FeedViewProvider } from "@/components/storefront/feed/FeedView";
+import { FeedQuiet } from "@/components/storefront/feed/FirstLook";
 import { getFeedViewMode } from "@/lib/site-settings/public";
 import { ShellMenuProvider } from "@/components/storefront/ShellMenu";
 import { getMenuData } from "@/lib/storefront/menu-data";
@@ -38,8 +41,8 @@ export function generateMetadata(): Metadata {
   return {
     title: { template: `%s – ${brand.name}`, default: brandTitle(brand) },
     description: isVyra(brand) ? "VYRA. Wear different. Premium fashion, in store and on WhatsApp." : brandTitle(brand),
-    // Not launched yet: keep every storefront page out of search engines.
-    robots: { index: false, follow: false },
+    // Not launched yet: keep every storefront page out of search engines, but for a customer's open website on the live server.
+    robots: mayBeFound() ? undefined : { index: false, follow: false },
   };
 }
 
@@ -49,13 +52,15 @@ export default async function StorefrontLayout({
   children: React.ReactNode;
 }>) {
   const [shell, menu, feedView, pixel] = await Promise.all([getShellData(), getMenuData(), getFeedViewMode(), getStorefrontPixel()]);
+  const nonce = multiBusiness() ? ((await headers()).get("x-nonce") ?? undefined) : undefined;
   // ZP-975: a website's own colours, over the variables in globals.css. VYRA has none.
   const colours = colourSheet(currentBrand().colours);
   const pages = hasPages(currentBrand());
   const tree = (
     // ZP-543: first, so its inline script sets <html data-feed-view> before the feed is painted.
-    <FeedViewProvider mode={feedView}>
+    <FeedViewProvider mode={feedView} nonce={nonce}>
       {colours && <style data-testid="site-colours">{colours}</style>}
+      {multiBusiness() && !pages ? <FeedQuiet /> : null}
       <SiteBaseProvider base={shell.base}>
         {/* ZP-493: first-party, anonymous analytics (visit_start / visit_end). See /privacy. */}
         <AnalyticsProvider />
@@ -86,7 +91,7 @@ export default async function StorefrontLayout({
   return pixel ? (
     <>
       {tree}
-      <MetaPixel pixelId={pixel.pixelId} />
+      <MetaPixel pixelId={pixel.pixelId} nonce={nonce} />
     </>
   ) : (
     tree

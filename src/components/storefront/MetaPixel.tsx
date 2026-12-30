@@ -4,9 +4,9 @@ import Script from "next/script";
 import { pixelBaseSnippet } from "@/lib/marketing/pixel";
 
 /** Base code + PageView. next/script loads it once per visit, after hydration. */
-export function MetaPixel({ pixelId }: { pixelId: string }) {
+export function MetaPixel({ pixelId, nonce }: { pixelId: string; nonce?: string }) {
   return (
-    <Script id="meta-pixel" strategy="afterInteractive">
+    <Script id="meta-pixel" strategy="afterInteractive" nonce={nonce}>
       {pixelBaseSnippet(pixelId)}
     </Script>
   );

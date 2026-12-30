@@ -52,7 +52,7 @@ export function useFeedView(): FeedView | null {
  * set the view yet: it is resolved once here, the same way, before any child
  * effect (analytics' visit_start) reads it.
  */
-export function FeedViewProvider({ mode, children }: { mode: FeedViewMode; children: ReactNode }) {
+export function FeedViewProvider({ mode, nonce, children }: { mode: FeedViewMode; /** ZP-495: this answer's number for scripts, where there is one. */ nonce?: string; children: ReactNode }) {
   useState(() => {
     if (typeof document === "undefined" || readDatasetView(document.documentElement.dataset)) return null;
     let storage: Storage | null = null;
@@ -72,6 +72,7 @@ export function FeedViewProvider({ mode, children }: { mode: FeedViewMode; child
       <script
         type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
         suppressHydrationWarning
+        nonce={nonce}
         dangerouslySetInnerHTML={{ __html: feedViewScript(mode) }}
       />
       {children}

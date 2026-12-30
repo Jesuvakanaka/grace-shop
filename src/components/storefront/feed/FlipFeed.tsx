@@ -102,6 +102,7 @@ export type FlipFeedProps = {
    * the feed on that look behind it). "preview": the owner preview of an
    * unpublished piece (just that look, its sheet open, the URL untouched;
    * `extras` from the server, as the action only knows published pieces).
+   * ZP-495: on Vyra's websites "product" brings its extras too, so the sheet opens whole.
    */
   landing?: { slug: string; mode: "product" | "preview"; extras?: SheetExtras | null };
   /**
@@ -175,6 +176,8 @@ export function FlipFeed({
   const brand = useBrand();
   const pageTitle = brandTitle(brand);
   const ownDrawing = isVyra(brand);
+  // ZP-495: on a shared link the look it opens on comes first, not the feed's first look.
+  const first = ownDrawing || !landing ? 0 : Math.max(0, initialItems.findIndex((p) => p.slug === landing.slug));
   const searchParams = useSearchParams();
   const pathname = usePathname();
   // ZP-543: the view in effect once known (after hydration); until then the
@@ -950,7 +953,7 @@ export function FlipFeed({
               item={item}
               index={i}
               total={total}
-              priority={i === 0 ? "high" : i === 1 ? "eager" : "lazy"}
+              priority={i === first ? "high" : i === first + 1 ? "eager" : "lazy"}
               // Null until the current slide is read from the scroll position (a #look- reload starts elsewhere).
               slideOffset={synced ? i - active : null}
               views={slideViews}
@@ -1039,7 +1042,7 @@ export function FlipFeed({
         collection={tab}
         links={links}
         onRequestClose={requestCloseDetails}
-        seedExtras={landing?.mode === "preview" ? (landing.extras ?? null) : null}
+        seedExtras={landing?.extras ?? null}
         preview={landing?.mode === "preview"}
         onGoToLook={goToLook}
       />

@@ -9,6 +9,8 @@ const projectRoot = path.resolve(__dirname);
 const nextConfig: NextConfig = {
   // ZP-463: emit .next/standalone (minimal server.js) for the Cloud Run image.
   output: 'standalone',
+  // ZP-495: real Vyra shops do not say what they are made with.
+  poweredByHeader: process.env.GRACE_MULTI_BUSINESS !== 'true',
   outputFileTracingRoot: projectRoot,
   turbopack: {
     root: projectRoot,

@@ -23,7 +23,7 @@ describe('Pixel on the storefront', () => {
   test('the layout and the product page add the Pixel only inside `pixel ? ... : <the old tree>`', () => {
     // Layout: the old JSX is bound to `tree` untouched, and returned as-is when there is no Pixel.
     assert.match(layout, /const tree = \(\s*\n\s*\/\/ ZP-543/)
-    assert.match(layout, /return pixel \? \(\s*<>\s*\{tree\}\s*<MetaPixel pixelId=\{pixel\.pixelId\} \/>\s*<\/>\s*\) : \(\s*tree\s*\);/)
+    assert.match(layout, /return pixel \? \(\s*<>\s*\{tree\}\s*<MetaPixel pixelId=\{pixel\.pixelId\} nonce=\{nonce\} \/>\s*<\/>\s*\) : \(\s*tree\s*\);/)
     // Product page: same shape, and never for an owner preview.
     assert.match(product, /const pixel = preview \? null : await getStorefrontPixel\(\);/)
     assert.match(product, /const page = \(\s*<>/)

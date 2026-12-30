@@ -8,7 +8,7 @@ import { getShellData } from "@/lib/storefront/shell";
 
 // ZP-982: the customer's own list, asked about in one WhatsApp message. Not on VYRA's own shop.
 export function generateMetadata(): Metadata {
-  return isVyra(currentBrand()) ? {} : { title: "Your list" };
+  return isVyra(currentBrand()) ? {} : { title: "Your list", robots: { index: false, follow: false } };
 }
 
 export default async function Page() {

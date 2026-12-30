@@ -2,7 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { decideHostRouting, hostRoutingConfigFromEnv } from '@/lib/host-routing';
 import { isProductPreviewRequest, PREVIEW_RESPONSE_HEADERS } from '@/lib/storefront/product-route';
 import { BRAND_ICON_FILES, BRAND_ICON_PATH, isVyra } from '@/lib/brand';
-import { currentBrand } from '@/lib/business-context';
+import { currentBrand, multiBusiness } from '@/lib/business-context';
+import { liveAllowedByEnv } from '@/lib/marketing/flags';
+import { pagePolicy } from '@/lib/security-headers';
 import { isReviewPagePath, REVIEW_RESPONSE_HEADERS } from '@/lib/reviews/route-headers';
 
 /**
@@ -25,11 +27,35 @@ export function proxy(request: NextRequest) {
     hostRoutingConfigFromEnv()
   );
 
+  // ZP-495: with several businesses every page says which scripts may run. Next puts the number on its own scripts.
+  const headers = new Headers(request.headers);
+  headers.delete('x-nonce'); // never the visitor's own
+  let policy = '';
+  if (multiBusiness() && !request.nextUrl.pathname.startsWith('/api/')) {
+    const nonce = btoa(crypto.randomUUID());
+    policy = pagePolicy(nonce, { dev: process.env.NODE_ENV === 'development', ads: liveAllowedByEnv() });
+    headers.set('x-nonce', nonce);
+    headers.set('content-security-policy', policy);
+  }
+  const init = policy ? { request: { headers } } : undefined;
+  const guarded = (response: NextResponse) => {
+    if (policy) response.headers.set('content-security-policy', policy);
+    return withPreviewHeaders(request, response);
+  };
+
+  // ZP-1677: each website's own /robots.txt and /sitemap.xml.
+  const file = policy && !(decision.action === 'next' && decision.noindex) ? /^\/(robots(?=\.txt$)|sitemap(?=\.xml$))/.exec(request.nextUrl.pathname)?.[1] : null;
+  if (file) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/api/public/search-engines/${file}`;
+    return NextResponse.rewrite(url);
+  }
+
   switch (decision.action) {
     case 'rewrite': {
       const url = request.nextUrl.clone();
       url.pathname = decision.pathname;
-      return withPreviewHeaders(request, NextResponse.rewrite(url));
+      return guarded(NextResponse.rewrite(url, init));
     }
     case 'redirect': {
       const url = request.nextUrl.clone();
@@ -42,9 +68,9 @@ export function proxy(request: NextRequest) {
         headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
       });
     case 'next': {
-      const response = NextResponse.next();
+      const response = NextResponse.next(init);
       if (decision.noindex) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
-      return withPreviewHeaders(request, response);
+      return guarded(response);
     }
   }
 }

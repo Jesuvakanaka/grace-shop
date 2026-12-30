@@ -6,6 +6,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { BUSINESS_STORE, type Business } from '../src/lib/business-context'
+import { refuseNonsense, withBaseHeaders } from '../src/lib/security-headers'
 import { staffList } from '../src/lib/support/staff'
 import { readDirectory, type DirectoryEntry } from './directory'
 
@@ -61,6 +62,8 @@ export async function startVyra(port: number, listen = '0.0.0.0') {
     }, () => handle(req, res))
   }
   const server = http.createServer((req, res) => {
+    withBaseHeaders(res)
+    if (refuseNonsense(req, res)) return
     serve(req, res).catch((error: unknown) => {
       console.error('[vyra]', byHost.get((req.headers.host ?? '').toLowerCase().replace(/:\d+$/, ''))?.id ?? '-', error)
       if (!res.headersSent) res.writeHead(503, { 'content-type': 'text/plain', 'retry-after': '10' })

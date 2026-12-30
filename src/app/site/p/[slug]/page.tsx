@@ -1,4 +1,4 @@
-import { currentBrand } from "@/lib/business-context";
+import { currentBrand, multiBusiness } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -6,6 +6,7 @@ import { cache } from "react";
 import { ProductPage as CatalogueProduct } from "@/components/storefront/catalogue/ProductPage";
 import { hasPages } from "@/lib/brand";
 import { loadSheetExtras } from "@/lib/storefront/feed-sheet-data";
+import { FirstLook } from "@/components/storefront/feed/FirstLook";
 import { FlipFeed } from "@/components/storefront/feed/FlipFeed";
 import { PixelViewContent } from "@/components/storefront/PixelViewContent";
 import { getStorefrontPixel } from "@/lib/marketing/pixel-request";
@@ -180,8 +181,10 @@ export default async function ProductPage(props: Props) {
       work once published
     </p>
   ) : null;
-  const extras = previewExtras ?? (pages ? await loadSheetExtras(product.slug) : null);
+  const extras = previewExtras ?? (pages || multiBusiness() ? await loadSheetExtras(product.slug) : null);
   if (pages && !extras) notFound(); // hidden a moment ago
+  // ZP-495: Vyra's websites show the piece itself while the feed's program is still coming.
+  const first = !preview && multiBusiness() ? (feed?.items.find((p) => p.slug === product.slug) ?? null) : null;
 
   const page = (
     <>
@@ -192,12 +195,14 @@ export default async function ProductPage(props: Props) {
       ) : (
         <>
           {/* The piece in the HTML (crawlers, link previews, no JS); the sheet shows the same once hydrated. */}
-          <section aria-labelledby="piece-summary-title" className="sr-only">
-            <h2 id="piece-summary-title">{product.name}</h2>
-            {product.category.name ? <p>{product.category.name}</p> : null}
-            <p>{price}</p>
-            {product.description ? <p>{product.description}</p> : null}
-          </section>
+          {first ? <FirstLook item={first} price={price} description={product.description} /> : (
+            <section aria-labelledby="piece-summary-title" className="sr-only">
+              <h2 id="piece-summary-title">{product.name}</h2>
+              {product.category.name ? <p>{product.category.name}</p> : null}
+              <p>{price}</p>
+              {product.description ? <p>{product.description}</p> : null}
+            </section>
+          )}
           <FlipFeed
             key={`p:${product.slug}:${preview ? "preview" : "public"}`}
             tabs={feed.tabs}
@@ -208,7 +213,7 @@ export default async function ProductPage(props: Props) {
             links={{ visit: to(SITE_ROUTES.visit), call: telHref(settings.contacts.phone), home: to(SITE_ROUTES.home) }}
             hasWhatsApp={buildWhatsAppLink(settings) !== null}
             menu={{ nav: shell.nav, whatsappHref: shell.whatsappHref, social: shell.social, current: shell.homeHref }}
-            landing={{ slug: product.slug, mode: preview ? "preview" : "product", extras: previewExtras }}
+            landing={{ slug: product.slug, mode: preview ? "preview" : "product", extras }}
           />
         </>
       )}
