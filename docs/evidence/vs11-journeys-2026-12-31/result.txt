@@ -21,4 +21,4 @@ ok  D: The owner must say they looked, then approves, downloads the photos and p
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-22 steps, 116 checks, 56 pictures. Nothing wrong.
+22 steps, 118 checks, 57 pictures. Nothing wrong.

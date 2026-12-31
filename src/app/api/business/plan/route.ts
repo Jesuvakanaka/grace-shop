@@ -19,10 +19,11 @@ async function ownerPlans(hosts: Record<string, string>, userId: number): Promis
   const waiting = new Set((await Promise.all(websites.filter((w) => !w.open).map(async (w) => ((await waitingDays(prisma, websiteService(w.id))) ? [w.id] : [])))).flat())
   const of = (service: string) => { const { paidUntil, trial, stoppedOn } = plans.get(service) ?? NO_PLAN; return { paidUntil, trial, stoppedOn } }
   await syncMessages(prisma, hosts, use)
+  const toApprove = new Map((await prisma.websiteOffer.groupBy({ by: ['websiteId'], where: { needsApproval: true }, _count: true })).map((g) => [g.websiteId, g._count]))
   const [messages, me] = await Promise.all([readMessages(prisma), prisma.user.findUnique({ where: { id: userId }, select: { phone: true } })])
   return {
     today: planDay(), contact: vyraContact(),
-    websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, open: w.open, waiting: waiting.has(w.id), plan: of(websiteService(w.id)) })),
+    websites: websites.map((w) => ({ service: websiteService(w.id), name: w.name, host: w.host, open: w.open, waiting: waiting.has(w.id), plan: of(websiteService(w.id)), toApprove: toApprove.get(w.id) ?? 0 })),
     studioOff: !!plans.get(STUDIO)?.stoppedOn, billing, use, messages, phone: me?.phone ?? null,
   }
 }

@@ -1010,6 +1010,9 @@ test('approval: a change nobody approved takes the product off both websites, ou
   await refresh()
   assert.deepStrictEqual([await seen(A1.host), await seen(A2.host)], [[404, false, NS, 404], [404, false, false, 404]])
   assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 1)
+  // The owner's first screen says so, for each website; the other business hears nothing.
+  const told = async (b: typeof A) => (JSON.parse((await asOwner(b, '/api/business/plan')).text) as { websites: { service: string; toApprove: number }[] }).websites.map((w) => [w.service, w.toApprove])
+  assert.deepStrictEqual(await told(A), [['website:a1', 1], ['website:a2', 1]]); assert.ok((await told(B)).every(([, n]) => n === 0))
   const list = JSON.parse((await asOwner(A, `${SITES}/a1?waiting=1`)).text) as { waiting: number; total: number; products: { id: number; waiting?: { words: string; by: string }; offer: { live: boolean; needsApproval: boolean } }[] }
   assert.deepStrictEqual([list.waiting, list.total, list.products.map((x) => [x.id, x.waiting?.words, x.waiting?.by, x.offer.live, x.offer.needsApproval])], [1, 1, [[id, 'its description', 'a helper', false, true]]])
   // The other business neither sees nor changes any of it.

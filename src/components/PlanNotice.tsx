@@ -27,13 +27,21 @@ export function PlanNotice() {
   const full = (plans?.websites ?? []).flatMap((w) => { const p = plans!.use.websites[w.service]?.products; return p && ['almost', 'full'].includes(fullness(p)) ? [{ ...w, ...p }] : []; });
   // ZP-1668: a new message that none of the lines below says already.
   const fresh = (plans?.messages ?? []).filter((m) => !m.seen && !SHOWN_ALREADY.has(m.kind));
-  if (!wanted || !(urgent.length || full.length || waiting.length || fresh.length)) return null;
+  // ZP-1331: products taken off a website until the owner has looked at a change.
+  const toApprove = (plans?.websites ?? []).filter((w) => (w.toApprove ?? 0) > 0);
+  if (!wanted || !(urgent.length || full.length || waiting.length || fresh.length || toApprove.length)) return null;
   return (
     <div className="space-y-2" data-testid="plan-notice">
       {urgent.map((w) => (
         <Link key={w.service} href="/settings/your-plan" className={`block min-h-11 rounded-xl border px-4 py-3 text-sm ${w.words.tone === 'bad' ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>
           <strong className="block">{w.name}: {w.words.title.toLowerCase()}</strong>
           <span className="mt-0.5 block">{w.words.short} <span className="underline">See your plan</span></span>
+        </Link>
+      ))}
+      {toApprove.map((w) => (
+        <Link key={w.service} href={`/website/sites/${w.service.replace('website:', '')}`} className="block min-h-11 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-testid="notice-approve">
+          <strong className="block">{w.name}: {w.toApprove === 1 ? '1 product waits' : `${w.toApprove} products wait`} for you</strong>
+          <span className="mt-0.5 block">Something about {w.toApprove === 1 ? 'it' : 'them'} changed, so customers do not see {w.toApprove === 1 ? 'it' : 'them'}. <span className="underline">Look now</span></span>
         </Link>
       ))}
       {fresh.length > 0 && (
