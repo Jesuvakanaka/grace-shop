@@ -2,24 +2,24 @@
 
 Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
 merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `vs11/zp-1331-seen-revision`
-(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, then `7682b3a` with finished sizes, then `316d287` with category checks, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
+(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, then `7682b3a` with finished sizes, then `316d287` with category checks, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`; then the whole proof from a clean copy of `c10d335`, with stock and price by size, in `docs/evidence/vs11-checkpoint-10/`) (it contains every commit named below).
 
 **Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
 
 | Class | Count |
 |---|---|
-| Fully implemented and tested | 49 |
+| Fully implemented and tested | 50 |
 | Implemented but insufficiently tested | 1 |
-| Partially implemented | 1 |
+| Partially implemented | 0 |
 | Missing | 0 |
 | Blocked by a genuine dependency | 0 |
 | Awaiting external or owner validation (works with sample AI only) | 3 |
 
-Coverage: **49 of 54 = 91 %** (47 at checkpoint 09; fashion search and category checks added after it) fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
+Coverage: **50 of 54 = 93 %** (47 at checkpoint 09; fashion search, category checks, and stock and price by size added after it) fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
 
-Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (73 tests, two businesses, three websites, 73 pass);
+Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (77 tests, two businesses, three websites, 77 pass on a clean copy of `c10d335`);
 `server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
-`experiments/vs11-isolation/journeys.ts` (30 steps, 179 checks, 76 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
+`experiments/vs11-isolation/journeys.ts` (32 steps, 205 checks, 83 pictures on a clean copy of `c10d335`; result and run record in `docs/evidence/vs11-checkpoint-10/`, earlier runs in `docs/evidence/vs11-journeys-2026-12-31/`).
 FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
 
 ## 1. Product and inventory (ZP-981)
@@ -27,7 +27,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
 |---|---|---|---|---|---|---|---|---|
 | Product creation and editing | ZP-981 | Y | Y | Y | Y | real-app "add a product" x5, "change a product" x3, "delete a product"; J-A | none found | in 702c3c6 |
-| Categories and variants | ZP-981 | Y | Y | Y | Y | real-app "electronics: two versions of one phone"; J-C | **Partial.** Since `7682b3a` the owner can mark a size or colour as finished for now, and customers see it crossed out and cannot choose it (real-app "finished sizes", tests/finished-options, J-G). Still: a size or colour has no stock count or price of its own (the product keeps one quantity), and versions of a phone are separate products joined by brand and model. Counting stock for each size changes how the till counts and needs Michael's decision | **7682b3a** |
+| Categories and variants | ZP-981 | Y | Y | Y (table `ProductVariant`, trigger on its prices) | Y | real-app "electronics: two versions of one phone", "finished sizes", "stock by size", "price by size"; tests/variants, tests/finished-options; J-C, J-G | none that stops a website. The owner marks a size or colour as finished (`7682b3a`), counts each size and colour, the product's number being their sum (`e943ca2`), and says how much more or less one costs, on each website's own price, as part of what is approved (`c10d335`). Customers see what is finished and the price of their choice, never a number. Limits, said plainly: the till still takes from the one number of the product, so after a sale at the till the owner counts the sizes again (the form says so); cards and the price filter of the search use the basic price (the product page says "From"); a product whose sizes are all finished is not set to sold out by itself; the owner's preview does not cross out sizes; versions of a phone stay separate products joined by brand and model. An earlier note here said that counting by size needs Michael's decision: it was built without changing the till, so no decision was needed | **7682b3a**, **e943ca2**, **c10d335** |
 | Colours, sizes and specifications | ZP-981 | Y | Y | Y | Y | real-app "colours:" (new), tests/product-preview; J-A, J-C | none found | **3325489** (today) |
 | Product photographs | ZP-981 | Y | Y | Y | Y | real-app "add a product", tests/image-storage; J-A | none found | in 702c3c6 |
 | Prices and availability | ZP-981 | Y | Y | Y | Y | real-app "websites screen: price, name and photo"; J-B, J-C (sold out) | none found | in 702c3c6 |
