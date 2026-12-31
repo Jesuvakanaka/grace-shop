@@ -4,7 +4,7 @@ import { getAvailability } from '@/lib/storefront-model/rules'
 import { nameWithSizes, specRows, type ProductSpecs } from '@/lib/storefront-model/specs'
 import { feedBadge, type FeedBadge } from '@/lib/storefront/feed'
 import { splitOptions } from '@/lib/storefront/product-enquiry'
-import { finishedView, priceDiffs, priceRange, type FinishedPair, type VariantCount } from './variants'
+import { finishedView, priceDiffs, priceSpan, type FinishedPair, type VariantCount } from './variants'
 
 export interface PreviewInput {
   name: string
@@ -54,13 +54,13 @@ export function previewOf(p: PreviewInput, sells: 'fashion' | 'other', own?: Own
   const sizes = splitOptions(p.sizes), colours = splitOptions(p.colours ?? '')
   const out = finishedView(sizes, colours, p.sizesOut ?? [], p.coloursOut ?? [], p.variants ?? [])
   const availability = out.nothingLeft ? 'SOLD_OUT' : p.quantity === null ? 'IN_STOCK' : getAvailability(p.quantity)
-  const range = askForPrice ? null : priceRange(price, priceDiffs(p.variants ?? []))
+  const span = askForPrice ? null : priceSpan({ priceUsd: price, sizes, colours, priceDiffs: priceDiffs(p.variants ?? []), ...out })
   return {
     name: name && nameWithSizes(name, p.specs),
     category: p.category.trim(),
     imageKeys: own?.imageKeys?.length ? own.imageKeys : p.imageKeys,
-    priceUsd: askForPrice ? null : (range?.from ?? price),
-    priceFrom: !!range,
+    priceUsd: askForPrice ? null : (span?.from ?? price),
+    priceFrom: !!span && span.from !== span.to,
     askForPrice,
     badge: feedBadge({ availability, isNew: p.isNew }, { sells }),
     sizes,

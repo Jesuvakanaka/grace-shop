@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics/client";
 import type { WhatsAppContactSettings } from "@/lib/site-settings/whatsapp";
-import { changeLine, chosenOptions, lineId, listHref, listTotal, QUANTITY_MAX, removeLine, type FullLine, type ListLine, type ListProduct, linePriceUsd } from "@/lib/storefront/enquiry-list";
+import { changeLine, lineId, lineState, listHref, listTotal, mustChooseAgain, QUANTITY_MAX, removeLine, type FullLine, type ListLine, type ListProduct } from "@/lib/storefront/enquiry-list";
 import { loadListAction } from "@/lib/storefront/enquiry-list-actions";
 import { cn } from "../cn";
 import { WhatsAppLogoIcon } from "../icons";
@@ -107,6 +107,8 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
               </a>
               <p className="m-0 mt-2 text-center text-xs leading-relaxed text-brand-ink-soft">You can read the message before you send it. This is a question, not an order.</p>
             </>
+          ) : mustChooseAgain(lines) ? (
+            <p className="m-0 rounded-[2px] border border-brand-ink/25! bg-white px-4 py-3 text-sm" role="status" data-testid="list-must-choose">Something on your list is not available any more. Choose again where it is marked, or remove it. Then you can send your list.</p>
           ) : null}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <Link href={moreHref} className={outline}>Add more products</Link>
@@ -119,15 +121,17 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
 }
 
 function Line({ full: { line, product: p }, onRemove }: { full: FullLine; onRemove: () => void }) {
-  const chosen = chosenOptions(line, p);
+  const chosen = lineState(line, p);
   const change = (patch: Partial<Omit<ListLine, "slug">>) => saveList((l) => changeLine(l, line, patch));
   const id = lineId(line);
-  const price = formatPriceUsd(linePriceUsd(line, p));
+  const said = chosen.price && formatPriceUsd(chosen.price.usd), price = said && (chosen.price!.kind === "from" ? `From ${said}` : said);
+  // ZP-982: what was chosen and cannot be had any more is said, and stays chosen until the customer decides.
+  const goneWords = chosen.gone.map((g) => g.replace(/^(Size|Colour) /, (m) => m.toLowerCase())).join(" and ");
   const pick = (label: string, value: string | null, options: string[], set: (v: string | null) => void, out: string[] = []) => (
     <label className="flex flex-col gap-1 text-xs text-brand-ink-soft">
       {label}
       <select value={value ?? ""} onChange={(e) => set(e.target.value || null)} className={cn(field, "pr-7")}>
-        <option value="">Not sure yet</option>
+        <option value="">{label === "Size" && chosen.gone.some((g) => g.startsWith("Size")) || label === "Colour" && chosen.gone.some((g) => g.startsWith("Colour")) ? "Choose again" : "Not sure yet"}</option>
         {options.map((o) => <option key={o} value={o} disabled={out.includes(o)}>{out.includes(o) ? `${o} (sold out)` : o}</option>)}
       </select>
     </label>
@@ -141,7 +145,13 @@ function Line({ full: { line, product: p }, onRemove }: { full: FullLine; onRemo
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div>
           <Link href={p.href} className="sf-focus break-words text-[15px] font-medium leading-snug text-brand-ink hover:underline">{p.name.replace(/(\d) (GB|TB)\b/g, "$1\u00a0$2")}</Link>
-          <p className="m-0 mt-0.5 text-[15px]">{price ?? ASK_FOR_PRICE}{price && line.quantity > 1 ? <span className="text-brand-ink-soft"> each</span> : null}</p>
+          {chosen.gone.length ? null : <p className="m-0 mt-0.5 text-[15px]" data-testid="list-line-price">{price ?? ASK_FOR_PRICE}{price && line.quantity > 1 ? <span className="text-brand-ink-soft"> each</span> : null}</p>}
+          {chosen.mustChoose ? (
+            <p className="m-0 mt-1 rounded-[2px] bg-brand-cream-50 px-3 py-2 text-sm" role="status" data-testid="list-line-gone">
+              You chose {goneWords}. That is not available any more. Choose again below, or{" "}
+              <button type="button" className="sf-focus underline underline-offset-2" onClick={() => change({ ...(chosen.gone.some((g) => g.startsWith("Size")) ? { size: null } : {}), ...(chosen.gone.some((g) => g.startsWith("Colour")) ? { colour: null } : {}) })} data-testid="list-line-ask-anyway">ask without choosing</button>.
+            </p>
+          ) : null}
           {p.availability === "SOLD_OUT" ? <p className="m-0 text-sm text-brand-ink-soft">Sold out now. We will ask when it is back.</p> : p.preOrder ? <p className="m-0 text-sm text-brand-ink-soft">{p.preOrder}</p> : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">

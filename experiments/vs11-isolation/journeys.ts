@@ -351,6 +351,39 @@ async function main() {
     await buyer.goto(`${S}/list`); await buyer.getByTestId('list-send').waitFor(); const text = await buyer.locator('main').innerText(); check(/\$30/.test(text) && !/\$26/.test(text), `the list shows $30 for it: ${text.replace(/\s+/g, ' ').slice(0, 160)}`)
     const href = await buyer.getByTestId('list-send').getAttribute('href') ?? ''; check(/Size%3A%20M/.test(href) && /%2430/.test(href), `the message names the size and its price: ${decodeURIComponent(href).slice(0, 200)}`); await shot(buyer, 'list-uses-the-price-of-the-size'); await c.close()
   })
+  await step('G', 'A $20 product whose sizes cost $25 and $30 says "From $25" everywhere; when Small is gone the list asks to choose again and never quotes a wrong price', async () => {
+    const made = await add(['style', 'tech'], 'Plain tee', '20', 'Tops', [await picture('#7a5c33', dress)], { sizes: 'S, M', quantity: '6' }), slug = made.slug!
+    const openForm = async () => { await o.goto(`${MO}/website/products/${made.id}`); await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-sizes').isVisible())) await o.getByTestId('add-more-toggle').click() }
+    await openForm(); await o.getByTestId('add-price-each').check(); await o.locator('[data-testid=add-diff][data-variant="S"]').fill('5'); await o.locator('[data-testid=add-diff][data-variant="M"]').fill('10')
+    await o.getByTestId('add-preview').click(); await o.getByTestId('preview-price').waitFor(); check((await o.getByTestId('preview-price').innerText()).trim() === 'From $25', `the owner's preview: ${await o.getByTestId('preview-price').innerText()}`); await shot(o, 'owner-preview-from-25'); await o.getByTestId('preview').getByRole('button', { name: 'Close' }).click(); await o.waitForTimeout(300)
+    await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
+    const { p: buyer, c } = await screen('customer')
+    for (const [site, name] of [[S, 'fashion'], [T, 'technology']] as const) {
+      await buyer.goto(`${site}/search?q=plain%20tee`); await buyer.getByTestId('search-results').waitFor(); const card = (await buyer.getByTestId('search-card').first().innerText()).replace(/\s+/g, ' ')
+      check(/From \$25/.test(card) && !/\$20/.test(card), `the ${name} card: ${card.slice(0, 80)}`); await shot(buyer, `${name}-card-from-25`)
+      await buyer.goto(`${site}/search?q=plain%20tee&max=22`); await buyer.waitForTimeout(2000); check(/\$22 or less/.test(await buyer.locator('main').innerText()) && await buyer.getByTestId('search-card').count() === 0, `asked for $22 or less on the ${name} website, it is not found: nothing of it costs that`)
+      await buyer.goto(`${site}/p/${slug}`); await buyer.waitForTimeout(2500); const from = (await buyer.getByTestId('price-from').first().innerText()).trim(); check(from === 'From $25', `the ${name} product page: ${from}`)
+    }
+    await buyer.goto(`${S}/p/${slug}`); await buyer.waitForTimeout(2500); await buyer.getByRole('button', { name: 'S', exact: true }).first().click(); await buyer.waitForTimeout(300)
+    check((await buyer.getByTestId('price-chosen').first().innerText()).trim() === '$25', 'Small costs $25'); await shot(buyer, 'product-page-small-25')
+    await buyer.evaluate(() => localStorage.clear()); await buyer.reload(); await buyer.waitForTimeout(2500); await buyer.getByRole('button', { name: 'S', exact: true }).first().click(); await buyer.getByRole('button', { name: /^Add (.* )?to (your )?list$/ }).first().click(); await buyer.waitForTimeout(600)
+    await buyer.goto(`${S}/list`); await buyer.getByTestId('list-send').waitFor(); await buyer.getByRole('button', { name: 'One more' }).click(); await buyer.waitForTimeout(400)
+    const sendText = async () => decodeURIComponent((await buyer.getByTestId('list-send').getAttribute('href')) ?? '')
+    const first = await sendText(); check(/wa\.me\/263775550141\?/.test(first) && /Size: S, Quantity: 2, \$25 each/.test(first) && /Total: \$50/.test(first) && first.includes(`${S}/p/${slug}`), `two of Small: ${first.slice(0, 260)}`)
+    check((await buyer.getByTestId('list-total').innerText()).replace(/\s+/g, ' ') === 'Total $50', 'the total on the screen is $50'); await shot(buyer, 'list-two-small-total-50')
+    // The owner has no Small left.
+    await openForm(); await o.getByTestId('add-sizes-out').getByRole('button', { name: 'S', exact: true }).click(); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
+    await buyer.reload(); await buyer.getByTestId('list-line-gone').waitFor(); const page = (await buyer.locator('main').innerText()).replace(/\s+/g, ' ')
+    check(/You chose size S\. That is not available any more/.test(page), `the list says what is gone: ${page.slice(0, 200)}`)
+    check(!/\$40|\$20|\$25|\$50/.test(page) && !(await buyer.getByTestId('list-total').count()), `no price for what is gone, and no total: ${page.slice(0, 200)}`)
+    check(!(await buyer.getByTestId('list-send').count()) && await buyer.getByTestId('list-must-choose').isVisible(), 'it cannot be sent until the customer chooses again'); await shot(buyer, 'list-small-is-gone-choose-again')
+    await buyer.getByLabel('Size').selectOption('M'); await buyer.getByTestId('list-send').waitFor(); const second = await sendText()
+    check(/Size: M, Quantity: 2, \$30 each/.test(second) && /Total: \$60/.test(second) && !/null|Size: S/.test(second) && /wa\.me\/263775550141\?/.test(second), `after choosing Medium: ${second.slice(0, 260)}`)
+    check((await buyer.getByTestId('list-total').innerText()).replace(/\s+/g, ' ') === 'Total $60' && !(await buyer.getByTestId('list-line-gone').count()), 'the total is $60 and the notice is gone'); await shot(buyer, 'list-medium-chosen-total-60')
+    // With Small gone, $30 is the only price left: no "From" any more.
+    await buyer.goto(`${S}/search?q=plain%20tee`); await buyer.getByTestId('search-results').waitFor(); const cardNow = (await buyer.getByTestId('search-card').first().innerText()).replace(/\s+/g, ' '); check(/\$30/.test(cardNow) && !/From|\$25|\$20/.test(cardNow), `the card now: ${cardNow.slice(0, 80)}`)
+    check((await dm.product.findUniqueOrThrow({ where: { id: made.id } })).currentQuantity === 6, 'nothing was sent and the stock is as it was'); await c.close()
+  })
   await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
     const signedIn = await o.context().storageState()
     for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) {

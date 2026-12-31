@@ -206,7 +206,7 @@ export type SheetExtras = {
   coloursOut?: string[]
   pairsOut?: FinishedPair[]
   /** ZP-981: the shown price and what a size or colour adds to it. Absent when every one costs the same. */
-  priced?: { priceUsd: number; diffs: PriceDiff[] }
+  priced?: { priceUsd: number; priceDiffs: PriceDiff[] }
   /** ZP-504: the public enquiry ref ("V-0099"). */
   ref: string | null
   availability: Availability
@@ -283,7 +283,7 @@ export function buildSheetExtras(
     ...(p.sizesOut?.length ? { sizesOut: p.sizesOut } : {}),
     ...(p.coloursOut?.length ? { coloursOut: p.coloursOut } : {}),
     ...(p.pairsOut?.length ? { pairsOut: p.pairsOut } : {}),
-    ...(p.priceUsd !== null && p.priceDiffs?.length ? { priced: { priceUsd: p.priceUsd, diffs: p.priceDiffs } } : {}),
+    ...(p.priceUsd !== null && p.priceDiffs?.length ? { priced: { priceUsd: p.priceUsd, priceDiffs: p.priceDiffs } } : {}),
     ref: p.ref ?? null,
     availability: p.availability,
     ...(p.preOrder ? { preOrder: { shipFrom: p.preOrder.shipFrom, shipTo: p.preOrder.shipTo } } : {}),

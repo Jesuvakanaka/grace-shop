@@ -1,6 +1,6 @@
 // ZP-982: a customer's own list of products on one website, asked about in one WhatsApp message. It is kept only on the
 // customer's device; prices, names and stock are always read again from the website. Pure; safe on the client and server.
-import { chosenDiff, isFinished, withDiff, type FinishedPair, type PriceDiff } from '@/lib/websites/variants'
+import { isFinished, priceSpan, type FinishedPair, type PriceDiff } from '@/lib/websites/variants'
 import { isValidSlug } from '@/lib/storefront-model/slug'
 import type { Availability } from '@/lib/storefront-model/rules'
 import type { WhatsAppContactSettings } from '@/lib/site-settings/whatsapp'
@@ -60,46 +60,73 @@ export interface ListProduct {
   ref: string | null
 }
 
-/** A size or colour the shop no longer offers, or that is finished for now, is dropped; one that has only a single colour names it. */
+/**
+ * ZP-982: what one line means today. A size or colour that was chosen and can no longer be had is never dropped quietly:
+ * it is named in `gone`, the line has no price, and while something else can still be chosen the customer chooses again
+ * (`mustChoose`) before the list can be sent.
+ */
+export interface LineState {
+  colour: string | null
+  size: string | null
+  /** "Size S", "Colour Red": chosen before, not to be had now. */
+  gone: string[]
+  mustChoose: boolean
+  /** exact: this is what one costs. from: it depends on a size or colour not chosen yet. null: no price is said. */
+  price: { kind: 'exact' | 'from'; usd: number } | null
+}
+export function lineState(l: ListLine, p: ListProduct): LineState {
+  const colourGone = !!l.colour && (!p.colours.includes(l.colour) || !!p.coloursOut?.includes(l.colour))
+  const colour = l.colour ? (colourGone ? null : l.colour) : p.colours.length === 1 && !p.coloursOut?.length ? p.colours[0] : null
+  const sizeGone = !!l.size && (!p.sizes.includes(l.size) || isFinished('size', l.size, colour, p))
+  const size = l.size && !sizeGone ? l.size : null
+  const gone = [...(sizeGone ? [`Size ${l.size}`] : []), ...(colourGone ? [`Colour ${l.colour}`] : [])]
+  const soldOut = p.availability === 'SOLD_OUT'
+  const span = gone.length || soldOut || p.priceUsd === null ? null : priceSpan(p, { size, colour })
+  return { colour, size, gone, mustChoose: gone.length > 0 && !soldOut, price: span && { kind: span.from === span.to ? 'exact' : 'from', usd: span.from } }
+}
+/** The size and colour of a line that can still be had. */
 export function chosenOptions(l: ListLine, p: ListProduct): { colour: string | null; size: string | null } {
-  const colour = l.colour && p.colours.includes(l.colour) && !p.coloursOut?.includes(l.colour) ? l.colour : p.colours.length === 1 && !p.coloursOut?.length ? p.colours[0] : null
-  return {
-    colour,
-    // A size that is finished in the chosen colour is dropped; the colour stays.
-    size: l.size && p.sizes.includes(l.size) && !isFinished('size', l.size, colour, p) ? l.size : null,
-  }
+  const { colour, size } = lineState(l, p)
+  return { colour, size }
 }
 
 export interface FullLine { line: ListLine; product: ListProduct }
 
-/** What one piece of this line costs: the product's price, and what the chosen size and colour add. Null: ask for the price. */
+/** What one piece of this line costs, when that is certain. Null: it is not said (ask, choose again, or choose a size first). */
 export function linePriceUsd(l: ListLine, p: ListProduct): number | null {
-  if (p.priceUsd === null) return null
-  const { colour, size } = chosenOptions(l, p)
-  return withDiff(p.priceUsd, chosenDiff(p.priceDiffs, size, colour))
+  const { price } = lineState(l, p)
+  return price?.kind === 'exact' ? price.usd : null
 }
+/** Something on the list must be chosen again before it can be sent. */
+export const mustChooseAgain = (lines: FullLine[]): boolean => lines.some(({ line, product }) => lineState(line, product).mustChoose)
 
-/** The total, only when it is the whole truth: every price is shown and everything can be bought. */
+/** The total, only when it is the whole truth: every line has one certain price and everything can be bought. */
 export function listTotal(lines: FullLine[]): number | null {
-  if (!lines.length || lines.some(({ product: p }) => p.priceUsd === null || p.availability === 'SOLD_OUT')) return null
-  return lines.reduce((cents, { line, product }) => cents + Math.round(linePriceUsd(line, product)! * 100) * line.quantity, 0) / 100
+  if (!lines.length) return null
+  let cents = 0
+  for (const { line, product } of lines) {
+    const each = product.availability === 'SOLD_OUT' ? null : linePriceUsd(line, product)
+    if (each === null) return null
+    cents += Math.round(each * 100) * line.quantity
+  }
+  return cents > 0 ? cents / 100 : null
 }
 
 export function listMessage(shopName: string, lines: FullLine[]): string {
   const items = lines.map(({ line, product: p }, i) => {
-    const { colour, size } = chosenOptions(line, p)
-    const price = formatPriceUsd(linePriceUsd(line, p))
-    const facts = [size && `Size: ${size}`, colour && `Colour: ${colour}`, line.quantity > 1 && `Quantity: ${line.quantity}`, price && (line.quantity > 1 ? `${price} each` : price)].filter(Boolean).join(', ')
+    const { colour, size, price } = lineState(line, p)
+    const said = price && formatPriceUsd(price.usd), cost = said && `${price!.kind === 'from' ? 'from ' : ''}${said}${line.quantity > 1 ? ' each' : ''}`
+    const facts = [size && `Size: ${size}`, colour && `Colour: ${colour}`, line.quantity > 1 && `Quantity: ${line.quantity}`, cost].filter(Boolean).join(', ')
     const note = p.availability === 'SOLD_OUT' ? 'Sold out now. Please tell me when it is back.' : p.preOrder
     return [`${i + 1}. ${p.name}${p.ref ? ` (ref ${p.ref})` : ''}`, facts, note, p.url].filter(Boolean).join('\n')
   })
-  const total = lines.length > 1 || lines[0]?.line.quantity > 1 ? listTotal(lines) : null
-  return [`Hi ${shopName}, I'm interested in ${lines.length === 1 ? 'this' : `these ${lines.length}`}:`, ...items, ...(total === null ? [] : [`Total: ${formatPriceUsd(total)}`]), `Can you help me with ${lines.length === 1 ? 'it' : 'them'}?`].join('\n\n')
+  const total = lines.length > 1 || lines[0]?.line.quantity > 1 ? formatPriceUsd(listTotal(lines)) : null
+  return [`Hi ${shopName}, I'm interested in ${lines.length === 1 ? 'this' : `these ${lines.length}`}:`, ...items, ...(total ? [`Total: ${total}`] : []), `Can you help me with ${lines.length === 1 ? 'it' : 'them'}?`].join('\n\n')
 }
 
-/** The one WhatsApp link, or null when there is nothing to ask or no usable number. */
+/** The one WhatsApp link, or null when there is nothing to ask, no usable number, or something must be chosen again first. */
 export function listHref(contacts: WhatsAppContactSettings, lines: FullLine[]): string | null {
   const digits = (contacts.whatsappNumber ?? '').replace(/\D/g, '')
-  if (!lines.length || digits.length < 8 || digits.length > 15) return null
+  if (!lines.length || digits.length < 8 || digits.length > 15 || mustChooseAgain(lines)) return null
   return `https://wa.me/${digits}?text=${encodeURIComponent(listMessage(contacts.shopName ?? 'VYRA', lines))}`
 }

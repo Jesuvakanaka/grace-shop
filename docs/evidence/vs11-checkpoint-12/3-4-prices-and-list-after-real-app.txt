@@ -1,0 +1,14 @@
+ok 1 - change a product: websites follow it, except where they have their own name, price or photos
+ok 2 - change a product: opening and saving with no change changes nothing but the time and the name of who saved
+ok 3 - change a product: only its owner, and a business with one website can hide and show it
+ok 4 - a customer's list is answered only from the website it is on, and nothing about stock or cost is told
+ok 5 - approval: a change nobody approved takes the product off both websites, out of lists, search, links and photos; stock stays
+ok 6 - stock by size: the owner counts each size and colour, the product is their sum, customers learn only what is finished
+ok 7 - price by size: a size may cost more or less, on the own price of each website; it is part of what is approved
+ok 8 - approval: a yes counts only for exactly what was looked at; what changed since is told, the rest goes on
+ok 9 - approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes
+ok 10 - stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written
+ok 11 - price by size: a website with its own lower price can never make a size cost nothing or less
+# tests 11
+# pass 11
+# fail 0

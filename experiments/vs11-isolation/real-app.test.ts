@@ -1169,10 +1169,10 @@ test('price by size: a size may cost more or less, on the own price of each webs
   const slug = (await db.a.product.findUniqueOrThrow({ where: { id } })).slug!, manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
   const action = Object.entries(manifest.node).find(([, x]) => x.exportedName === 'loadSheetExtrasAction')?.[0]; assert.ok(action)
   const sheet = async (host: string) => (await call(host, `/p/${slug}`, { json: [slug], headers: { 'next-action': action! } })).text
-  assert.match(await sheet(A1.host), /"priced":\{"priceUsd":25,"diffs":\[\["XL","",5\]\]\}/)
+  assert.match(await sheet(A1.host), /"priced":\{"priceUsd":25,"priceDiffs":\[\["XL","",5\]\]\}/)
   // Website 2 has its own price for the shirt: it adds the same 5.
   assert.strictEqual((await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', { ...offer({ title: 'Price shirt', priceUsd: 30, imageKeys: [photo] }), seen: await looked('a2', id) })).status, 200)
-  assert.match(await sheet(A2.host), /"priced":\{"priceUsd":30,"diffs":\[\["XL","",5\]\]\}/); assert.match(await sheet(A1.host), /"priceUsd":25/)
+  assert.match(await sheet(A2.host), /"priced":\{"priceUsd":30,"priceDiffs":\[\["XL","",5\]\]\}/); assert.match(await sheet(A1.host), /"priceUsd":25/)
   // The owner's yes covers it.
   const lastShown = async (site: string) => (await db.a.websiteOfferEvent.findFirstOrThrow({ where: { productId: id, websiteId: site }, orderBy: { id: 'desc' } }))
   assert.deepStrictEqual(((await lastShown('a1')).shown as { facts: { pricesBySize?: unknown } }).facts.pricesBySize, [['XL', '', 5]])
@@ -1418,4 +1418,24 @@ test('stock by size: an old open form never overwrites newer counts or stock; a 
   const c = await make('Stale at once'), view = formOf(await opened(A, c))
   const both = await Promise.all([save(c, { ...view, variants: [v('S', 4), v('M', 1)] }), save(c, { ...view, variants: [v('S', 0), v('M', 5)] })])
   assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 409], both.map((r) => r.text).join(' | ')); assert.ok(['S:4 M:1', 'S:0 M:5'].includes((await now(c))[1] as string)); assert.strictEqual((await now(c))[0], 5)
+})
+
+// ZP-981/982, review of 31 Dec 12:08: no size may end at nothing or less on a website that sells the product cheaper.
+test('price by size: a website with its own lower price can never make a size cost nothing or less', async () => {
+  const photo = await upload(A, '#885533')
+  const d = (size: string, priceDiffUsd: number) => ({ size, colour: '', quantity: null, priceDiffUsd })
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Guard tee', priceUsd: 20, sizes: 'S, M', variants: [d('S', -15), d('M', 0)], websiteIds: ['a1', 'a2'] })))
+  const offerRow = (site: string) => db.a.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: site, productId: id } } })
+  // Website two wants to sell it for $10: Small would cost -$5 there. Refused, and it stays at $20.
+  const low = await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', { ...offer({ title: 'Guard tee', priceUsd: 10, imageKeys: [photo] }), seen: await looked('a2', id) })
+  assert.strictEqual(low.status, 400, low.text); assert.match(JSON.parse(low.text).fieldErrors.priceUsd, /S would cost nothing or less/); assert.strictEqual(Number((await offerRow('a2')).priceUsd), 20)
+  // $16 leaves Small at $1: allowed.
+  const fine = await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', { ...offer({ title: 'Guard tee', priceUsd: 16, imageKeys: [photo] }), seen: await looked('a2', id) }); assert.strictEqual(fine.status, 200, fine.text)
+  // Now the owner makes Small $18 less: fine on the product's $20, nothing or less on website two's $16. Refused; nothing changes.
+  const form = formOf(await opened(A, id)), worse = await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...form, variants: [d('S', -18), d('M', 0)] })
+  assert.strictEqual(worse.status, 400, worse.text); assert.match(JSON.parse(worse.text).fieldErrors.variants, /S would cost nothing or less on .*which sells this for \$16/)
+  assert.deepStrictEqual((await db.a.productVariant.findMany({ where: { productId: id }, orderBy: { id: 'asc' } })).map((x) => Number(x.priceDiffUsd)), [-15, 0])
+  // What customers get on the two websites: $5 and $20 on one, $1 and $16 on the other.
+  const slug = (await db.a.product.findUniqueOrThrow({ where: { id } })).slug!
+  for (const [host, from] of [[A1.host, 'From $5'], [A2.host, 'From $1']] as const) { const page = (await call(host, `/search?q=guard`)).text; assert.ok(page.includes(from), `${host} says ${from}`); assert.strictEqual((await call(host, `/p/${slug}`)).status, 200) }
 })

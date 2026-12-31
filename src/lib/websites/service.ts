@@ -15,6 +15,7 @@ import { readOwnDetails, type OwnDetailsPatch } from './own-details'
 import { needPlaceOn } from '@/lib/plans/usage'
 import { recordOffer } from './approval'
 import { brandOf, readOffers, readWebsites, writeWebsite } from './store'
+import { costsNothing, readCounts, variantLabel } from './variants'
 
 export const PAGE_SIZE = 50
 
@@ -182,6 +183,11 @@ export async function saveOffer(db: PrismaClient, siteId: string, given: SiteOff
   if (!product) throw new WebsiteError(404, 'Product not found')
   const before = toWebsiteProduct(product, null)
   if (offer.live && before.needs) throw new WebsiteError(409, before.needs)
+  // ZP-981/982: with this website's own price, no size or colour may end at nothing or less.
+  if (offer.priceUsd !== null) {
+    const free = costsNothing(offer.priceUsd, await readCounts(db, offer.productId))
+    if (free) { const m = `With this price ${variantLabel(free)} would cost nothing or less, because it costs $${Math.abs(free.priceDiffUsd!)} less than the product. Give this website a higher price.`; throw new WebsiteError(400, m, { fieldErrors: { priceUsd: m } }) }
+  }
   // Photos already in use are not checked again, so a product can always be taken off.
   const used = (await readOffers(db, siteId)).find((o) => o.productId === offer.productId)?.imageKeys ?? []
   await needPictures(offer.imageKeys.filter((k) => !used.includes(k)), 'imageKeys')

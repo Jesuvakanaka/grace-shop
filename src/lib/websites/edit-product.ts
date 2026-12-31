@@ -1,6 +1,6 @@
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
-import { countedTotal, countsOf, isCounted, sameCounts, stillFits, writeCounts, type VariantCount } from './variants'
+import { costsNothing, countedTotal, countsOf, isCounted, sameCounts, stillFits, variantLabel, writeCounts, type VariantCount } from './variants'
 import { finishedOptions, finishedText, splitOptions } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
@@ -158,6 +158,11 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
       },
     })
     if (write) await writeCounts(tx, id, write)
+    // ZP-981/982: a website with its own lower price: no size or colour may end at nothing or less there either.
+    for (const o of p.websiteOffers) {
+      const own = o.priceUsd === null ? null : Number(o.priceUsd), free = own === null || own === base.priceUsd ? undefined : costsNothing(own, write ?? kept)
+      if (free) throw fieldError(400, 'variants', `${variantLabel(free)} would cost nothing or less on ${websites.find((w) => w.id === o.websiteId)?.name ?? 'one of your websites'}, which sells this for $${own}. Change what you typed, or that website's price.`)
+    }
     if (!same(e.imageKeys, base.imageKeys)) {
       await tx.productImage.deleteMany({ where: { productId: id, imageKey: { notIn: e.imageKeys } } })
       await tx.productImage.updateMany({ where: { productId: id }, data: { isPrimary: false } })

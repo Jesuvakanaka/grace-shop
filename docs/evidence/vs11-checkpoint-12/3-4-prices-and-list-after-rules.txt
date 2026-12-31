@@ -1,0 +1,90 @@
+    ok 1 - a product that has everything misses nothing; with no checks nothing is asked
+    ok 2 - each check looks at its own thing
+    ok 3 - the price and the photos are the ones this website shows
+    ok 4 - the owner is told in a plain sentence
+    ok 5 - only known checks are kept, each once, in the order shown; anything else is refused
+ok 1 - category checks
+    ok 1 - two versions of one phone never look the same, and nothing is said twice
+    ok 2 - anything stored that is not a known fact is left out
+    ok 3 - the form's facts are checked field by field
+ok 2 - electronics facts
+    ok 1 - finds by name, brand, size and unit, however it is typed
+    ok 2 - filters together: any of one list, all of the lists; one brand spelt two ways is one brand
+    ok 3 - a hidden price never hints at itself
+    ok 4 - the counts say what a tick would give, and a tick can always be taken off
+    ok 5 - a shared address gives the same search, and a strange one is harmless
+ok 3 - search on an electronics website
+    ok 1 - every size and colour is one choice, however the owner wrote them
+    ok 2 - a product with any of the ticked sizes is found; lists work together
+    ok 3 - a size or colour that is finished for now is not offered, and "S/M" is one size as on the product
+    ok 4 - they are kept in the address, and typed words find a colour
+    ok 5 - an electronics website shows no size or colour list when nothing has one
+    ok 6 - a size that costs more: the price filter and the order use the lowest and highest price, and the card says where it begins
+ok 4 - sizes and colours
+    ok 1 - reads anything strange as nothing, and never more than it should
+    ok 2 - adds a choice once, keeps two sizes apart, and joins lines that become the same
+ok 5 - the list kept on the device
+    ok 1 - names each product with its choice, number, price and address, and the total
+    ok 2 - a hidden price or a sold-out product leaves the total out instead of a wrong one
+    ok 3 - one product reads as one, and a size the shop dropped is not asked for
+    ok 4 - makes a link only with a usable number and something to ask; a full list stays short enough to open
+ok 6 - the message
+    ok 1 - only what the product really has counts, in its own spelling
+    ok 2 - a customer cannot keep a finished size or colour on their list
+    ok 3 - the form may send them as a list or as words; anything else is refused
+ok 7 - finished sizes and colours
+    ok 1 - uses the website's own rules for the name, tag, sizes and details
+    ok 2 - a website's own name, price and photos win; a hidden price is never shown
+    ok 3 - a website with its own price keeps showing it when the product's price is hidden, as saving does
+    ok 4 - an empty form is not an error
+    ok 5 - finished sizes and a size that costs more show in the preview as on the website
+ok 8 - product preview
+    ok 1 - categories with nothing in them are left out; each has its own picture, else that of a product on sale
+    ok 2 - a brand spelt two ways is one brand, and one brand alone is no choice
+    ok 3 - sold out comes last
+ok 9 - the front page
+    ok 1 - the same brand and model, smallest first, with the price and what is sold out
+    ok 2 - new and used are told apart, and two that look the same by colour, else by name
+    ok 3 - similar products: same category, nearest price, never the versions, never sold out
+ok 10 - versions of one model
+ok 11 - a card carries only what it shows
+    ok 1 - VYRA keeps the feed and has no search page
+    ok 2 - the design is separate from what is sold
+    ok 3 - only a known design is accepted
+    ok 4 - its menu leads to pages, and has no guide to the feed
+ok 12 - who has which design
+ok 13 - a sold-out product's message greets the shop it is in, not VYRA
+    ok 1 - base $20, Small $25, Medium $30: the card says From $25, never $20
+    ok 2 - a cheaper size that is sold out does not set the starting price
+    ok 3 - more and less, every size the same, another price on another website, a hidden price
+    ok 4 - a size that would cost nothing or less on a cheaper website is never a price
+    ok 5 - the price filter and the order use the same prices
+    ok 6 - the owner preview says the same as the card
+ok 14 - the starting price comes from what can be chosen
+    ok 1 - two of Small at $25 each: quantities, total, the shop number, the size and the link
+    ok 2 - Small has become unavailable: no $40, no total, and it must be chosen again before sending
+    ok 3 - the size is not offered any more at all: the same
+    ok 4 - nothing of it can be had any more: the message asks to be told, with no price and no total
+    ok 5 - no size chosen yet where sizes cost differently: "from", and no total
+    ok 6 - a size that would cost nothing or less, and a hidden price: asked, never a number; the message never says "null"
+    ok 7 - sizes and colours: Medium in White is finished, Medium in Blue costs $4 more
+ok 15 - the WhatsApp list never quotes a price for a size that is gone
+    ok 1 - every size in every colour; only sizes, or only colours, when the other is not given
+    ok 2 - the shape: whole numbers of 0 or more, not too many rows
+    ok 3 - the counts must be there for exactly what the product has; its own spelling and order win
+ok 16 - what there is to count
+    ok 1 - a size is finished when it is at 0 in every colour; a pair when only that one is
+    ok 2 - S is finished once Red is chosen, and Red once S is chosen; not before
+    ok 3 - the public product says what is finished and never how many there are
+    ok 4 - a list keeps the colour and drops a size that is finished in it
+ok 17 - what a customer learns
+    ok 1 - the shape: a difference with at most two decimals; nothing odd
+    ok 2 - counted or not is for all of them together; rows are kept only when they say something
+    ok 3 - the price follows the choice once it names one size and colour
+    ok 4 - the list, its total and the message use the price of what was chosen
+    ok 5 - the public product carries the differences only while its price is shown
+    ok 6 - every size finished: the product is sold out by itself, while one size left keeps it on sale
+ok 18 - a size or colour that costs more or less
+# tests 71
+# pass 71
+# fail 0

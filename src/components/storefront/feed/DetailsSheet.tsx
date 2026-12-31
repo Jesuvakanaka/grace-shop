@@ -1,7 +1,7 @@
 "use client";
 
-import { chosenDiff, isFinished, priceRange, withDiff } from "@/lib/websites/variants";
-import { formatPriceUsd } from "../product";
+import { isFinished, priceSpan } from "@/lib/websites/variants";
+import { ASK_FOR_PRICE, formatPriceUsd } from "../product";
 import { useBrand } from "@/components/BrandProvider";
 import { shopWords } from "@/lib/brand";
 import Link from "next/link";
@@ -490,7 +490,7 @@ function SheetLayout({
               <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <p className="m-0 text-xl font-medium">
                   <span className="sr-only">Price: </span>
-                  <ChosenPrice fallback={item.price} priced={extras?.priced} />
+                  <ChosenPrice fallback={item.price} priced={extras?.priced} extras={extras} />
                 </p>
                 {item.badge ? (
                   <span
@@ -1004,12 +1004,12 @@ function SheetFooter({
  * ZP-981: the price, following the chosen size and colour when one of them costs more or less. Until the choice names
  * one, it says where the prices begin. Without such differences it is the price as it always was.
  */
-export function ChosenPrice({ fallback, priced }: { fallback: string; priced?: SheetExtras["priced"] }) {
+export function ChosenPrice({ fallback, priced, extras }: { fallback: string; priced?: SheetExtras["priced"]; extras?: Pick<SheetExtras, "sizes" | "colours" | "sizesOut" | "coloursOut" | "pairsOut"> | null }) {
   const { size, colour } = useEnquiry();
   if (!priced) return <>{fallback}</>;
-  const sized = priced.diffs.some(([s]) => s), coloured = priced.diffs.some(([, c]) => c);
-  const named = (!sized || !!size) && (!coloured || !!colour);
-  const range = priceRange(priced.priceUsd, priced.diffs);
-  if (!named) return <span data-testid="price-from">{range ? `From ${formatPriceUsd(range.from)}` : fallback}</span>;
-  return <span data-testid="price-chosen">{formatPriceUsd(withDiff(priced.priceUsd, chosenDiff(priced.diffs, size, colour))) ?? fallback}</span>;
+  // The same rule as the card: among what can still be chosen, given what is chosen so far.
+  const span = priceSpan({ ...priced, sizes: extras?.sizes, colours: extras?.colours, sizesOut: extras?.sizesOut, coloursOut: extras?.coloursOut, pairsOut: extras?.pairsOut }, { size, colour });
+  if (!span) return <span data-testid="price-ask">{ASK_FOR_PRICE}</span>;
+  if (span.from !== span.to) return <span data-testid="price-from">From {formatPriceUsd(span.from)}</span>;
+  return <span data-testid="price-chosen">{formatPriceUsd(span.from) ?? fallback}</span>;
 }

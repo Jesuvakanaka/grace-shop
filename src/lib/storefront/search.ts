@@ -3,11 +3,11 @@
 import { CONDITIONS, isCondition, isRam, isStorage, sizeLabel, type Condition } from '@/lib/storefront-model/specs'
 import type { PublicProduct } from './dto'
 import { splitOptions } from './product-enquiry'
-import { priceRange } from '@/lib/websites/variants'
+import { priceSpan } from '@/lib/websites/variants'
 
 /** ZP-982: a size or colour may cost more or less, so a product can have a lowest and a highest price. */
-const lowest = (p: PublicProduct): number => priceRange(p.priceUsd, p.priceDiffs)?.from ?? p.priceUsd ?? 0
-const highest = (p: PublicProduct): number => priceRange(p.priceUsd, p.priceDiffs)?.to ?? p.priceUsd ?? 0
+const lowest = (p: PublicProduct): number => priceSpan(p)?.from ?? p.priceUsd ?? 0
+const highest = (p: PublicProduct): number => priceSpan(p)?.to ?? p.priceUsd ?? 0
 
 export const SEARCH_SORTS = { newest: 'Newest first', 'price-asc': 'Lowest price first', 'price-desc': 'Highest price first' } as const
 export type SearchSort = keyof typeof SEARCH_SORTS

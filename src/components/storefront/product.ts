@@ -1,4 +1,4 @@
-import { priceRange, type PriceDiff } from "@/lib/websites/variants";
+import { priceSpan, type Priced } from "@/lib/websites/variants";
 // Pure price helpers for the storefront (the feed caption, the details card,
 // the piece's metadata). ZP-514: the product cards and their helpers went
 // with the grid pages; the feed is the one view.
@@ -13,9 +13,11 @@ export const ASK_FOR_PRICE = "Ask for price";
 
 /**
  * ZP-982: the price on a card. When a size or colour costs more or less, the
- * card says where the price begins ("From $24"), like the product page.
+ * card says where the price begins ("From $24"), like the product page: the cheapest one that can still be chosen.
  */
-export function formatCardPriceUsd(p: { priceUsd: number | null; priceDiffs?: readonly PriceDiff[] }): string | null {
-  const range = priceRange(p.priceUsd, p.priceDiffs);
-  return range ? `From ${formatPriceUsd(range.from)}` : formatPriceUsd(p.priceUsd);
+export function formatCardPriceUsd(p: Priced): string | null {
+  if (p.priceUsd === null) return null;
+  const span = priceSpan(p);
+  if (!span) return null;
+  return span.from === span.to ? formatPriceUsd(span.from) : `From ${formatPriceUsd(span.from)}`;
 }

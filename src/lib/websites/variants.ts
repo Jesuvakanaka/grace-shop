@@ -122,13 +122,44 @@ export function chosenDiff(diffs: readonly PriceDiff[] | undefined, size: string
 }
 const cents = (n: number) => Math.round(n * 100)
 export const withDiff = (priceUsd: number, diffUsd: number): number => (cents(priceUsd) + cents(diffUsd)) / 100
-/** The lowest and highest price a customer can end at, when they are not the same. */
-export function priceRange(priceUsd: number | null, diffs: readonly PriceDiff[] | undefined): { from: number; to: number } | null {
-  if (priceUsd === null || !diffs?.length) return null
-  const all = [0, ...diffs.map((d) => d[2])].map((d) => withDiff(priceUsd, d))
-  const from = Math.min(...all), to = Math.max(...all)
-  return from === to ? null : { from, to }
+/**
+ * ZP-981/982: everything needed to say what a product costs. One set of rules for cards, search, the product page, the
+ * owner's preview and the list a customer sends. `priceUsd` is the price on the website being looked at.
+ */
+export interface Priced {
+  priceUsd: number | null
+  sizes?: string | readonly string[] | null
+  colours?: string | readonly string[] | null
+  priceDiffs?: readonly PriceDiff[]
+  sizesOut?: readonly string[]
+  coloursOut?: readonly string[]
+  pairsOut?: readonly FinishedPair[]
 }
+/** One thing a customer can end at. `priceUsd` null: it has no price that can be said (hidden, or it would be nothing or less). */
+export interface Choice { size: string; colour: string; priceUsd: number | null; available: boolean }
+const listOf = (v: string | readonly string[] | null | undefined): string[] => (typeof v === 'string' || v == null ? splitOptions(v) : [...v])
+export function choices(p: Priced): Choice[] {
+  const sizes = listOf(p.sizes), colours = listOf(p.colours), diffs = p.priceDiffs ?? []
+  let keys: VariantKey[] = !sizes.length ? colours.map((colour) => ({ size: '', colour })) : !colours.length ? sizes.map((size) => ({ size, colour: '' })) : sizes.flatMap((size) => colours.map((colour) => ({ size, colour })))
+  // A product told only by its differences (no list of sizes at hand): those, and the plain product.
+  if (!keys.length) keys = [{ size: '', colour: '' }, ...diffs.map(([size, colour]) => ({ size, colour })).filter((k) => k.size || k.colour)]
+  const diffOf = (k: VariantKey) => (diffs.find(([sz, c]) => sz === k.size && c === k.colour) ?? diffs.find(([sz, c]) => (sz || c) && (!sz || sz === k.size) && (!c || c === k.colour)))?.[2] ?? 0
+  return keys.map((k) => {
+    const price = p.priceUsd === null ? null : withDiff(p.priceUsd, diffOf(k))
+    return { ...k, priceUsd: price !== null && price > 0 ? price : null, available: !(k.size && p.sizesOut?.includes(k.size)) && !(k.colour && p.coloursOut?.includes(k.colour)) && !p.pairsOut?.some(([sz, c]) => sz === k.size && c === k.colour) }
+  })
+}
+/**
+ * The lowest and highest price among what can still be chosen, given what is chosen already. When nothing can be chosen
+ * any more (sold out), among everything. Null: there is no price to say.
+ */
+export function priceSpan(p: Priced, chosen: { size?: string | null; colour?: string | null } = {}): { from: number; to: number } | null {
+  const fit = choices(p).filter((c) => (!chosen.size || !c.size || c.size === chosen.size) && (!chosen.colour || !c.colour || c.colour === chosen.colour))
+  const can = fit.filter((c) => c.available), prices = (can.length ? can : fit).flatMap((c) => (c.priceUsd === null ? [] : [c.priceUsd]))
+  return prices.length ? { from: Math.min(...prices), to: Math.max(...prices) } : null
+}
+/** The first size or colour that would cost nothing or less at this price. */
+export const costsNothing = (priceUsd: number, rows: readonly VariantCount[]): VariantCount | undefined => rows.find((v) => v.priceDiffUsd && withDiff(priceUsd, v.priceDiffUsd) <= 0)
 
 // ------------------------------------------------------------- database
 

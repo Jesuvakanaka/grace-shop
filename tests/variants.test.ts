@@ -5,7 +5,7 @@ import { chosenOptions, type ListProduct } from '@/lib/storefront/enquiry-list'
 import { toPublicProduct, type PublicProductRow } from '@/lib/storefront/dto'
 import { checkNewProduct } from '@/lib/websites/validate'
 import { linePriceUsd, listMessage, listTotal } from '@/lib/storefront/enquiry-list'
-import { checkCountsShape, chosenDiff, countedTotal, finishedByCount, fitCounts, isCounted, isFinished, priceDiffs, priceRange, stillFits, variantKeys, variantLabel, VARIANTS_MAX, withDiff, type PriceDiff } from '@/lib/websites/variants'
+import { checkCountsShape, chosenDiff, countedTotal, finishedByCount, fitCounts, isCounted, isFinished, priceDiffs, priceSpan, stillFits, variantKeys, variantLabel, VARIANTS_MAX, withDiff, type PriceDiff } from '@/lib/websites/variants'
 
 const v = (size: string, colour: string, quantity: number) => ({ size, colour, quantity })
 
@@ -86,12 +86,12 @@ describe('a size or colour that costs more or less', () => {
     // Sizes only: the size is enough.
     assert.equal(chosenDiff([['XL', '', 5]], 'XL', null), 5)
     assert.equal(withDiff(19.99, 0.02), 20.01); assert.equal(withDiff(25, -2.5), 22.5)
-    assert.deepEqual(priceRange(25, diffs), { from: 22.5, to: 30 }); assert.equal(priceRange(25, []), null); assert.equal(priceRange(null, diffs), null)
+    assert.deepEqual(priceSpan({ priceUsd: 25, priceDiffs: diffs }), { from: 22.5, to: 30 }); assert.deepEqual(priceSpan({ priceUsd: 25, priceDiffs: [] }), { from: 25, to: 25 }); assert.equal(priceSpan({ priceUsd: null, priceDiffs: diffs }), null)
   })
   it('the list, its total and the message use the price of what was chosen', () => {
     const product = { slug: 'shirt', name: 'Shirt', href: '/p/shirt', url: null, priceUsd: 25, image: null, colours: ['Red', 'Navy'], sizes: ['S', 'XL'], availability: 'IN_STOCK', preOrder: null, ref: null, priceDiffs: diffs } as ListProduct
     const line = (size: string | null, colour: string | null, quantity = 1) => ({ slug: 'shirt', size, colour, quantity })
-    assert.deepEqual([linePriceUsd(line('XL', 'Red'), product), linePriceUsd(line('S', 'Navy'), product), linePriceUsd(line('XL', null), product), linePriceUsd(line(null, null), { ...product, priceUsd: null })], [30, 22.5, 25, null])
+    assert.deepEqual([linePriceUsd(line('XL', 'Red'), product), linePriceUsd(line('S', 'Navy'), product), linePriceUsd(line('XL', null), product), linePriceUsd(line(null, null), { ...product, priceUsd: null })], [30, 22.5, 30, null], 'XL costs $30 in every colour, so it is certain without one')
     const lines = [{ line: line('XL', 'Red', 2), product }, { line: line('S', 'Navy'), product }]
     assert.equal(listTotal(lines), 82.5)
     const message = listMessage('Moyo Style', lines); assert.match(message, /Size: XL, Colour: Red, Quantity: 2, \$30 each/); assert.match(message, /Size: S, Colour: Navy, \$22\.50/); assert.match(message, /Total: \$82\.50/)
