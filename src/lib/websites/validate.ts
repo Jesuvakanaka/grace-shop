@@ -237,15 +237,19 @@ export type EditedWebsiteProduct = NewWebsiteProduct & {
   stockWas: number
   /** ZP-981: the counts and prices by size and colour the owner saw. Theirs are written only when they changed them, and only over exactly these. */
   variantsWas?: VariantCount[]
+  /** ZP-1331: what each website had for this product when the form was opened (edit-product.ts). The save is refused when it is no longer so. */
+  offersWas?: Record<string, string>
 }
 
 export function checkEditedProduct(body: unknown): Checked<EditedWebsiteProduct> {
   if (!isBody(body)) return { ok: false, errors: { _form: 'Expected the product details.' } }
-  const { stockWas, variantsWas, ...rest } = body
+  const { stockWas, variantsWas, offersWas, waiting: _waiting, ...rest } = body
   const r = checkNewProduct(rest, true)
   if (!r.ok) return r
   if (!Number.isInteger(stockWas)) return { ok: false, errors: { quantity: 'Open the product again.' } }
   const was = variantsWas === undefined ? undefined : checkCountsShape(variantsWas)
   if (was && !was.ok) return { ok: false, errors: { variants: 'Open the product again.' } }
-  return { ok: true, value: { ...r.value, stockWas: stockWas as number, ...(was ? { variantsWas: was.value } : {}) } }
+  const sites = offersWas === undefined ? undefined : isBody(offersWas) && Object.keys(offersWas).length <= 50 && Object.values(offersWas).every((v) => typeof v === 'string' && v.length <= 40) ? (offersWas as Record<string, string>) : null
+  if (sites === null) return { ok: false, errors: { websiteIds: 'Open the product again.' } }
+  return { ok: true, value: { ...r.value, stockWas: stockWas as number, ...(was ? { variantsWas: was.value } : {}), ...(sites ? { offersWas: sites } : {}) } }
 }

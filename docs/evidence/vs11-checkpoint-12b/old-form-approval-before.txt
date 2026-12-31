@@ -1,0 +1,5 @@
+not ok 1 - approval: an old open product form never approves a price, photo or taking-off its owner did not see
+    a helper asks for $65: {"product":{"id":6,"itemNumber":"P-0001","shownOn":[{"id":"a1","name":"Msasa Style","url":"https://a.localhost/p/old-form-a-helper-asks-for-65","wholeCatalogue":false,"open":true},{"id":"a2","name":"Msasa Tech","url":"https://a2.localhost/p/old-form-a-helper-asks-for-65","wholeCatalogue":false,"open":true}]}}
+    200 !== 409
+# pass 0
+# fail 1

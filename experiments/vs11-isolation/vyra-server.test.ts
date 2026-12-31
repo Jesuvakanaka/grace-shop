@@ -156,7 +156,7 @@ test('the Studio without a website: photos survive a stop, nothing is made or pa
   const id = (await db.product.findFirstOrThrow({ orderBy: { id: 'asc' } })).id, at = `/api/website/edit-product/${id}`
   const put = (body: object) => new Promise<number>((resolve, reject) => { const b = JSON.stringify(body); http.request({ host: '127.0.0.1', port: PORT, path: at, method: 'PUT', headers: { host: T.office, cookie, origin: `https://${T.office}`, 'x-forwarded-proto': 'https', 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', 'content-length': Buffer.byteLength(b) } }, (res) => { res.resume().on('end', () => resolve(res.statusCode!)) }).on('error', reject).end(b) })
   const p = JSON.parse((await call(T.office, at, { cookie })).text).product
-  assert.strictEqual(await put({ name: p.name, imageKeys: p.imageKeys, priceUsd: p.priceUsd, hidePrice: false, quantity: p.quantity, stockWas: p.quantity, categoryId: null, newCategory: 'Phones', websiteIds: ['main'] }), 200)
+  assert.strictEqual(await put({ name: p.name, imageKeys: p.imageKeys, priceUsd: p.priceUsd, hidePrice: false, quantity: p.quantity, stockWas: p.quantity, offersWas: p.offersWas, categoryId: null, newCategory: 'Phones', websiteIds: ['main'] }), 200)
   const shown = async (host: string) => ((await call(host, '/api/public/products')).text.match(/"name":"Sample product"/g) ?? []).length
   assert.strictEqual(await shown(T.shop), 1)
   // A second website: the first shows what it did, the new one starts empty.

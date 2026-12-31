@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
 import { costsNothing, countedTotal, countsOf, isCounted, sameCounts, stillFits, variantLabel, writeCounts, type VariantCount } from './variants'
@@ -27,16 +28,28 @@ export interface ProductToEdit extends AddProductChoices {
     categoryId: number | null; websiteIds: string[]; description: string; sizes: string; colours: string; sizesOut: string[]; coloursOut: string[]; costUsd: number | null; specs: ProductSpecs | null
     /** ZP-981: how many of each size and colour; empty when the product is counted as one number. */
     variants: VariantCount[]
+    /** ZP-1331: what each website has for it now, sent back with the save (see offerSeen). */
+    offersWas: Record<string, string>
+    /** Websites where somebody's change waits for a yes. Saving as the owner or a manager is that yes. */
+    waiting: string[]
     /** What a website shows differently from the product. */
     own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean; imageKeys: string[] }[]
   }
 }
 
+/**
+ * ZP-1331: what one website has for this product, as one value: name, price, photos, on show or not, waiting or not. The
+ * form carries it from when it was opened to the save; the save compares it under the lock. So a save can never put on show,
+ * take off or approve something on a website that its person did not have in front of them.
+ */
+const NO_OFFER = 'none'
+const offerSeen = (o: { title: string; priceUsd: unknown; imageKeys: string[]; live: boolean; needsApproval: boolean } | undefined): string =>
+  o ? createHash('sha256').update(JSON.stringify([o.title, o.priceUsd === null ? null : Number(o.priceUsd), o.imageKeys, o.live, o.needsApproval])).digest('hex').slice(0, 20) : NO_OFFER
 const read = async (db: Pick<PrismaClient, 'product'>, id: number) => {
   const p = await db.product.findUnique({ where: { id }, include: { images: true, websiteOffers: true, variants: { orderBy: { id: 'asc' } } } })
   if (!p) throw new WebsiteError(404, 'Product not found')
   const offers: SiteOffer[] = p.websiteOffers.map((o) => ({ productId: id, title: o.title, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd), imageKeys: o.imageKeys, live: o.live }))
-  return { p, base: { title: p.publicName ?? p.productName, priceUsd: publicPriceUsd(p), imageKeys: [...p.images].sort(compareGalleryImages).map((i) => i.imageKey) }, offers: new Map(offers.map((o, i) => [p.websiteOffers[i].websiteId, o])) }
+  return { p, base: { title: p.publicName ?? p.productName, priceUsd: publicPriceUsd(p), imageKeys: [...p.images].sort(compareGalleryImages).map((i) => i.imageKey) }, offers: new Map(offers.map((o, i) => [p.websiteOffers[i].websiteId, o])), seen: new Map(p.websiteOffers.map((o) => [o.websiteId, offerSeen(o)])) }
 }
 /** The form shows cents; an older amount with more decimals stays as it is until it is changed. */
 const unlessSame = (old: number, typed: number) => (Math.round(old * 100) === Math.round(typed * 100) ? old : typed)
@@ -46,7 +59,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
   const websites = await myWebsites(db)
   const choices = await addProductChoices(db)
   await ensurePrimaryImage(db, id).catch(() => { throw new WebsiteError(404, 'Product not found') }) // a picture from before galleries
-  const { p, base, offers } = await read(db, id)
+  const { p, base, offers, seen } = await read(db, id)
   // Taken off until somebody approves it: still ticked, so that saving as the owner puts it back.
   const waiting = new Set(p.websiteOffers.filter((o) => o.needsApproval).map((o) => o.websiteId))
   if (p.categoryId && !choices.categories.some((c) => c.id === p.categoryId)) {
@@ -60,6 +73,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
       hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '', colours: p.colours ?? '', sizesOut: finishedOptions(splitOptions(p.sizes), p.sizesOut), coloursOut: finishedOptions(splitOptions(p.colours), p.coloursOut),
       variants: countsOf(p.variants),
+      offersWas: Object.fromEntries(websites.filter((w) => !w.wholeCatalogue).map((w) => [w.id, seen.get(w.id) ?? NO_OFFER])), waiting: [...waiting],
       costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live || waiting.has(w.id)).map((w) => w.id) : [],
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
@@ -123,7 +137,11 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
     await lockLedger(tx)
     if (approver) await asApprover(tx, username)
     await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${id} FOR UPDATE`
-    const { p, base, offers } = await read(tx, id)
+    await tx.$queryRaw`SELECT "productId" FROM "WebsiteOffer" WHERE "productId" = ${id} FOR UPDATE`
+    const { p, base, offers, seen } = await read(tx, id)
+    // ZP-1331: each website must still have exactly what this person had in front of them. Otherwise nothing is written.
+    const moved = websites.filter((w) => !w.wholeCatalogue && (e.offersWas?.[w.id] ?? NO_OFFER) !== (seen.get(w.id) ?? NO_OFFER))
+    if (moved.length) throw fieldError(409, 'websiteIds', `What ${new Intl.ListFormat('en').format(moved.map((w) => w.name))} ${moved.length === 1 ? 'shows' : 'show'} for this product changed while you were here. Nothing was saved. Open the product again, look at it, then make your change.`, { websitesChanged: moved.map((w) => w.id) })
     // ZP-981: the counts by size are read here, under the lock. What this person did not change is not written: whatever
     // is newer stays. What they did change is written only over exactly what they saw; otherwise they are told and look again.
     const kept = countsOf(p.variants), sold = (to: number) => `The stock changed to ${to} while you were here, perhaps by a sale. Check the number again.`

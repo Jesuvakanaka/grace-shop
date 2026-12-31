@@ -395,7 +395,8 @@ test('change a product: websites follow it, except where they have their own nam
   await db.a.product.update({ where: { id }, data: { currentQuantity: 5 } })
   assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(open, { priceUsd: 23 }))).status, 200)
   assert.strictEqual((await opened(A, id)).quantity, 5)
-  const clash = await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(open, { quantity: 9, priceUsd: 50 }))
+  // (Its own save above changed what the first website shows, so the old form takes what the websites have now: ZP-1331.)
+  const clash = await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf({ ...open, offersWas: (await opened(A, id)).offersWas }, { quantity: 9, priceUsd: 50 }))
   assert.strictEqual(clash.status, 409); assert.match(clash.text, /changed to 5/); assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).sellingPriceUsd, 23)
   // Off one website, then off both.
   assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id), { websiteIds: ['a1'] }))).status, 200)
@@ -510,7 +511,7 @@ test('electronics: two versions of one phone, found by their details on their ow
   const p = (JSON.parse((await asOwner(A, EDIT)).text) as { product: { specs: object; imageKeys: string[]; categoryId: number } }).product
   assert.deepStrictEqual(p.specs, { brand: 'Kite', model: 'Kite 7', ramGb: 8, storageGb: 256, condition: 'used', warranty: '3 months' })
   const { itemNumber: _, ...body } = fresh([key], { name: 'Kite 7', priceUsd: 190, websiteIds: ['a2'], categoryId: p.categoryId }) as Record<string, unknown>
-  const edit = (o: object) => asOwner(A, EDIT, 'PUT', { ...body, stockWas: body.quantity, ...o })
+  const edit = async (o: object) => asOwner(A, EDIT, 'PUT', { ...body, stockWas: body.quantity, offersWas: JSON.parse((await asOwner(A, EDIT)).text).product.offersWas, ...o })
   assert.strictEqual((await edit({ specs: { ...p.specs, ramGb: 12 } })).status, 200)
   assert.strictEqual((await found('?q=kite&ram=12')).length, 1); assert.strictEqual((await found('?q=kite&ram=8')).length, 0)
   assert.strictEqual((await edit({ specs: { ramGb: 5 } })).status, 400)
@@ -1438,4 +1439,44 @@ test('price by size: a website with its own lower price can never make a size co
   // What customers get on the two websites: $5 and $20 on one, $1 and $16 on the other.
   const slug = (await db.a.product.findUniqueOrThrow({ where: { id } })).slug!
   for (const [host, from] of [[A1.host, 'From $5'], [A2.host, 'From $1']] as const) { const page = (await call(host, `/search?q=guard`)).text; assert.ok(page.includes(from), `${host} says ${from}`); assert.strictEqual((await call(host, `/p/${slug}`)).status, 200) }
+})
+
+// ZP-1331/ZP-981, review of 31 Dec 13:55: the owner has the product form open; somebody else changes what one website shows;
+// the owner saves the old form with only the description changed. Nothing they did not see may go on show by that.
+test('approval: an old open product form never approves a price, photo or taking-off its owner did not see', async () => {
+  const svc = await import('../../src/lib/websites/service')
+  const photo = await upload(A, '#335577'), other = await upload(A, '#775533')
+  const make = async (name: string) => added(await asOwner(A, ADD, 'POST', fresh([photo], { name, priceUsd: 40, quantity: 7, websiteIds: ['a1', 'a2'], description: 'Cotton.' }))).id
+  const row = (id: number, websiteId = 'a1') => db.a.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId, productId: id } } })
+  const all = async (id: number) => {
+    const [a1, a2, p, yes] = await Promise.all([row(id), row(id, 'a2'), db.a.product.findUniqueOrThrow({ where: { id } }), db.a.websiteOfferEvent.count({ where: { productId: id, kind: 'APPROVED' } })])
+    return { a1: [a1.live, a1.needsApproval, Number(a1.priceUsd), a1.imageKeys.join()], a2: [a2.live, a2.needsApproval, Number(a2.priceUsd)], description: p.publicDescription, stock: p.currentQuantity, approvals: yes }
+  }
+  // The other session: its own connection to the database, as a helper (waits for a yes) or as a manager (approved at once).
+  const other2 = (id: number, change: object, approver = false) => asBusinessA(async () => { const o = await row(id); await svc.saveOffer(db.a, 'a1', { productId: id, title: o.title, priceUsd: Number(o.priceUsd), imageKeys: o.imageKeys, live: true, ...change }, approver ? 'a manager' : 'a helper', approver) })
+  const save = (id: number, form: object) => asOwner(A, `${EDIT}/${id}`, 'PUT', form)
+  const cases: [string, object, boolean, (s: Awaited<ReturnType<typeof all>>['a1']) => void][] = [
+    ['a helper asks for $65', { priceUsd: 65 }, false, (s) => assert.deepStrictEqual(s.slice(0, 3), [false, true, 65])],
+    ['a helper asks for another photo', { imageKeys: [other] }, false, (s) => assert.deepStrictEqual([s[0], s[1], s[3]], [false, true, other])],
+    ['somebody took it off this website', { live: false }, false, (s) => assert.deepStrictEqual(s.slice(0, 2), [false, false])],
+    ['a manager made it $65', { priceUsd: 65 }, true, (s) => assert.deepStrictEqual(s.slice(0, 3), [true, false, 65])],
+  ]
+  for (const [what, change, approver, check] of cases) {
+    const id = await make(`Old form ${what}`), form = formOf(await opened(A, id))
+    await other2(id, change, approver); const before = await all(id); check(before.a1)
+    const r = await save(id, { ...form, description: 'Linen.' })
+    assert.strictEqual(r.status, 409, `${what}: ${r.text}`)
+    assert.match(JSON.parse(r.text).fieldErrors.websiteIds, /changed while you were here/, what)
+    assert.deepStrictEqual(await all(id), before, `${what}: nothing is written, approved, put back, moved in stock or changed on the other website`)
+    // Opened again, the owner sees it ("its own price, $65", or the website no longer ticked) and the same save goes through.
+    const again = await opened(A, id), r2 = await save(id, { ...formOf(again), description: 'Linen.' }); assert.strictEqual(r2.status, 200, `${what}: ${r2.text}`)
+    const after = await all(id); assert.strictEqual(after.description, 'Linen.'); assert.strictEqual(after.stock, 7); assert.deepStrictEqual(after.a2.slice(0, 2), [true, false])
+    if ('live' in change) { assert.ok(!again.websiteIds.includes('a1'), 'the form opened again no longer has this website ticked'); assert.deepStrictEqual(after.a1.slice(0, 2), [false, false], 'and it stays off') }
+    else if ('priceUsd' in change) { assert.ok(JSON.stringify(again.own).includes('65'), 'the form opened again shows the $65'); assert.deepStrictEqual(after.a1.slice(0, 3), [true, false, 65]) }
+    else assert.deepStrictEqual([after.a1[0], after.a1[3]], [true, other])
+  }
+  // A form that does not say what it saw of the websites cannot save over them. With nothing changed in between, it saves.
+  const id = await make('Old form blind'), { offersWas: _o, ...blind } = formOf(await opened(A, id)) as Record<string, unknown>
+  assert.strictEqual((await save(id, { ...blind, description: 'Linen.' })).status, 409)
+  const fine = await save(id, { ...formOf(await opened(A, id)), description: 'Linen.' }); assert.strictEqual(fine.status, 200, fine.text)
 })

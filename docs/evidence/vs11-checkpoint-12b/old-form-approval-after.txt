@@ -1,0 +1,4 @@
+ok 1 - approval: an old open product form never approves a price, photo or taking-off its owner did not see
+# tests 1
+# pass 1
+# fail 0

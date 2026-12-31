@@ -58,6 +58,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const [stockWas, setStockWas] = useState(draft?.stockWas ?? product?.quantity);
   // ZP-981: the counts by size as this form got them. The server writes this person's counts only over exactly these.
   const [variantsWas, setVariantsWas] = useState(draft?.variantsWas ?? product?.variants);
+  const [mustOpenAgain, setMustOpenAgain] = useState(false);
   const [form, setForm] = useState<Form>(() => (draft ? { ...draft, websiteIds: draft.websiteIds.filter((id) => websites.some((w) => w.id === id)), category: draft.category === NEW || categories.some((c) => String(c.id) === draft.category) ? draft.category : start.category } : start));
   const [restored, setRestored] = useState(!!draft);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -114,11 +115,11 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
     // A box left empty or not understood is named here: sent as it is, it could be read as "not counted".
     const blank = counting ? keys.find((k) => countOf(k) === null) : undefined, odd = pricing ? keys.find((k) => Number.isNaN(diffOf(k))) : undefined;
     if (blank || odd) return showErrors({ variants: blank ? `Say how many you have of ${variantLabel(blank)}: a whole number, 0 or more.` : `Say how much more or less ${variantLabel(odd!)} costs, for example 5 or -2.50.` });
-    const check = product ? checkEditedProduct({ ...typed, stockWas, variantsWas }) : checkNewProduct(typed);
+    const check = product ? checkEditedProduct({ ...typed, stockWas, variantsWas, offersWas: product.offersWas }) : checkNewProduct(typed);
     if (!check.ok) return showErrors(isNew && check.errors.categoryId ? { ...check.errors, categoryId: '', newCategory: 'Type a name for the new category.' } : check.errors);
     setSaving(true);
     setProblem(null);
-    const r = await send<{ product: AddedProduct; quantity?: number; variants?: VariantCount[] }>(product ? `/api/website/edit-product/${product.id}` : '/api/website/add-product', product ? 'PUT' : 'POST', check.value);
+    const r = await send<{ product: AddedProduct; quantity?: number; variants?: VariantCount[]; websitesChanged?: string[] }>(product ? `/api/website/edit-product/${product.id}` : '/api/website/add-product', product ? 'PUT' : 'POST', check.value);
     setSaving(false);
     if (!r.ok) {
       setProblem(r.status === 0 ? 'No connection. What you typed is kept. Check your internet and press the button again.' : r.data.error || 'Could not save. Try again.');
@@ -126,6 +127,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       if (typeof r.data.quantity === 'number') setStockWas(r.data.quantity);
       // Counted again by somebody else meanwhile: the boxes now show those numbers, and the next save goes by them.
       if (Array.isArray(r.data.variants)) { const now = r.data.variants; setVariantsWas(now); setForm((f) => ({ ...f, countEach: now.some((x) => x.quantity !== null), counts: Object.fromEntries(now.filter((x) => x.quantity !== null).map((x) => [variantId(x), String(x.quantity)])) })); }
+      // ZP-1331: a website has something else for this product now. What was typed is not kept: it is looked at afresh.
+      if (Array.isArray(r.data.websitesChanged)) { keepDraft(draftKey, null); setMustOpenAgain(true); }
       showErrors(r.data.fieldErrors ?? {});
       return;
     }
@@ -322,7 +325,10 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
           onClose={() => setPreviewing(false)}
         />
       )}
-      <button id="add-save" type="submit" className="btn btn-primary min-h-12 w-full" disabled={saving || uploading} data-testid="add-save">
+      {mustOpenAgain && (
+        <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => window.location.reload()} data-testid="add-open-again">Open the product again</button>
+      )}
+      <button id="add-save" type="submit" className="btn btn-primary min-h-12 w-full" disabled={saving || uploading || mustOpenAgain} data-testid="add-save">
         <span className="min-w-0 break-words">{saving ? 'Saving…' : uploading ? 'Waiting for the photos…' : button}</span>
       </button>
     </form>
@@ -332,13 +338,22 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
 /** Says which website keeps details of its own, so a new price above is not a surprise there. */
 function OwnDetails({ product, websiteId }: { product: ProductToEdit['product']; websiteId: string }) {
   const own = product.own.find((o) => o.websiteId === websiteId);
-  if (!own) return null;
+  const waits = product.waiting.includes(websiteId) ? (
+    <p className="-mt-1 mb-2 pl-8 text-sm text-amber-800" data-testid="add-site-waiting">
+      Somebody changed this product and it is off this website until you look. Saving here puts it back on show as it is now.{' '}
+      <Link href={`/website/sites/${websiteId}?waiting=1`} className="link-btn">Look at what changed</Link>
+    </p>
+  ) : null;
+  if (!own) return waits;
   const parts = [own.price && `its own price, ${own.price.usd === null ? 'hidden' : priceLabel(own.price.usd)}`, own.title && `its own name, “${own.title}”`, own.photos && 'its own photos'].filter((x): x is string => !!x);
   return (
+    <>
     <p className="-mt-1 mb-2 pl-8 text-sm text-slate-600">
       It has {new Intl.ListFormat('en').format(parts)}.{' '}
       <Link href={`/website/sites/${websiteId}?product=${product.id}&q=${encodeURIComponent(product.itemNumber)}`} className="link-btn">Change them</Link>
     </p>
+    {waits}
+    </>
   );
 }
 
