@@ -343,6 +343,31 @@ async function main() {
     await buyer.goto(`${S}/list`); await buyer.getByTestId('list-send').waitFor(); const text = await buyer.locator('main').innerText(); check(/\$30/.test(text) && !/\$26/.test(text), `the list shows $30 for it: ${text.replace(/\s+/g, ' ').slice(0, 160)}`)
     const href = await buyer.getByTestId('list-send').getAttribute('href') ?? ''; check(/Size%3A%20M/.test(href) && /%2430/.test(href), `the message names the size and its price: ${decodeURIComponent(href).slice(0, 200)}`); await shot(buyer, 'list-uses-the-price-of-the-size'); await c.close()
   })
+  await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
+    const signedIn = await o.context().storageState()
+    for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) {
+      const { p, c } = await screen('customer', w, h)
+      const look = async (url: string, label: string, wait?: string) => {
+        const r = await p.goto(url); check((r?.status() ?? 0) < 400, `${label} on a ${name} answers ${r?.status()}`); if (wait) await p.getByTestId(wait).first().waitFor(); await p.waitForTimeout(900)
+        const got = p.getByRole('button', { name: 'Got it' }); if (await got.count() && await got.first().isVisible()) { await got.first().click(); await p.waitForTimeout(500) }
+        // Nothing a person must tap may sit outside the screen to the left or right.
+        const outside = await p.evaluate(() => [...document.querySelectorAll('a[href], button, input, select, textarea')].filter((e) => { const b = e.getBoundingClientRect(), st = getComputedStyle(e); if (!b.width || !b.height || st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) return false; let x: Element | null = e; while (x) { const cs = getComputedStyle(x); if (cs.position === 'fixed' && (x as HTMLElement).getBoundingClientRect().right <= 0) return false; if (/(auto|scroll|hidden)/.test(cs.overflowX) && x !== document.documentElement && x !== document.body) return false; x = x.parentElement } return b.right > innerWidth + 1 || b.left < -1 }).map((e) => (e.getAttribute('data-testid') || e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30)).slice(0, 5))
+        check(!outside.length, `${label} on a ${name}: outside the screen: ${outside.join(' | ')}`); await shot(p, `${name}-${label}`)
+      }
+      await look(`${S}/p/${shirtSlug}`, 'fashion-product'); check(await p.getByTestId('price-from').count() + await p.getByTestId('price-chosen').count() > 0, `the price is on the fashion product page on a ${name}`)
+      await look(`${S}/search?q=shirt`, 'fashion-search', 'search-results')
+      await look(`${S}/list`, 'fashion-list')
+      await look(`${T}/`, 'technology-home')
+      await p.goto(`${T}/search?q=phone`); const phone = await p.getByTestId('search-card').first().getAttribute('href'); check(!!phone, 'a phone is found')
+      await look(`${T}${phone}`, 'technology-product')
+      await c.close()
+      const oc = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, ignoreHTTPSErrors: true, storageState: signedIn }), op = await oc.newPage(); op.on('pageerror', (e) => check(false, `owner on a ${name}: the page broke: ${e.message}`)); op.setDefaultTimeout(20_000); open.push(op)
+      for (const [path, label, wait] of [['/', 'owner-home', ''], ['/products', 'owner-stock', ''], ['/website/add', 'owner-add-product', 'add-form'], [`/website/products/${shirtId}`, 'owner-change-product', 'add-form'], ['/website/sites', 'owner-websites', ''], ['/website/categories', 'owner-categories', ''], ['/capture', 'owner-studio', ''], ['/settings/your-plan', 'owner-plan', '']] as const) {
+        const r = await op.goto(`${MO}${path}`); check((r?.status() ?? 0) < 400 && !/\/login/.test(op.url()), `${label} on a ${name} opens (${r?.status()} ${op.url()})`); if (wait) await op.getByTestId(wait).first().waitFor(); await op.waitForTimeout(900); await shot(op, `${name}-${label}`)
+      }
+      await oc.close()
+    }
+  })
   await selC.close()
 
   const { p: k, c: kc } = await screen('owner')
