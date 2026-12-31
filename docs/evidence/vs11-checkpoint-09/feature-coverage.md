@@ -1,0 +1,130 @@
+# Vyra Start: feature coverage, 31 December 2026 (checkpoint 09)
+
+Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
+merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `702c3c6` on
+`vs11/zp-1668-approval-notice` (it contains every commit named below).
+
+**Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
+
+| Class | Count |
+|---|---|
+| Fully implemented and tested | 47 |
+| Implemented but insufficiently tested | 1 |
+| Partially implemented | 3 |
+| Missing | 0 |
+| Blocked by a genuine dependency | 0 |
+| Awaiting external or owner validation (works with sample AI only) | 3 |
+
+Coverage: **47 of 54 = 87 %** fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
+
+Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (72 tests, two businesses, three websites, 72 pass);
+`server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
+`experiments/vs11-isolation/journeys.ts` (22 steps, 118 checks, 57 pictures, result in `docs/evidence/vs11-journeys-2026-12-31/`).
+FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
+
+## 1. Product and inventory (ZP-981)
+
+| Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
+|---|---|---|---|---|---|---|---|---|
+| Product creation and editing | ZP-981 | Y | Y | Y | Y | real-app "add a product" x5, "change a product" x3, "delete a product"; J-A | none found | in 702c3c6 |
+| Categories and variants | ZP-981 | Y | Y | Y | Y | real-app "electronics: two versions of one phone"; J-C | **Partial.** Sizes and colours are choices without their own stock or price; versions of a phone are separate products joined by brand and model. No stock for each size | in 702c3c6 |
+| Colours, sizes and specifications | ZP-981 | Y | Y | Y | Y | real-app "colours:" (new), tests/product-preview; J-A, J-C | none found | **3325489** (today) |
+| Product photographs | ZP-981 | Y | Y | Y | Y | real-app "add a product", tests/image-storage; J-A | none found | in 702c3c6 |
+| Prices and availability | ZP-981 | Y | Y | Y | Y | real-app "websites screen: price, name and photo"; J-B, J-C (sold out) | none found | in 702c3c6 |
+| Shared business catalogue | ZP-981 | Y | Y | Y | Y | real-app "two websites, one business" | none found | in 702c3c6 |
+| Independent website offers | ZP-981 | Y | Y | Y | Y | real-app "websites screen: price, name and photo for one website"; J-B | none found | in 702c3c6 |
+| Shared stock integrity | ZP-981 | Y | Y | Y | Y | real-app "two websites: one stock count"; J-B (stock same after withdrawal) | none found | in 702c3c6 |
+| Search, filtering and pagination (owner) | ZP-981 | Y | Y | Y | Y | real-app "1,000 products come in pages, and search finds one" | none found | in 702c3c6 |
+| Mobile usability | ZP-981 | Y | - | - | Y | every journey picture is a 360-wide phone and is checked for sideways overflow (57 pictures) | no test on a real phone or with a real owner | 94707be |
+| Private supplier information protection | ZP-981 | Y | Y | Y | Y | real-app "a customer's list ... nothing about stock or cost is told", "who only adds products cannot reach ... money" | none found | in 702c3c6 |
+
+## 2. Publishing (ZP-1331)
+
+| Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
+|---|---|---|---|---|---|---|---|---|
+| Product readiness checks | ZP-1331 | Y | Y | Y | Y | real-app "add a product: refused with a reason"; J-A (scarf without category refused) | **Partial.** The checks are the same for every product (name, photo, price or "ask", category). No list of checks the owner sets for each category | in 702c3c6 |
+| Website-specific approval | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (new); J-A | none found | **324ee39** (today) |
+| Approval invalidation when relevant details change | ZP-1331 | Y | Y | Y (trigger) | Y | real-app "approval:": description, sizes, colours and 9 more fields; stock, cost and till price do not invalidate | a change made straight in the database is taken off at once in lists and for the owner, but a saved shop page can stay up to its refresh time; changes through the program refresh at once | **324ee39** |
+| Clear reasons for blocked publication | ZP-1331 | Y | Y | Y | Y | real-app "approval:"; J-A ("tariro changed its sizes and its colours", "Choose a category for this product first") | none found | **324ee39**, **5c6a807** |
+| Mixed ready and blocked product batches | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (mixed batch, each its own answer); J-A | at most 200 in one batch | **324ee39**, **5c6a807** |
+| Authorised publishing and withdrawal | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (other business 404, not signed in 401, helper's change waits), "who only adds products" | none found | **324ee39** |
+| Publication history and rollback | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (history, go back); J-B (history picture) | going back restores name, price and photos of that website, not the product's own details | **324ee39** |
+| Removal from search, links and previews | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (list, search, link 404, photo address 404) | see invalidation row | **324ee39** |
+
+## 3. Website and storefront (ZP-982)
+
+| Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
+|---|---|---|---|---|---|---|---|---|
+| Independent website configuration | ZP-982 | Y | Y | Y | Y | real-app "a website has its own address, hours and story", "websites screen" x6; J-E | feed order, "few left", size chart and reviews are still shared by a business's websites | bc02138 |
+| Brand, logo and colour configuration | ZP-982 | Y | Y | Y | Y | real-app "logos and icons", "each website has its own colours", "a new name, logo and number show at once" | none found | in 702c3c6 |
+| Fashion storefront | ZP-982 | Y | Y | Y | Y | real-app "each website has its own design"; J-A | the first-visit help window still opens by itself on this line (the menu-only change is on the unmerged ZP-495 line, f5ae087) | in 702c3c6 |
+| Electronics storefront | ZP-982 | Y | Y | Y | Y | real-app "electronics:", "an electronics website speaks of products"; J-C | none found | in 702c3c6 |
+| Product details and variants | ZP-982 | Y | Y | Y | Y | J-A (colour chosen), J-C (three versions, price follows) | see "Categories and variants" | in 702c3c6 |
+| Product search and filters | ZP-982 | Y | Y | Y | Y | real-app "electronics: ... found by their details"; J-C (4 phones, 2 with 256 GB) | **Partial.** The fashion design has collections but no search page or filters | in 702c3c6 |
+| Product sharing | ZP-982 | Y | - | - | Y | J-C (the shared link and title are checked) | sharing from the fashion design exists but was not walked today | in 702c3c6 |
+| Sold-out and unavailable states | ZP-982 | Y | Y | Y | Y | J-C ("Sold out" on the card), J-B ("This piece has moved on", 404) | none found | in 702c3c6 |
+| Multiple-product WhatsApp enquiries | ZP-982 | Y | Y | - | Y | real-app "a customer's list is answered only from the website it is on"; J-C (two products, total $190, one message) | none found | in 702c3c6 |
+| Correct website-specific contact destination | ZP-982 | Y | Y | Y | Y | real-app "two websites: enquiries go to that website's number"; J-A, J-C (each number checked, and not the other) | none found | in 702c3c6 |
+| Mobile, tablet and desktop behaviour | ZP-982 | Y | - | - | Y | J-C: phone throughout; tablet and computer for two pages each, no sideways overflow | **Insufficiently tested.** Only two pages at tablet and computer size | 94707be |
+
+## 4. Media (ZP-984)
+
+| Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
+|---|---|---|---|---|---|---|---|---|
+| Image upload and validation | ZP-984 | Y | Y | - | Y | tests/image-storage, tests/upload-body-limit; real-app "add a product: refused with a reason" | none found | in 702c3c6 |
+| Resize and optimisation | ZP-984 | Y | Y | - | Y | tests/image-storage, tests/next-image-config | none found | in 702c3c6 |
+| Product gallery management | ZP-984 | Y | Y | Y | Y | J-A (two photos), J-B (own photo for one website); rehearsal "changes a price and the photo" | none found | in 702c3c6 |
+| Image ordering and selection | ZP-984 | Y | Y | Y | Y | real-app "websites screen: price, name and photo"; J-B (number 1 is the main photo) | none found | in 702c3c6 |
+| Business-specific media isolation | ZP-984 | Y | Y | - | Y | real-app "photos: signed in at B, a photo only A has is not found"; J-F (own folder, 404 or closed elsewhere); recovery tests | Google's bucket never tried (no cloud work allowed) | 654c956 |
+| Recovery and missing-image handling | ZP-984 | Y | Y | - | Y | experiments/vs11-isolation/recovery.test.ts (31 conditions), tests/backup-references | only on one machine; Google's own backups untested | 102217e, f3acb00 |
+
+## 5. AI Studio (ZP-1099, ZP-1623)
+
+| Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
+|---|---|---|---|---|---|---|---|---|
+| Reference image submission | ZP-1099 | Y | Y | Y | Y | tests/capture-db, product-capture-db; J-D | none found | in 702c3c6 |
+| Product information capture | ZP-1099 | Y | Y | Y | Y | tests/product-capture-model; J-D | none found | in 702c3c6 |
+| Background generation workflow | ZP-1099 | Y | Y | Y | Y | tests/ai-capture-lib, studio-attempts; J-D with sample AI | **Awaiting validation.** Never run with a real AI: quality and cost unknown until a paid trial Michael approves | 7f97599 |
+| Duplicate prevention | ZP-1099 | Y | Y | Y | Y | server "the Studio without a website: ... nothing is made or paid twice"; tests/studio-products | none found | 12cff34, 37ebcd0 |
+| Product fidelity validation | ZP-1623 | Y | Y | Y | Y | tests/studio-checks; J-D (the mark is shown) | **Awaiting validation.** The second check is a sample here; its accuracy with a real AI is unknown | 7bb7706 |
+| Independent quality checks | ZP-1623 | Y | Y | Y | Y | tests/studio-checks; J-D (every made photo has a check record) | **Awaiting validation.** Same reason | 7bb7706 |
+| Reject and correct workflow | ZP-1099 | Y | Y | Y | Y | J-D (says what is wrong, new photo, credits unchanged); tests/studio-credits | after 3 free corrections a person at Vyra looks first (an engineering choice) | 08f0a4b |
+| Owner review and approval | ZP-1099 | Y | Y | Y | Y | J-D (cannot be used before "I looked, and it is right") | none found | 7bb7706 |
+| Download and product attachment | ZP-1099 | Y | Y | Y | Y | J-D (ZIP with the photos; product on website 2) | none found | 12cff34 |
+| Error recovery and retry | ZP-1099 | Y | Y | Y | Y | server "photos survive a stop"; real-app "AI photos off"; tests/studio-attempts | none found | 12cff34 |
+| Standalone and website-connected usage | ZP-1099 | Y | Y | Y | Y | server "the Studio without a website ... a website later shows the same products"; J-D (connected) | none found | 12cff34 |
+
+## 6. Seller onboarding and notifications (ZP-980, ZP-1668)
+
+| Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
+|---|---|---|---|---|---|---|---|---|
+| Setup journey | ZP-980 | Y | Y | Y | Y | real-app "a private website: ... opens when nothing is missing"; J-E | the words the owner agrees to still need Michael's and a lawyer's approval | 4d89f35 |
+| Progress saving and resumption | ZP-980 | Y | Y | Y | Y | J-E (stops half way, signs in again, everything typed is there) | none found | 94707be |
+| Configuration validation | ZP-980 | Y | Y | Y | Y | real-app "websites screen: wrong details are refused and nothing changes"; J-E (wrong number refused) | none found | in 702c3c6 |
+| Readiness indicators | ZP-980 | Y | Y | Y | Y | real-app "a private website"; J-E (list with ticks, "2 things are left") | none found | in 702c3c6 |
+| In-app notifications | ZP-1668 | Y | Y | Y | Y | real-app "the owner gets each message from Vyra once", "approval:" (first screen says products wait, new) ; J-A | none found | a0571f8, **702c3c6** (today) |
+| Failed notification retry and escalation | ZP-1668 | - | Y | Y | Y | server "what is sent leaves the list, what failed stays" (TRY AGAIN, then CALL THE OWNER) | by design a person at Vyra sends; the program sends nothing itself | a0571f8 |
+| Business-specific notification isolation | ZP-1668 | Y | Y | Y | Y | real-app "staff and the other business see none of it", "approval:" (other business told nothing) | none found | a0571f8, **702c3c6** |
+
+## 7. Other work today
+
+| Item | Linear | Result | Commit |
+|---|---|---|---|
+| Unexplained server test failure from checkpoint 08 | ZP-975 | Cause proven: the test took a sign-in code counted from its first moment; after the server's stop and start that code was too old when the test began in the last seconds of a 30-second step. `VS11_UNLUCKY_SECOND=1` forces that moment: 14 of 15 before, 15 of 15 after, 15 of 15 in a normal run. The program was right; only the test changed | 77524ed |
+| Journeys A to F | ZP-1669 | 22 steps, 118 checks, 57 pictures, nothing wrong | 94707be, 702c3c6 |
+
+## Journeys
+
+| Journey | Result |
+|---|---|
+| A: create, photos, offers, preview, approve, publish, browse, enquiry | works; also: unapproved change taken off, owner told on the first screen, mixed batch |
+| B: one business, two websites, same product, own price and photo, withdraw from one | works; stock 5 before and after |
+| C: electronics, choose model, memory and storage, filter, share, enquiry | works; plus two products in one message, tablet and computer sizes |
+| D: Studio submission, sample generation, check, rejection, correction, approval, download | works with sample AI and made-up credits only |
+| E: owner sets up, stops, resumes, completes, website ready and open | works; second website needs a plan first (a made-up payment was written down) |
+| F: two businesses: products, photos, people, credits and enquiries apart | works |
+
+## Not run
+
+No complete test run, no cloud, no real AI, no real payment, no message to anybody. Focused tests only: real-app (72 of 72),
+vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (118 checks).
