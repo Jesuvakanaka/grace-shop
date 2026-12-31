@@ -259,7 +259,11 @@ test('Vyra comes in only while the owner allows it, sees no customer, and every 
   const HELP = '/api/business/help', secret = newSecret(), staff = (list: object[]) => JSON.stringify(list), rudo = { name: 'rudo', fullName: 'Rudo Example', password: hashSync('q'.repeat(20), 4), code: secret }
   const a = openDb(url(DBS[0])), b = openDb(url(DBS[1])), owner = (await signIn(A.office, 'first-owner-password')).cookie, password = 'first-owner-password'
   // Nobody of Vyra is on the list: nobody comes in.
-  let step = stepAt(Date.now()) - 1; const code = () => codeAt(secret, step++)
+  // VS11_UNLUCKY_SECOND=1 starts this part two seconds before a code's 30 seconds end, the moment at which it failed once in four runs.
+  if (process.env.VS11_UNLUCKY_SECOND) await new Promise((r) => setTimeout(r, (30_000 - (Date.now() % 30_000) + 28_000) % 30_000))
+  // A code is good for its own 30 seconds, the 30 before and the 30 after, and only once. The server stops and starts in this
+  // test, so a code counted from the test's first moment can be too old by the time it is used: each one is taken from the clock.
+  let step = stepAt(Date.now()) - 1; const code = () => { step = Math.max(step, stepAt(Date.now()) - 1); return codeAt(secret, step++) }
   const comeIn = (o: object = {}, host = A.office) => call(host, '/api/auth/help', { body: JSON.stringify({ name: 'rudo', password: 'q'.repeat(20), reason: 'Looking at the price', code: codeAt(secret, stepAt(Date.now())), ...o }) })
   assert.strictEqual((await comeIn()).status, 401); assert.strictEqual((await call(A.office, '/vyra-help')).status, 200); assert.strictEqual((await call(A.style, '/vyra-help')).status, 404)
   await stop(); env.VYRA_STAFF = staff([rudo]); await start()
