@@ -91,3 +91,41 @@ describe('search on an electronics website', () => {
     assert.equal(shownCount({ shown: '48' }), 48)
   })
 })
+
+// ZP-982: a fashion website has search too, with the sizes and colours the owner typed.
+describe('sizes and colours', () => {
+  const dress = { slug: 'dresses', name: 'Dresses' }
+  const wear = [
+    p('wrap', 'Wrap dress', 45, undefined, { category: dress, sizes: 'S, M, L', colours: 'Navy, Black' }),
+    p('shirt', 'Linen shirt', 30, undefined, { category: { slug: 'tops', name: 'Tops' }, sizes: 'M / XL', colours: 'navy;  White' }),
+    p('skirt', 'Green skirt', 25, undefined, { category: dress, sizes: '38, 40, 10', colours: 'Green' }),
+    p('scarf', 'Scarf', 9, undefined, { category: dress, sizes: 'One size' }),
+  ]
+  const ask = (s: Partial<SearchQuery>) => search(wear, { ...EMPTY_SEARCH, ...s })
+  const list = (s: Partial<SearchQuery>, f: string) => ask(s).facets.find((x) => x.facet === f)?.options.map((o) => [o.label, o.count])
+
+  it('every size and colour is one choice, however the owner wrote them', () => {
+    assert.deepEqual(list({}, 'size'), [['S', 1], ['M', 2], ['L', 1], ['XL', 1], ['10', 1], ['38', 1], ['40', 1], ['One size', 1]])
+    assert.deepEqual(list({}, 'colour'), [['Black', 1], ['Green', 1], ['Navy', 2], ['White', 1]])
+  })
+  it('a product with any of the ticked sizes is found; lists work together', () => {
+    assert.deepEqual(ask({ size: ['m'] }).products.map((x) => x.slug), ['wrap', 'shirt'])
+    assert.deepEqual(ask({ size: ['s', 'xl'] }).products.map((x) => x.slug), ['wrap', 'shirt'])
+    assert.deepEqual(ask({ size: ['m'], colour: ['white'] }).products.map((x) => x.slug), ['shirt'])
+    assert.deepEqual(ask({ colour: ['navy'], category: ['dresses'] }).products.map((x) => x.slug), ['wrap'])
+    // The other lists count what a tick would give now.
+    assert.deepEqual(list({ colour: ['white'] }, 'size'), [['M', 1], ['XL', 1]])
+    // A ticked size that gives nothing stays, with 0, so it can be taken off; only that size, not its neighbours.
+    assert.deepEqual(list({ colour: ['green'], size: ['xl'] }, 'size'), [['XL', 0], ['10', 1], ['38', 1], ['40', 1]])
+  })
+  it('they are kept in the address, and typed words find a colour', () => {
+    const q = parseSearch({ size: ['M', ' xl '], colour: 'Navy' })
+    assert.deepEqual([q.size, q.colour], [['m', 'xl'], ['navy']])
+    assert.equal(searchString(q), '?size=m&size=xl&colour=navy')
+    assert.equal(filterCount(q), 3)
+    assert.deepEqual(ask({ q: 'navy' }).products.map((x) => x.slug), ['wrap', 'shirt'])
+  })
+  it('an electronics website shows no size or colour list when nothing has one', () => {
+    assert.deepEqual(search(shop, EMPTY_SEARCH).facets.map((f) => f.facet).filter((f) => f === 'size' || f === 'colour'), [])
+  })
+})

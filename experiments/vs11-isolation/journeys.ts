@@ -266,6 +266,20 @@ async function main() {
     await f.goto(`${S}/privacy`); await f.waitForTimeout(800); await f.goBack(); await f.waitForTimeout(2000); const back = await f.evaluate(() => { const el = document.getElementById(location.hash.slice(1)); const r = el?.getBoundingClientRect(); return { hash: location.hash, top: r ? Math.round(r.top) : null, height: innerHeight } })
     check(back.hash === at && back.top !== null && Math.abs(back.top) < back.height / 2, `back at the same look, on the screen: ${JSON.stringify(back)} (was ${at})`); await shot(f, 'feed-back-at-the-same-look'); await c.close()
   })
+  await step('G', 'The fashion website has search too: by word, size and colour, and the product opens from it', async () => {
+    await add(['style'], 'Navy shirt', '28', 'Tops', [await picture('#1f2f55', dress)], { sizes: 'M / XL', colours: 'Navy, White' })
+    await cu.goto(`${S}/`); await cu.waitForTimeout(1500); const got = cu.getByRole('button', { name: 'Got it' }); if (await got.count()) { await got.click(); await cu.waitForTimeout(500) }
+    await cu.getByRole('link', { name: 'Search products' }).first().click(); await cu.getByTestId('search-results').waitFor(); await cu.waitForTimeout(800); const all = await cu.getByTestId('search-card').count(); await shot(cu, 'fashion-search')
+    await cu.getByTestId('search-filters').click(); const d = cu.getByRole('dialog'); check((await d.getByText('Size', { exact: true }).count()) === 1 && (await d.getByText('Colour', { exact: true }).count()) === 1, 'sizes and colours can be chosen')
+    check(!(await d.getByText('Storage', { exact: true }).count()) && !(await d.getByText('Memory (RAM)', { exact: true }).count()), 'no phone questions on a clothes website')
+    await d.getByText('M', { exact: true }).first().click(); await shot(cu, 'fashion-filters'); await cu.getByTestId('search-show').click(); await cu.waitForTimeout(1200)
+    const m = await cu.getByTestId('search-results').innerText(); check((await cu.getByTestId('search-card').count()) === 2 && /Red wrap dress/.test(m) && /Navy shirt/.test(m), `size M gives the dress and the shirt out of ${all}: ${m.replace(/\s+/g, ' ').slice(0, 120)}`)
+    check(/size=m/.test(cu.url()), `the choice is in the address, so it can be shared: ${cu.url()}`); await shot(cu, 'fashion-size-m')
+    await cu.goto(`${S}/search?size=m&colour=white`); await cu.getByTestId('search-results').waitFor(); check((await cu.getByTestId('search-card').count()) === 1, 'size M and white gives only the shirt')
+    await cu.goto(`${S}/search?q=scarf`); await cu.getByTestId('search-results').waitFor(); check((await cu.getByTestId('search-card').count()) === 1, 'a typed word finds the scarf'); await shot(cu, 'fashion-search-word')
+    await cu.getByTestId('search-card').first().getByRole('link').first().click(); await cu.waitForURL(/\/p\/blue-scarf/); await cu.waitForTimeout(1500); check(/Blue scarf/.test(await cu.locator('body').innerText()), 'the scarf opens from the search'); await shot(cu, 'fashion-product-from-search')
+    await cu.goto(`${S}/search?q=kite`); await cu.waitForTimeout(1000); check((await cu.getByTestId('search-card').count()) === 0, 'website 2\'s phones are not found on website 1')
+  })
   await selC.close()
 
   const { p: k, c: kc } = await screen('owner')

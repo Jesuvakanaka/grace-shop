@@ -32,8 +32,9 @@ export const isTechnology = (brand: Pick<Brand, 'design'> | null | undefined): b
 export const isClassic = (brand: Pick<Brand, 'design'> | null | undefined): boolean => brand?.design === 'classic'
 /** Ordinary pages with a header (src/components/storefront/catalogue), and not the full-screen feed. */
 export const hasPages = (brand: Pick<Brand, 'design'> | null | undefined): boolean => isTechnology(brand) || isClassic(brand)
-/** A search page: on every website but a fashion one that shows one product at a time. */
-export const hasSearch = (brand: Pick<Brand, 'design' | 'sells'> | null | undefined): boolean => brand?.sells === 'other' || hasPages(brand)
+/** A search page: on every website but VYRA's own, which shows one product at a time and has none (ZP-982). */
+export const hasSearch = (brand: Pick<Brand, 'design' | 'sells' | 'name'> | null | undefined): boolean =>
+  !!brand && (brand.sells === 'other' || hasPages(brand) || brand.name !== VYRA_BRAND.name)
 
 /** VYRA keeps its drawn wordmark, mark and icons (public/brand). */
 export const isVyra = (brand: Brand): boolean => brand.name === VYRA_BRAND.name

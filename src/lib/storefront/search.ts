@@ -1,4 +1,4 @@
-// ZP-1673: search and filters on an electronics website. Everything the customer chose is in the address, so it can be
+// ZP-1673: search and filters on an electronics website; ZP-982: sizes and colours, for a fashion website. Everything the customer chose is in the address, so it can be
 // shared, reloaded and gone back to. Pure; safe on the client and server.
 import { CONDITIONS, isCondition, isRam, isStorage, sizeLabel, type Condition } from '@/lib/storefront-model/specs'
 import type { PublicProduct } from './dto'
@@ -18,18 +18,20 @@ export interface SearchQuery {
   ram: number[]
   storage: number[]
   condition: Condition[]
+  size: string[]
+  colour: string[]
   min: number | null
   max: number | null
   warranty: boolean
   available: boolean
   sort: SearchSort
 }
-export const EMPTY_SEARCH: SearchQuery = { q: '', category: [], brand: [], model: [], ram: [], storage: [], condition: [], min: null, max: null, warranty: false, available: false, sort: 'newest' }
+export const EMPTY_SEARCH: SearchQuery = { q: '', category: [], brand: [], model: [], ram: [], storage: [], condition: [], size: [], colour: [], min: null, max: null, warranty: false, available: false, sort: 'newest' }
 
 /** The lists a customer ticks from, in the order they are shown. */
-export const FACETS = ['category', 'brand', 'model', 'ram', 'storage', 'condition'] as const
+export const FACETS = ['category', 'size', 'colour', 'brand', 'model', 'ram', 'storage', 'condition'] as const
 export type Facet = (typeof FACETS)[number]
-export const FACET_LABELS: Record<Facet, string> = { category: 'Category', brand: 'Brand', model: 'Model', ram: 'Memory (RAM)', storage: 'Storage', condition: 'Condition' }
+export const FACET_LABELS: Record<Facet, string> = { category: 'Category', brand: 'Brand', model: 'Model', ram: 'Memory (RAM)', storage: 'Storage', condition: 'Condition', size: 'Size', colour: 'Colour' }
 
 type Params = Record<string, string | string[] | undefined>
 const list = (v: string | string[] | undefined): string[] => (v === undefined ? [] : Array.isArray(v) ? v : [v])
@@ -49,6 +51,7 @@ export function parseSearch(p: Params): SearchQuery {
     category: words(p.category), brand: words(p.brand), model: words(p.model),
     ram: sizes(p.ram, isRam), storage: sizes(p.storage, isStorage),
     condition: [...new Set(list(p.condition).filter(isCondition))],
+    size: words(p.size), colour: words(p.colour),
     min: money(p.min), max: money(p.max),
     warranty: list(p.warranty)[0] === '1', available: list(p.available)[0] === '1',
     sort: sort && Object.hasOwn(SEARCH_SORTS, sort) ? (sort as SearchSort) : 'newest',
@@ -96,19 +99,27 @@ function matchesText(p: PublicProduct, typed: string[]): boolean {
   return typed.every((t) => words.some((w) => w.startsWith(t) || (t.endsWith('s') && t.length > 3 && w.startsWith(t.slice(0, -1)))) || (t.length >= 4 && joined.includes(t)))
 }
 
-const valueOf: Record<Facet, (p: PublicProduct) => string | number | undefined> = {
-  category: (p) => p.category.slug,
-  brand: (p) => (p.specs?.brand ? key(p.specs.brand) : undefined),
-  model: (p) => (p.specs?.model ? key(p.specs.model) : undefined),
-  ram: (p) => p.specs?.ramGb,
-  storage: (p) => p.specs?.storageGb,
-  condition: (p) => p.specs?.condition,
+/** The sizes or colours the owner typed, one by one: "S, M / L" gives S, M and L. */
+const parts = (text: string | null): string[] => (text ?? '').split(/[,;/\n]+/).map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => t && t.length <= 40)
+/** What a product has for a list. Sizes and colours can be several; the others are one or none. */
+const valuesOf: Record<Facet, (p: PublicProduct) => { value: string | number; label?: string }[]> = {
+  category: (p) => [{ value: p.category.slug, label: p.category.name }],
+  size: (p) => parts(p.sizes).map((t) => ({ value: key(t), label: t })),
+  colour: (p) => parts(p.colours).map((t) => ({ value: key(t), label: t })),
+  brand: (p) => (p.specs?.brand ? [{ value: key(p.specs.brand), label: p.specs.brand }] : []),
+  model: (p) => (p.specs?.model ? [{ value: key(p.specs.model), label: p.specs.model }] : []),
+  ram: (p) => (p.specs?.ramGb ? [{ value: p.specs.ramGb }] : []),
+  storage: (p) => (p.specs?.storageGb ? [{ value: p.specs.storageGb }] : []),
+  condition: (p) => (p.specs?.condition ? [{ value: p.specs.condition }] : []),
 }
 const inFacet = (p: PublicProduct, s: SearchQuery, f: Facet) => {
   const chosen = s[f] as (string | number)[]
-  const v = valueOf[f](p)
-  return !chosen.length || (v !== undefined && chosen.includes(v))
+  return !chosen.length || valuesOf[f](p).some((v) => chosen.includes(v.value))
 }
+/** Clothes sizes in the order people expect; anything else (38, 40, "One size") by its number or letters. */
+const SIZE_ORDER = ['xxs', 'xs', 's', 'm', 'l', 'xl', 'xxl', '2xl', 'xxxl', '3xl']
+const orderOf = (f: Facet, v: string | number): number =>
+  typeof v === 'number' ? v : f === 'condition' ? Object.keys(CONDITIONS).indexOf(v) : f === 'size' ? (SIZE_ORDER.includes(v) ? SIZE_ORDER.indexOf(v) : SIZE_ORDER.length) : 0
 
 export interface FacetOption { value: string; label: string; count: number }
 export interface SearchResult {
@@ -132,24 +143,21 @@ export function search(all: readonly PublicProduct[], s: SearchQuery): SearchRes
     (!s.available || p.availability !== 'SOLD_OUT'))
   const matches = plain.filter((p) => FACETS.every((f) => inFacet(p, s, f)))
 
-  const label = (f: Facet, p: PublicProduct): string => {
-    const v = valueOf[f](p)
-    if (f === 'category') return p.category.name
-    if (f === 'brand' || f === 'model') return p.specs![f]!
-    return f === 'condition' ? CONDITIONS[v as Condition] : sizeLabel(v as number)
-  }
+  const label = (f: Facet, v: { value: string | number; label?: string }): string =>
+    v.label ?? (f === 'condition' ? CONDITIONS[v.value as Condition] : sizeLabel(v.value as number))
   const facets = FACETS.flatMap((f) => {
     const options = new Map<string, FacetOption & { order: number }>()
-    const add = (p: PublicProduct, n: number) => {
-      const v = valueOf[f](p)
-      if (v === undefined) return
-      const o = options.get(String(v)) ?? { value: String(v), label: label(f, p), count: 0, order: typeof v === 'number' ? v : f === 'condition' ? Object.keys(CONDITIONS).indexOf(v) : 0 }
-      o.count += n
-      options.set(o.value, o)
+    const add = (p: PublicProduct, n: number, only?: string | number) => {
+      for (const v of valuesOf[f](p)) {
+        if (only !== undefined && v.value !== only) continue
+        const o = options.get(String(v.value)) ?? { value: String(v.value), label: label(f, v), count: 0, order: orderOf(f, v.value) }
+        o.count += n
+        options.set(o.value, o)
+      }
     }
     for (const p of plain) if (FACETS.every((g) => g === f || inFacet(p, s, g))) add(p, 1)
     // What is ticked stays on the list with 0, so it can always be taken off again.
-    for (const v of s[f] as (string | number)[]) if (!options.has(String(v))) { const p = all.find((x) => valueOf[f](x) === v); if (p) add(p, 0) }
+    for (const v of s[f] as (string | number)[]) if (!options.has(String(v))) { const p = all.find((x) => valuesOf[f](x).some((o) => o.value === v)); if (p) add(p, 0, v) }
     const list = [...options.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'en', { numeric: true })).map(({ value, label, count }) => ({ value, label, count }))
     return list.length > 1 || s[f].length ? [{ facet: f, label: FACET_LABELS[f], options: list }] : []
   })

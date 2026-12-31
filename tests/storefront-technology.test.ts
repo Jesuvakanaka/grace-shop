@@ -61,7 +61,9 @@ test('a card carries only what it shows', () => {
 describe('who has which design', () => {
   test('VYRA keeps the feed and has no search page', () => { assert.strictEqual(hasPages(VYRA_BRAND), false); assert.strictEqual(hasSearch(VYRA_BRAND), false) })
   test('the design is separate from what is sold', () => {
-    for (const design of ['technology', 'classic'] as const) assert.ok(hasSearch({ design, sells: 'fashion' })); assert.ok(hasSearch({ design: 'immersive', sells: 'other' })); assert.ok(!hasSearch({ design: 'immersive', sells: 'fashion' }))
+    for (const design of ['technology', 'classic'] as const) assert.ok(hasSearch({ design, sells: 'fashion', name: 'Shop' })); assert.ok(hasSearch({ design: 'immersive', sells: 'other', name: 'Shop' }))
+    // ZP-982: a customer's fashion website that shows one product at a time has search too; VYRA's own does not.
+    assert.ok(hasSearch({ design: 'immersive', sells: 'fashion', name: 'Moyo Style' })); assert.ok(!hasSearch({ design: 'immersive', sells: 'fashion', name: VYRA_BRAND.name })); assert.ok(!hasSearch(null))
   })
   test('only a known design is accepted', () => {
     assert.deepStrictEqual(checkWebsitePatch({ design: 'technology' }), { ok: true, value: { design: 'technology' } })
