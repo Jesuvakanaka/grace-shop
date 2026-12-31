@@ -1,18 +1,18 @@
 Journeys run record
-started (UTC):     2026-12-31T09:50:00Z
-commit:            7682b3a52be1d0e530c98b9101985b9e2ef52cbd
-branch:            vs11/zp-981-finished-sizes
+started (UTC):     2026-12-31T09:58:43Z
+commit:            316d2871b5ed83abe54e611648581b8eaa65d388
+branch:            vs11/zp-1331-category-checks
 uncommitted files: 0
 node:              v22.24.0   postgres: psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 environment:       GRACE_MULTI_BUSINESS=true, VYRA_SAMPLE_AI=true (no AI key), GRACE_IMAGE_STORAGE=local, two empty databases made and dropped by the run
 
 $ rm -rf .next/types .next/cache/fetch-cache && GRACE_MULTI_BUSINESS=true npx next build
-✓ Compiled successfully in 1058ms
+✓ Compiled successfully in 1407ms
 build exit status: 0
 
 $ npx tsx experiments/vs11-isolation/journeys.ts /tmp/journeys
 journeys exit status: 0
-finished (UTC):    2026-12-31T09:53:19Z
+finished (UTC):    2026-12-31T10:02:16Z
 
 --- result.txt ---
 ok  E: Vyra makes two businesses, each with its own database and photo folder
@@ -42,16 +42,17 @@ ok  G: One tap on Send is counted once, for that website; nothing is sold and no
 ok  G: The fashion feed comes back to where the customer was
 ok  G: The fashion website has search too: by word, size and colour, and the product opens from it
 ok  G: A size is finished: the owner taps it, customers see it crossed out and cannot choose it; the website stays as approved and no stock moves
+ok  G: The owner says what trousers must have; a product without it is refused with the reason, and goes on once it has it
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-29 steps, 171 checks, 74 pictures. Nothing wrong.
---- pictures kept (74), sha256 of each ---
+30 steps, 179 checks, 76 pictures. Nothing wrong.
+--- pictures kept (76), sha256 of each ---
 9ec38ba191ccbe9aeffaf092d1a40245d551d0e9bc40a2a20924f98aee8f514e  A-01-bag-form.png
 415903db6226f6fa15bdc36485d1828c116c657737ba2147b2c4c085d2c63da5  A-02-bag-what-customers-will-see.png
 475f8cfa193e3c99c23f734b4086186c85a53d071737aa1dfe005cc64faef156  A-03-bag-saved.png
 862039296026f1483ff463e53351aa0d07bf6bfeb5d8e629c1163cea0499f8ec  A-11-customer-home-website-1.png
-5dc9d27121903714dc0b309a7bfea9ecc1f61028ae83535afe6f73c498af6290  A-12-customer-product.png
+4324693cb2ccf4f21a72466561b3be8c85b8d61a8ff19a1513be64d1257d03f6  A-12-customer-product.png
 be83e17fbf6e01d7eea6007e778170f42e3f494f59f19f6e04dd1e8ad3faad12  A-13-customer-chose-black.png
 5cf279b86ba56014f44f43969b37dc8d2d2ae269063fe1457e637d28912132a2  A-14-home-says-two-products-wait.png
 1c8721c65867735c219fd226f91d9842735a303a6dd6c0aba9d7665a9071474b  A-15-owner-is-told-two-wait.png
@@ -59,14 +60,14 @@ be83e17fbf6e01d7eea6007e778170f42e3f494f59f19f6e04dd1e8ad3faad12  A-13-customer-
 0376da4f94bcb7a4eb316b57ec52a4060f687d97922e02b8e229416cad7475ad  A-17-a-yes-for-something-that-changed-meanwhile-is-not-taken.png
 715f4a0a6c0a60b3fb1f64d96986ecefbf6e9710260a2c31abc1ab74e7780529  A-18-the-list-now-shows-the-newer-change.png
 2de42daa0e1113437a16676d6751ad2554e857d1f4014576a4d3fa2782c1a919  A-19-one-shown-again-one-told-why-not.png
-55f434868724d7064710e5f4dffef69a4af4ff32e9e410a1b195b46dcfa525a7  A-20-customer-sees-the-dress-again.png
+cc81b8246098594e271b3174f70bf9453f68a1078fd9e29d63e9f66935b122a0  A-20-customer-sees-the-dress-again.png
 c5d187c741b80c363075bd78f96b347f8af00155f7d0943aaee98ac69e9070a1  B-01-own-price-and-photo-for-website-2.png
-4b0783b71a9bf5ae2c93eb80cdb5260fd378437324e1d2dbf016cad87527d534  B-02-website-1-shows-30.png
+57dd4e6a116cb097a554d3b019ab7214916614f62da3a9e2a465bcda09edecee  B-02-website-1-shows-30.png
 018207265ddfa6b7a03819d032c12755040b933d5fb725745a3a26ff4c5602f8  B-03-website-2-shows-28-own-photo.png
 71d7faebd43c9ff4f6895a2ca18940106c7b9a16012e934ddc471e2426b60361  B-04-taking-it-off-website-1.png
 bd7fc224d12c1abdd004c419c2e40c894f9c4dd8ba5978044a0c80519389f756  B-05-website-1-no-longer-has-it.png
 018207265ddfa6b7a03819d032c12755040b933d5fb725745a3a26ff4c5602f8  B-06-website-2-still-has-it.png
-1d68b2c6e192de0e80f7206ce08429b4406c23ef98b4344642609134163df4e5  B-07-what-happened-before.png
+4da3ef628c0418893dd7c5a5a84ff441f37380adee7fe010276b068b96bb1859  B-07-what-happened-before.png
 c5fe40fb8e82c6385e5969a22be8357c88eb06dc7c0d6cf84fbe3b198b9984eb  C-01-customer-home-website-2.png
 15b4abed99e3dad69a5125c187c72c537bd8eac19510151c980f331e7b1d270c  C-02-search-phone.png
 1f88b64bc6213185502bd07210812018eb48e7d692191a59a620a3766e83cf5b  C-03-filters.png
@@ -80,12 +81,12 @@ d577742877b81441a35584813ec7857b1aa46cb29f153fb90c7d4071b7928f73  C-10-website-2
 c2975c61eacd0097846edfe5e8aaf8396e974b7509af2466c11cfe8d59ca8bb1  C-11-website-1-computer.png
 e16585729c9437fb5a4cd45d16f9b61dcb496a227bbf2add514dfa4afff25c4c  D-01-studio-no-credits-yet.png
 22c403c0d6a405e77803ae1935458dad5650f677f2b6273714ff72e6462cee1d  D-02-studio-photo-and-price.png
-15cb223b6edb88f591f7a0b4e0e3df1ba7c5bef2f3b32d9f09b0a3df5b276945  D-03-studio-result-with-a-mark.png
-127fb1521d770cfcc0138d6b8e03f925fcb440a42ef1f988a5f518a10ec3e6db  D-04-studio-say-what-is-wrong.png
+a77a821f952becdf9bbf51227da4808f5428e1c8c7800e51170ed7cce06bd30f  D-03-studio-result-with-a-mark.png
+f57e940d9c7b9e4278027488d1868b8c2d14ddf4c5cbdc450d5e89f6fcf1ae5e  D-04-studio-say-what-is-wrong.png
 a7256dc58f51e4491b5ac42d15d632323b51f717f472b7bd6bbd904c1925cfa1  D-05-studio-marked-must-look-first.png
 1ddffbb29c587eb5992676772d88dd463ff14e333b1709ac2537d4db20860e4e  D-06-studio-product-form.png
 f7a9d615e18519e6b61c523539f3553b20d53ee9924e9ba375349d9b5fc75bb1  D-07-studio-download.png
-1614636b56f5adaddd3d383c3c18ef3d5ab46093bd61b98c011a25d8548cb304  D-08-studio-product-on-website-2.png
+492c758d67095c63d60d865f68e312f1c3c7e8bdf47c998a0e687f592f257e45  D-08-studio-product-on-website-2.png
 be2474da1f03506475f56b4f99e70715e81941824e0169d8b0f7baf29ecad0d9  D-09-studio-the-service-did-not-answer.png
 1bae37c68bbc5695444615a696defc3aef9a73cebd75c3dcd692a08fa0ec7300  D-10-studio-after-retry-it-is-made.png
 17f12e652773780f11d53a2c44ba7ecdfcabba4c4686a192a6a6111b184e8355  E-01-link-from-vyra.png
@@ -120,4 +121,6 @@ a361ca7623f53cae47ab8bbf3ef6dd39596d957028e49c241c644bd7811f651a  G-09-fashion-s
 1c28e7d271e8f8fa5882d3373b63cf246d9504f9fb7ad671a6e1628ba046d190  G-10-fashion-search-word.png
 f9a020697dd31b4cec6275fceab61bc4d14618462b4243197e9de50d62df631c  G-11-fashion-product-from-search.png
 cd88335b09bde3ed410ebd26f18b6aca8ee0d893a38e4cec4d206bbb60677ad7  G-12-owner-marks-size-finished.png
-63b6a30f03da3168d40b2769074956a263155266a53ee4f3e72468972ff19136  G-13-customer-sees-size-finished.png
+12195c89c22205265eaa6a7efeba0780452815e067f7e2818b10fc59d50777a6  G-13-customer-sees-size-finished.png
+e24d92bff4a2f1218443e306ccd0a94f913a958acba22204cbfd2517fb3d8c65  G-14-owner-sets-what-a-category-must-have.png
+6d8209329a2bc3ee64906713761adaa2f3637a713b5b25359df79ce9bded9eba  G-15-product-refused-says-what-is-missing.png

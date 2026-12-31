@@ -25,7 +25,8 @@ ok  G: One tap on Send is counted once, for that website; nothing is sold and no
 ok  G: The fashion feed comes back to where the customer was
 ok  G: The fashion website has search too: by word, size and colour, and the product opens from it
 ok  G: A size is finished: the owner taps it, customers see it crossed out and cannot choose it; the website stays as approved and no stock moves
+ok  G: The owner says what trousers must have; a product without it is refused with the reason, and goes on once it has it
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-29 steps, 171 checks, 74 pictures. Nothing wrong.
+30 steps, 179 checks, 76 pictures. Nothing wrong.

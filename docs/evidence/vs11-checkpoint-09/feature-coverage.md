@@ -2,24 +2,24 @@
 
 Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
 merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `vs11/zp-1331-seen-revision`
-(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, then `7682b3a` with finished sizes, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
+(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, then `7682b3a` with finished sizes, then `316d287` with category checks, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
 
 **Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
 
 | Class | Count |
 |---|---|
-| Fully implemented and tested | 48 |
+| Fully implemented and tested | 49 |
 | Implemented but insufficiently tested | 1 |
-| Partially implemented | 2 |
+| Partially implemented | 1 |
 | Missing | 0 |
 | Blocked by a genuine dependency | 0 |
 | Awaiting external or owner validation (works with sample AI only) | 3 |
 
-Coverage: **48 of 54 = 89 %** (47 at checkpoint 09; fashion search added after it) fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
+Coverage: **49 of 54 = 91 %** (47 at checkpoint 09; fashion search and category checks added after it) fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
 
 Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (73 tests, two businesses, three websites, 73 pass);
 `server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
-`experiments/vs11-isolation/journeys.ts` (29 steps, 171 checks, 74 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
+`experiments/vs11-isolation/journeys.ts` (30 steps, 179 checks, 76 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
 FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
 
 ## 1. Product and inventory (ZP-981)
@@ -42,7 +42,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 
 | Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
 |---|---|---|---|---|---|---|---|---|
-| Product readiness checks | ZP-1331 | Y | Y | Y | Y | real-app "add a product: refused with a reason"; J-A (scarf without category refused) | **Partial.** The checks are the same for every product (name, photo, price or "ask", category). No list of checks the owner sets for each category | in 702c3c6 |
+| Product readiness checks | ZP-1331 | Y | Y | Y | Y | real-app "add a product: refused with a reason"; J-A (scarf without category refused) | none found. Since `316d287` the owner ticks, for each category, what a product must have before a website shows it (description, sizes, colours, a shown price, two photos, brand and model); price and photos are judged for each website. Refused with the reason on add, change, one website and approve-all; what is already on show stays (real-app "category checks", tests/category-checks, J-G). Not built: a check of the owner's own wording | **316d287** |
 | Website-specific approval | ZP-1331 | Y | Y | Y | Y | real-app "approval:" x2 (new); J-A. A yes counts only for exactly what was looked at (review of 31 Dec): four products, two sessions, twelve rounds of two people at the same moment | none found | **324ee39**, **39a18eb** (today) |
 | Approval invalidation when relevant details change | ZP-1331 | Y | Y | Y (trigger) | Y | real-app "approval:": description, sizes, colours and 9 more fields; stock, cost and till price do not invalidate | a change made straight in the database is taken off at once in lists and for the owner, but a saved shop page can stay up to its refresh time; changes through the program refresh at once | **324ee39** |
 | Clear reasons for blocked publication | ZP-1331 | Y | Y | Y | Y | real-app "approval:"; J-A ("tariro changed its sizes and its colours", "Choose a category for this product first") | none found | **324ee39**, **5c6a807** |
@@ -111,7 +111,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Item | Linear | Result | Commit |
 |---|---|---|---|
 | Unexplained server test failure from checkpoint 08 | ZP-975 | Cause proven: the test took a sign-in code counted from its first moment; after the server's stop and start that code was too old when the test began in the last seconds of a 30-second step. `VS11_UNLUCKY_SECOND=1` forces that moment: 14 of 15 before, 15 of 15 after, 15 of 15 in a normal run. The program was right; only the test changed | 77524ed |
-| Journeys A to G | ZP-1669 | 29 steps, 171 checks, 74 pictures, nothing wrong; exit status 0, recorded for commit 7682b3a (earlier: e452a98, a7e0ab3, 673cd20) | 94707be, 702c3c6, e452a98 |
+| Journeys A to G | ZP-1669 | 30 steps, 179 checks, 76 pictures, nothing wrong; exit status 0, recorded for commit 316d287 (earlier: e452a98, a7e0ab3, 673cd20, 7682b3a) | 94707be, 702c3c6, e452a98 |
 
 ## Journeys
 
@@ -128,4 +128,4 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 ## Not run
 
 No complete test run, no cloud, no real AI, no real payment, no message to anybody. Focused tests only: real-app (73 of 73),
-vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (171 checks).
+vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (179 checks).

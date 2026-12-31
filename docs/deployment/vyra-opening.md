@@ -42,3 +42,20 @@ A website shows a product only as the owner or a manager approved it for that we
 
 Code: `src/lib/websites/approval.ts`, migration `20261231160000_offer_approvals`. Tests: `experiments/vs11-isolation/real-app.test.ts`
 ("approval:"). Not built: a checklist the owner sets for each category, and telling the owner by message that something waits.
+
+## Checks the owner sets for a category (ZP-1331)
+
+In Website, Categories, the owner opens a category and ticks what a product of it must have before a website shows
+it: a description, sizes, colours, a price customers can see, at least two photos, the brand and model. The price
+and the photos are the ones that website shows, so one website can be ready while another is not.
+
+A product without them is refused with the reason ("Trousers must have sizes and at least two photos before a
+website shows them. Add them first."), whichever way it reaches a website: the add form, a change, one website's
+own offer, or "approve all" (which goes on with the others). A product may still be kept unfinished when no website
+shows it. Adding a check takes nothing off: it is asked the next time a product is shown or changed.
+
+## Sizes and colours that are finished (ZP-981)
+
+On the product form the owner taps the sizes or colours they have none of. Customers see them crossed out and
+cannot choose them, their list drops such a choice, and search does not offer them. It is not a change of what a
+website approved, and no stock is counted by size: the product keeps one quantity.
