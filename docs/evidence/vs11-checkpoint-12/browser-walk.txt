@@ -1,4 +1,0 @@
-34 steps, 304 checks, 119 pictures. Nothing wrong.
-
-31:✓ G: A $20 product whose sizes cost $25 and $30 says "From $25" everywhere; when Small is gone the list asks to choose again and never quotes a wrong price: 24.7 s
-66:ok  G: A $20 product whose sizes cost $25 and $30 says "From $25" everywhere; when Small is gone the list asks to choose again and never quotes a wrong price
