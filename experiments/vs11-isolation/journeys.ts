@@ -426,6 +426,58 @@ async function main() {
     for (const [path, label, wait] of [['/', 'owner-home', ''], ['/website/add', 'owner-add-product', 'add-form'], [`/website/products/${shirtId}`, 'owner-change-product', 'add-form'], ['/website/sites', 'owner-websites', ''], ['/website/sites/style', 'owner-one-website', ''], ['/website/categories', 'owner-categories', ''], ['/capture', 'owner-studio', '']] as const) await see(op, `${MO}${path}`, label, wait || undefined)
     await oc.close()
   })
+  await step('G', 'Typing kept by the form never puts a withdrawn product back or approves an unseen price or photo: after a reload and after a refused save the websites show as they are, the owner confirms they looked, and ticking again on purpose works', async () => {
+    const offer = { websiteId_productId: { websiteId: 'style', productId: shirtId } }, was = await dm.websiteOffer.findUniqueOrThrow({ where: offer }), wasText = (await dm.product.findUniqueOrThrow({ where: { id: shirtId } })).publicDescription
+    const otherPhoto = (await dm.productImage.findFirstOrThrow({ where: { productId: { not: shirtId } } })).imageKey
+    const state = async () => { const [a, p, yes, others] = await Promise.all([dm.websiteOffer.findUniqueOrThrow({ where: offer }), dm.product.findUniqueOrThrow({ where: { id: shirtId } }), dm.websiteOfferEvent.count({ where: { productId: shirtId, kind: 'APPROVED' } }), dm.websiteOffer.findMany({ where: { productId: shirtId, websiteId: { not: 'style' } }, orderBy: { websiteId: 'asc' } })]); return { live: a.live, waiting: a.needsApproval, price: Number(a.priceUsd), photos: a.imageKeys.join(), text: p.publicDescription, stock: p.currentQuantity, approvals: yes, others: JSON.stringify(others.map((x) => [x.websiteId, x.live, x.needsApproval, Number(x.priceUsd)])) } }
+    const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
+    const more = async () => { await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-description').isVisible())) await o.getByTestId('add-more-toggle').click() }
+    const openAndType = async (text: string) => { await o.evaluate(() => sessionStorage.clear()); await o.goto(`${MO}/website/products/${shirtId}`); await more(); await o.locator('#add-description').fill(text); await o.waitForTimeout(300) }
+    const typed = () => o.locator('#add-description').inputValue(), ticked = () => o.getByTestId('add-site-style').isChecked(), notice = () => o.getByTestId('add-sites-moved').count()
+    const words = async () => (await o.locator('main').innerText()).replace(/\s+/g, ' ')
+    const saveNow = async () => { await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor() }
+
+    // 1. Reload after a withdrawal. The owner types with the fashion website ticked; another session takes the shirt off it; the tab is reloaded.
+    await openAndType('Typed before it was taken off.'); check(await ticked(), 'the fashion website is ticked when the form opens')
+    await dm.websiteOffer.update({ where: offer, data: { live: false } }); const off = await state()
+    await o.reload(); await more()
+    check(await typed() === 'Typed before it was taken off.', 'after the reload what was typed is still there')
+    check(!(await ticked()), 'after the reload the old tick does NOT come back: the website shows as it is now, not ticked')
+    check((await notice()) === 1 && /something changed for this product on Moyo Style/.test(await words()), 'the owner is told which website changed')
+    check(await o.getByTestId('add-save').isDisabled(), 'saving waits until the owner says they looked'); await shot(o, 'draft-after-reload-withdrawn-not-ticked')
+    if (await notice()) await o.getByTestId('add-sites-looked').check()
+    await saveNow(); const a1 = await state()
+    check(same(a1, { ...off, text: 'Typed before it was taken off.' }), `saved: the description is kept and nothing else moved (still off, no approval, same stock, other websites as before): ${JSON.stringify(a1)}`)
+
+    // 2. Ticking it again on purpose puts it back, as the owner now chose.
+    await openAndType('Back on show on purpose.'); check(!(await ticked()), 'opened again, it is not ticked'); await o.getByTestId('add-site-style').check(); await saveNow(); const a2 = await state()
+    check(a2.live && !a2.waiting && a2.approvals === a1.approvals + 1 && a2.stock === a1.stock && a2.others === a1.others, `ticked on purpose: on show again, with one new approval: ${JSON.stringify(a2)}`)
+
+    // 3. A refused save, then a waiting price. A helper's $65 waits on the fashion website while the owner's form is open.
+    await openAndType('Typed while a price was waiting.')
+    await dm.websiteOffer.update({ where: offer, data: { priceUsd: 65, live: false, needsApproval: true } }); const waiting = await state()
+    await o.getByTestId('add-save').click(); await o.getByTestId('add-open-again').waitFor()
+    check(/changed while you were here\. Nothing was saved/.test(await words()) && await o.getByTestId('add-save').isDisabled(), 'the save is refused and the old form cannot be saved again')
+    check(same(await state(), waiting), 'nothing was written: no approval, not on show, same description and stock'); await shot(o, 'draft-save-refused-price-waiting')
+    await o.getByTestId('add-open-again').click(); await more(); const seen = await words()
+    check(await typed() === 'Typed while a price was waiting.', 'opened again, what was typed is still there')
+    check((await notice()) === 1 && /its own price, \$65/.test(seen) && (await o.getByTestId('add-site-waiting').count()) === 1, `the form shows the $65 and says it waits for the owner: ${seen.slice(Math.max(0, seen.indexOf('its own')), seen.indexOf('its own') + 50)}`)
+    check(await o.getByTestId('add-save').isDisabled() && same(await state(), waiting), 'still nothing approved, and saving waits until the owner says they looked'); await shot(o, 'draft-opened-again-sees-65-waiting')
+    await o.getByTestId('add-sites-looked').check(); await saveNow(); const a3 = await state()
+    check(a3.live && !a3.waiting && a3.price === 65 && a3.text === 'Typed while a price was waiting.' && a3.approvals === waiting.approvals + 1 && a3.stock === waiting.stock && a3.others === waiting.others, `having seen it, the owner's save is the yes for $65: ${JSON.stringify(a3)}`)
+
+    // 4. Reload after a photo change that waits. Not saved: nothing is approved by looking.
+    await openAndType('Typed while a photo was waiting.')
+    await dm.websiteOffer.update({ where: offer, data: { imageKeys: [otherPhoto], live: false, needsApproval: true } }); const photoWaits = await state()
+    await o.reload(); await more(); const seen2 = await words()
+    check(await typed() === 'Typed while a photo was waiting.' && (await notice()) === 1 && /its own (price, \$65 and its own )?photos|own photos/.test(seen2), `after the reload the typing is kept and the form says the website has its own photos: ${seen2.slice(Math.max(0, seen2.indexOf('It has')), seen2.indexOf('It has') + 70)}`)
+    check(await o.getByTestId('add-save').isDisabled() && same(await state(), photoWaits), 'nothing is approved or written by reloading'); await shot(o, 'draft-after-reload-photo-waiting')
+
+    // Put back as it was, so the next steps find the shop as before.
+    // (As an approver, in one transaction: a change of the description by anybody else would itself take the shirt off its website.)
+    await dm.$transaction(async (tx) => { await tx.$executeRaw`SELECT set_config('vyra.approver', 'owner', true)`; await tx.product.update({ where: { id: shirtId }, data: { publicDescription: wasText } }); await tx.websiteOffer.update({ where: offer, data: { title: was.title, priceUsd: was.priceUsd, imageKeys: was.imageKeys, live: was.live, needsApproval: was.needsApproval } }) })
+    const end = await state(); check(end.live && !end.waiting, `the shirt is on show again as before: ${JSON.stringify(end)}`); await o.evaluate(() => sessionStorage.clear())
+  })
   await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
     const signedIn = await o.context().storageState()
     for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) {

@@ -141,7 +141,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
     const { p, base, offers, seen } = await read(tx, id)
     // ZP-1331: each website must still have exactly what this person had in front of them. Otherwise nothing is written.
     const moved = websites.filter((w) => !w.wholeCatalogue && (e.offersWas?.[w.id] ?? NO_OFFER) !== (seen.get(w.id) ?? NO_OFFER))
-    if (moved.length) throw fieldError(409, 'websiteIds', `What ${new Intl.ListFormat('en').format(moved.map((w) => w.name))} ${moved.length === 1 ? 'shows' : 'show'} for this product changed while you were here. Nothing was saved. Open the product again, look at it, then make your change.`, { websitesChanged: moved.map((w) => w.id) })
+    if (moved.length) throw fieldError(409, 'websiteIds', `What ${new Intl.ListFormat('en').format(moved.map((w) => w.name))} ${moved.length === 1 ? 'shows' : 'show'} for this product changed while you were here. Nothing was saved. Open the product again and look at the websites. What you typed is kept.`, { websitesChanged: moved.map((w) => w.id) })
     // ZP-981: the counts by size are read here, under the lock. What this person did not change is not written: whatever
     // is newer stays. What they did change is written only over exactly what they saw; otherwise they are told and look again.
     const kept = countsOf(p.variants), sold = (to: number) => `The stock changed to ${to} while you were here, perhaps by a sale. Check the number again.`

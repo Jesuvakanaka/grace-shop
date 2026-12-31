@@ -1,6 +1,7 @@
 'use client';
 
 // ZP-975: the form for adding or changing a product and choosing the websites that show it.
+import { sitesOnRestore } from '@/lib/websites/draft-sites';
 import { variantId, variantKeys, variantLabel, VARIANTS_MAX, type VariantCount, type VariantKey } from '@/lib/websites/variants';
 import { finishedOptions, splitOptions } from '@/lib/storefront/product-enquiry';
 import { useRef, useState, type FormEvent } from 'react';
@@ -23,7 +24,7 @@ const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price
 const MORE = ['description', 'sizes', 'colours', 'variants', 'costUsd', 'itemNumber'];
 
 // Phones often close the page while the camera is open, so what was typed is kept until it is saved.
-type Draft = Form & { stockWas?: number; variantsWas?: VariantCount[] };
+type Draft = Form & { stockWas?: number; variantsWas?: VariantCount[]; offersWas?: Record<string, string> };
 const draftName = (id?: number) => (id ? `vyra.edit-product.${id}` : 'vyra.add-product');
 function readDraft(name: string): Draft | null {
   try {
@@ -59,7 +60,12 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   // ZP-981: the counts by size as this form got them. The server writes this person's counts only over exactly these.
   const [variantsWas, setVariantsWas] = useState(draft?.variantsWas ?? product?.variants);
   const [mustOpenAgain, setMustOpenAgain] = useState(false);
-  const [form, setForm] = useState<Form>(() => (draft ? { ...draft, websiteIds: draft.websiteIds.filter((id) => websites.some((w) => w.id === id)), category: draft.category === NEW || categories.some((c) => String(c.id) === draft.category) ? draft.category : start.category } : start));
+  // ZP-1331: what was typed is kept, but never the ticks of the websites when a website has something else for this product
+  // now than when it was typed. Those show how it is today, so that saving cannot put back or approve what was not seen.
+  const [kept] = useState(() => (draft && product ? sitesOnRestore(draft, product) : null));
+  const sitesMoved = !!kept?.moved.length;
+  const [looked, setLooked] = useState(false);
+  const [form, setForm] = useState<Form>(() => (draft ? { ...draft, websiteIds: (kept ? kept.websiteIds : draft.websiteIds).filter((id) => websites.some((w) => w.id === id)), category: draft.category === NEW || categories.some((c) => String(c.id) === draft.category) ? draft.category : start.category } : start));
   const [restored, setRestored] = useState(!!draft);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -70,7 +76,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const formRef = useRef<HTMLFormElement>(null);
 
   const change = (next: (f: Form) => Form, ...fields: string[]) => {
-    setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas, variantsWas }); return n; });
+    setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas, variantsWas, offersWas: product?.offersWas }); return n; });
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !fields.includes(k))));
     setProblem(null);
   };
@@ -127,8 +133,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       if (typeof r.data.quantity === 'number') setStockWas(r.data.quantity);
       // Counted again by somebody else meanwhile: the boxes now show those numbers, and the next save goes by them.
       if (Array.isArray(r.data.variants)) { const now = r.data.variants; setVariantsWas(now); setForm((f) => ({ ...f, countEach: now.some((x) => x.quantity !== null), counts: Object.fromEntries(now.filter((x) => x.quantity !== null).map((x) => [variantId(x), String(x.quantity)])) })); }
-      // ZP-1331: a website has something else for this product now. What was typed is not kept: it is looked at afresh.
-      if (Array.isArray(r.data.websitesChanged)) { keepDraft(draftKey, null); setMustOpenAgain(true); }
+      // ZP-1331: a website has something else for this product now. What was typed is kept; opened again, the websites show as they are.
+      if (Array.isArray(r.data.websitesChanged)) { keepDraft(draftKey, { ...form, stockWas, variantsWas, offersWas: product?.offersWas }); setMustOpenAgain(true); }
       showErrors(r.data.fieldErrors ?? {});
       return;
     }
@@ -152,6 +158,17 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
             {product ? 'These changes are not saved yet.' : 'This is what you had started.'}{' '}
             <button type="button" className="link-btn" onClick={() => { keepDraft(draftKey, null); setForm(start); setStockWas(product?.quantity); setErrors({}); setRestored(false); }}>Start again</button>
           </p>
+        )}
+        {sitesMoved && (
+          <div className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status" data-testid="add-sites-moved">
+            <p className="m-0">
+              While you were away, something changed for this product on {new Intl.ListFormat('en').format(websites.filter((w) => kept!.moved.includes(w.id)).map((w) => w.name))}. What you typed is still here. Further down, where you choose your websites, {kept!.moved.length === 1 ? 'that website shows' : 'those websites show'} how it is today, not how you left it.
+            </p>
+            <label className="mt-2 flex min-h-11 items-center gap-3 font-medium">
+              <input type="checkbox" className="h-5 w-5" checked={looked} onChange={(e) => setLooked(e.target.checked)} data-testid="add-sites-looked" />
+              <span>I have looked at my websites below</span>
+            </label>
+          </div>
         )}
       </div>
 
@@ -328,7 +345,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       {mustOpenAgain && (
         <button type="button" className="btn btn-secondary min-h-12 w-full" onClick={() => window.location.reload()} data-testid="add-open-again">Open the product again</button>
       )}
-      <button id="add-save" type="submit" className="btn btn-primary min-h-12 w-full" disabled={saving || uploading || mustOpenAgain} data-testid="add-save">
+      <button id="add-save" type="submit" className="btn btn-primary min-h-12 w-full" disabled={saving || uploading || mustOpenAgain || (sitesMoved && !looked)} data-testid="add-save">
         <span className="min-w-0 break-words">{saving ? 'Saving…' : uploading ? 'Waiting for the photos…' : button}</span>
       </button>
     </form>

@@ -1,0 +1,11 @@
+37 steps, 372 checks, 141 pictures. NOT RIGHT:
+G (drafts): after the reload the old tick does NOT come back: the website shows as it is now, not ticked
+G (drafts): the owner is told which website changed
+G (drafts): saving waits until the owner says they looked
+G (drafts): saved: the description is kept and nothing else moved (still off, no approval, same stock, other websites as before): {"live":true,"waiting":false,"price":26,"photos":"products/3c8d6e1f999741b6edd5fe324efefc03.webp","text":"Typed before it was taken off.","stock":6,"approvals":3,"others":"[]"}
+G (drafts): opened again, it is not ticked
+G (drafts): opened again, what was typed is still there
+G (drafts): the form shows the $65 and says it waits for the owner: its own price, $65.00. Change them Somebody change
+G (drafts): still nothing approved, and saving waits until the owner says they looked
+G (drafts): STOPPED: locator.check: Timeout 20000ms exceeded. Call log: [2m  - waiting for getByTestId('add-sites-looked')[22m
+
