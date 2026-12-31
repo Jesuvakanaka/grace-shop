@@ -1,0 +1,41 @@
+ok  E: Vyra makes two businesses, each with its own database and photo folder
+ok  E: The owner signs in for the first time and sees what is still to do
+ok  E: The owner starts the set-up of website 1 and stops half way
+ok  E: The owner comes back later, signs in again and goes on where they stopped
+ok  E: Website 2: its own words, number and colour
+ok  A: The owner makes a product: two photos, price, colours, both websites, and looks before saving
+ok  A: More products for both websites
+ok  E: Everything needed is there: website 1 opens
+ok  E: Website 2 has no free trial: it says so, a made-up payment is written down, then it opens
+ok  A: A customer looks around website 1, opens the bag, chooses a colour and gets the WhatsApp message ready
+ok  A: A change nobody approved takes two products off; the owner sees why, says yes to both at once: one comes back, one is told why not
+ok  B: Website 2 gets its own price and its own photo for the same bag
+ok  B: The bag comes off website 1; website 2 still shows it; the stock is the same
+ok  C: A customer on website 2 searches, filters by storage, and sees a sold-out product marked
+ok  C: The customer opens the Kite 7, chooses 12 GB and 256 GB, shares it and gets the message ready
+ok  C: Several products in one message
+ok  C: The same pages on a tablet and on a computer
+ok  D: Studio: made-up credits are written down for this business; the owner agrees and sends a photo
+ok  D: The sample AI makes the photos; a second check marks one; the owner says no to it with a reason and gets a new one free
+ok  D: The owner must say they looked, then approves, downloads the photos and puts the product on website 2
+ok  D: The AI service does not answer: the owner is told in plain words, nothing is lost, and Retry finishes the work
+ok  G: A customer builds a selection on website 2, changes colour and number, removes one and puts it back
+ok  G: The selection belongs to that website only; website 1 keeps its own
+ok  G: One tap on Send is counted once, for that website; nothing is sold and no stock moves
+ok  G: The fashion feed comes back to where the customer was
+ok  G: The fashion website has search too: by word, size and colour, and the product opens from it
+ok  G: A size is finished: the owner taps it, customers see it crossed out and cannot choose it; the website stays as approved and no stock moves
+ok  G: The owner says what trousers must have; a product without it is refused with the reason, and goes on once it has it
+ok  G: The owner counts each size and colour; the product is the sum; a customer sees what is finished in the colour they chose, and never a number
+ok  G: One size costs more: the owner types the difference, the customer's price follows the choice, and the list and its total use it
+ok  G: A $20 product whose sizes cost $25 and $30 says "From $25" everywhere; when Small is gone the list asks to choose again and never quotes a wrong price
+ok  G: A first visit to the fashion website shows the products and no help window; the help opens from the menu
+ok  G: A small phone (320 wide): the main pages fit, and everything to tap is big enough for a thumb
+ok  G: Typing kept by the form never puts a withdrawn product back or approves an unseen price or photo: after a reload and after a refused save the websites show as they are, the owner confirms they looked, and ticking again on purpose works
+ok  G: Fashion website, the awkward cases: a link to a product that is off, a photo that is missing, and choosing a size with the keyboard alone
+ok  G: Electronics website, the awkward cases: nothing matches and one tap shows everything again; brand with price, condition, warranty and what is in the box; a phone taken off leaves the list by itself
+ok  G: Tablet and computer: the customer's pages of both websites and the owner's main pages fit, with nothing cut off or wider than the screen
+ok  F: A second business signs in: it sees only its own website and no product of the first
+ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
+
+39 steps, 408 checks, 148 pictures. Nothing wrong.
