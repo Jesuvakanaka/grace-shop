@@ -12,6 +12,7 @@ import { WebsiteError } from '@/lib/website/http'
 import { describeMissing } from '@/lib/website/labels'
 import { revalidateStorefront } from '@/lib/website/revalidate'
 import { addProductChoices, categoryFor, fieldError, shownOn, type AddedProduct, type AddProductChoices } from './add-product'
+import { asApprover } from './approval'
 import { myWebsites, needPictures } from './service'
 import { writeOffer } from './store'
 import type { EditedWebsiteProduct } from './validate'
@@ -42,6 +43,8 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
   const choices = await addProductChoices(db)
   await ensurePrimaryImage(db, id).catch(() => { throw new WebsiteError(404, 'Product not found') }) // a picture from before galleries
   const { p, base, offers } = await read(db, id)
+  // Taken off until somebody approves it: still ticked, so that saving as the owner puts it back.
+  const waiting = new Set(p.websiteOffers.filter((o) => o.needsApproval).map((o) => o.websiteId))
   if (p.categoryId && !choices.categories.some((c) => c.id === p.categoryId)) {
     const c = await db.category.findUnique({ where: { id: p.categoryId }, select: { id: true, name: true } })
     if (c) choices.categories.push({ id: c.id, name: `${c.name} (hidden)` })
@@ -91,13 +94,15 @@ export async function hideProduct(db: PrismaClient, id: number, username: string
   await db.$transaction(async (tx) => {
     const p = await tx.product.findUnique({ where: { id }, select: { published: true } })
     if (!p) throw new WebsiteError(404, 'Product not found')
-    await tx.websiteOffer.updateMany({ where: { productId: id, live: true }, data: { live: false, updatedBy: username } })
+    for (const o of await tx.websiteOffer.findMany({ where: { productId: id, OR: [{ live: true }, { needsApproval: true }] } })) await writeOffer(tx, o.websiteId, { productId: id, title: o.title, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd), imageKeys: o.imageKeys, live: false }, username)
     if (p.published && websites.some((w) => w.wholeCatalogue)) await publishProduct(tx, id, { publish: false })
   })
   revalidateStorefront()
 }
 
-export async function editProduct(db: PrismaClient, id: number, e: EditedWebsiteProduct, username: string): Promise<AddedProduct> {
+/** `approver`: the owner or a manager is saving, so the websites keep showing the product as it now is. From anybody else, a change
+ *  to a product on show takes it off those websites until an approver has looked (src/lib/websites/approval.ts). */
+export async function editProduct(db: PrismaClient, id: number, e: EditedWebsiteProduct, username: string, approver = true): Promise<AddedProduct> {
   const websites = await myWebsites(db)
   if (!e.websiteIds.every((x) => websites.some((w) => w.id === x))) throw fieldError(400, 'websiteIds', 'One of these websites is not there any more. Choose again.')
   const before = await read(db, id)
@@ -107,6 +112,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
   const categoryId = keeps ? e.categoryId : await categoryFor(db, e)
   const itemNumber = await db.$transaction(async (tx) => {
     await lockLedger(tx)
+    if (approver) await asApprover(tx, username)
     await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${id} FOR UPDATE`
     const { p, base, offers } = await read(tx, id)
     if (e.quantity !== e.stockWas) {
@@ -140,7 +146,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
         productId: id, live, title: o.title === base.title ? now.title : o.title, priceUsd: o.priceUsd === base.priceUsd ? now.priceUsd : o.priceUsd,
         imageKeys: same(o.imageKeys, base.imageKeys) && now.imageKeys.length ? now.imageKeys : o.imageKeys,
       }
-      await writeOffer(tx, w.id, next, username)
+      await writeOffer(tx, w.id, next, username, approver)
     }
     if (e.websiteIds.length) {
       const r = await publishProduct(tx, id, { publish: true })

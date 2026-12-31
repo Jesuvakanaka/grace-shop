@@ -19,3 +19,23 @@ existed before migration `20261230280000_website_open` stay open.
 Vyra still does by hand: checking who the owner is, and asking after 30 private days (`plans.ts list` says so).
 Not here: messages sent by themselves. Each website of
 one business can have its own address, hours and story: see `vyra-website-details.md`.
+
+## Approval for each website (ZP-1331)
+
+A website shows a product only as the owner or a manager approved it for that website.
+
+- Putting a product on a website, or changing what that website shows (name, price, photos), is an approval when the owner or a
+  manager does it. Anybody else's change takes the product off that website and puts it under "Waiting for you".
+- When the product's own details change without an approver (description, sizes, colours, fit, fabric, care, size chart,
+  specifications, category, order type or pre-order dates), every website that shows it takes it off at once. A database trigger
+  does this, so it holds whichever part of the program made the change. Stock, cost and the till's price are not among these
+  details: selling a product never takes it off.
+- While it waits, the product is gone from lists, search, its own link and its photos' public addresses. Stock is untouched.
+- The owner sees why ("Sizes and colours changed", by whom), and approves one, several or all. Each answer in a batch says what
+  happened to that product; one that cannot be shown (sold out is fine, no photo or no price is not) does not stop the others.
+- "What happened before" lists every approval, withdrawal and change, with who and when. "Show it like this again" puts back the
+  name, price and photos of an earlier approval. It does not change the product's own details or stock.
+- Each website is separate: approving on one does not show the product on the other.
+
+Code: `src/lib/websites/approval.ts`, migration `20261231160000_offer_approvals`. Tests: `experiments/vs11-isolation/real-app.test.ts`
+("approval:"). Not built: a checklist the owner sets for each category, and telling the owner by message that something waits.

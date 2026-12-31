@@ -15,6 +15,7 @@ import { openDb, teardown } from './fixture'
 import { REAL, setupReal } from './real-fixture'
 import { startRealApp } from './real-server'
 import { settle } from '../../src/lib/plans/bills'
+import { recordOffer } from '../../src/lib/websites/approval'
 import { reconcile } from '../../src/lib/plans/reconcile'
 import { choosePlan, hold, noteNotice, pay, planDay, release, startTrial } from '../../src/lib/plans/service'
 import { codeAt, stepAt } from '../../src/lib/one-time-code'
@@ -986,4 +987,76 @@ test('saved shop pages still belong to the right shop after they refresh themsel
   const [a, b] = [(await call(A.shopHost, '/api/public/products')).text, (await call(B.shopHost, '/api/public/products')).text]
   only(a, A_ONLY, B_ONLY, 'A'); only(b, B_ONLY, A_ONLY, 'B')
   assert.match(b, /Jacaranda refreshed shirt/)
+})
+
+// ZP-1331: a website shows a product only as its owner approved it for that website.
+test('approval: a change nobody approved takes the product off both websites, out of lists, search, links and photos; stock stays', async () => {
+  const photo = await upload(A, '#7711aa')
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Approval dress', priceUsd: 40, websiteIds: ['a1', 'a2'], description: 'Cotton, lined.' })))
+  const slug = (await db.a.product.findUniqueOrThrow({ where: { id } })).slug!, file = photo.split('/').pop()!
+  const seen = async (host: string) => [(await call(host, `/p/${slug}`)).status, (await shopItems(host)).some((x) => x.slug === slug), host === A2.host ? /Approval dress/.test((await call(host, '/search?q=Approval')).text) : 'no search page in this design', (await call(host, `/api/images/public/${file}`)).status]
+  const NS = 'no search page in this design'
+  // The test changes the database behind the program's back, so it has the pages read again: two values, so that one of them is a change.
+  const refresh = async () => { for (const fewLeftThreshold of [4, 2]) assert.strictEqual((await call(A.adminHost, '/api/website/settings', { method: 'PUT', cookie: cookie.a, json: { fewLeftThreshold } })).status, 200) }
+  assert.deepStrictEqual([await seen(A1.host), await seen(A2.host)], [[200, true, NS, 200], [200, true, true, 200]])
+  const first = JSON.parse((await asOwner(A, `${SITES}/a1/products/${id}`)).text).events as { id: number; kind: string; by: string; priceUsd: number }[]
+  assert.deepStrictEqual(first.map((e) => [e.kind, e.by, e.priceUsd]), [['APPROVED', 'owner', 40]])
+  assert.deepStrictEqual((await db.a.websiteOfferEvent.findFirstOrThrow({ where: { productId: id, websiteId: 'a1' } })).shown, { title: 'Approval dress', priceUsd: 40, imageKeys: [photo], facts: { publicDescription: 'Cotton, lined.', sizes: null, colours: null, fitNote: null, fabric: null, care: null, specs: null, sizeChart: null, categoryId: (await db.a.product.findUniqueOrThrow({ where: { id } })).categoryId, listingType: 'IN_STOCK', preorderShipFrom: null, preorderShipTo: null } })
+  // Selling changes the stock, not what was approved: it stays on show.
+  await db.a.product.update({ where: { id }, data: { currentQuantity: 1, sellingPriceUsd: 41, unitCostUsd: 3, featured: true, updatedBy: 'till' } })
+  assert.deepStrictEqual((await db.a.websiteOffer.findMany({ where: { productId: id } })).map((o) => [o.live, o.needsApproval]), [[true, false], [true, false]])
+  // Somebody who is not the owner or a manager changes the description: by whatever way it reaches the database.
+  await db.a.product.update({ where: { id }, data: { publicDescription: 'Polyester.', updatedBy: 'a helper' } })
+  await refresh()
+  assert.deepStrictEqual([await seen(A1.host), await seen(A2.host)], [[404, false, NS, 404], [404, false, false, 404]])
+  assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 1)
+  const list = JSON.parse((await asOwner(A, `${SITES}/a1?waiting=1`)).text) as { waiting: number; total: number; products: { id: number; waiting?: { words: string; by: string }; offer: { live: boolean; needsApproval: boolean } }[] }
+  assert.deepStrictEqual([list.waiting, list.total, list.products.map((x) => [x.id, x.waiting?.words, x.waiting?.by, x.offer.live, x.offer.needsApproval])], [1, 1, [[id, 'its description', 'a helper', false, true]]])
+  // The other business neither sees nor changes any of it.
+  assert.strictEqual((await asOwner(B, `${SITES}/a1/products/${id}`)).status, 404); assert.strictEqual((await asOwner(B, `${SITES}/a1/approve`, 'POST', { ids: [id] })).status, 404)
+  assert.strictEqual((await call(A.adminHost, `${SITES}/a1/approve`, { method: 'POST', json: { ids: [id] } })).status, 401)
+
+  // A second product is waiting too, but its category was hidden meanwhile: a mixed batch says yes to one and why not to the other.
+  const second = added(await asOwner(A, ADD, 'POST', fresh([await upload(A, '#aa7711')], { name: 'Approval shirt', priceUsd: 18, websiteIds: ['a1'], newCategory: 'Approval things', categoryId: null }))).id
+  await db.a.product.update({ where: { id: second }, data: { sizes: 'S only', colours: 'red', updatedBy: 'a helper' } })
+  await db.a.category.updateMany({ where: { name: 'Approval things' }, data: { published: false } })
+  const batch = JSON.parse((await asOwner(A, `${SITES}/a1/approve`, 'POST', { ids: [id, second, 999_999] })).text).results as { id: number; ok: boolean; reason?: string }[]
+  assert.deepStrictEqual(batch.map((x) => [x.id, x.ok]), [[id, true], [second, false], [999_999, false]]); assert.match(batch[1].reason!, /category, Approval things, is hidden/); assert.match(batch[2].reason!, /not on this website/)
+  assert.deepStrictEqual((await db.a.websiteOfferEvent.findMany({ where: { productId: second }, orderBy: { id: 'asc' } })).map((e) => [e.kind, e.reason]), [['APPROVED', null], ['NEEDS_APPROVAL', 'sizes,colours']])
+  // The yes was for one website. The other still waits.
+  assert.deepStrictEqual([await seen(A1.host), await seen(A2.host)], [[200, true, NS, 200], [404, false, false, 404]])
+  assert.match((await call(A1.host, `/p/${slug}`)).text, /Polyester\./)
+
+  // The second website gets its own price with the yes; then the owner goes back to what was approved before.
+  assert.strictEqual((await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', offer({ title: 'Approval dress', priceUsd: 55, imageKeys: [photo] }))).status, 200)
+  assert.strictEqual((await shopItems(A2.host)).find((x) => x.slug === slug)!.priceUsd, 55)
+  const events = JSON.parse((await asOwner(A, `${SITES}/a2/products/${id}`)).text).events as { id: number; kind: string; priceUsd: number; words: string; canGoBack: boolean }[]
+  assert.deepStrictEqual(events.map((e) => [e.kind, e.priceUsd, e.canGoBack]), [['APPROVED', 55, true], ['NEEDS_APPROVAL', 40, false], ['APPROVED', 40, true]]); assert.match(events[1].words, /a helper changed its description/)
+  assert.strictEqual((await asOwner(A, `${SITES}/a2/products/${id}`, 'POST', { eventId: events[1].id })).status, 404, 'only an approved state can be brought back')
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/${id}`, 'POST', { eventId: events[2].id })).status, 404, 'and only on its own website')
+  const back = await asOwner(A, `${SITES}/a2/products/${id}`, 'POST', { eventId: events[2].id }); assert.strictEqual(back.status, 200, back.text)
+  assert.strictEqual((await shopItems(A2.host)).find((x) => x.slug === slug)!.priceUsd, 40)
+  assert.strictEqual((await db.a.websiteOfferEvent.findFirstOrThrow({ where: { productId: id, websiteId: 'a2' }, orderBy: { id: 'desc' } })).kind, 'ROLLED_BACK')
+
+  // The owner changes the product in the back office: that is the yes, on both websites, and it is written down once for each.
+  const count = () => db.a.websiteOfferEvent.count({ where: { productId: id } }), was = await count()
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id), { description: 'Polyester, lined.' }))).status, 200)
+  assert.deepStrictEqual([await seen(A1.host), await seen(A2.host)], [[200, true, NS, 200], [200, true, true, 200]]); assert.match((await call(A2.host, `/p/${slug}`)).text, /Polyester, lined\./)
+  assert.strictEqual(await count(), was + 2, JSON.stringify((await db.a.websiteOfferEvent.findMany({ where: { productId: id }, orderBy: { id: 'asc' } })).map((e) => [e.websiteId, e.kind, e.by, e.shown]))); assert.strictEqual(await db.a.websiteOfferEvent.count({ where: { productId: id, kind: 'NEEDS_APPROVAL' } }), 2)
+  // Saving again with nothing changed writes nothing down.
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id)))).status, 200); assert.strictEqual(await count(), was + 2)
+
+  // A change to what one website shows, by somebody who may not approve, is kept but waits. Taking a product off needs no yes.
+  assert.deepStrictEqual(await recordOffer(db.a, 'a1', { productId: id, title: 'Approval dress', priceUsd: 1, imageKeys: [photo], live: true }, 'a helper', false), { live: false, needsApproval: true })
+  await refresh(); assert.deepStrictEqual([(await seen(A1.host))[0], (await seen(A2.host))[0]], [404, 200])
+  assert.deepStrictEqual(await recordOffer(db.a, 'a2', { productId: id, title: 'Approval dress', priceUsd: 40, imageKeys: [photo], live: true }, 'a helper', false), { live: true, needsApproval: false }, 'the same content is left alone')
+  // The owner opens the product: the waiting website is still ticked, so saving puts it back as the product is, at the owner's price.
+  const form = await opened(A, id); assert.deepStrictEqual(form.websiteIds, ['a1', 'a2'])
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/${id}`, 'PUT', offer({ title: 'Approval dress', priceUsd: 40, imageKeys: [photo] }))).status, 200)
+  // Taken off one website: the other keeps it, and the stock is as it was.
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/${id}`, 'PUT', offer({ title: 'Approval dress', priceUsd: 40, imageKeys: [photo], live: false }))).status, 200)
+  assert.deepStrictEqual([await seen(A1.host), await seen(A2.host)], [[404, false, NS, 404], [200, true, true, 200]])
+  assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 1)
+  assert.strictEqual((await db.a.websiteOfferEvent.findFirstOrThrow({ where: { productId: id, websiteId: 'a1' }, orderBy: { id: 'desc' } })).kind, 'WITHDRAWN')
+  assert.strictEqual(await db.b.websiteOfferEvent.count(), 0)
 })

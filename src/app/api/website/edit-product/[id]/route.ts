@@ -3,6 +3,7 @@
 //   PUT (EditedWebsiteProduct in src/lib/websites/validate.ts) -> { product } | 400, 409 { error, fieldErrors }
 //   DELETE -> { ok } | 409 { error, sold } when it has been sold or reviewed;  DELETE ?from=websites -> { ok }: off every website, kept
 import { NextResponse } from 'next/server'
+import { runsShop } from '@/lib/access'
 import { authorize, OWNER_ONLY } from '@/lib/api-auth'
 import prisma from '@/lib/db'
 import { badRequest, errorResponse, readJson } from '@/lib/website/http'
@@ -37,7 +38,7 @@ export async function PUT(request: Request, { params }: Ctx) {
   if (!checked.ok) return NextResponse.json({ error: 'Please fix the highlighted fields', fieldErrors: checked.errors }, { status: 400 })
   try {
     if (auth.session.role === 'CREATOR') needNoWebsite(auth.session.role, [...checked.value.websiteIds, ...(await productToEdit(prisma, id)).product.websiteIds])
-    return NextResponse.json({ product: await editProduct(prisma, id, checked.value, auth.session.username) })
+    return NextResponse.json({ product: await editProduct(prisma, id, checked.value, auth.session.username, runsShop(auth.session.role)) })
   } catch (error) {
     return errorResponse(error, 'edit product')
   }

@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast';
 import { focusField, Field, OwnersOnly, Picture, priceLabel, send, UploadButton } from '@/components/websites-ui';
 import type { Design } from '@/lib/brand';
 import type { Website } from '@/lib/business-context';
-import type { WebsiteProduct } from '@/lib/websites/service';
+import type { ApprovalResult, WebsiteProduct } from '@/lib/websites/service';
 import { checkWebsitePatch, SITE_NAME_MAX, SITE_TAGLINE_MAX, SITE_TERMS_MAX } from '@/lib/websites/validate';
 import { ColourPicker } from './ColourPicker';
 import { DesignPicker } from './DesignPicker';
@@ -19,7 +19,8 @@ import { GetReady, JustOpened } from './GetReady';
 import { ownWords } from './own/groups';
 import { OfferSheet } from './OfferSheet';
 
-type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number; designs: Design[] };
+type Page = { site: Website; products: WebsiteProduct[]; total: number; pageSize: number; waiting: number; designs: Design[] };
+type Which = 'all' | 'showing' | 'waiting';
 type Errors = Record<string, string>;
 
 export function SiteEditor({ siteId, openProduct, search }: { siteId: string; openProduct: number | null; search: string }) {
@@ -30,7 +31,10 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState(1);
   const [q, setQ] = useState(search);
-  const [showing, setShowing] = useState(false);
+  const [which, setWhich] = useState<Which>('all');
+  const [waiting, setWaiting] = useState(0);
+  const [approving, setApproving] = useState(false);
+  const [results, setResults] = useState<ApprovalResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<WebsiteProduct | null>(null);
@@ -44,7 +48,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
   const load = useCallback(async (page: number) => {
     const mine = ++latest.current;
     setLoading(true);
-    const r = await send<Page>(`${url}?${new URLSearchParams({ q, page: String(page), ...(showing ? { showing: '1' } : {}) })}`);
+    const r = await send<Page>(`${url}?${new URLSearchParams({ q, page: String(page), ...(which === 'showing' ? { showing: '1' } : which === 'waiting' ? { waiting: '1' } : {}) })}`);
     if (mine !== latest.current) return; // a newer search has started
     setLoading(false);
     setError(r.ok ? null : r.data.error || 'Could not load this website.');
@@ -52,12 +56,23 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
     setSite(r.data.site);
     setDesigns(r.data.designs);
     setTotal(r.data.total);
+    setWaiting(r.data.waiting);
     setPageSize(r.data.pageSize);
     const wanted = r.data.products.find((p) => p.id === toOpen.current);
     toOpen.current = null;
     if (wanted) setEditing(wanted);
     setProducts((old) => (page === 1 ? r.data.products : [...old, ...r.data.products.filter((p) => !old.some((o) => o.id === p.id))]));
-  }, [url, q, showing]);
+  }, [url, q, which]);
+
+  /** Says yes to every waiting product in the list. The answer names each one that could not be shown, with its reason. */
+  const approveAll = async () => {
+    setApproving(true);
+    const r = await send<{ results: ApprovalResult[] }>(`${url}/approve`, 'POST', { ids: products.filter((p) => p.waiting).map((p) => p.id) });
+    setApproving(false);
+    if (!r.ok) return toast.error(r.data.error || 'Could not do that. Try again.');
+    setResults(r.data.results);
+    load(1);
+  };
 
   useEffect(() => {
     if (!isOwner) return;
@@ -115,12 +130,31 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
             <p className="mt-1 text-sm text-slate-600">Tap a product to show it here or take it off, and to set its name, price and photos for this website only.</p>
             <input className="input mt-4" type="search" placeholder="Search by name or item number" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)} data-testid="site-search" />
             <div className="mt-3 flex gap-2" role="group" aria-label="Which products">
-              {[false, true].map((v) => (
-                <button key={String(v)} type="button" aria-pressed={showing === v} onClick={() => setShowing(v)} className={`btn btn-sm ${showing === v ? 'btn-primary' : 'btn-secondary'}`}>
-                  {v ? 'On this website' : 'All products'}
+              {(['all', 'showing', ...(waiting || which === 'waiting' ? ['waiting' as const] : [])] as Which[]).map((v) => (
+                <button key={v} type="button" aria-pressed={which === v} onClick={() => { setResults(null); setWhich(v); }} className={`btn btn-sm ${which === v ? 'btn-primary' : 'btn-secondary'}`} data-testid={`site-which-${v}`}>
+                  {v === 'showing' ? 'On this website' : v === 'waiting' ? `Waiting for you (${waiting})` : 'All products'}
                 </button>
               ))}
             </div>
+            {waiting > 0 && which !== 'waiting' && (
+              <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status" data-testid="site-waiting-note">
+                {waiting === 1 ? '1 product was' : `${waiting} products were`} taken off this website because something about {waiting === 1 ? 'it' : 'them'} changed. Customers do not see {waiting === 1 ? 'it' : 'them'} until you have looked.{' '}
+                <button type="button" className="link-btn" onClick={() => setWhich('waiting')}>Look now</button>
+              </p>
+            )}
+            {which === 'waiting' && products.some((p) => p.waiting) && (
+              <button type="button" className="btn btn-primary mt-3 w-full sm:w-auto" disabled={approving} onClick={approveAll} data-testid="site-approve-all">
+                {approving ? 'Putting them back…' : 'They are right: show them all again'}
+              </button>
+            )}
+            {results && (
+              <div className="mt-3 rounded-md border border-slate-200 p-3 text-sm" role="status" data-testid="site-approve-results">
+                <p className="m-0 font-medium text-slate-900">{results.filter((x) => x.ok).length} on show again{results.some((x) => !x.ok) ? `, ${results.filter((x) => !x.ok).length} not yet` : ''}.</p>
+                <ul className="m-0 mt-1 list-none space-y-1 p-0">
+                  {results.filter((x) => !x.ok).map((x) => <li key={x.id} className="text-amber-900">{x.name}: {'reason' in x ? x.reason : ''}</li>)}
+                </ul>
+              </div>
+            )}
             <div className="mt-4">{problem}</div>
             <ul className="divide-y divide-slate-100" data-testid="site-products">
               {products.map((p) => <ProductRow key={p.id} product={p} onOpen={() => setEditing(p)} />)}
@@ -145,6 +179,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
           onSaved={(p) => {
             setEditing(null);
             setProducts((all) => all.map((x) => (x.id === p.id ? p : x)));
+            if (editing.waiting && !p.waiting) setWaiting((n) => Math.max(0, n - 1));
           }}
         />
       )}
@@ -163,8 +198,8 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
           <span className="block text-sm text-slate-600">{p.offer ? priceLabel(p.offer.priceUsd) : 'No price set for this website'}</span>
           <span className="block text-xs text-slate-500">{p.itemNumber} · {p.stock} in stock</span>
         </span>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
-          {on ? 'On show' : p.needs ? 'Not ready' : 'Off'}
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : p.waiting ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'}`}>
+          {on ? 'On show' : p.waiting ? 'Waiting for you' : p.needs ? 'Not ready' : 'Off'}
         </span>
       </button>
     </li>

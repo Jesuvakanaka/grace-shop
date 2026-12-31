@@ -19,6 +19,10 @@ export interface SiteOffer {
   priceUsd: number | null
   imageKeys: string[]
   live: boolean
+  /** ZP-1331: taken off until the owner or a manager looks at what changed. Only ever read, never sent. */
+  needsApproval?: boolean
+  approvedAt?: string | null
+  approvedBy?: string | null
 }
 
 /** One of a business's websites. Its products come from the business's one catalogue and one stock count. */

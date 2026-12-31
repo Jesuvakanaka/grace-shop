@@ -10,8 +10,11 @@ import { ensurePrimaryImage, publishProduct } from '@/lib/storefront-model/db'
 import { WebsiteError } from '@/lib/website/http'
 import { describeMissing } from '@/lib/website/labels'
 import { revalidateStorefront } from '@/lib/website/revalidate'
+import { approvedBefore, offerEvents, waitingReasons, type OfferEvent } from './approval'
 import { readOwnDetails, type OwnDetailsPatch } from './own-details'
-import { brandOf, readOffers, readWebsites, writeOffer, writeWebsite } from './store'
+import { needPlaceOn } from '@/lib/plans/usage'
+import { recordOffer } from './approval'
+import { brandOf, readOffers, readWebsites, writeWebsite } from './store'
 
 export const PAGE_SIZE = 50
 
@@ -107,6 +110,8 @@ export interface WebsiteProduct {
   /** What this website shows, or null when it was never set: then `start` holds the product's own details. */
   offer: SiteOffer | null
   start: Pick<SiteOffer, 'title' | 'priceUsd' | 'imageKeys'>
+  /** ZP-1331: taken off this website until the owner or a manager looks: what changed, who changed it and when. */
+  waiting?: { words: string; by: string; at: string }
 }
 
 const SELECT = {
@@ -136,27 +141,31 @@ function toWebsiteProduct(p: Prisma.ProductGetPayload<{ select: typeof SELECT }>
   }
 }
 
-export async function listWebsiteProducts(db: PrismaClient, siteId: string, o: { q: string; page: number; showing: boolean }) {
+export async function listWebsiteProducts(db: PrismaClient, siteId: string, o: { q: string; page: number; showing: boolean; waiting?: boolean }) {
   const site = await withNumber(db, await websiteById(db, siteId))
-  if (site.wholeCatalogue) return { site, products: [], total: 0, pageSize: PAGE_SIZE }
+  if (site.wholeCatalogue) return { site, products: [], total: 0, pageSize: PAGE_SIZE, waiting: 0 }
   const offers = new Map((await readOffers(db, siteId)).map((x) => [x.productId, x]))
   const text = { contains: o.q, mode: 'insensitive' as const }
+  const waitingIds = [...offers.values()].filter((x) => x.needsApproval).map((x) => x.productId)
   const titled = [...offers.values()].filter((x) => x.title.toLowerCase().includes(o.q.toLowerCase())).map((x) => x.productId)
   const where: Prisma.ProductWhereInput = {
     AND: [
       o.q ? { OR: [{ productName: text }, { publicName: text }, { itemNumber: text }, { id: { in: titled } }] } : {},
       o.showing ? { ...PUBLISHED, id: { in: [...offers.values()].filter((x) => x.live).map((x) => x.productId) } } : {},
+      o.waiting ? { id: { in: waitingIds } } : {},
     ],
   }
   const [total, rows] = await Promise.all([
     db.product.count({ where }),
     db.product.findMany({ where, select: SELECT, orderBy: { id: 'desc' }, skip: (o.page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
   ])
-  return { site, products: rows.map((p) => toWebsiteProduct(p, offers.get(p.id) ?? null)), total, pageSize: PAGE_SIZE }
+  const why = await waitingReasons(db, siteId, rows.map((p) => p.id).filter((id) => offers.get(id)?.needsApproval))
+  return { site, products: rows.map((p) => ({ ...toWebsiteProduct(p, offers.get(p.id) ?? null), ...(why.has(p.id) ? { waiting: why.get(p.id) } : {}) })), total, pageSize: PAGE_SIZE, waiting: waitingIds.length }
 }
 
 /** Set what one website shows for one product. The product itself, its stock and the other websites do not change. */
-export async function saveOffer(db: PrismaClient, siteId: string, offer: SiteOffer, username: string): Promise<WebsiteProduct> {
+/** `approver`: the owner or a manager, whose saving is the approval. Anybody else's change to a product on show waits for one (approval.ts). */
+export async function saveOffer(db: PrismaClient, siteId: string, offer: SiteOffer, username: string, approver = true, kind: 'APPROVED' | 'ROLLED_BACK' = 'APPROVED'): Promise<WebsiteProduct> {
   const site = await websiteById(db, siteId)
   if (site.wholeCatalogue) throw new WebsiteError(400, 'This website shows your products as they are. Change them in Products.')
   const read = () => db.product.findUnique({ where: { id: offer.productId }, select: SELECT })
@@ -167,14 +176,55 @@ export async function saveOffer(db: PrismaClient, siteId: string, offer: SiteOff
   // Photos already in use are not checked again, so a product can always be taken off.
   const used = (await readOffers(db, siteId)).find((o) => o.productId === offer.productId)?.imageKeys ?? []
   await needPictures(offer.imageKeys.filter((k) => !used.includes(k)), 'imageKeys')
-  await db.$transaction(async (tx) => {
-    await writeOffer(tx, siteId, offer, username)
-    if (offer.live && !before.ready) {
+  const now = await db.$transaction(async (tx) => {
+    if (offer.live && approver) await needPlaceOn(tx, siteId, offer.productId)
+    const now = await recordOffer(tx, siteId, offer, username, approver, kind)
+    if (now.live && !before.ready) {
       await ensurePrimaryImage(tx, offer.productId) // a picture from before galleries counts as its photo
       const r = await publishProduct(tx, offer.productId, { publish: true })
       if (!r.ok) throw new WebsiteError(409, `${describeMissing(r.missing)} first.`)
     }
+    return now
   })
   revalidateStorefront()
-  return toWebsiteProduct((await read()) ?? product, offer)
+  const why = now.needsApproval ? (await waitingReasons(db, siteId, [offer.productId])).get(offer.productId) : undefined
+  return { ...toWebsiteProduct((await read()) ?? product, { ...offer, ...now }), ...(why ? { waiting: why } : {}) }
+}
+
+export type ApprovalResult = { id: number; name: string; ok: true } | { id: number; name: string; ok: false; reason: string }
+
+/** Puts back on show each waiting product that can be shown, and says for each of the others why it cannot. One at a time, so one that is blocked stops no other. */
+export async function approveWaiting(db: PrismaClient, siteId: string, ids: number[], username: string): Promise<ApprovalResult[]> {
+  await websiteById(db, siteId)
+  const offers = new Map((await readOffers(db, siteId)).map((o) => [o.productId, o])), out: ApprovalResult[] = []
+  for (const id of [...new Set(ids)]) {
+    const offer = offers.get(id), product = await db.product.findUnique({ where: { id }, select: SELECT })
+    const name = offer?.title ?? product?.publicName ?? product?.productName ?? `Product ${id}`
+    if (!product || !offer) { out.push({ id, name, ok: false, reason: 'It is not on this website.' }); continue }
+    if (!offer.needsApproval) { out.push({ id, name, ok: false, reason: offer.live ? 'It is on show already.' : 'It was taken off, not waiting. Open it to show it.' }); continue }
+    try {
+      await saveOffer(db, siteId, { productId: id, title: offer.title, priceUsd: offer.priceUsd, imageKeys: offer.imageKeys, live: true }, username)
+      out.push({ id, name, ok: true })
+    } catch (e) {
+      if (!(e instanceof WebsiteError)) throw e
+      out.push({ id, name, ok: false, reason: e.message })
+    }
+  }
+  return out
+}
+
+/** What happened to one product on this website, newest first. */
+export async function offerHistory(db: PrismaClient, siteId: string, productId: number): Promise<OfferEvent[]> {
+  await websiteById(db, siteId)
+  return offerEvents(db, siteId, productId)
+}
+
+/** Shows the product again exactly as an earlier approval had it: that name, price and photos. The product's own details are as they are today. */
+export async function goBackTo(db: PrismaClient, siteId: string, productId: number, eventId: number, username: string): Promise<WebsiteProduct> {
+  await websiteById(db, siteId)
+  const shown = await approvedBefore(db, siteId, productId, eventId)
+  if (!shown || !shown.imageKeys.length) throw new WebsiteError(404, 'That earlier state is not there any more.')
+  const storage = getImageStorage(), there = await Promise.all(shown.imageKeys.map((k) => storage.exists(k)))
+  if (there.includes(false)) throw new WebsiteError(409, 'A photo from then is not in your photos any more, so it cannot be put back as it was.')
+  return saveOffer(db, siteId, { productId, title: shown.title, priceUsd: shown.priceUsd, imageKeys: shown.imageKeys, live: true }, username, true, 'ROLLED_BACK')
 }

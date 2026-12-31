@@ -1,12 +1,13 @@
 'use client';
 
 // ZP-975: what one website shows for one product.
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useToast } from '@/components/Toast';
 import { Sheet } from '@/components/ui/Sheet';
 import { focusField, Field, Picture, send, UploadButton } from '@/components/websites-ui';
 import { PUBLIC_NAME_MAX } from '@/lib/website/labels';
+import type { OfferEvent } from '@/lib/websites/approval';
 import type { WebsiteProduct } from '@/lib/websites/service';
 import { checkOffer, priceFromText } from '@/lib/websites/validate';
 
@@ -15,7 +16,11 @@ type Props = { siteName: string; url: string; product: WebsiteProduct; onClose: 
 export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) {
   const toast = useToast();
   const first = product.offer ?? product.start;
-  const [live, setLive] = useState(product.offer ? product.offer.live && !product.needs : !product.needs);
+  // Waiting for a yes: ticked, so that saving shows it again.
+  const [live, setLive] = useState(product.offer ? (product.offer.live || !!product.waiting) && !product.needs : !product.needs);
+  const [events, setEvents] = useState<OfferEvent[] | null>(null);
+  const [showEvents, setShowEvents] = useState(false);
+  const [goingBack, setGoingBack] = useState<number | null>(null);
   const [title, setTitle] = useState(first.title);
   const [ask, setAsk] = useState(!!product.offer && product.offer.priceUsd === null);
   const [price, setPrice] = useState(first.priceUsd === null ? '' : first.priceUsd.toFixed(2));
@@ -31,6 +36,23 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
     setChosen((c) => (c.includes(key) ? c.filter((k) => k !== key) : [...c, key]));
   };
 
+  useEffect(() => {
+    if (!showEvents || events) return;
+    let stop = false;
+    send<{ events: OfferEvent[] }>(url).then((r) => { if (!stop) setEvents(r.ok ? r.data.events : []); });
+    return () => { stop = true; };
+  }, [showEvents, events, url]);
+
+  const goBack = async (eventId: number) => {
+    setGoingBack(eventId);
+    const r = await send<{ product: WebsiteProduct }>(url, 'POST', { eventId });
+    setGoingBack(null);
+    if (!r.ok) return toast.error(r.data.error || 'Could not put it back. Try again.');
+    toast.success(`On show at ${siteName} as it was then`);
+    onSaved(r.data.product);
+  };
+  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const check = checkOffer({ title, priceUsd: ask ? null : (priceFromText(price) ?? 0), imageKeys: chosen, live });
@@ -44,7 +66,7 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
       toast.error(r.data.error || 'Could not save. Try again.');
       return;
     }
-    toast.success(live ? `On show at ${siteName}` : `Saved. Not on show at ${siteName}`);
+    toast.success(r.data.product.waiting ? `Saved. The owner must look before ${siteName} shows it` : live ? `On show at ${siteName}` : `Saved. Not on show at ${siteName}`);
     onSaved(r.data.product);
   };
 
@@ -52,6 +74,11 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
     <Sheet open onClose={onClose} title={product.name}>
       <form onSubmit={save} noValidate className="space-y-4" data-testid="offer-form">
         <p className="text-sm text-slate-600">These details are for {siteName} only. {product.stock} in stock, shared by all your websites.</p>
+        {product.waiting && (
+          <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status" data-testid="offer-waiting">
+            {siteName} took this product off on {when(product.waiting.at)}, because {product.waiting.by} changed {product.waiting.words}. Check it below. When it is right, save, and customers see it again.
+          </p>
+        )}
         {!product.needs ? (
           <label className="flex min-h-11 items-center gap-3 font-medium text-slate-900">
             <input type="checkbox" className="h-5 w-5" checked={live} onChange={(e) => setLive(e.target.checked)} data-testid="offer-live" />
@@ -101,9 +128,33 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
           <p className="mt-1 text-xs text-rose-700" role="alert">{errors.imageKeys}</p>
         </div>
         <div className="flex gap-3 pt-1">
-          <button type="submit" className="btn btn-primary flex-1" disabled={saving || uploading} data-testid="offer-save">{saving ? 'Saving…' : 'Save'}</button>
+          <button type="submit" className="btn btn-primary flex-1" disabled={saving || uploading} data-testid="offer-save">{saving ? 'Saving…' : product.waiting && live ? 'It is right: show it again' : 'Save'}</button>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
         </div>
+        {product.offer && (
+          <div className="border-t border-slate-100 pt-2">
+            <button type="button" className="link-btn min-h-11" aria-expanded={showEvents} onClick={() => setShowEvents((v) => !v)} data-testid="offer-history-toggle">
+              {showEvents ? 'Hide what happened before' : 'What happened before'}
+            </button>
+            {showEvents && (
+              <ul className="m-0 list-none space-y-3 p-0" data-testid="offer-history">
+                {!events && <li className="text-sm text-slate-500">Loading…</li>}
+                {events?.length === 0 && <li className="text-sm text-slate-500">Nothing is written down yet for this product on this website.</li>}
+                {events?.map((ev, i) => (
+                  <li key={ev.id} className="text-sm">
+                    <span className="block font-medium text-slate-900">{ev.words}</span>
+                    <span className="block text-slate-600">{when(ev.at)} · {ev.by} · {ev.title} · {ev.priceUsd === null ? 'Ask for the price' : `$${ev.priceUsd.toFixed(2)}`} · {ev.imageKeys.length} photo{ev.imageKeys.length === 1 ? '' : 's'}</span>
+                    {ev.canGoBack && i > 0 && (
+                      <button type="button" className="btn btn-secondary btn-sm mt-1" disabled={goingBack !== null} onClick={() => goBack(ev.id)} data-testid={`offer-back-${ev.id}`}>
+                        {goingBack === ev.id ? 'Putting it back…' : 'Show it like this again'}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </form>
     </Sheet>
   );

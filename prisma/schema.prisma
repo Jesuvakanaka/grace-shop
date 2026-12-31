@@ -130,6 +130,7 @@ model Product {
   captureRuns             ProductCaptureRun[]
   // ZP-975: what each of the business's websites shows for this product.
   websiteOffers           WebsiteOffer[]
+  websiteOfferEvents      WebsiteOfferEvent[]
 
   @@index([categoryId])
 }
@@ -697,6 +698,11 @@ model WebsiteOffer {
   priceUsd  Decimal? @db.Decimal(10, 2) // null: "Ask for the price"
   imageKeys String[] // the first is the main photo
   live      Boolean  @default(true)
+  // ZP-1331: taken off because something the owner had approved changed. Shown again only when the owner or a manager says yes
+  // (src/lib/websites/approval.ts). A database trigger sets it when the product's own details change without an approver.
+  needsApproval Boolean   @default(false)
+  approvedAt    DateTime?
+  approvedBy    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   updatedBy String?
@@ -712,6 +718,25 @@ model WebsiteOffer {
 // Single row (id = 1, enforced by a CHECK constraint in the migration). Edited
 // by the OWNER at /website/settings; read publicly via getPublicSiteSettings().
 // Validation: src/lib/site-settings/validate.ts. See docs/storefront/site-settings.md.
+
+// ZP-1331: what happened to one product on one website, newest last. Never changed, never shown to customers.
+model WebsiteOfferEvent {
+  id        Int      @id @default(autoincrement())
+  websiteId String
+  productId Int
+  /// APPROVED | WITHDRAWN | NEEDS_APPROVAL | ROLLED_BACK
+  kind      String
+  /// What the website showed, or would show: { title, priceUsd, imageKeys } and, when approved, the product's own details then.
+  shown     Json
+  /// NEEDS_APPROVAL: what changed, e.g. "description,sizes".
+  reason    String?
+  by        String
+  at        DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([websiteId, productId, id])
+}
 
 model SiteSettings {
   id Int @id @default(1)
