@@ -1,5 +1,6 @@
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
+import { finishedOptions, finishedText, splitOptions } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
 import { lockLedger } from '@/lib/ledger-write'
@@ -22,7 +23,7 @@ export interface ProductToEdit extends AddProductChoices {
   canDelete: boolean
   product: {
     id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
-    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; colours: string; costUsd: number | null; specs: ProductSpecs | null
+    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; colours: string; sizesOut: string[]; coloursOut: string[]; costUsd: number | null; specs: ProductSpecs | null
     /** What a website shows differently from the product. */
     own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean; imageKeys: string[] }[]
   }
@@ -54,7 +55,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
     canDelete: !(await hasHistory(db, id)),
     product: {
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
-      hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '', colours: p.colours ?? '',
+      hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '', colours: p.colours ?? '', sizesOut: finishedOptions(splitOptions(p.sizes), p.sizesOut), coloursOut: finishedOptions(splitOptions(p.colours), p.coloursOut),
       costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live || waiting.has(w.id)).map((w) => w.id) : [],
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
@@ -124,7 +125,9 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
       data: {
         ...(e.name === base.title ? {} : { productName: e.name, ...(p.publicName === null ? {} : { publicName: e.name }) }),
         sellingPriceUsd: unlessSame(p.sellingPriceUsd, e.priceUsd ?? 0), priceDisplay: e.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE', unitCostUsd: unlessSame(p.unitCostUsd, e.costUsd ?? 0),
-        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, ...(e.colours === undefined ? {} : { colours: e.colours || null }), ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
+        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, ...(e.colours === undefined ? {} : { colours: e.colours || null }),
+        // ZP-981: a size that is no longer offered cannot stay "finished".
+        sizesOut: finishedText(e.sizes, e.sizesOut ?? p.sizesOut), coloursOut: finishedText(e.colours ?? p.colours, e.coloursOut ?? p.coloursOut), ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
       },
     })
     if (!same(e.imageKeys, base.imageKeys)) {

@@ -122,12 +122,12 @@ function Line({ full: { line, product: p }, onRemove }: { full: FullLine; onRemo
   const change = (patch: Partial<Omit<ListLine, "slug">>) => saveList((l) => changeLine(l, line, patch));
   const id = lineId(line);
   const price = formatPriceUsd(p.priceUsd);
-  const pick = (label: string, value: string | null, options: string[], set: (v: string | null) => void) => (
+  const pick = (label: string, value: string | null, options: string[], set: (v: string | null) => void, out: string[] = []) => (
     <label className="flex flex-col gap-1 text-xs text-brand-ink-soft">
       {label}
       <select value={value ?? ""} onChange={(e) => set(e.target.value || null)} className={cn(field, "pr-7")}>
         <option value="">Not sure yet</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        {options.map((o) => <option key={o} value={o} disabled={out.includes(o)}>{out.includes(o) ? `${o} (sold out)` : o}</option>)}
       </select>
     </label>
   );
@@ -144,8 +144,8 @@ function Line({ full: { line, product: p }, onRemove }: { full: FullLine; onRemo
           {p.availability === "SOLD_OUT" ? <p className="m-0 text-sm text-brand-ink-soft">Sold out now. We will ask when it is back.</p> : p.preOrder ? <p className="m-0 text-sm text-brand-ink-soft">{p.preOrder}</p> : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          {p.sizes.length ? pick("Size", chosen.size, p.sizes, (size) => change({ size })) : null}
-          {p.colours.length > 1 ? pick("Colour", chosen.colour, p.colours, (colour) => change({ colour })) : null}
+          {p.sizes.length ? pick("Size", chosen.size, p.sizes, (size) => change({ size }), p.sizesOut) : null}
+          {p.colours.length > 1 ? pick("Colour", chosen.colour, p.colours, (colour) => change({ colour }), p.coloursOut) : null}
           <div className="flex flex-col gap-1 text-xs text-brand-ink-soft">
             <span id={`${id}-n`}>How many</span>
             <div role="group" aria-labelledby={`${id}-n`} className="flex items-center rounded-[2px] border border-brand-ink/25! bg-white text-brand-ink">

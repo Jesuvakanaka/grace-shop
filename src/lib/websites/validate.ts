@@ -138,6 +138,9 @@ export interface NewWebsiteProduct {
   sizes: string
   /** As the owner writes them, for example "Black, Navy". Absent: not sent, so kept as it is. */
   colours?: string
+  /** ZP-981: the sizes and colours that are finished for now. Absent: not sent, so kept as they are. */
+  sizesOut?: string
+  coloursOut?: string
   costUsd: number | null
   /** Absent: not sent, so kept as it is. */
   specs?: ProductSpecs | null
@@ -181,6 +184,14 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     imageKeys: [], websiteIds: [], quantity: 0, categoryId: null, hidePrice: body.hidePrice === true, priceUsd: null, costUsd: null,
   }
   if (body.colours !== undefined) value.colours = text('colours', SHORT_TEXT_MAX)
+  // ZP-981: sent as a list (as the product is read) or as words with commas.
+  for (const field of ['sizesOut', 'coloursOut'] as const) {
+    const given = body[field]
+    if (given === undefined) continue
+    const r = line(Array.isArray(given) && given.every((x) => typeof x === 'string') ? given.join(', ') : given, SHORT_TEXT_MAX, null, false)
+    if ('value' in r) value[field] = r.value
+    else errors[field] = r.error
+  }
   if (body.specs !== undefined) value.specs = checkSpecs(body.specs, errors)
   const loose = partial && Array.isArray(body.websiteIds) && !body.websiteIds.length
   const photos = photoKeys(body.imageKeys)
@@ -204,7 +215,7 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     else errors.categoryId = 'Choose a category.'
   }
   if (value.categoryId === null && !value.newCategory && !errors.newCategory && value.websiteIds.length) errors.categoryId = 'Choose a category, so customers can find the product.'
-  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'colours', 'costUsd', 'itemNumber', 'specs'], errors, value)
+  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'colours', 'sizesOut', 'coloursOut', 'costUsd', 'itemNumber', 'specs'], errors, value)
 }
 
 /** What was typed as a count: a whole number, or null when it is not one. */

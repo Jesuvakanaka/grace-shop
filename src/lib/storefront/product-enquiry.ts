@@ -59,6 +59,16 @@ export function telHref(phone: string | null | undefined): string | null {
  * commas, semicolons, pipes and new lines (not "/", so "S/M" stays one size),
  * trims, and drops empty and case-only duplicate entries (first spelling wins).
  */
+/** ZP-981: which of a product's sizes (or colours) are finished for now. Only ones it really has; its own spelling. */
+export function finishedOptions(all: readonly string[], finished: string | null | undefined): string[] {
+  const out = new Set(splitOptions(finished).map((o) => o.toLowerCase()))
+  return out.size ? all.filter((o) => out.has(o.toLowerCase())) : []
+}
+
+/** As it is kept: only what the product really has, in its own spelling; null when nothing is finished. */
+export const finishedText = (all: string | null | undefined, finished: string | null | undefined): string | null =>
+  finishedOptions(splitOptions(all), finished).join(', ') || null
+
 export function splitOptions(text: string | null | undefined): string[] {
   const seen = new Set<string>()
   const out: string[] = []

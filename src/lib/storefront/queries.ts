@@ -47,6 +47,8 @@ export const PRODUCT_SELECT = {
   publicDescription: true,
   colours: true,
   sizes: true,
+  sizesOut: true,
+  coloursOut: true,
   featured: true,
   sortOrder: true,
   published: true,

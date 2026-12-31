@@ -88,6 +88,9 @@ model Product {
   sortOrder           Int          @default(0)
   colours             String? // free text until real variants exist
   sizes               String? // free text until real variants exist
+  // ZP-981: the sizes and colours that are finished for now, in the owner's words. Public.
+  sizesOut            String?
+  coloursOut          String?
   // ZP-513 details card: size & fit, fabric & care (public), and an optional
   // size chart: JSON rows { size, bust, waist, hips } (validated on save).
   fitNote             String?

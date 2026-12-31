@@ -26,7 +26,7 @@ export async function loadListAction(input: unknown): Promise<Record<string, Lis
     const image = p.images[0]
     return [slug, {
       slug: p.slug, name: p.name, href: sitePath(base, SITE_ROUTES.product(p.slug)), url: productAbsoluteUrl({ slug: p.slug, storefrontHosts, host: h.get('host') }),
-      priceUsd: p.priceUsd, image: image ? { src: image.url, srcSet: image.srcSet } : null, colours: splitOptions(p.colours), sizes: splitOptions(p.sizes),
+      priceUsd: p.priceUsd, image: image ? { src: image.url, srcSet: image.srcSet } : null, colours: splitOptions(p.colours), sizes: splitOptions(p.sizes), ...(p.sizesOut?.length ? { sizesOut: p.sizesOut } : {}), ...(p.coloursOut?.length ? { coloursOut: p.coloursOut } : {}),
       availability: p.availability, preOrder: p.preOrder?.label ?? null, ref: p.ref ?? null,
     }]
   }))

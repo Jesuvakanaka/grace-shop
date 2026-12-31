@@ -1,4 +1,5 @@
 // ZP-975: add a product from a phone and put it on the business's websites in one step. Server only.
+import { finishedText } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { Website } from '@/lib/business-context'
 import { insertProduct } from '@/lib/products'
@@ -90,7 +91,7 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
     await tx.product.update({
       where: { id },
       data: {
-        categoryId, publicDescription: p.description || null, sizes: p.sizes || null, ...(p.colours ? { colours: p.colours } : {}), ...(p.specs ? { specs: { ...p.specs } } : {}), priceDisplay: p.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE',
+        categoryId, publicDescription: p.description || null, sizes: p.sizes || null, ...(p.colours ? { colours: p.colours } : {}), sizesOut: finishedText(p.sizes, p.sizesOut), coloursOut: finishedText(p.colours, p.coloursOut), ...(p.specs ? { specs: { ...p.specs } } : {}), priceDisplay: p.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE',
         imageUrl: imageUrlForKey(p.imageKeys[0]), images: { create: p.imageKeys.map((imageKey, i) => ({ imageKey, sortOrder: i, isPrimary: i === 0 })) },
       },
     })

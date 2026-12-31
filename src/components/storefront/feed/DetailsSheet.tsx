@@ -671,6 +671,17 @@ const chip =
 const chipOn = "border-brand-ink! bg-brand-ink text-brand-cream-50";
 const chipOff = "border-brand-ink/20! bg-white text-brand-ink hover:border-brand-ink!";
 const sectionLabel = "text-[11px] font-medium uppercase tracking-[0.16em] text-brand-ink-soft";
+const chipOut = "border-brand-ink/10! bg-transparent text-brand-ink-soft line-through cursor-not-allowed";
+
+/** One size or colour. ZP-981: one that is finished for now is crossed out, says so, and cannot be chosen. */
+function OptionChip({ value, on, out, onPick }: { value: string; on: boolean; out: boolean; onPick: (value: string) => void }) {
+  return (
+    <button type="button" aria-pressed={out ? undefined : on} aria-disabled={out || undefined} aria-label={out ? `${value}, sold out` : undefined} title={out ? "Sold out" : undefined} data-out={out || undefined}
+      onClick={() => { if (!out) onPick(value); }} className={cn(chip, out ? chipOut : on ? chipOn : chipOff)}>
+      {value}
+    </button>
+  );
+}
 
 /**
  * "Colour: Olive · Size" (a colour picker only with more than one colour),
@@ -709,9 +720,7 @@ export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string
           </span>
           <div className="flex flex-wrap gap-2">
             {extras.colours.map((c) => (
-              <button key={c} type="button" aria-pressed={c === colour} onClick={() => pickColour(c)} className={cn(chip, c === colour ? chipOn : chipOff)}>
-                {c}
-              </button>
+              <OptionChip key={c} value={c} on={c === colour} out={!!extras.coloursOut?.includes(c)} onPick={pickColour} />
             ))}
           </div>
         </div>
@@ -744,9 +753,7 @@ export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string
       {extras.sizes.length > 0 ? (
         <div role="group" aria-label="Size" className="flex flex-wrap gap-2">
           {extras.sizes.map((s) => (
-            <button key={s} type="button" aria-pressed={s === size} onClick={() => pickSize(s)} className={cn(chip, s === size ? chipOn : chipOff)}>
-              {s}
-            </button>
+            <OptionChip key={s} value={s} on={s === size} out={!!extras.sizesOut?.includes(s)} onPick={pickSize} />
           ))}
         </div>
       ) : null}

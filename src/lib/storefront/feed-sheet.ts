@@ -200,6 +200,9 @@ export type SheetExtras = {
   description: string | null
   colours: string[]
   sizes: string[]
+  /** ZP-981: the ones that are finished for now: shown crossed out, never chosen. Absent when there are none. */
+  sizesOut?: string[]
+  coloursOut?: string[]
   /** ZP-504: the public enquiry ref ("V-0099"). */
   ref: string | null
   availability: Availability
@@ -273,6 +276,8 @@ export function buildSheetExtras(
     description,
     colours: splitOptions(p.colours),
     sizes,
+    ...(p.sizesOut?.length ? { sizesOut: p.sizesOut } : {}),
+    ...(p.coloursOut?.length ? { coloursOut: p.coloursOut } : {}),
     ref: p.ref ?? null,
     availability: p.availability,
     ...(p.preOrder ? { preOrder: { shipFrom: p.preOrder.shipFrom, shipTo: p.preOrder.shipTo } } : {}),

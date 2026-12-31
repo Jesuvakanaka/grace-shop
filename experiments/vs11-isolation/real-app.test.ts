@@ -1071,6 +1071,32 @@ test('approval: a change nobody approved takes the product off both websites, ou
 })
 
 // ZP-981: colours are part of the product, like sizes: typed once, shown on every website that has it.
+test('finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none', async () => {
+  const photo = await upload(A, '#7755aa')
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Finish shirt', sizes: 'S, M, L', colours: 'Black, Navy', sizesOut: ['M', 'XXL'], coloursOut: 'navy', quantity: 6, websiteIds: ['a1', 'a2'] })))
+  const row = async () => db.a.product.findUniqueOrThrow({ where: { id }, select: { sizes: true, sizesOut: true, coloursOut: true, slug: true, currentQuantity: true } })
+  // Only what the product has, in its own spelling.
+  assert.deepStrictEqual([(await row()).sizesOut, (await row()).coloursOut], ['M', 'Navy'])
+  const p = await opened(A, id) as unknown as { sizesOut: string[]; coloursOut: string[] }; assert.deepStrictEqual([p.sizesOut, p.coloursOut], [['M'], ['Navy']])
+  const slug = (await row()).slug!, manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
+  const action = Object.entries(manifest.node).find(([, v]) => v.exportedName === 'loadSheetExtrasAction')?.[0]; assert.ok(action)
+  const sheet = async (host: string) => (await call(host, `/p/${slug}`, { json: [slug], headers: { 'next-action': action! } })).text
+  assert.match(await sheet(A1.host), /"sizesOut":\["M"\]/); assert.match(await sheet(A1.host), /"coloursOut":\["Navy"\]/); assert.match((await call(A2.host, `/p/${slug}`)).text, /M, sold out/)
+  // It is not a change of what was approved: both websites still show the product, and no stock moved.
+  const live = () => db.a.websiteOffer.count({ where: { productId: id, live: true } }), moves = () => db.a.stockMovement.count({ where: { productId: id } }), was = await moves()
+  const form = formOf(await opened(A, id)) as Record<string, unknown>
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...form, sizesOut: ['S', 'M'], coloursOut: [] })).status, 200)
+  assert.deepStrictEqual([(await row()).sizesOut, (await row()).coloursOut, await live(), (await row()).currentQuantity, await moves()], ['S, M', null, 2, 6, was])
+  assert.match(await sheet(A1.host), /"sizesOut":\["S","M"\]/); assert.doesNotMatch(await sheet(A1.host), /coloursOut/)
+  // A form from before this change sends nothing about it: it stays. A size the owner takes away cannot stay finished.
+  const { sizesOut: _a, coloursOut: _b, ...old } = form; void _a; void _b
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', old)).status, 200); assert.strictEqual((await row()).sizesOut, 'S, M')
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...old, sizes: 'M, L' })).status, 200); assert.strictEqual((await row()).sizesOut, 'M')
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...old, sizes: 'M, L', sizesOut: [3] })).status, 400)
+  // The other business: nothing of it.
+  assert.strictEqual(await db.b.product.count({ where: { OR: [{ sizesOut: { not: null } }, { productName: 'Finish shirt' }] } }), 0); assert.doesNotMatch(await sheet(B.shopHost), /sizesOut|Finish shirt/)
+})
+
 test('colours: the owner types them on the product form; an older phone that does not send them changes nothing', async () => {
   const photo = await upload(A, '#22aa66')
   const tooLong = await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Colour shirt', colours: 'x'.repeat(500) }))

@@ -97,16 +97,18 @@ describe('sizes and colours', () => {
   const dress = { slug: 'dresses', name: 'Dresses' }
   const wear = [
     p('wrap', 'Wrap dress', 45, undefined, { category: dress, sizes: 'S, M, L', colours: 'Navy, Black' }),
-    p('shirt', 'Linen shirt', 30, undefined, { category: { slug: 'tops', name: 'Tops' }, sizes: 'M / XL', colours: 'navy;  White' }),
+    p('shirt', 'Linen shirt', 30, undefined, { category: { slug: 'tops', name: 'Tops' }, sizes: 'M; XL', colours: 'navy;  White' }),
     p('skirt', 'Green skirt', 25, undefined, { category: dress, sizes: '38, 40, 10', colours: 'Green' }),
     p('scarf', 'Scarf', 9, undefined, { category: dress, sizes: 'One size' }),
+    // ZP-981: L and Olive are finished for now.
+    p('coat', 'Coat', 60, undefined, { category: dress, sizes: 'L, S/M', colours: 'Olive, Black', sizesOut: ['L'], coloursOut: ['Olive'] }),
   ]
   const ask = (s: Partial<SearchQuery>) => search(wear, { ...EMPTY_SEARCH, ...s })
   const list = (s: Partial<SearchQuery>, f: string) => ask(s).facets.find((x) => x.facet === f)?.options.map((o) => [o.label, o.count])
 
   it('every size and colour is one choice, however the owner wrote them', () => {
-    assert.deepEqual(list({}, 'size'), [['S', 1], ['M', 2], ['L', 1], ['XL', 1], ['10', 1], ['38', 1], ['40', 1], ['One size', 1]])
-    assert.deepEqual(list({}, 'colour'), [['Black', 1], ['Green', 1], ['Navy', 2], ['White', 1]])
+    assert.deepEqual(list({}, 'size'), [['S', 1], ['M', 2], ['L', 1], ['XL', 1], ['10', 1], ['38', 1], ['40', 1], ['One size', 1], ['S/M', 1]])
+    assert.deepEqual(list({}, 'colour'), [['Black', 2], ['Green', 1], ['Navy', 2], ['White', 1]])
   })
   it('a product with any of the ticked sizes is found; lists work together', () => {
     assert.deepEqual(ask({ size: ['m'] }).products.map((x) => x.slug), ['wrap', 'shirt'])
@@ -117,6 +119,12 @@ describe('sizes and colours', () => {
     assert.deepEqual(list({ colour: ['white'] }, 'size'), [['M', 1], ['XL', 1]])
     // A ticked size that gives nothing stays, with 0, so it can be taken off; only that size, not its neighbours.
     assert.deepEqual(list({ colour: ['green'], size: ['xl'] }, 'size'), [['XL', 0], ['10', 1], ['38', 1], ['40', 1]])
+  })
+  it('a size or colour that is finished for now is not offered, and "S/M" is one size as on the product', () => {
+    assert.deepEqual(ask({ size: ['l'] }).products.map((x) => x.slug), ['wrap'])
+    assert.deepEqual(ask({ colour: ['olive'] }).products.map((x) => x.slug), [])
+    assert.deepEqual(ask({ size: ['s/m'] }).products.map((x) => x.slug), ['coat'])
+    assert.deepEqual(ask({ colour: ['black'] }).products.map((x) => x.slug).sort(), ['coat', 'wrap'])
   })
   it('they are kept in the address, and typed words find a colour', () => {
     const q = parseSearch({ size: ['M', ' xl '], colour: 'Navy' })

@@ -14,6 +14,7 @@ import { nameWithSizes, readSpecs, type ProductSpecs } from '@/lib/storefront-mo
 import { toPreOrderInfo, type PreOrderInfo } from '@/lib/storefront-model/preorder'
 import { isValidPosterKey, isValidVideoKey, publicVideoUrl } from '@/lib/storage/video-keys'
 import { publicImageSrc, publicImageSrcSet } from './image-sizes'
+import { finishedOptions, splitOptions } from './product-enquiry'
 import {
   compareGalleryImages,
   displayName,
@@ -60,6 +61,9 @@ export type PublicProduct = {
   category: PublicCategoryRef
   colours: string | null
   sizes: string | null
+  /** ZP-981: the sizes and colours that are finished for now. Absent when there are none. */
+  sizesOut?: string[]
+  coloursOut?: string[]
   availability: Availability
   /**
    * Pre-order listing (ISO dates, label "Pre-order · ships Feb–Mar 2027"), else null.
@@ -133,6 +137,8 @@ export type PublicProductRow = {
   publicDescription: string | null
   colours: string | null
   sizes: string | null
+  sizesOut?: string | null
+  coloursOut?: string | null
   featured: boolean
   sortOrder: number
   published: boolean
@@ -209,6 +215,7 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     .filter((i) => isValidImageKey(i.imageKey))
     .map((i) => image(i.imageKey, text(i.alt) ?? name))
   const preOrder = toPreOrderInfo(row)
+  const sizesOut = finishedOptions(splitOptions(row.sizes), row.sizesOut), coloursOut = finishedOptions(splitOptions(row.colours), row.coloursOut)
   const dto: PublicProduct = {
     slug: row.slug ?? '',
     name,
@@ -216,6 +223,8 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     category: { slug: row.category?.slug ?? '', name: row.category?.name ?? '' },
     colours: text(row.colours),
     sizes: text(row.sizes),
+    ...(sizesOut.length ? { sizesOut } : {}),
+    ...(coloursOut.length ? { coloursOut } : {}),
     // A pre-order is never sold out (its stock is 0 until it arrives).
     availability: preOrder ? 'IN_STOCK' : getAvailability(row.currentQuantity, options.fewLeftThreshold ?? FEW_LEFT_THRESHOLD),
     preOrder,

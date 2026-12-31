@@ -115,6 +115,7 @@ async function main() {
     await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor(); if (x.preview) await shot(o, `${x.preview}-saved`)
     return (await dm.product.findFirstOrThrow({ where: { productName: name }, orderBy: { id: 'desc' } }))
   }
+  let trousersId = 0
   let bagId = 0, dressId = 0, scarfId = 0, bagSlug = '', dressSlug = ''
   await step('A', 'The owner makes a product: two photos, price, colours, both websites, and looks before saving', async () => {
     const b = await add(['style', 'tech'], 'Canvas laptop bag', '30', 'Bags', [await picture('#5b6b3a', bag, 'front.jpg'), await picture('#5b6b3a', bagSide, 'side.jpg')], { colours: 'Olive, Black', description: 'Strong canvas. Fits a 15 inch laptop.', quantity: '5', preview: 'bag' }); bagId = b.id; bagSlug = b.slug!
@@ -267,7 +268,7 @@ async function main() {
     check(back.hash === at && back.top !== null && Math.abs(back.top) < back.height / 2, `back at the same look, on the screen: ${JSON.stringify(back)} (was ${at})`); await shot(f, 'feed-back-at-the-same-look'); await c.close()
   })
   await step('G', 'The fashion website has search too: by word, size and colour, and the product opens from it', async () => {
-    await add(['style'], 'Navy shirt', '28', 'Tops', [await picture('#1f2f55', dress)], { sizes: 'M / XL', colours: 'Navy, White' }); await add(['style'], 'Linen trousers', '32', 'Trousers', [await picture('#b9a37a', dress)], { sizes: 'S, M', colours: 'Sand' })
+    await add(['style'], 'Navy shirt', '28', 'Tops', [await picture('#1f2f55', dress)], { sizes: 'M, XL', colours: 'Navy, White' }); trousersId = (await add(['style'], 'Linen trousers', '32', 'Trousers', [await picture('#b9a37a', dress)], { sizes: 'S, M', colours: 'Sand' })).id
     await cu.goto(`${S}/`); await cu.waitForTimeout(1500); const got = cu.getByRole('button', { name: 'Got it' }); if (await got.count()) { await got.click(); await cu.waitForTimeout(500) }
     await cu.getByRole('link', { name: 'Search products' }).first().click(); await cu.getByTestId('search-results').waitFor(); await cu.waitForTimeout(800); const all = await cu.getByTestId('search-card').count(); await shot(cu, 'fashion-search')
     await cu.getByTestId('search-filters').click(); const d = cu.getByRole('dialog'); check((await d.getByText('Size', { exact: true }).count()) === 1 && (await d.getByText('Colour', { exact: true }).count()) === 1, 'sizes and colours can be chosen')
@@ -279,6 +280,19 @@ async function main() {
     await cu.goto(`${S}/search?q=trouser`); await cu.getByTestId('search-results').waitFor(); check((await cu.getByTestId('search-card').count()) === 1, 'a typed word finds the trousers'); await shot(cu, 'fashion-search-word')
     await cu.getByTestId('search-card').first().click(); await cu.waitForURL(/\/p\/linen-trousers/); await cu.waitForTimeout(1500); check(/Linen trousers/.test(await cu.locator('body').innerText()), 'the trousers open from the search'); await shot(cu, 'fashion-product-from-search')
     await cu.goto(`${S}/search?q=kite`); await cu.waitForTimeout(1000); check((await cu.getByTestId('search-card').count()) === 0, 'website 2\'s phones are not found on website 1')
+  })
+  await step('G', 'A size is finished: the owner taps it, customers see it crossed out and cannot choose it; the website stays as approved and no stock moves', async () => {
+    const stock = async () => JSON.stringify(await dm.product.findMany({ select: { id: true, currentQuantity: true }, orderBy: { id: 'asc' } })), before = await stock(), moves = await dm.stockMovement.count()
+    await o.goto(`${MO}/website/products/${trousersId}`); await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-sizes').isVisible())) await o.getByTestId('add-more-toggle').click()
+    const out = o.getByTestId('add-sizes-out'); await out.waitFor(); await out.getByRole('button', { name: 'M', exact: true }).click(); check(/Customers see M crossed out/.test(await o.getByTestId('add-sizes-out-note').innerText()), 'the owner is told what customers will see'); await shot(o, 'owner-marks-size-finished', 'add-sizes-out')
+    await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
+    const row = await dm.product.findUniqueOrThrow({ where: { id: trousersId }, select: { sizes: true, sizesOut: true } }); check(row.sizes === 'S, M' && row.sizesOut === 'M', `kept: ${JSON.stringify(row)}`)
+    check((await dm.websiteOffer.findFirstOrThrow({ where: { productId: trousersId, websiteId: 'style' } })).live, 'the website still shows the trousers: nothing needs a new yes')
+    await cu.goto(`${S}/p/linen-trousers`); await cu.waitForTimeout(2500); const m = cu.getByRole('button', { name: 'M, sold out' }).first(); await m.waitFor(); await m.click({ force: true }); await cu.waitForTimeout(300)
+    check((await m.getAttribute('aria-pressed')) === null && (await m.getAttribute('aria-disabled')) === 'true', 'a tap on the finished size chooses nothing')
+    const sm = cu.getByRole('button', { name: 'S', exact: true }).first(); await sm.click(); check((await sm.getAttribute('aria-pressed')) === 'true', 'the other size can be chosen'); await shot(cu, 'customer-sees-size-finished')
+    await cu.goto(`${S}/search?size=m`); await cu.getByTestId('search-results').waitFor(); const found = await cu.getByTestId('search-results').innerText(); check((await cu.getByTestId('search-card').count()) === 1 && /Navy shirt/.test(found), `looking for size M now finds only the shirt: ${found.replace(/\s+/g, ' ').slice(0, 80)}`)
+    check((await stock()) === before && (await dm.stockMovement.count()) === moves, 'no stock changed')
   })
   await selC.close()
 

@@ -47,17 +47,20 @@ export interface ListProduct {
   image: { src: string; srcSet: string } | null
   colours: string[]
   sizes: string[]
+  /** ZP-981: finished for now; they cannot be chosen. */
+  sizesOut?: string[]
+  coloursOut?: string[]
   availability: Availability
   /** "Pre-order · ships Feb-Mar 2027", or null. */
   preOrder: string | null
   ref: string | null
 }
 
-/** A size or colour the shop no longer offers is dropped, and one that has only a single colour names it. */
+/** A size or colour the shop no longer offers, or that is finished for now, is dropped; one that has only a single colour names it. */
 export function chosenOptions(l: ListLine, p: ListProduct): { colour: string | null; size: string | null } {
   return {
-    colour: l.colour && p.colours.includes(l.colour) ? l.colour : p.colours.length === 1 ? p.colours[0] : null,
-    size: l.size && p.sizes.includes(l.size) ? l.size : null,
+    colour: l.colour && p.colours.includes(l.colour) && !p.coloursOut?.includes(l.colour) ? l.colour : p.colours.length === 1 && !p.coloursOut?.length ? p.colours[0] : null,
+    size: l.size && p.sizes.includes(l.size) && !p.sizesOut?.includes(l.size) ? l.size : null,
   }
 }
 

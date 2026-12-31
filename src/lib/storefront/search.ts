@@ -2,6 +2,7 @@
 // shared, reloaded and gone back to. Pure; safe on the client and server.
 import { CONDITIONS, isCondition, isRam, isStorage, sizeLabel, type Condition } from '@/lib/storefront-model/specs'
 import type { PublicProduct } from './dto'
+import { splitOptions } from './product-enquiry'
 
 export const SEARCH_SORTS = { newest: 'Newest first', 'price-asc': 'Lowest price first', 'price-desc': 'Highest price first' } as const
 export type SearchSort = keyof typeof SEARCH_SORTS
@@ -99,13 +100,12 @@ function matchesText(p: PublicProduct, typed: string[]): boolean {
   return typed.every((t) => words.some((w) => w.startsWith(t) || (t.endsWith('s') && t.length > 3 && w.startsWith(t.slice(0, -1)))) || (t.length >= 4 && joined.includes(t)))
 }
 
-/** The sizes or colours the owner typed, one by one: "S, M / L" gives S, M and L. */
-const parts = (text: string | null): string[] => (text ?? '').split(/[,;/\n]+/).map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => t && t.length <= 40)
 /** What a product has for a list. Sizes and colours can be several; the others are one or none. */
 const valuesOf: Record<Facet, (p: PublicProduct) => { value: string | number; label?: string }[]> = {
   category: (p) => [{ value: p.category.slug, label: p.category.name }],
-  size: (p) => parts(p.sizes).map((t) => ({ value: key(t), label: t })),
-  colour: (p) => parts(p.colours).map((t) => ({ value: key(t), label: t })),
+  // As on the product itself (splitOptions), and never one that is finished for now (ZP-981).
+  size: (p) => splitOptions(p.sizes).filter((t) => !p.sizesOut?.includes(t)).map((t) => ({ value: key(t), label: t })),
+  colour: (p) => splitOptions(p.colours).filter((t) => !p.coloursOut?.includes(t)).map((t) => ({ value: key(t), label: t })),
   brand: (p) => (p.specs?.brand ? [{ value: key(p.specs.brand), label: p.specs.brand }] : []),
   model: (p) => (p.specs?.model ? [{ value: key(p.specs.model), label: p.specs.model }] : []),
   ram: (p) => (p.specs?.ramGb ? [{ value: p.specs.ramGb }] : []),
