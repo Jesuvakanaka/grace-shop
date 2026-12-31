@@ -375,6 +375,8 @@ async function main() {
     const cards = async (q: string) => { await buyer.goto(`${S}/search?q=plain%20tee&${q}`); await buyer.waitForTimeout(1500); return buyer.getByTestId('search-card').count() }
     const [mTo26, between, sTo26] = [await cards('size=m&max=26'), await cards('min=26&max=29'), await cards('size=s&max=26')]
     check(mTo26 === 0 && between === 0 && sTo26 === 1, `Medium up to $26: ${mTo26}; $26 to $29: ${between}; Small up to $26: ${sTo26}`); await shot(buyer, 'search-small-up-to-26')
+    // Found by Medium, the card says what Medium costs: $30, not "From $25".
+    await cards('size=m'); const byM = (await buyer.getByTestId('search-card').first().innerText()).replace(/\s+/g, ' '); check(/\$30/.test(byM) && !/From|\$25/.test(byM), `the card when Medium is asked for: ${byM.slice(0, 80)}`); await shot(buyer, 'search-medium-card-30')
     await buyer.goto(`${S}/list`); await buyer.getByTestId('list-send').waitFor()
     // The owner has no Small left.
     await openForm(); await o.getByTestId('add-sizes-out').getByRole('button', { name: 'S', exact: true }).click(); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()

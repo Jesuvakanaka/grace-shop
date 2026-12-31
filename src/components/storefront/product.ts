@@ -15,9 +15,10 @@ export const ASK_FOR_PRICE = "Ask for price";
  * ZP-982: the price on a card. When a size or colour costs more or less, the
  * card says where the price begins ("From $24"), like the product page: the cheapest one that can still be chosen.
  */
-export function formatCardPriceUsd(p: Priced): string | null {
+/** `asked`: the prices of the choices that fit what a customer searched for (search.ts); without it, of everything that can be chosen. */
+export function formatCardPriceUsd(p: Priced, asked?: { from: number; to: number }): string | null {
   if (p.priceUsd === null) return null;
-  const span = priceSpan(p);
+  const span = asked ?? priceSpan(p);
   if (!span) return null;
   return span.from === span.to ? formatPriceUsd(span.from) : `From ${formatPriceUsd(span.from)}`;
 }

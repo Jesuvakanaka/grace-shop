@@ -13,7 +13,7 @@ import { ProductCard } from "../catalogue/ProductCard";
 import { ListPill } from "../list/ListButtons";
 import { rememberSearch, takeReturnPlace } from "./last-search";
 
-type Options = Omit<SearchResult, "products">;
+type Options = Omit<SearchResult, "products" | "asked">;
 type Props = Options & {
   path: string;
   initial: SearchQuery;

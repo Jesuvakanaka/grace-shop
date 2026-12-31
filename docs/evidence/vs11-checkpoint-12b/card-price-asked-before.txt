@@ -1,0 +1,6 @@
+    not ok 1 - says what the asked-for choice costs, not where the whole product begins
+      error: "Cannot read properties of undefined (reading 'get')"
+      name: 'TypeError'
+not ok 2 - the price on a card that was found by a size, colour or price
+# pass 6
+# fail 1

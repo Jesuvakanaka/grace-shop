@@ -132,6 +132,8 @@ export interface SearchResult {
   hasWarranty: boolean
   hasSoldOut: boolean
   hasPrices: boolean
+  /** By slug, when a size, colour or price was asked for: the lowest and highest price among the choices that fit it. The card says that, not where the whole product begins. */
+  asked: Map<string, { from: number; to: number }>
 }
 
 /** The lists that are about one thing a customer chooses (a size, a colour), not about the product as a whole. */
@@ -184,8 +186,10 @@ export function search(all: readonly PublicProduct[], s: SearchQuery): SearchRes
   })
 
   // In price order, a product stands where the cheapest thing that fits what was asked puts it.
-  const asked = new Map(matches.map((p) => [p, Math.min(...fitting(p).flatMap((c) => (c.priceUsd === null ? [] : [c.priceUsd])), Infinity)]))
-  const lowest = (p: PublicProduct): number => { const n = asked.get(p) ?? Infinity; return Number.isFinite(n) ? n : (priceSpan(p)?.from ?? p.priceUsd ?? 0) }
+  const narrowed = priced || s.size.length > 0 || s.colour.length > 0
+  const asked = new Map<string, { from: number; to: number }>()
+  if (narrowed) for (const p of matches) { const prices = fitting(p).flatMap((c) => (p.priceUsd === null || c.priceUsd === null ? [] : [c.priceUsd])); if (prices.length) asked.set(p.slug, { from: Math.min(...prices), to: Math.max(...prices) }) }
+  const lowest = (p: PublicProduct): number => asked.get(p.slug)?.from ?? priceSpan(p)?.from ?? p.priceUsd ?? 0
   const last = (p: PublicProduct) => Number(p.availability === 'SOLD_OUT')
   const dir = s.sort === 'price-asc' ? 1 : -1
   return {
@@ -195,6 +199,7 @@ export function search(all: readonly PublicProduct[], s: SearchQuery): SearchRes
     hasWarranty: all.some((p) => p.specs?.warranty),
     hasSoldOut: all.some((p) => p.availability === 'SOLD_OUT'),
     hasPrices: all.some((p) => p.priceUsd !== null),
+    asked,
   }
 }
 

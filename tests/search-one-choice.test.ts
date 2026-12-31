@@ -4,6 +4,7 @@ import assert from 'node:assert'
 import { describe, it } from 'node:test'
 import type { PublicProduct } from '@/lib/storefront/dto'
 import { EMPTY_SEARCH, search, type SearchQuery } from '@/lib/storefront/search'
+import { formatCardPriceUsd } from '@/components/storefront/product'
 
 const p = (slug: string, priceUsd: number | null, more: Partial<PublicProduct> = {}): PublicProduct => ({
   slug, name: slug, description: null, category: { slug: 'tops', name: 'Tops' }, colours: null, sizes: null, availability: 'IN_STOCK', images: [], isNew: false, featured: false, priceUsd, ...more,
@@ -51,5 +52,16 @@ describe('one choice must fit everything that is asked', () => {
     assert.deepEqual(found([ask, gone, bag], { min: 15, max: 15 }), ['bag'])
     // A size that would cost nothing or less has no price: it is never found by a price.
     assert.deepEqual(found([p('odd', 5, { sizes: 'S, M', priceDiffs: [['S', '', -5]] })], { max: 4 }), [])
+  })
+})
+
+describe('the price on a card that was found by a size, colour or price', () => {
+  const card = (all: PublicProduct[], q: Partial<SearchQuery>, slug: string) => { const r = run(all, q); return formatCardPriceUsd(r.products.find((x) => x.slug === slug)!, r.asked.get(slug)) }
+  it('says what the asked-for choice costs, not where the whole product begins', () => {
+    assert.equal(card([tee], {}, 'tee'), 'From $25')
+    assert.equal(card([tee], { size: ['m'] }, 'tee'), '$30')
+    assert.equal(card([tee], { max: 26 }, 'tee'), '$25')
+    assert.equal(card([tee], { size: ['s', 'm'] }, 'tee'), 'From $25')
+    assert.equal(card([p('ask', null, { sizes: 'S, M' })], { size: ['s'] }, 'ask'), null)
   })
 })

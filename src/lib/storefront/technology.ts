@@ -16,12 +16,12 @@ const key = (s: string | undefined) => (s ?? '').trim().toLowerCase().replace(/\
 const picture = (i: PublicImage | null | undefined): Picture => (i ? { src: i.url, srcSet: i.srcSet, alt: '' } : null)
 const soldOut = (p: PublicProduct) => p.availability === 'SOLD_OUT'
 
-export function cardOf(p: PublicProduct, base: SiteBase, brand: Pick<Brand, 'sells'>): ProductCardData {
+export function cardOf(p: PublicProduct, base: SiteBase, brand: Pick<Brand, 'sells'>, asked?: { from: number; to: number }): ProductCardData {
   return {
     slug: p.slug,
     name: p.name,
     href: sitePath(base, SITE_ROUTES.product(p.slug)),
-    price: formatCardPriceUsd(p) ?? ASK_FOR_PRICE,
+    price: formatCardPriceUsd(p, asked) ?? ASK_FOR_PRICE,
     badge: feedBadge(p, brand)?.label ?? null,
     facts: [p.specs?.condition && CONDITIONS[p.specs.condition], p.specs?.warranty && `Warranty: ${p.specs.warranty}`].filter((x): x is string => !!x).join(' · '),
     image: picture(p.images[0]),

@@ -22,7 +22,8 @@ export async function ProductsPage({ path, products: all, params, title, intro }
   const shell = await getShellData();
   const query = parseSearch(params);
   const shown = shownCount(params);
-  const { products, ...options } = search(all, query);
-  const cards = products.slice(0, shown).map((p) => cardOf(p, shell.base, currentBrand()));
+  const { products, asked, ...options } = search(all, query);
+  // ZP-982: found by a size, colour or price, a card says what that costs.
+  const cards = products.slice(0, shown).map((p) => cardOf(p, shell.base, currentBrand(), asked.get(p.slug)));
   return <SearchShop key={path} path={sitePath(shell.base, path)} initial={query} shown={shown} total={products.length} nothingToSell={all.length === 0} cards={cards} whatsappHref={shell.whatsappHref ?? null} title={title} intro={intro} {...options} />;
 }
