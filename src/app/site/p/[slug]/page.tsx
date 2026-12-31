@@ -1,4 +1,4 @@
-import { currentBrand } from "@/lib/business-context";
+import { currentBrand, multiBusiness } from "@/lib/business-context";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -208,6 +208,7 @@ export default async function ProductPage(props: Props) {
             links={{ visit: to(SITE_ROUTES.visit), call: telHref(settings.contacts.phone), home: to(SITE_ROUTES.home) }}
             hasWhatsApp={buildWhatsAppLink(settings) !== null}
             menu={{ nav: shell.nav, whatsappHref: shell.whatsappHref, social: shell.social, current: shell.homeHref }}
+            helpInMenu={multiBusiness()}
             landing={{ slug: product.slug, mode: preview ? "preview" : "product", extras: previewExtras }}
           />
         </>

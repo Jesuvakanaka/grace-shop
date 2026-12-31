@@ -384,6 +384,12 @@ async function main() {
     await buyer.goto(`${S}/search?q=plain%20tee`); await buyer.getByTestId('search-results').waitFor(); const cardNow = (await buyer.getByTestId('search-card').first().innerText()).replace(/\s+/g, ' '); check(/\$30/.test(cardNow) && !/From|\$25|\$20/.test(cardNow), `the card now: ${cardNow.slice(0, 80)}`)
     check((await dm.product.findUniqueOrThrow({ where: { id: made.id } })).currentQuantity === 6, 'nothing was sent and the stock is as it was'); await c.close()
   })
+  await step('G', 'A first visit to the fashion website shows the products and no help window; the help opens from the menu', async () => {
+    const { p: fresh, c } = await screen('customer'), help = fresh.locator('dialog[open]').filter({ hasText: /How to use/ })
+    await fresh.goto(`${S}/`); await fresh.waitForTimeout(3500); check(!(await help.count()) && !(await fresh.getByRole('button', { name: 'Got it' }).count()), 'nothing opens by itself on a first visit'); await shot(fresh, 'first-visit-no-help-window')
+    await fresh.getByRole('button', { name: /menu/i }).first().click(); await fresh.getByRole('link', { name: /How to use/ }).first().click(); await help.waitFor(); await shot(fresh, 'help-opened-from-the-menu')
+    await fresh.getByRole('button', { name: 'Got it' }).click(); await fresh.waitForTimeout(400); check(!(await help.count()), 'it closes again'); await c.close()
+  })
   await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
     const signedIn = await o.context().storageState()
     for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) {

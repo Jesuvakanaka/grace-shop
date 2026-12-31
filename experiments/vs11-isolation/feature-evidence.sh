@@ -37,7 +37,7 @@ step() {
 export GRACE_ENV=test
 step "client for the database" 0-prisma.log npx prisma generate
 step "type check" 1-types.log npx tsc --noEmit -p .
-step "rules, without a server" 2-rules.log npx tsx --test tests/category-checks.test.ts tests/variants.test.ts tests/finished-options.test.ts tests/electronics-search.test.ts tests/storefront-technology.test.ts tests/product-preview.test.ts
+step "rules, without a server" 2-rules.log npx tsx --test tests/category-checks.test.ts tests/variants.test.ts tests/finished-options.test.ts tests/electronics-search.test.ts tests/storefront-technology.test.ts tests/product-preview.test.ts tests/variant-prices.test.ts tests/enquiry-list.test.ts tests/storefront-feed-guide.test.ts
 rm -rf .next
 step "build" 3-build.log env GRACE_MULTI_BUSINESS=true npx next build
 pg_isready -q || { service postgresql start >/dev/null 2>&1; sleep 5; }

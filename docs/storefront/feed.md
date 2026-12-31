@@ -162,6 +162,8 @@ photo again" and the contact row "WhatsApp or Call, on the right"
   installed or the browser offers no way.
 - **Got it** closes it for now. **Don't show this again** keeps it away.
   Escape counts as Got it. Tapping outside does nothing.
+- **Vyra's customer websites** (`GRACE_MULTI_BUSINESS=true`): only from the
+  menu (`helpInMenu`; Michael, 31 December 2026). The rest is Grace Shop.
 - **When**: on every landing (page load), only on the landing feed
   (`FlipFeed`), decided after hydration (nothing in the server HTML). Once per
   page load, so a soft navigation does not bring it back. Never on a
