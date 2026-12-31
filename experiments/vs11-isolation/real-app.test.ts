@@ -1060,3 +1060,24 @@ test('approval: a change nobody approved takes the product off both websites, ou
   assert.strictEqual((await db.a.websiteOfferEvent.findFirstOrThrow({ where: { productId: id, websiteId: 'a1' }, orderBy: { id: 'desc' } })).kind, 'WITHDRAWN')
   assert.strictEqual(await db.b.websiteOfferEvent.count(), 0)
 })
+
+// ZP-981: colours are part of the product, like sizes: typed once, shown on every website that has it.
+test('colours: the owner types them on the product form; an older phone that does not send them changes nothing', async () => {
+  const photo = await upload(A, '#22aa66')
+  const tooLong = await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Colour shirt', colours: 'x'.repeat(500) }))
+  assert.strictEqual(tooLong.status, 400); assert.ok(JSON.parse(tooLong.text).fieldErrors.colours, tooLong.text)
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Colour shirt', sizes: 'S, M', colours: 'Black, Navy', websiteIds: ['a1', 'a2'] })))
+  const row = async () => db.a.product.findUniqueOrThrow({ where: { id }, select: { colours: true, sizes: true, slug: true } })
+  assert.deepStrictEqual([(await row()).colours, (await row()).sizes], ['Black, Navy', 'S, M'])
+  const p = await opened(A, id); assert.strictEqual((p as unknown as { colours: string }).colours, 'Black, Navy')
+  // The second design writes them on the product's page; the first shows them in the sheet a customer opens (walked in the browser journeys).
+  assert.match((await call(A2.host, `/p/${(await row()).slug}`)).text, /Navy/)
+  // A form that was open before this change sends no colours: they stay.
+  const { colours: _gone, ...old } = formOf(p) as Record<string, unknown>; void _gone
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', old)).status, 200); assert.strictEqual((await row()).colours, 'Black, Navy')
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...old, colours: 'Black, Navy, Olive' })).status, 200); assert.strictEqual((await row()).colours, 'Black, Navy, Olive')
+  assert.match((await call(A2.host, `/p/${(await row()).slug}`)).text, /Olive/)
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...old, colours: '' })).status, 200); assert.strictEqual((await row()).colours, null)
+  // The other business never sees them.
+  assert.strictEqual(await db.b.product.count({ where: { colours: { contains: 'Navy' } } }), 0)
+})

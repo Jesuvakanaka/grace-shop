@@ -14,11 +14,11 @@ import { checkEditedProduct, checkNewProduct, countFromText, ITEM_NUMBER_MAX, pr
 
 const NEW = 'new';
 const NO_SPECS = { brand: '', model: '', ramGb: '', storageGb: '', condition: '', warranty: '', inBox: '' };
-const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', cost: '', itemNumber: '', specs: NO_SPECS };
+const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', colours: '', cost: '', itemNumber: '', specs: NO_SPECS };
 export type Form = typeof EMPTY;
 /** In the order they are on the screen: the first wrong one is brought into view. */
 const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price', quantity: 'add-quantity', categoryId: 'add-category', newCategory: 'add-new-category', websiteIds: 'add-websites', 'specs.brand': 'add-brand', 'specs.model': 'add-model', 'specs.ramGb': 'add-ram', 'specs.storageGb': 'add-storage', 'specs.condition': 'add-condition', 'specs.warranty': 'add-warranty', 'specs.inBox': 'add-in-box', description: 'add-description', sizes: 'add-sizes', costUsd: 'add-cost', itemNumber: 'add-item-number' } as const;
-const MORE = ['description', 'sizes', 'costUsd', 'itemNumber'];
+const MORE = ['description', 'sizes', 'colours', 'costUsd', 'itemNumber'];
 
 // Phones often close the page while the camera is open, so what was typed is kept until it is saved.
 type Draft = Form & { stockWas?: number };
@@ -42,7 +42,7 @@ export const forgetDraft = (id: number) => keepDraft(draftName(id), null);
 
 const formOf = (p: ProductToEdit['product']): Form => ({
   name: p.name, imageKeys: p.imageKeys, price: p.priceUsd === null ? '' : p.priceUsd.toFixed(2), hidePrice: p.hidePrice, quantity: String(p.quantity), category: p.categoryId === null ? '' : String(p.categoryId), newCategory: '',
-  websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
+  websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, colours: p.colours, cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
   specs: { ...NO_SPECS, ...Object.fromEntries(Object.entries(p.specs ?? {}).map(([k, v]) => [k, String(v)])) },
 });
 
@@ -57,7 +57,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const [restored, setRestored] = useState(!!draft);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
-  const [more, setMore] = useState(!!(product || form.description || form.sizes || form.cost || form.itemNumber));
+  const [more, setMore] = useState(!!(product || form.description || form.sizes || form.colours || form.cost || form.itemNumber));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -89,7 +89,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
     if (saving || uploading) return;
     const isNew = form.category === NEW;
     const typed = {
-      name: form.name, imageKeys: form.imageKeys, hidePrice: form.hidePrice, websiteIds: form.websiteIds, description: form.description, sizes: form.sizes, itemNumber: form.itemNumber,
+      name: form.name, imageKeys: form.imageKeys, hidePrice: form.hidePrice, websiteIds: form.websiteIds, description: form.description, sizes: form.sizes, colours: form.colours, itemNumber: form.itemNumber,
       specs,
       priceUsd: form.hidePrice && !form.price.trim() ? null : (priceFromText(form.price) ?? 0),
       quantity: countFromText(form.quantity),
@@ -266,6 +266,9 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
               <input id="add-sizes" aria-labelledby="add-sizes-label" className={errors.sizes ? 'input-error' : 'input'} maxLength={SHORT_TEXT_MAX} placeholder="For example: S, M, L" value={form.sizes} aria-invalid={!!errors.sizes} onChange={(e) => set({ sizes: e.target.value }, 'sizes')} />
             </Field>
           )}
+          <Field id="add-colours" label="Colours" error={errors.colours}>
+            <input id="add-colours" aria-labelledby="add-colours-label" className={errors.colours ? 'input-error' : 'input'} maxLength={SHORT_TEXT_MAX} placeholder="For example: Black, Navy" value={form.colours} aria-invalid={!!errors.colours} onChange={(e) => set({ colours: e.target.value }, 'colours')} />
+          </Field>
           <Field id="add-cost" label="What one cost you (US$)" hint="Customers never see this. It is used to work out your profit." error={errors.costUsd}>
             <input id="add-cost" aria-labelledby="add-cost-label" inputMode="decimal" className={errors.costUsd ? 'input-error' : 'input'} placeholder="0.00" value={form.cost} aria-invalid={!!errors.costUsd} onChange={(e) => set({ cost: e.target.value }, 'costUsd')} />
           </Field>
@@ -282,7 +285,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       {previewing && (
         <ProductPreview
           input={{
-            name: form.name, imageKeys: form.imageKeys, priceUsd: priceFromText(form.price), hidePrice: form.hidePrice, quantity: countFromText(form.quantity), description: form.description, sizes: form.sizes, specs: readSpecs(specs), isNew: !product,
+            name: form.name, imageKeys: form.imageKeys, priceUsd: priceFromText(form.price), hidePrice: form.hidePrice, quantity: countFromText(form.quantity), description: form.description, sizes: form.sizes, colours: form.colours, specs: readSpecs(specs), isNew: !product,
             category: form.category === NEW ? form.newCategory : (categories.find((c) => String(c.id) === form.category)?.name.replace(/ \(hidden\)$/, '') ?? ''),
           }}
           sites={chosen.length ? chosen : websites}

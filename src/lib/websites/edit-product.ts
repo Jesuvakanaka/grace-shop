@@ -22,7 +22,7 @@ export interface ProductToEdit extends AddProductChoices {
   canDelete: boolean
   product: {
     id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
-    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; costUsd: number | null; specs: ProductSpecs | null
+    categoryId: number | null; websiteIds: string[]; description: string; sizes: string; colours: string; costUsd: number | null; specs: ProductSpecs | null
     /** What a website shows differently from the product. */
     own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean; imageKeys: string[] }[]
   }
@@ -54,8 +54,8 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
     canDelete: !(await hasHistory(db, id)),
     product: {
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
-      hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '',
-      costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live).map((w) => w.id) : [],
+      hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '', colours: p.colours ?? '',
+      costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live || waiting.has(w.id)).map((w) => w.id) : [],
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
         if (!o || w.wholeCatalogue) return []
@@ -124,7 +124,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
       data: {
         ...(e.name === base.title ? {} : { productName: e.name, ...(p.publicName === null ? {} : { publicName: e.name }) }),
         sellingPriceUsd: unlessSame(p.sellingPriceUsd, e.priceUsd ?? 0), priceDisplay: e.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE', unitCostUsd: unlessSame(p.unitCostUsd, e.costUsd ?? 0),
-        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
+        categoryId, publicDescription: e.description || null, sizes: e.sizes || null, ...(e.colours === undefined ? {} : { colours: e.colours || null }), ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
       },
     })
     if (!same(e.imageKeys, base.imageKeys)) {

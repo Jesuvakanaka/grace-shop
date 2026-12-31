@@ -90,7 +90,7 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
     await tx.product.update({
       where: { id },
       data: {
-        categoryId, publicDescription: p.description || null, sizes: p.sizes || null, ...(p.specs ? { specs: { ...p.specs } } : {}), priceDisplay: p.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE',
+        categoryId, publicDescription: p.description || null, sizes: p.sizes || null, ...(p.colours ? { colours: p.colours } : {}), ...(p.specs ? { specs: { ...p.specs } } : {}), priceDisplay: p.hidePrice ? 'ASK_FOR_PRICE' : 'SHOW_PRICE',
         imageUrl: imageUrlForKey(p.imageKeys[0]), images: { create: p.imageKeys.map((imageKey, i) => ({ imageKey, sortOrder: i, isPrimary: i === 0 })) },
       },
     })

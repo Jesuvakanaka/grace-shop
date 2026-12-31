@@ -15,6 +15,8 @@ export interface PreviewInput {
   category: string
   description: string
   sizes: string
+  /** Absent: a caller from before colours were on the form. */
+  colours?: string
   specs: ProductSpecs | null
   isNew: boolean
 }
@@ -28,6 +30,7 @@ export interface Preview {
   askForPrice: boolean
   badge: FeedBadge | null
   sizes: string[]
+  colours: string[]
   details: { label: string; value: string }[]
   description: string
   soldOut: boolean
@@ -46,6 +49,7 @@ export function previewOf(p: PreviewInput, sells: 'fashion' | 'other', own?: Own
     askForPrice,
     badge: feedBadge({ availability, isNew: p.isNew }, { sells }),
     sizes: splitOptions(p.sizes),
+    colours: splitOptions(p.colours ?? ''),
     details: specRows(p.specs),
     description: p.description.trim(),
     soldOut: availability === 'SOLD_OUT',

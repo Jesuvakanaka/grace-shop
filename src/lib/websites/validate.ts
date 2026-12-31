@@ -136,6 +136,8 @@ export interface NewWebsiteProduct {
   websiteIds: string[]
   description: string
   sizes: string
+  /** As the owner writes them, for example "Black, Navy". Absent: not sent, so kept as it is. */
+  colours?: string
   costUsd: number | null
   /** Absent: not sent, so kept as it is. */
   specs?: ProductSpecs | null
@@ -164,7 +166,7 @@ function checkSpecs(v: unknown, errors: FieldErrors): ProductSpecs | null {
 export function checkNewProduct(body: unknown, partial = false): Checked<NewWebsiteProduct> {
   if (!isBody(body)) return { ok: false, errors: { _form: 'Expected the product details.' } }
   const errors: FieldErrors = {}
-  const text = (field: 'name' | 'newCategory' | 'description' | 'sizes' | 'itemNumber', max: number, required: string | null = null, multiline = false): string => {
+  const text = (field: 'name' | 'newCategory' | 'description' | 'sizes' | 'colours' | 'itemNumber', max: number, required: string | null = null, multiline = false): string => {
     const r = line(body[field] ?? '', max, required, multiline)
     if ('value' in r) return r.value
     errors[field] = r.error
@@ -178,6 +180,7 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     itemNumber: text('itemNumber', ITEM_NUMBER_MAX),
     imageKeys: [], websiteIds: [], quantity: 0, categoryId: null, hidePrice: body.hidePrice === true, priceUsd: null, costUsd: null,
   }
+  if (body.colours !== undefined) value.colours = text('colours', SHORT_TEXT_MAX)
   if (body.specs !== undefined) value.specs = checkSpecs(body.specs, errors)
   const loose = partial && Array.isArray(body.websiteIds) && !body.websiteIds.length
   const photos = photoKeys(body.imageKeys)
@@ -201,7 +204,7 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     else errors.categoryId = 'Choose a category.'
   }
   if (value.categoryId === null && !value.newCategory && !errors.newCategory && value.websiteIds.length) errors.categoryId = 'Choose a category, so customers can find the product.'
-  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'costUsd', 'itemNumber', 'specs'], errors, value)
+  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'colours', 'costUsd', 'itemNumber', 'specs'], errors, value)
 }
 
 /** What was typed as a count: a whole number, or null when it is not one. */
