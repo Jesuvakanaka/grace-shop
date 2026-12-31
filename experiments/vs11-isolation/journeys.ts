@@ -234,6 +234,40 @@ async function main() {
     check((await left()) === before - 80, `it was paid for once: ${before} then ${await left()}`); await shot(o, 'studio-after-retry-it-is-made')
   })
 
+  // ZP-982, VS10 pilot criteria: change and remove items in one website's selection; websites never mix; one tap is counted once; no sale, no stock change; the fashion feed comes back where the customer was.
+  const person = async () => { const c = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36' }); await c.addInitScript("Object.defineProperty(Navigator.prototype, 'webdriver', { get: function () { return false } })"); const p = await c.newPage(); p.setDefaultTimeout(20_000); p.on('pageerror', (e) => check(false, `customer: the page broke: ${e.message}`)); open.push(p); return { p, c } }
+  const { p: sel, c: selC } = await person(), taps = () => dm.analyticsEvent.count({ where: { type: 'whatsapp_enquire' } })
+  await step('G', 'A customer builds a selection on website 2, changes colour and number, removes one and puts it back', async () => {
+    for (const q of ['Laptop bag', 'Kite 7', 'earbuds']) { await sel.goto(`${T}/search?q=${encodeURIComponent(q)}`); await sel.getByRole('button', { name: /^Add .* to your list$/ }).first().click(); await sel.waitForTimeout(400) }
+    await sel.goto(`${T}/list`); await sel.getByTestId('list-send').waitFor(); check((await sel.getByTestId('list-line').count()) === 3, `three products in the list: ${await sel.getByTestId('list-line').count()}`); await shot(sel, 'selection-of-three')
+    const line = (name: RegExp) => sel.getByTestId('list-line').filter({ hasText: name }); await line(/Laptop bag/).getByLabel('Colour').selectOption('Black'); await line(/earbuds/).getByRole('button', { name: 'One more' }).click(); await sel.waitForTimeout(400)
+    const total = async () => (await sel.getByTestId('list-total').innerText()).replace(/\s+/g, ' '), first = await total(); const kite = (await line(/Kite 7/).innerText()).split('\n')[0]
+    await line(/Kite 7/).getByRole('button', { name: /^Remove/ }).click(); await sel.getByTestId('list-undo').waitFor(); const without = await total(); await shot(sel, 'one-removed-can-be-put-back', 'list-undo'); await sel.getByTestId('list-undo').click(); await sel.waitForTimeout(400); const again = await total()
+    check(first === again && first !== without && (await sel.getByTestId('list-line').count()) === 3, `the total follows: ${first}, then ${without}, then ${again}`); await line(/Kite 7/).getByRole('button', { name: /^Remove/ }).click(); await sel.waitForTimeout(400)
+    const text = await waText(sel, '[data-testid=list-send]'); check(text.includes('263775550142') && /Laptop bag, 15 inch/.test(text) && /Black/.test(text) && /Pebble earbuds/.test(text) && /2/.test(text) && !/Kite 7/.test(text) && /\$78/.test(await total()), `the message has the bag in Black and two earbuds, not the phone (${kite}), total $78: ${text.slice(0, 400)} | ${await total()}`); await shot(sel, 'selection-changed')
+  })
+  await step('G', 'The selection belongs to that website only; website 1 keeps its own', async () => {
+    await sel.goto(`${S}/list`); await sel.getByTestId('list-empty').waitFor(); await shot(sel, 'website-1-has-its-own-empty-list'); check(!(await sel.getByText(/Laptop bag|earbuds/).count()), 'nothing of website 2 is in website 1\'s list')
+    await sel.goto(`${S}/p/${dressSlug}`); await sel.waitForTimeout(1500); const got = sel.getByRole('button', { name: 'Got it' }); if (await got.count()) await got.click(); await sel.getByRole('button', { name: /Add .*to your list|Add to list/ }).first().click(); await sel.waitForTimeout(400)
+    await sel.goto(`${S}/list`); await sel.getByTestId('list-send').waitFor(); const one = await waText(sel, '[data-testid=list-send]'); check((await sel.getByTestId('list-line').count()) === 1 && one.includes('263775550141') && /Red wrap dress/.test(one) && !/earbuds|Laptop/.test(one), `website 1's message goes to its own number with its own product: ${one.slice(0, 300)}`)
+    await sel.goto(`${T}/list`); await sel.getByTestId('list-send').waitFor(); check((await sel.getByTestId('list-line').count()) === 2 && !(await sel.getByText('Red wrap dress').count()), 'website 2 still has its two, and not the dress')
+    await sel.goto(`${KS}/list`).catch(() => null); check(!(await sel.getByText(/Laptop bag|earbuds|Red wrap dress/).count()), 'the other business sees none of it')
+  })
+  await step('G', 'One tap on Send is counted once, for that website; nothing is sold and no stock moves', async () => {
+    const stock = async () => JSON.stringify(await dm.product.findMany({ select: { id: true, currentQuantity: true }, orderBy: { id: 'asc' } })), before = { taps: await taps(), stock: await stock(), sales: await dm.sale.count(), moves: await dm.stockMovement.count() }
+    await sel.goto(`${T}/list`); await sel.getByTestId('list-send').waitFor(); await sel.getByTestId('list-send').evaluate((a: HTMLAnchorElement) => { a.addEventListener('click', (e) => e.preventDefault()); a.click() }); await sel.waitForTimeout(500); await sel.goto(`${T}/`); await sel.waitForTimeout(3000)
+    check((await taps()) === before.taps + 1, `one tap, one count: ${before.taps} then ${await taps()}`); check((await dk.analyticsEvent.count({ where: { type: 'whatsapp_enquire' } })) === 0, 'the other business counted nothing')
+    check((await stock()) === before.stock && (await dm.sale.count()) === before.sales && (await dm.stockMovement.count()) === before.moves, 'no sale was written and no stock moved')
+  })
+  await step('G', 'The fashion feed comes back to where the customer was', async () => {
+    for (const [name, colour] of [['Green skirt', '#2e7d4f'], ['Yellow top', '#c9a227'], ['Grey coat', '#6f6f6f']]) await add(['style'], name, '22', 'Dresses', [await picture(colour, dress)])
+    const { p: f, c } = await screen('customer', 1366, 800); await f.goto(`${S}/`); await f.waitForTimeout(1500); const got = f.getByRole('button', { name: 'Got it' }); if (await got.count()) { await got.click(); await f.waitForTimeout(500) }
+    for (let i = 0; i < 2; i++) { await f.keyboard.press('ArrowDown'); await f.waitForTimeout(1200) } const at = await f.evaluate(() => location.hash); check(/^#look-/.test(at), `the address remembers the look: ${at}`); await shot(f, 'feed-third-look')
+    await f.goto(`${S}/privacy`); await f.waitForTimeout(800); await f.goBack(); await f.waitForTimeout(2000); const back = await f.evaluate(() => { const el = document.getElementById(location.hash.slice(1)); const r = el?.getBoundingClientRect(); return { hash: location.hash, top: r ? Math.round(r.top) : null, height: innerHeight } })
+    check(back.hash === at && back.top !== null && Math.abs(back.top) < back.height / 2, `back at the same look, on the screen: ${JSON.stringify(back)} (was ${at})`); await shot(f, 'feed-back-at-the-same-look'); await c.close()
+  })
+  await selC.close()
+
   const { p: k, c: kc } = await screen('owner')
   await step('F', 'A second business signs in: it sees only its own website and no product of the first', async () => {
     await firstSignIn(k, 'kuda', 'kuda', '0775550160'); await shot(k, 'second-business-home'); await k.goto(`${KO}/products`); await k.waitForTimeout(1500); await shot(k, 'second-business-has-no-products'); check(!(await k.getByText(/Kite 7|Canvas laptop bag|Red wrap dress/).count()), 'none of the first business\'s products')
