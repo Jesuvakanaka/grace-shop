@@ -2,7 +2,7 @@
 
 Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
 merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `vs11/zp-1331-seen-revision`
-(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, then `7682b3a` with finished sizes, then `316d287` with category checks, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`; then the whole proof from a clean copy of `c10d335`, with stock and price by size, in `docs/evidence/vs11-checkpoint-10/`; then of `2ba6cdf`, with screen sizes, sold out by itself, the card price and the owner's preview, in `docs/evidence/vs11-checkpoint-11/`; then of `930a571`, after the four faults of the review of 31 Dec 12:08 were corrected, in `docs/evidence/vs11-checkpoint-12/`) (it contains every commit named below).
+(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, then `7682b3a` with finished sizes, then `316d287` with category checks, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`; then the whole proof from a clean copy of `c10d335`, with stock and price by size, in `docs/evidence/vs11-checkpoint-10/`; then of `2ba6cdf`, with screen sizes, sold out by itself, the card price and the owner's preview, in `docs/evidence/vs11-checkpoint-11/`; then of `930a571` and `8fd7fc4`, after the four faults of the review of 31 Dec 12:08 were corrected, in `docs/evidence/vs11-checkpoint-12/`) (it contains every commit named below).
 
 **Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
 
@@ -19,9 +19,9 @@ Coverage: **51 of 54 = 94 %** (47 at checkpoint 09; fashion search, category che
 
 **Checkpoint 12 (31 Dec):** the reviewer reproduced four faults in features counted as complete here (approval timing, old forms and counts by size, the starting price, the list after a size is gone). The count of 51 was therefore too high by those four until `930a571`; each is corrected with a failing test first (`docs/evidence/vs11-checkpoint-12/`). The numbers are an engineering report, not acceptance.
 
-Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (77 tests, two businesses, three websites, 80 pass on a clean copy of `930a571`);
+Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (77 tests, two businesses, three websites, 80 pass on a clean copy of `8fd7fc4`);
 `server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
-`experiments/vs11-isolation/journeys.ts` (35 steps, 308 checks, 121 pictures on a clean copy of `930a571`; result and run record in `docs/evidence/vs11-checkpoint-12/`, earlier runs in `docs/evidence/vs11-journeys-2026-12-31/`).
+`experiments/vs11-isolation/journeys.ts` (36 steps, 350 checks, 135 pictures on a clean copy of `8fd7fc4`; result and run record in `docs/evidence/vs11-checkpoint-12/`, earlier runs in `docs/evidence/vs11-journeys-2026-12-31/`).
 FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
 
 ## 1. Product and inventory (ZP-981)
@@ -37,7 +37,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Independent website offers | ZP-981 | Y | Y | Y | Y | real-app "websites screen: price, name and photo for one website"; J-B | none found | in 702c3c6 |
 | Shared stock integrity | ZP-981 | Y | Y | Y | Y | real-app "two websites: one stock count"; J-B (stock same after withdrawal) | none found | in 702c3c6 |
 | Search, filtering and pagination (owner) | ZP-981 | Y | Y | Y | Y | real-app "1,000 products come in pages, and search finds one" | none found | in 702c3c6 |
-| Mobile usability | ZP-981 | Y | - | - | Y | every journey picture is a 360-wide phone and is checked for sideways overflow (57 pictures) | no test on a real phone or with a real owner | 94707be |
+| Mobile usability | ZP-981 | Y | - | - | Y | every journey picture is a 360-wide phone and is checked for sideways overflow (57 pictures) | no test on a real phone or with a real owner. Since `8fd7fc4` J-G opens 14 pages at 320 wide (nothing wider than the screen; everything to tap at least 40 by 40 on the owner's screens) | 94707be |
 | Private supplier information protection | ZP-981 | Y | Y | Y | Y | real-app "a customer's list ... nothing about stock or cost is told", "who only adds products cannot reach ... money" | none found | in 702c3c6 |
 
 ## 2. Publishing (ZP-1331)

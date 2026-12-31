@@ -30,8 +30,9 @@ ok  G: The owner counts each size and colour; the product is the sum; a customer
 ok  G: One size costs more: the owner types the difference, the customer's price follows the choice, and the list and its total use it
 ok  G: A $20 product whose sizes cost $25 and $30 says "From $25" everywhere; when Small is gone the list asks to choose again and never quotes a wrong price
 ok  G: A first visit to the fashion website shows the products and no help window; the help opens from the menu
+ok  G: A small phone (320 wide): the main pages fit, and everything to tap is big enough for a thumb
 ok  G: Tablet and computer: the customer's pages of both websites and the owner's main pages fit, with nothing cut off or wider than the screen
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-35 steps, 308 checks, 121 pictures. Nothing wrong.
+36 steps, 350 checks, 135 pictures. Nothing wrong.

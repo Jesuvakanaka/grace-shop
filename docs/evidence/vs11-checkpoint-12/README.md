@@ -10,7 +10,9 @@ Made-up data on one machine. Nothing released, merged or accepted.
 | 4. The list dropped a size that was gone and quoted the basic price | ZP-982 | `4ee4387` | same file | same files |
 | 5. Help only from the menu on Vyra's fashion websites | ZP-982 | `930a571` | - | `result.txt` (journey G, first visit) |
 
-Whole proof from a clean copy of `930a571`: `run-record.txt`, `result.txt`.
+| 6. Small phone, 320 wide: 14 pages fit; category arrows 36 wide made 44 | ZP-981, ZP-982 | `8fd7fc4` | walk: "Move Bags up 36x44" | `result.txt` (journey G, small phone) |
+
+Whole proof from a clean copy of `8fd7fc4` (it contains all of the above): `run-record.txt`, `result.txt`.
 Tests: `experiments/vs11-isolation/real-app.test.ts` (the last four tests), `tests/variant-prices.test.ts`, `experiments/vs11-isolation/journeys.ts` (journey G).
 
 Limits that remain:
@@ -18,3 +20,4 @@ Limits that remain:
 - Counts nobody touched are left as they are, so after a till sale the sizes can add up to more than the stock until the owner counts again. The stock itself is never set back.
 - A product on a customer's list whose size is gone can be sent "without choosing": the message then names no size and no price.
 - Approval snapshot: Postgres repeatable read. A change after the list is shown is refused at the yes, as before.
+- Small phone: on the customer's fashion feed three controls are 36 high or wide (collection, next photo, "More"). That is the size of the design Grace Shop also uses; not changed here. No real phone and no real owner have tried it.
