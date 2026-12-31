@@ -151,7 +151,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
               <div className="mt-3 rounded-md border border-slate-200 p-3 text-sm" role="status" data-testid="site-approve-results">
                 <p className="m-0 font-medium text-slate-900">{results.filter((x) => x.ok).length} on show again{results.some((x) => !x.ok) ? `, ${results.filter((x) => !x.ok).length} not yet` : ''}.</p>
                 <ul className="m-0 mt-1 list-none space-y-1 p-0">
-                  {results.filter((x) => !x.ok).map((x) => <li key={x.id} className="text-amber-900">{x.name}: {'reason' in x ? x.reason : ''}</li>)}
+                  {results.map((x) => <li key={x.id} className={x.ok ? 'text-slate-700' : 'text-amber-900'}>{x.name}: {x.ok ? 'on show again' : 'reason' in x ? x.reason : ''}</li>)}
                 </ul>
               </div>
             )}
@@ -197,6 +197,7 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
           <span className="block truncate font-medium text-slate-900">{p.offer?.title ?? p.start.title}</span>
           <span className="block text-sm text-slate-600">{p.offer ? priceLabel(p.offer.priceUsd) : 'No price set for this website'}</span>
           <span className="block text-xs text-slate-500">{p.itemNumber} · {p.stock} in stock</span>
+          {p.waiting && <span className="mt-0.5 block break-words text-xs text-amber-900" data-testid={`site-why-${p.id}`}>{p.waiting.by} changed {p.waiting.words}</span>}
         </span>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : p.waiting ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'}`}>
           {on ? 'On show' : p.waiting ? 'Waiting for you' : p.needs ? 'Not ready' : 'Off'}
