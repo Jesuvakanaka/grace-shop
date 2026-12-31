@@ -57,20 +57,21 @@ export function ProductPreview({ input, sites, shown, own, saveLabel, onSave, on
               {p.category && <p className="m-0 text-xs font-medium uppercase tracking-[0.18em] text-brand-olive-700">{p.category}</p>}
               <p className="m-0 mt-1 break-words font-serif text-[26px] font-semibold leading-tight" data-testid="preview-name">{p.name || <span className={missing}>No name yet</span>}</p>
               <p className="m-0 mt-2 flex flex-wrap items-center gap-2.5 text-xl font-medium">
-                <span data-testid="preview-price">{p.askForPrice ? ASK_FOR_PRICE : price ?? <span className={`text-base ${missing}`}>No price yet</span>}</span>
+                <span data-testid="preview-price">{p.askForPrice ? ASK_FOR_PRICE : price ? (p.priceFrom ? `From ${price}` : price) : <span className={`text-base ${missing}`}>No price yet</span>}</span>
                 {p.name && p.badge && <span className="rounded-[2px] border border-brand-olive-700/50 px-2 py-1 text-[10px] font-semibold uppercase leading-none tracking-[0.16em] text-brand-olive-700">{p.badge.label}</span>}
               </p>
             </div>
             {p.sizes.length > 0 && (
               <div>
                 <p className="m-0 text-sm text-slate-600">Sizes</p>
-                <ul className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0">{p.sizes.map((s) => <li key={s} className="flex min-h-10 min-w-10 items-center justify-center rounded-[2px] border border-brand-ink/30 bg-white px-3 text-sm">{s}</li>)}</ul>
+                <ul className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0">{p.sizes.map((s) => <Option key={s} name={s} out={p.sizesOut.includes(s)} wide={false} />)}</ul>
               </div>
             )}
             {p.colours.length > 0 && (
               <div>
                 <p className="m-0 text-sm text-slate-600">Colours</p>
-                <ul className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0" data-testid="preview-colours">{p.colours.map((c) => <li key={c} className="flex min-h-10 items-center justify-center rounded-[2px] border border-brand-ink/30 bg-white px-3 text-sm">{c}</li>)}</ul>
+                <ul className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0" data-testid="preview-colours">{p.colours.map((c) => <Option key={c} name={c} out={p.coloursOut.includes(c)} wide />)}</ul>
+                {p.pairsOut.length > 0 && <p className="m-0 mt-2 text-xs text-slate-600" data-testid="preview-pairs-out">Crossed out once a customer chooses the other one: {p.pairsOut.map(([sz, c]) => `${sz} in ${c}`).join(', ')}.</p>}
               </div>
             )}
             {p.details.length > 0 && (
@@ -87,5 +88,14 @@ export function ProductPreview({ input, sites, shown, own, saveLabel, onSave, on
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** A size or colour as the website shows it: crossed out when it is finished. */
+function Option({ name, out, wide }: { name: string; out: boolean; wide: boolean }) {
+  return (
+    <li className={`flex min-h-10 ${wide ? '' : 'min-w-10'} items-center justify-center rounded-[2px] border px-3 text-sm ${out ? 'border-brand-ink/15 bg-transparent text-slate-500 line-through' : 'border-brand-ink/30 bg-white'}`} data-out={out || undefined}>
+      {name}{out && <span className="sr-only">, sold out</span>}
+    </li>
   );
 }

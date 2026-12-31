@@ -90,6 +90,18 @@ export function isFinished(kind: 'size' | 'colour', value: string, other: string
   if (!other) return false
   return !!out.pairsOut?.some(([s, c]) => (kind === 'size' ? s === value && c === other : c === value && s === other))
 }
+/**
+ * What a customer is shown as finished: what the owner marked, and what the counts say is at 0. `nothingLeft` when no
+ * size, or no colour, or no pair of them can still be chosen. The website and the owner's preview both use this.
+ */
+export function finishedView(allSizes: readonly string[], allColours: readonly string[], markedSizes: readonly string[], markedColours: readonly string[], rows: readonly VariantCount[]): { sizesOut: string[]; coloursOut: string[]; pairsOut: FinishedPair[]; nothingLeft: boolean } {
+  const counted = finishedByCount(rows)
+  const sizesOut = allSizes.filter((o) => markedSizes.includes(o) || counted.sizes.includes(o)), coloursOut = allColours.filter((o) => markedColours.includes(o) || counted.colours.includes(o))
+  const pairsOut = counted.pairs.filter(([s, c]) => !sizesOut.includes(s) && !coloursOut.includes(c))
+  const nothingLeft = (allSizes.length > 0 && allSizes.every((o) => sizesOut.includes(o))) || (allColours.length > 0 && allColours.every((o) => coloursOut.includes(o)))
+    || (allSizes.length > 0 && allColours.length > 0 && allSizes.every((sz) => sizesOut.includes(sz) || allColours.every((c) => coloursOut.includes(c) || pairsOut.some(([ps, pc]) => ps === sz && pc === c))))
+  return { sizesOut, coloursOut, pairsOut, nothingLeft }
+}
 
 // ------------------------------------------------------------- prices
 

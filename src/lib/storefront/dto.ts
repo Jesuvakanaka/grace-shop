@@ -7,7 +7,7 @@
 // enquiry `ref` "V-0099" is derived from the id by owner decision; the raw id
 // key is still never copied.)
 // See docs/storefront/public-data-layer.md.
-import { countsOf, finishedByCount, priceDiffs as diffsOf, type FinishedPair, type PriceDiff, type VariantRow } from '@/lib/websites/variants'
+import { countsOf, finishedView, priceDiffs as diffsOf, type FinishedPair, type PriceDiff, type VariantRow } from '@/lib/websites/variants'
 import { isValidImageKey } from '@/lib/storage/keys'
 import { publicProductRef } from './product-ref'
 import { readSizeChart, type SizeChartRow } from '@/lib/storefront-model/size-chart'
@@ -224,14 +224,9 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
   const preOrder = toPreOrderInfo(row)
   // Finished: what the owner marked, and what the counts say is at 0.
   const variants = countsOf(row.variants ?? [])
-  const counted = finishedByCount(variants)
-  const marked = (all: string[], text: string | null | undefined, zero: string[]) => all.filter((o) => finishedOptions(all, text).includes(o) || zero.includes(o))
-  const sizesOut = marked(splitOptions(row.sizes), row.sizesOut, counted.sizes), coloursOut = marked(splitOptions(row.colours), row.coloursOut, counted.colours)
-  const pairsOut = counted.pairs.filter(([s, c]) => !sizesOut.includes(s) && !coloursOut.includes(c))
-  // ZP-981: when every size, or every colour, is finished there is nothing left to choose, so the product is sold out.
   const allSizes = splitOptions(row.sizes), allColours = splitOptions(row.colours)
-  const nothingLeft = (allSizes.length > 0 && allSizes.every((o) => sizesOut.includes(o))) || (allColours.length > 0 && allColours.every((o) => coloursOut.includes(o)))
-    || (allSizes.length > 0 && allColours.length > 0 && allSizes.every((sz) => sizesOut.includes(sz) || allColours.every((c) => coloursOut.includes(c) || pairsOut.some(([ps, pc]) => ps === sz && pc === c))))
+  // ZP-981: when every size, or every colour, is finished there is nothing left to choose, so the product is sold out.
+  const { sizesOut, coloursOut, pairsOut, nothingLeft } = finishedView(allSizes, allColours, finishedOptions(allSizes, row.sizesOut), finishedOptions(allColours, row.coloursOut), variants)
   const dto: PublicProduct = {
     slug: row.slug ?? '',
     name,

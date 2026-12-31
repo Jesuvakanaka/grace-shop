@@ -24,4 +24,17 @@ describe('product preview', () => {
   it('an empty form is not an error', () => {
     const p = previewOf({ ...typed, name: '', imageKeys: [], priceUsd: null, specs: { ramGb: 8 }, category: '' }, 'other'); assert.equal(p.name, ''); assert.equal(p.askForPrice, false)
   })
+  it('finished sizes and a size that costs more show in the preview as on the website', () => {
+    const shirt: PreviewInput = { name: 'Shirt', imageKeys: [], priceUsd: 26, hidePrice: false, quantity: 6, category: 'Tops', description: '', sizes: 'S, M', colours: 'Blue, White', specs: null, isNew: false }
+    const plain = previewOf(shirt, 'fashion'); assert.deepEqual([plain.sizesOut, plain.coloursOut, plain.pairsOut, plain.priceFrom, plain.soldOut], [[], [], [], false, false])
+    const marked = previewOf({ ...shirt, sizesOut: ['M'] }, 'fashion'); assert.deepEqual(marked.sizesOut, ['M']); assert.equal(marked.soldOut, false)
+    const counted = previewOf({ ...shirt, variants: [{ size: 'S', colour: 'Blue', quantity: 2 }, { size: 'S', colour: 'White', quantity: 1 }, { size: 'M', colour: 'Blue', quantity: 3, priceDiffUsd: 4 }, { size: 'M', colour: 'White', quantity: 0 }] }, 'fashion')
+    assert.deepEqual(counted.pairsOut, [['M', 'White']]); assert.equal(counted.priceFrom, true); assert.equal(counted.priceUsd, 26); assert.equal(counted.soldOut, false)
+    assert.equal(previewOf({ ...shirt, variants: [{ size: 'S', colour: '', quantity: null, priceDiffUsd: -2 }] }, 'fashion').priceUsd, 24)
+    // A hidden price stays hidden, and a website with its own price begins from that one.
+    assert.equal(previewOf({ ...shirt, hidePrice: true, variants: [{ size: 'M', colour: 'Blue', quantity: null, priceDiffUsd: 4 }] }, 'fashion').priceFrom, false)
+    assert.equal(previewOf({ ...shirt, variants: [{ size: 'M', colour: 'Blue', quantity: null, priceDiffUsd: -4 }] }, 'fashion', { title: null, price: { usd: 40 }, imageKeys: null }).priceUsd, 36)
+    const none = previewOf({ ...shirt, sizesOut: ['S', 'M'] }, 'fashion'); assert.equal(none.soldOut, true); assert.equal(none.badge?.kind, 'sold-out')
+  })
+
 })

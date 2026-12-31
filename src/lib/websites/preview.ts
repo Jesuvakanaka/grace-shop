@@ -4,6 +4,7 @@ import { getAvailability } from '@/lib/storefront-model/rules'
 import { nameWithSizes, specRows, type ProductSpecs } from '@/lib/storefront-model/specs'
 import { feedBadge, type FeedBadge } from '@/lib/storefront/feed'
 import { splitOptions } from '@/lib/storefront/product-enquiry'
+import { finishedView, priceDiffs, priceRange, type FinishedPair, type VariantCount } from './variants'
 
 export interface PreviewInput {
   name: string
@@ -19,6 +20,10 @@ export interface PreviewInput {
   colours?: string
   specs: ProductSpecs | null
   isNew: boolean
+  /** ZP-981: what the owner marked as finished, and the counts and price differences by size and colour. Absent: none. */
+  sizesOut?: string[]
+  coloursOut?: string[]
+  variants?: VariantCount[]
 }
 /** What a website shows differently, when the owner gave it its own. */
 export interface OwnOffer { title: string | null; price: { usd: number | null } | null; imageKeys: string[] | null }
@@ -34,22 +39,35 @@ export interface Preview {
   details: { label: string; value: string }[]
   description: string
   soldOut: boolean
+  /** Crossed out for customers. A pair: finished only once the other one is chosen, so the preview names it. */
+  sizesOut: string[]
+  coloursOut: string[]
+  pairsOut: FinishedPair[]
+  /** The price is where it begins: a size or colour costs more or less. */
+  priceFrom: boolean
 }
 
 export function previewOf(p: PreviewInput, sells: 'fashion' | 'other', own?: OwnOffer): Preview {
   const price = own?.price ? own.price.usd : p.priceUsd
   const askForPrice = own?.price ? own.price.usd === null : p.hidePrice
   const name = (own?.title ?? p.name).trim()
-  const availability = p.quantity === null ? 'IN_STOCK' : getAvailability(p.quantity)
+  const sizes = splitOptions(p.sizes), colours = splitOptions(p.colours ?? '')
+  const out = finishedView(sizes, colours, p.sizesOut ?? [], p.coloursOut ?? [], p.variants ?? [])
+  const availability = out.nothingLeft ? 'SOLD_OUT' : p.quantity === null ? 'IN_STOCK' : getAvailability(p.quantity)
+  const range = askForPrice ? null : priceRange(price, priceDiffs(p.variants ?? []))
   return {
     name: name && nameWithSizes(name, p.specs),
     category: p.category.trim(),
     imageKeys: own?.imageKeys?.length ? own.imageKeys : p.imageKeys,
-    priceUsd: askForPrice ? null : price,
+    priceUsd: askForPrice ? null : (range?.from ?? price),
+    priceFrom: !!range,
     askForPrice,
     badge: feedBadge({ availability, isNew: p.isNew }, { sells }),
-    sizes: splitOptions(p.sizes),
-    colours: splitOptions(p.colours ?? ''),
+    sizes,
+    colours,
+    sizesOut: out.sizesOut,
+    coloursOut: out.coloursOut,
+    pairsOut: out.pairsOut,
     details: specRows(p.specs),
     description: p.description.trim(),
     soldOut: availability === 'SOLD_OUT',

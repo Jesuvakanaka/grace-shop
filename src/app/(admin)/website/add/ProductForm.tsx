@@ -307,7 +307,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       {previewing && (
         <ProductPreview
           input={{
-            name: form.name, imageKeys: form.imageKeys, priceUsd: priceFromText(form.price), hidePrice: form.hidePrice, quantity: countFromText(form.quantity), description: form.description, sizes: form.sizes, colours: form.colours, specs: readSpecs(specs), isNew: !product,
+            name: form.name, imageKeys: form.imageKeys, priceUsd: priceFromText(form.price), hidePrice: form.hidePrice, quantity: countFromText(form.quantity), description: form.description, sizes: form.sizes, colours: form.colours, sizesOut: form.sizesOut, coloursOut: form.coloursOut, variants: counting || pricing ? keys.map((k) => ({ ...k, quantity: counting ? (countOf(k) ?? 0) : null, ...(pricing && Number.isFinite(diffOf(k)) && diffOf(k) ? { priceDiffUsd: diffOf(k) } : {}) })) : [], specs: readSpecs(specs), isNew: !product,
             category: form.category === NEW ? form.newCategory : (categories.find((c) => String(c.id) === form.category)?.name.replace(/ \(hidden\)$/, '') ?? ''),
           }}
           sites={chosen.length ? chosen : websites}
