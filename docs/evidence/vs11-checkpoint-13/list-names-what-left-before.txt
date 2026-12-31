@@ -1,0 +1,4 @@
+    not ok 1 - the list remembers what it was called, so the customer is told which one went
+not ok 4 - a product that left the website while it was on a list (ZP-1673)
+# pass 8
+# fail 1

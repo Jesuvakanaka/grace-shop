@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics/client";
 import type { WhatsAppContactSettings } from "@/lib/site-settings/whatsapp";
-import { changeLine, lineId, lineState, listHref, listTotal, mustChooseAgain, QUANTITY_MAX, removeLine, type FullLine, type ListLine, type ListProduct } from "@/lib/storefront/enquiry-list";
+import { changeLine, goneWords, lineId, lineState, listHref, listTotal, mustChooseAgain, QUANTITY_MAX, removeLine, type FullLine, type ListLine, type ListProduct } from "@/lib/storefront/enquiry-list";
 import { loadListAction } from "@/lib/storefront/enquiry-list-actions";
 import { cn } from "../cn";
 import { WhatsAppLogoIcon } from "../icons";
@@ -24,7 +24,7 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
   const [products, setProducts] = useState<Record<string, ListProduct> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [gone, setGone] = useState(0);
+  const [gone, setGone] = useState<(string | undefined)[]>([]);
   const [removed, setRemoved] = useState<{ line: ListLine; at: number; name: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const wanted = list === null ? null : [...new Set(list.map((l) => l.slug))].sort().join(",");
@@ -39,8 +39,10 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
         setProducts((p) => ({ ...p, ...found }));
         const missing = wanted.split(",").filter((s) => !found[s]);
         if (missing.length) {
-          setGone((n) => n + missing.length);
-          saveList((l) => l.filter((x) => !missing.includes(x.slug)));
+          // ZP-1673: said by name, so the customer knows which one went (one name for a product, however many of its sizes were listed).
+          let names: (string | undefined)[] = [];
+          saveList((l) => { names = missing.map((slug) => l.find((x) => x.slug === slug)?.name); return l.filter((x) => !missing.includes(x.slug)); });
+          setGone((g) => [...g, ...names]);
         }
       },
       () => on && setFailed(true),
@@ -67,7 +69,7 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
     <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-6 sm:px-6">
       <h1 ref={heading} tabIndex={-1} className="m-0 font-head text-2xl font-medium outline-none">Your list</h1>
       <div aria-live="polite">
-        {gone ? <p className="m-0 mt-3 rounded-[2px] bg-brand-cream-50 px-4 py-3 text-sm">{gone === 1 ? "One product is not on this website any more, so we took it off your list." : `${gone} products are not on this website any more, so we took them off your list.`}</p> : null}
+        {gone.length ? <p className="m-0 mt-3 rounded-[2px] bg-brand-cream-50 px-4 py-3 text-sm" data-testid="list-gone">{goneWords(gone)}</p> : null}
         {removed ? (
           <p className="m-0 mt-3 flex flex-wrap items-center justify-between gap-x-4 rounded-[2px] bg-brand-cream-50 px-4 py-1 text-sm">
             <span className="min-w-0 break-words py-2">{removed.name} is off your list.</span>
@@ -112,7 +114,7 @@ export function ListPage({ contacts, moreHref }: { contacts: WhatsAppContactSett
           ) : null}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <Link href={moreHref} className={outline}>Add more products</Link>
-            <button type="button" className={quiet} onClick={() => { setRemoved(null); setGone(0); saveList(() => []); heading.current?.focus(); }} data-testid="list-clear">Empty the list</button>
+            <button type="button" className={quiet} onClick={() => { setRemoved(null); setGone([]); saveList(() => []); heading.current?.focus(); }} data-testid="list-clear">Empty the list</button>
           </div>
         </>
       )}

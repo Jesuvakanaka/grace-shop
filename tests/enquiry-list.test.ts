@@ -1,7 +1,7 @@
 // ZP-982: a customer's own list and the one WhatsApp message about it. Pure.
 import assert from 'node:assert'
 import { describe, it } from 'node:test'
-import { addLine, changeLine, chosenOptions, LIST_MAX, listHref, listMessage, listTotal, readList, removeLine, type FullLine, type ListLine, type ListProduct } from '@/lib/storefront/enquiry-list'
+import { addLine, changeLine, chosenOptions, goneWords, LIST_MAX, listHref, listMessage, listTotal, readList, removeLine, type FullLine, type ListLine, type ListProduct } from '@/lib/storefront/enquiry-list'
 
 const line = (slug: string, more: Partial<ListLine> = {}): ListLine => ({ slug, colour: null, size: null, quantity: 1, ...more })
 const product = (slug: string, more: Partial<ListProduct> = {}): ListProduct => ({
@@ -78,5 +78,18 @@ describe('asking without choosing (ZP-982)', () => {
   it('says nothing of the kind for a product with no sizes, one colour, or none left', () => {
     assert.doesNotMatch(listMessage('S', [full(line('a'), { colours: ['Black'] })]), /not chosen/)
     assert.doesNotMatch(listMessage('S', [full(line('a'), { sizes: ['S', 'M'], availability: 'SOLD_OUT' })]), /not chosen/)
+  })
+})
+
+describe('a product that left the website while it was on a list (ZP-1673)', () => {
+  it('the list remembers what it was called, so the customer is told which one went', () => {
+    const kept = readList(JSON.stringify([{ slug: 'kite-7-12-256', name: 'Kite 7 phone, 12 GB / 256 GB', quantity: 1 }, { slug: 'old', quantity: 1 }, { slug: 'odd', name: 'x'.repeat(200) }]))
+    assert.deepEqual(kept.map((l) => l.name), ['Kite 7 phone, 12 GB / 256 GB', undefined, undefined])
+    assert.equal(goneWords(['Kite 7 phone, 12 GB / 256 GB']), 'Kite 7 phone, 12 GB / 256 GB is not on this website any more, so we took it off your list.')
+    assert.equal(goneWords(['Kite 7 phone', undefined]), 'Kite 7 phone and one other product are not on this website any more, so we took them off your list.')
+    assert.equal(goneWords([undefined]), 'One product is not on this website any more, so we took it off your list.')
+    // The name is only for this notice: two lines of the same choice are still one, and the message reads names from the website.
+    assert.equal(addLine(kept, { slug: 'old', colour: null, size: null, name: 'Old' }), kept)
+    assert.doesNotMatch(listMessage('S', [full({ ...line('a'), name: 'Kept name' }, { name: 'Name on the website' })]), /Kept name/)
   })
 })

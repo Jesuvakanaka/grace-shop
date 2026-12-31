@@ -6,11 +6,16 @@ import type { Availability } from '@/lib/storefront-model/rules'
 import type { WhatsAppContactSettings } from '@/lib/site-settings/whatsapp'
 import { formatPriceUsd } from '@/components/storefront/product'
 
-export interface ListLine { slug: string; colour: string | null; size: string | null; quantity: number }
+export interface ListLine {
+  slug: string; colour: string | null; size: string | null; quantity: number
+  /** What it was called when it was added. Only to say which product left the website; everything shown or sent is read from the website. */
+  name?: string
+}
 /** More would make a message nobody reads, and an address some phones cut short. */
 export const LIST_MAX = 15
 export const QUANTITY_MAX = 99
 
+const nameOf = (v: unknown): { name?: string } => (typeof v === 'string' && v.trim() && v.length <= 120 ? { name: v.trim() } : {})
 const option = (v: unknown): string | null => (typeof v === 'string' && v.trim() && v.length <= 60 ? v.trim() : null)
 const clamp = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? Math.min(QUANTITY_MAX, Math.max(1, Math.floor(n))) : 1)
 export const sameLine = (a: Omit<ListLine, 'quantity'>, b: Omit<ListLine, 'quantity'>): boolean => a.slug === b.slug && a.colour === b.colour && a.size === b.size
@@ -21,7 +26,7 @@ export function readList(json: string | null): ListLine[] {
   let raw: unknown
   try { raw = JSON.parse(json ?? '[]') } catch { return [] }
   if (!Array.isArray(raw)) return []
-  return tidy(raw.flatMap((l): ListLine[] => (l && typeof l === 'object' && isValidSlug(l.slug) ? [{ slug: l.slug, colour: option(l.colour), size: option(l.size), quantity: clamp(l.quantity) }] : [])))
+  return tidy(raw.flatMap((l): ListLine[] => (l && typeof l === 'object' && isValidSlug(l.slug) ? [{ slug: l.slug, colour: option(l.colour), size: option(l.size), quantity: clamp(l.quantity), ...nameOf(l.name) }] : [])))
 }
 function tidy(lines: ListLine[]): ListLine[] {
   const out: ListLine[] = []
@@ -33,6 +38,13 @@ function tidy(lines: ListLine[]): ListLine[] {
   return out.slice(0, LIST_MAX)
 }
 export const addLine = (list: ListLine[], l: Omit<ListLine, 'quantity'>): ListLine[] => (list.some((x) => sameLine(x, l)) ? list : tidy([...list, { ...l, quantity: 1 }]))
+/** Told once, when products on the list are no longer on the website. By name where the list knows it. */
+export function goneWords(names: readonly (string | undefined)[]): string {
+  const known = names.filter((n): n is string => !!n), others = names.length - known.length
+  if (!known.length) return others === 1 ? 'One product is not on this website any more, so we took it off your list.' : `${others} products are not on this website any more, so we took them off your list.`
+  const all = [...known, ...(others ? [others === 1 ? 'one other product' : `${others} other products`] : [])]
+  return `${new Intl.ListFormat('en').format(all)} ${all.length === 1 ? 'is' : 'are'} not on this website any more, so we took ${all.length === 1 ? 'it' : 'them'} off your list.`
+}
 export const removeLine = (list: ListLine[], l: ListLine): ListLine[] => list.filter((x) => !sameLine(x, l))
 /** Another size, colour or number, in the same place; two lines that become the same are joined. */
 export const changeLine = (list: ListLine[], l: ListLine, patch: Partial<Omit<ListLine, 'slug'>>): ListLine[] => tidy(list.map((x) => (sameLine(x, l) ? { ...x, ...patch, quantity: clamp(patch.quantity ?? x.quantity) } : x)))

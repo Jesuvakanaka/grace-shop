@@ -5,7 +5,7 @@
 //   npx tsx experiments/vs11-isolation/journeys.ts <folder for the pictures>
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import https from 'node:https'
 import os from 'node:os'
@@ -477,6 +477,70 @@ async function main() {
     // (As an approver, in one transaction: a change of the description by anybody else would itself take the shirt off its website.)
     await dm.$transaction(async (tx) => { await tx.$executeRaw`SELECT set_config('vyra.approver', 'owner', true)`; await tx.product.update({ where: { id: shirtId }, data: { publicDescription: wasText } }); await tx.websiteOffer.update({ where: offer, data: { title: was.title, priceUsd: was.priceUsd, imageKeys: was.imageKeys, live: was.live, needsApproval: was.needsApproval } }) })
     const end = await state(); check(end.live && !end.waiting, `the shirt is on show again as before: ${JSON.stringify(end)}`); await o.evaluate(() => sessionStorage.clear())
+  })
+  // ZP-1672 / ZP-1673: the points of the two demonstration lists that no step walked yet. Made-up data; nothing is sent.
+  await step('G', 'Fashion website, the awkward cases: a link to a product that is off, a photo that is missing, and choosing a size with the keyboard alone', async () => {
+    const { p, c } = await screen('customer', 1366, 800)
+    // A link somebody kept to a product that is no longer shown, and one to nothing at all.
+    for (const [slug, what] of [[bagSlug, 'a product taken off this website'], ['no-such-product-at-all', 'an address that never was']] as const) {
+      const r = await p.goto(`${S}/p/${slug}`); const said = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+      check(r?.status() === 404 && !/Canvas laptop bag|\$\d/.test(said), `${what}: answers 404 and shows no name or price: ${r?.status()}`)
+      check(!/Error|undefined|stack|Internal/i.test(said) && (await p.locator('a[href]:visible').count()) > 0, `${what}: plain words and a way on: ${said.slice(0, 120)}`)
+    }
+    await shot(p, 'fashion-link-to-product-that-is-off')
+    // A photo whose file is gone: the page still opens, says what it is, and shows a plain tile, never a broken picture.
+    const key = (await dm.productImage.findFirstOrThrow({ where: { productId: shirtId }, orderBy: { sortOrder: 'asc' } })).imageKey, base = path.basename(key).replace(/\.[a-z]+$/, '')
+    const files = (await readdir(photosM, { recursive: true })).filter((f) => String(f).includes(base)).map((f) => path.join(photosM, String(f)))
+    check(files.length > 0, `the shirt's photo is ${files.length} file(s) on the disk`)
+    for (const f of files) await rename(f, `${f}.away`)
+    try {
+      const r = await p.goto(`${S}/p/${shirtSlug}?nocache=${Date.now()}`); await p.waitForTimeout(2500)
+      const pics = await p.evaluate(() => [...document.querySelectorAll('img')].filter((i) => { const b = i.getBoundingClientRect(); return b.width > 40 && b.height > 40 && getComputedStyle(i).visibility !== 'hidden' && getComputedStyle(i).display !== 'none' && Number(getComputedStyle(i).opacity) > 0 && i.complete && i.naturalWidth === 0 }).length)
+      const said = (await p.locator('body').innerText()).replace(/\s+/g, ' ')
+      check(r?.status() === 200 && /Striped shirt/.test(said) && /\$26/.test(said), `with its photo missing the page still opens with name and price: ${r?.status()}`)
+      check(pics === 0, `no broken picture is shown: ${pics}`); check((await p.locator('a[href*="wa.me"]').count()) > 0, 'the customer can still ask about it'); await shot(p, 'fashion-product-photo-missing')
+    } finally { for (const f of files) await rename(`${f}.away`, f) }
+    // Keyboard only: reach a size, choose it, and reach the WhatsApp button.
+    await p.goto(`${S}/p/${shirtSlug}`); await p.waitForTimeout(2500); const got = p.getByRole('button', { name: 'Got it' }); if (await got.count()) await got.click()
+    const focus = () => p.evaluate(() => { const e = document.activeElement as HTMLElement | null; const s = e && getComputedStyle(e); return e ? { tag: e.tagName, text: (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40), href: (e as HTMLAnchorElement).href || '', pressed: e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked'), ring: !!s && (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 || s.boxShadow !== 'none') } : null })
+    let size = null as Awaited<ReturnType<typeof focus>>, ask = null as Awaited<ReturnType<typeof focus>>, tabs = 0
+    for (; tabs < 80 && !size; tabs++) { await p.keyboard.press('Tab'); const f = await focus(); if (f?.tag === 'BUTTON' && f.text === 'M') size = f }
+    check(!!size, `Tab reaches the size M button (after ${tabs} presses)`); check(!!size?.ring, 'where the keyboard is can be seen on it')
+    await p.keyboard.press('Enter'); await p.waitForTimeout(300); const chosen = await focus(); check(chosen?.pressed === 'true', `Enter chooses it: ${JSON.stringify(chosen)}`)
+    for (let i = 0; i < 80 && !ask; i++) { await p.keyboard.press('Tab'); const f = await focus(); if (f?.tag === 'A' && f.href.includes('wa.me')) ask = f }
+    check(!!ask && decodeURIComponent(ask.href).includes('Size: M'), `Tab reaches the WhatsApp button, and its message has the size: ${decodeURIComponent(ask?.href ?? '').slice(0, 200)}`); await shot(p, 'fashion-keyboard-size-chosen')
+    await c.close()
+  })
+  await step('G', 'Electronics website, the awkward cases: nothing matches and one tap shows everything again; brand with price, condition, warranty and what is in the box; a phone taken off leaves the list by itself', async () => {
+    const { p, c } = await person()
+    const cardsOf = async (q: string) => { await p.goto(`${T}/search?${q}`); await p.waitForTimeout(1500); return (await p.getByTestId('search-card').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')) }
+    // Nothing matches: said plainly, and one tap brings everything back.
+    const none = await cardsOf('q=zzqqxx&storage=256'); const said = (await p.locator('main').innerText()).replace(/\s+/g, ' ')
+    check(none.length === 0 && /Nothing matches/.test(said) && (await p.getByTestId('search-reset').count()) === 1, `nothing matches, and it says so: ${said.slice(0, 120)}`); await shot(p, 'electronics-nothing-matches')
+    await p.getByTestId('search-reset').click(); await p.getByTestId('search-results').waitFor(); const all = await p.getByTestId('search-card').count(); check(all >= 4 && !/storage=|q=zz/.test(p.url()), `"Show all products" shows them all again: ${all} at ${new URL(p.url()).search || '(no filters)'}`)
+    // Brand with a price: only that brand, only up to that price, and always in dollars.
+    const kite = await cardsOf('brand=kite&max=150'); check(kite.length === 2 && kite.every((t) => /Kite 7/.test(t) && /\$1[24]0\b/.test(t)), `Kite up to $150: ${kite.join(' | ').slice(0, 200)}`)
+    check((await cardsOf('brand=kite&min=160')).length === 1 && (await cardsOf('brand=kite&min=200')).length === 0, 'Kite from $160 is one phone; from $200 none')
+    // The owner writes down condition, warranty and what is in the box for the 12 GB phone. Only what they typed is shown.
+    const phone = await dm.product.findFirstOrThrow({ where: { productName: { startsWith: 'Kite 7' }, sellingPriceUsd: 165 } })
+    await o.goto(`${MO}/website/products/${phone.id}`); await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-in-box').isVisible())) await o.getByTestId('add-more-toggle').click()
+    await o.locator('#add-condition').selectOption('used'); await o.locator('#add-warranty').fill('3 months'); await o.locator('#add-in-box').fill('Charger and cable'); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
+    const used = await cardsOf('condition=used'); check(used.length === 1 && /12\s*GB/.test(used[0]) && /Used/.test(used[0]) && /Warranty: 3 months/.test(used[0]), `condition "used": ${used.join(' | ').slice(0, 160)}`)
+    check((await cardsOf('warranty=1')).length === 1 && (await cardsOf('q=cable')).length === 1 && (await cardsOf('q=cable&condition=new')).length === 0, 'with a warranty: one; the word "cable" finds it by what is in the box; not as new')
+    await p.getByTestId('search-card').first().waitFor({ state: 'detached' }).catch(() => null); await p.goto(`${T}/search?q=cable`); await p.getByTestId('search-card').first().click(); await p.waitForURL(/\/p\//); await p.waitForTimeout(1200); const page = (await p.locator('main').innerText()).replace(/\s+/g, ' ')
+    check(/Charger and cable/.test(page) && /3 months/.test(page) && /Used/.test(page) && /\$165/.test(page), `its page says what the owner typed: ${page.slice(0, 200)}`); await shot(p, 'electronics-condition-warranty-in-the-box')
+    // It is on a customer's list; then the owner takes it off website 2. The list drops it by itself and says so; the rest stays.
+    await p.getByRole('button', { name: /^Add (.* )?to (your )?list$/ }).first().click(); await p.waitForTimeout(500)
+    await p.goto(`${T}/search?q=earbuds`); await p.getByRole('button', { name: /^Add .* to your list$/ }).first().click(); await p.waitForTimeout(500)
+    await p.goto(`${T}/list`); await p.getByTestId('list-send').waitFor(); const before = await waText(p, '[data-testid=list-send]'); check((await p.getByTestId('list-line').count()) === 2 && /Kite 7 phone, 12\s*GB \/ 256\s*GB/.test(before) && /Pebble earbuds/.test(before), `the list names the exact phone: ${before.slice(0, 200)}`)
+    const stock = phone.currentQuantity, off = await o.evaluate(async (id) => (await fetch(`/api/website/edit-product/${id}?from=websites`, { method: 'DELETE' })).status, phone.id); check(off === 200, `the owner takes it off the websites: ${off}`)
+    await p.reload(); await p.getByTestId('list-send').waitFor(); const after = await waText(p, '[data-testid=list-send]'), told = (await p.locator('main').innerText()).replace(/\s+/g, ' ')
+    check((await p.getByTestId('list-line').count()) === 1 && !/Kite 7/.test(after) && /Pebble earbuds/.test(after) && /Kite 7 phone, 12\s*GB \/ 256\s*GB is not on this website any more/.test(told), `it left the list and the customer is told which one: ${told.slice(0, 160)}`); await shot(p, 'electronics-list-after-phone-taken-off')
+    check((await p.goto(`${T}/p/${new URL(before.match(/https?:\/\/\S*kite\S*/i)?.[0] ?? 'https://x/p/none').pathname.split('/').pop()}`))?.status() === 404, 'its old link answers 404')
+    check((await dm.product.findUniqueOrThrow({ where: { id: phone.id } })).currentQuantity === stock, 'its stock is as it was')
+    // Put back on show for the steps that follow.
+    await o.goto(`${MO}/website/products/${phone.id}`); await o.getByTestId('add-form').waitFor(); await o.getByTestId('add-site-tech').check(); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor(); check((await cardsOf('brand=kite')).length === 3, 'ticked again by the owner, it is back: three Kite phones')
+    await c.close()
   })
   await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
     const signedIn = await o.context().storageState()

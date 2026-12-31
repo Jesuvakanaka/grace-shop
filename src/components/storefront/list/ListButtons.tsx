@@ -31,7 +31,7 @@ export function AddToList({ slug, name }: { slug: string; name: string }) {
       ) : full ? (
         <span className="text-sm text-brand-ink-soft">Your list is full. Send it, or take something off.</span>
       ) : (
-        <button type="button" className={cn(button, "flex-1")} onClick={() => saveList((l) => addLine(l, line))} aria-label={`Add ${name} to your list`} data-testid="list-add">Add to list</button>
+        <button type="button" className={cn(button, "flex-1")} onClick={() => saveList((l) => addLine(l, { ...line, name }))} aria-label={`Add ${name} to your list`} data-testid="list-add">Add to list</button>
       )}
       {list.length ? <Link href={href} className={link} data-testid="list-open">See your list ({list.length})</Link> : null}
       {!list.length ? <span className="w-full text-xs text-brand-ink-soft">Ask about several products in one WhatsApp message.</span> : null}
@@ -46,7 +46,7 @@ export function AddCardToList({ slug, name }: { slug: string; name: string }) {
   if (!href) return null;
   if (list?.some((l) => l.slug === slug)) return <Link href={href} className={cn(link, "gap-1.5")} aria-label={`${name} is in your list. See your list`}><Tick />In your list</Link>;
   if (list && list.length >= LIST_MAX) return <Link href={href} className={link}>Your list is full</Link>;
-  return <button type="button" disabled={!list} className={cn(button, "w-full px-2")} onClick={() => saveList((l) => addLine(l, { slug, colour: null, size: null }))} aria-label={`Add ${name} to your list`} data-testid="list-add-card">Add to list</button>;
+  return <button type="button" disabled={!list} className={cn(button, "w-full px-2")} onClick={() => saveList((l) => addLine(l, { slug, colour: null, size: null, name }))} aria-label={`Add ${name} to your list`} data-testid="list-add-card">Add to list</button>;
 }
 
 /** Shown only while there is something in the list. */
