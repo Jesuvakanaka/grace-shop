@@ -38,4 +38,4 @@ ok  G: Tablet and computer: the customer's pages of both websites and the owner'
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-39 steps, 408 checks, 148 pictures. Nothing wrong.
+39 steps, 413 checks, 149 pictures. Nothing wrong.

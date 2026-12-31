@@ -1,8 +1,8 @@
 # VS11 checkpoint 13 (31 Dec 2026): what ZP-1672 and ZP-1673 ask for, against what is walked
 
 Made-up data, one machine, sample AI, draft WhatsApp messages only. This is evidence towards the two demonstrations, not
-the demonstrations themselves, and not acceptance. Commit `e943e81`; whole proof from a clean copy in `run-record.txt`
-and `result.txt` (39 browser steps, 408 checks, 148 pictures, nothing wrong).
+the demonstrations themselves, and not acceptance. Commits `e943e81` and `507aade`; whole proof from a clean copy of
+`507aade` in `run-record.txt` and `result.txt` (39 browser steps, 413 checks, 149 pictures, nothing wrong).
 
 ## ZP-1672, fashion website
 | Point of the issue | Where it is walked | State |
@@ -45,3 +45,11 @@ passed the first time it was walked; it is new proof, not new function.
 - Emulated screens; no real phone, screen reader or real owner. Keyboard is walked on one page.
 - Nothing is sent on WhatsApp; no live delivery test (not authorised).
 - These are not the demonstrations of ZP-1672/ZP-1673 themselves: those wait for the review to clear them.
+
+## Correction asked by the review of 12C (31 Dec 15:50): the changed photo is shown, `507aade`
+Before: the restored form said a website "has its own photos" and linked to them (picture
+`draft-after-reload-photo-waiting` of checkpoint 12C). Now the form shows the website's own photos beside that website.
+Walked with two sessions in journey G ("Typing kept by the form…", part 4): a photo changed by another session waits; after
+a reload the form shows that very photo and it loads; looking approves nothing (not on show, no approval, same stock, other
+websites the same); only after "I have looked at my websites below" and Save is it on show, with the photo the owner saw
+and exactly one new approval.
