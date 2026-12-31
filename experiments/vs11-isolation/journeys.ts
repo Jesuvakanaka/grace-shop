@@ -377,6 +377,9 @@ async function main() {
     check(/You chose size S\. That is not available any more/.test(page), `the list says what is gone: ${page.slice(0, 200)}`)
     check(!/\$40|\$20|\$25|\$50/.test(page) && !(await buyer.getByTestId('list-total').count()), `no price for what is gone, and no total: ${page.slice(0, 200)}`)
     check(!(await buyer.getByTestId('list-send').count()) && await buyer.getByTestId('list-must-choose').isVisible(), 'it cannot be sent until the customer chooses again'); await shot(buyer, 'list-small-is-gone-choose-again')
+    // Or the customer asks without choosing: the seller is told so in words, and no price of Small is said.
+    await buyer.getByTestId('list-line-ask-anyway').click(); await buyer.getByTestId('list-send').waitFor(); const open = await sendText()
+    check(/Size: not chosen yet/.test(open) && !/null|Size: S|\$20|\$25|\$40|\$50/.test(open) && /wa\.me\/263775550141\?/.test(open), `asked without choosing: ${open.slice(0, 260)}`); await shot(buyer, 'list-asked-without-choosing')
     await buyer.getByLabel('Size').selectOption('M'); await buyer.getByTestId('list-send').waitFor(); const second = await sendText()
     check(/Size: M, Quantity: 2, \$30 each/.test(second) && /Total: \$60/.test(second) && !/null|Size: S/.test(second) && /wa\.me\/263775550141\?/.test(second), `after choosing Medium: ${second.slice(0, 260)}`)
     check((await buyer.getByTestId('list-total').innerText()).replace(/\s+/g, ' ') === 'Total $60' && !(await buyer.getByTestId('list-line-gone').count()), 'the total is $60 and the notice is gone'); await shot(buyer, 'list-medium-chosen-total-60')

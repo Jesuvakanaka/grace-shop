@@ -1,0 +1,7 @@
+    not ok 1 - tells the seller plainly what has not been chosen, with a "from" price and no total
+        The input did not match the regular expression /Size: not chosen yet, Colour: not chosen yet, Quantity: 2, from \$25 each/. Input:
+      expected:
+      actual: |-
+not ok 3 - asking without choosing (ZP-982)
+# pass 7
+# fail 1

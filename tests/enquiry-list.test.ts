@@ -65,3 +65,18 @@ Can you help me with them?`)
     assert.ok(listHref(c, most)!.length < 4096, String(listHref(c, most)!.length))
   })
 })
+
+describe('asking without choosing (ZP-982)', () => {
+  it('tells the seller plainly what has not been chosen, with a "from" price and no total', () => {
+    const p = { sizes: ['S', 'M'], colours: ['Black', 'Blue'], priceUsd: 20, priceDiffs: [['S', 'Black', 5], ['S', 'Blue', 5], ['M', 'Black', 10], ['M', 'Blue', 10]] } satisfies Partial<ListProduct>
+    const text = listMessage('Moyo Style', [full(line('shirt', { quantity: 2 }), p)])
+    assert.match(text, /Size: not chosen yet, Colour: not chosen yet, Quantity: 2, from \$25 each/)
+    assert.doesNotMatch(text, /Total/)
+    const half = listMessage('Moyo Style', [full(line('shirt', { size: 'M' }), p)])
+    assert.match(half, /Size: M, Colour: not chosen yet, \$30/)
+  })
+  it('says nothing of the kind for a product with no sizes, one colour, or none left', () => {
+    assert.doesNotMatch(listMessage('S', [full(line('a'), { colours: ['Black'] })]), /not chosen/)
+    assert.doesNotMatch(listMessage('S', [full(line('a'), { sizes: ['S', 'M'], availability: 'SOLD_OUT' })]), /not chosen/)
+  })
+})

@@ -116,7 +116,10 @@ export function listMessage(shopName: string, lines: FullLine[]): string {
   const items = lines.map(({ line, product: p }, i) => {
     const { colour, size, price } = lineState(line, p)
     const said = price && formatPriceUsd(price.usd), cost = said && `${price!.kind === 'from' ? 'from ' : ''}${said}${line.quantity > 1 ? ' each' : ''}`
-    const facts = [size && `Size: ${size}`, colour && `Colour: ${colour}`, line.quantity > 1 && `Quantity: ${line.quantity}`, cost].filter(Boolean).join(', ')
+    // Asked without choosing: the seller is told so, and asks. Never a guess. Nothing to choose when it is sold out.
+    const open = p.availability !== 'SOLD_OUT', NOT_YET = 'not chosen yet'
+    const sizeSaid = size ?? (open && p.sizes.length ? NOT_YET : null), colourSaid = colour ?? (open && p.colours.length > 1 ? NOT_YET : null)
+    const facts = [sizeSaid && `Size: ${sizeSaid}`, colourSaid && `Colour: ${colourSaid}`, line.quantity > 1 && `Quantity: ${line.quantity}`, cost].filter(Boolean).join(', ')
     const note = p.availability === 'SOLD_OUT' ? 'Sold out now. Please tell me when it is back.' : p.preOrder
     return [`${i + 1}. ${p.name}${p.ref ? ` (ref ${p.ref})` : ''}`, facts, note, p.url].filter(Boolean).join('\n')
   })
