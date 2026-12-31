@@ -1,0 +1,13 @@
+5:not ok 1 - approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes
+6-  ---
+7-  duration_ms: 6570.027713
+8-  type: 'test'
+9-  location: '/home/user/vs11-spike/experiments/vs11-isolation/real-app.test.ts:13:79454'
+10-  failureType: 'testCodeFailure'
+11-  error: 'the owner looked at $40 and the website now shows $65'
+12-  code: 'ERR_ASSERTION'
+13-  name: 'AssertionError'
+14-  expected: true
+15-  actual: false
+16-  operator: '=='
+17-  stack: |-

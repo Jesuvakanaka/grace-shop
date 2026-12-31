@@ -1,0 +1,9 @@
+ok 1 - change a product: websites follow it, except where they have their own name, price or photos
+ok 2 - change a product: opening and saving with no change changes nothing but the time and the name of who saved
+ok 3 - change a product: only its owner, and a business with one website can hide and show it
+ok 4 - approval: a change nobody approved takes the product off both websites, out of lists, search, links and photos; stock stays
+ok 5 - approval: a yes counts only for exactly what was looked at; what changed since is told, the rest goes on
+ok 6 - approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes
+# tests 6
+# pass 6
+# fail 0

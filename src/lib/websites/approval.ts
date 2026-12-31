@@ -39,13 +39,17 @@ export function revisionOf(offer: Stored | null, facts: unknown): string {
   const o = offer && { title: offer.title, priceUsd: offer.priceUsd === null ? null : Number(offer.priceUsd), imageKeys: [...offer.imageKeys] }
   return createHash('sha256').update(JSON.stringify(ordered({ offer: o, facts: JSON.parse(JSON.stringify(facts ?? null)) }))).digest('hex').slice(0, 20)
 }
-export async function revisions(db: Db, websiteId: string, productIds: number[]): Promise<Map<number, string>> {
+/**
+ * `shown`: the offers the caller is about to put on the screen. The value is then made from those very offers, so what a
+ * person looks at and what their yes is for can never be two different readings (ZP-1331).
+ */
+export async function revisions(db: Db, websiteId: string, productIds: number[], shown?: ReadonlyMap<number, Stored>): Promise<Map<number, string>> {
   if (!productIds.length) return new Map()
   const [offers, facts] = await Promise.all([
-    db.websiteOffer.findMany({ where: { websiteId, productId: { in: productIds } }, select: { productId: true, title: true, priceUsd: true, imageKeys: true } }),
+    shown ? [] : db.websiteOffer.findMany({ where: { websiteId, productId: { in: productIds } }, select: { productId: true, title: true, priceUsd: true, imageKeys: true } }),
     db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, ...FACTS_WITH_PRICES } }),
   ])
-  const by = new Map(offers.map((o) => [o.productId, o]))
+  const by: ReadonlyMap<number, Stored> = shown ?? new Map(offers.map((o) => [o.productId, o]))
   return new Map(facts.map(({ id, ...f }) => [id, revisionOf(by.get(id) ?? null, factsOf(f))]))
 }
 /**

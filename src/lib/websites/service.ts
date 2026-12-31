@@ -143,9 +143,14 @@ function toWebsiteProduct(p: Prisma.ProductGetPayload<{ select: typeof SELECT }>
   }
 }
 
-export async function listWebsiteProducts(db: PrismaClient, siteId: string, o: { q: string; page: number; showing: boolean; waiting?: boolean }) {
-  const site = await withNumber(db, await websiteById(db, siteId))
+export async function listWebsiteProducts(root: PrismaClient, siteId: string, o: { q: string; page: number; showing: boolean; waiting?: boolean }) {
+  const site = await withNumber(root, await websiteById(root, siteId))
   if (site.wholeCatalogue) return { site, products: [], total: 0, pageSize: PAGE_SIZE, waiting: 0 }
+  // ZP-1331: everything a row shows, and the value a yes to it carries, is read at one moment. A change made while this
+  // list loads is either in all of it or in none of it, so nobody can say yes to a price they did not see.
+  return root.$transaction((db) => listAt(db, site, siteId, o), { isolationLevel: 'RepeatableRead' })
+}
+async function listAt(db: Prisma.TransactionClient, site: Website, siteId: string, o: { q: string; page: number; showing: boolean; waiting?: boolean }) {
   const offers = new Map((await readOffers(db, siteId)).map((x) => [x.productId, x]))
   const text = { contains: o.q, mode: 'insensitive' as const }
   const waitingIds = [...offers.values()].filter((x) => x.needsApproval).map((x) => x.productId)
@@ -161,7 +166,7 @@ export async function listWebsiteProducts(db: PrismaClient, siteId: string, o: {
     db.product.count({ where }),
     db.product.findMany({ where, select: SELECT, orderBy: { id: 'desc' }, skip: (o.page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
   ])
-  const [why, seen] = await Promise.all([waitingReasons(db, siteId, rows.map((p) => p.id).filter((id) => offers.get(id)?.needsApproval)), revisions(db, siteId, rows.map((p) => p.id))])
+  const [why, seen] = await Promise.all([waitingReasons(db, siteId, rows.map((p) => p.id).filter((id) => offers.get(id)?.needsApproval)), revisions(db, siteId, rows.map((p) => p.id), offers)])
   return { site, products: rows.map((p) => ({ ...toWebsiteProduct(p, offers.get(p.id) ?? null), seen: seen.get(p.id), ...(why.has(p.id) ? { waiting: why.get(p.id) } : {}) })), total, pageSize: PAGE_SIZE, waiting: waitingIds.length }
 }
 
@@ -196,8 +201,12 @@ export async function saveOffer(db: PrismaClient, siteId: string, given: SiteOff
     return now
   })
   revalidateStorefront()
-  const why = now.needsApproval ? (await waitingReasons(db, siteId, [offer.productId])).get(offer.productId) : undefined
-  return { ...toWebsiteProduct((await read()) ?? product, { ...offer, ...now }), seen: (await revisions(db, siteId, [offer.productId])).get(offer.productId), ...(why ? { waiting: why } : {}) }
+  // ZP-1331: what goes back to the screen is read at one moment too: the offer as it is stored now, the product, and the value a later yes carries.
+  return db.$transaction(async (tx) => {
+    const id = offer.productId, stored = (await readOffers(tx, siteId)).find((x) => x.productId === id) ?? { ...offer, ...now }
+    const why = stored.needsApproval ? (await waitingReasons(tx, siteId, [id])).get(id) : undefined
+    return { ...toWebsiteProduct((await tx.product.findUnique({ where: { id }, select: SELECT })) ?? product, stored), seen: (await revisions(tx, siteId, [id], new Map([[id, stored]]))).get(id), ...(why ? { waiting: why } : {}) }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 export type ApprovalResult = { id: number; name: string; ok: true } | { id: number; name: string; ok: false; reason: string; stale?: true }

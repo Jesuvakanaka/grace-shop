@@ -1313,3 +1313,61 @@ test('approval: a yes counts only for exactly what was looked at; what changed s
   }
   assert.strictEqual(shown + refused, 12)
 })
+
+// ZP-1331, review of 31 Dec 12:08: the row an owner looks at and the value their yes carries come from one moment. The
+// service is called here directly, with a database handle that lets a second session change the price in the middle.
+const asBusinessA = <T>(fn: () => Promise<T>): Promise<T> => {
+  const store = (globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')] as { run<R>(b: unknown, f: () => R): R } | undefined
+  assert.ok(store, 'the server keeps the business of a request here')
+  return store.run({ id: 'a', brand: {}, websites: { a1: A1.host, a2: A2.host }, databaseUrl: state.businessUrls.a, imageDir: path.join(state.mediaRoot, 'a'), storefrontHosts: [], adminHosts: [A.adminHost] }, fn)
+}
+test('approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes', async () => {
+  const svc = await import('../../src/lib/websites/service')
+  const STALE = 'This changed after you looked at it. Look at it again, then say yes.'
+  const photo = await upload(A, '#204060')
+  const make = async (name: string) => { const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name, priceUsd: 40, quantity: 7, websiteIds: ['a1', 'a2'], description: 'Cotton.' }))); await db.a.product.update({ where: { id }, data: { publicDescription: 'Linen.', updatedBy: 'a helper' } }); return id }
+  const row = (id: number) => db.a.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: 'a1', productId: id } } })
+  const setPrice = (id: number, priceUsd: number) => db.a.websiteOffer.update({ where: { websiteId_productId: { websiteId: 'a1', productId: id } }, data: { priceUsd } })
+  const approvals = (id: number) => db.a.websiteOfferEvent.findMany({ where: { productId: id, websiteId: 'a1', kind: 'APPROVED' }, orderBy: { id: 'asc' } })
+  const priceOf = (e: { shown: unknown }) => (e.shown as { priceUsd: number | null }).priceUsd
+
+  // 1. During loading. Session one opens the waiting list; right after its first read of the offers, session two makes $40 into $65.
+  const during = await make('Timing during'), before = (await approvals(during)).length
+  let fired = 0
+  const slow = db.a.$extends({ query: { websiteOffer: { async findMany({ args, query }) { const r = await query(args); if (!fired++) await setPrice(during, 65); return r } } } }) as unknown as PrismaClient
+  const list = await asBusinessA(() => svc.listWebsiteProducts(slow, 'a1', { q: 'Timing during', page: 1, showing: false, waiting: true }))
+  assert.strictEqual(fired > 0, true, 'the second session did change the price in the middle'); assert.strictEqual(Number((await row(during)).priceUsd), 65)
+  const looked1 = list.products.find((x) => x.id === during)!
+  assert.ok(looked1?.seen, 'the row is in the list with what a yes is for')
+  const said = await asBusinessA(() => svc.approveWaiting(db.a, 'a1', [{ id: during, seen: looked1.seen! }], 'owner'))
+  const now = await row(during), events = await approvals(during)
+  // Whatever the list showed, a product on show must show exactly that price.
+  assert.ok(!(now.live && Number(now.priceUsd) !== looked1.offer!.priceUsd), `the owner looked at $${looked1.offer!.priceUsd} and the website now shows $${Number(now.priceUsd)}`)
+  assert.strictEqual(looked1.offer!.priceUsd, 40, 'the list shows the moment it began to load')
+  assert.deepStrictEqual(said.map((x) => [x.id, x.ok, x.ok ? '' : x.reason]), [[during, false, STALE]])
+  assert.deepStrictEqual([now.live, now.needsApproval, Number(now.priceUsd), events.length - before], [false, true, 65, 0], 'still waiting, and nothing new is written down')
+  // The owner opens the list again, sees $65 and says yes to that.
+  const again = (await asBusinessA(() => svc.listWebsiteProducts(db.a, 'a1', { q: 'Timing during', page: 1, showing: false, waiting: true }))).products.find((x) => x.id === during)!
+  assert.strictEqual(again.offer!.priceUsd, 65)
+  assert.deepStrictEqual((await asBusinessA(() => svc.approveWaiting(db.a, 'a1', [{ id: during, seen: again.seen! }], 'owner'))).map((x) => x.ok), [true])
+  assert.deepStrictEqual([(await row(during)).live, priceOf((await approvals(during)).at(-1)!)], [true, 65])
+
+  // 2. After loading, through the screens of two signed-in sessions (the owner's list, then a change, then the old yes).
+  const afterId = await make('Timing after'), seenAfter = await looked('a1', afterId); await setPrice(afterId, 65)
+  const r = await asOwner(A, `${SITES}/a1/approve`, 'POST', { items: [{ id: afterId, seen: seenAfter }] }); assert.strictEqual(r.status, 200, r.text)
+  assert.deepStrictEqual((JSON.parse(r.text).results as { ok: boolean; reason?: string }[]).map((x) => [x.ok, x.reason]), [[false, STALE]])
+  assert.deepStrictEqual([(await row(afterId)).live, (await approvals(afterId)).length], [false, 1])
+
+  // 3. During the yes, twelve times: a yes and a change of price at the very same moment. On show only ever at the price that was looked at.
+  const race = await make('Timing race')
+  for (let i = 0; i < 12; i++) {
+    const cur = await row(race); if (cur.live) await db.a.product.update({ where: { id: race }, data: { fitNote: `round ${i}`, updatedBy: 'a helper' } })
+    const was = Number((await row(race)).priceUsd), next = was === 40 ? 65 : 40, seen = await looked('a1', race), count = (await approvals(race)).length
+    const [reply] = await Promise.all([asOwner(A, `${SITES}/a1/approve`, 'POST', { items: [{ id: race, seen }] }), setPrice(race, next)])
+    const ok = (JSON.parse(reply.text).results as { ok: boolean }[])[0].ok, written = (await approvals(race)).slice(count)
+    if (ok) { assert.strictEqual(written.length, 1, `round ${i}`); assert.strictEqual(priceOf(written[0]), was, `round ${i}: the yes was for $${was}`) }
+    else assert.strictEqual(written.length, 0, `round ${i}: a refused yes writes nothing down`)
+    assert.strictEqual(Number((await row(race)).priceUsd), next, `round ${i}: the change itself is kept`)
+  }
+  for (const id of [during, afterId, race]) assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 7, 'stock is as it was')
+})
