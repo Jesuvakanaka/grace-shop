@@ -2,7 +2,7 @@
 
 Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
 merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `vs11/zp-1331-seen-revision`
-(run record for `e452a98` in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
+(run records: `e452a98`, then `a7e0ab3` with journey G, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
 
 **Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
 
@@ -19,7 +19,7 @@ Coverage: **47 of 54 = 87 %** fully implemented and tested locally. Counting not
 
 Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (73 tests, two businesses, three websites, 73 pass);
 `server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
-`experiments/vs11-isolation/journeys.ts` (23 steps, 131 checks, 61 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
+`experiments/vs11-isolation/journeys.ts` (27 steps, 149 checks, 67 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
 FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
 
 ## 1. Product and inventory (ZP-981)
@@ -123,8 +123,9 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | D: Studio submission, sample generation, check, rejection, correction, approval, download | works with sample AI and made-up credits only; also a service that does not answer, plain words, Retry, paid once |
 | E: owner sets up, stops, resumes, completes, website ready and open | works; second website needs a plan first (a made-up payment was written down) |
 | F: two businesses: products, photos, people, credits and enquiries apart | works |
+| G (ZP-982 pilot criteria): a customer's selection changed and items removed, websites never mixed, one tap counted once, no sale or stock change, fashion feed back at the same look | works |
 
 ## Not run
 
 No complete test run, no cloud, no real AI, no real payment, no message to anybody. Focused tests only: real-app (73 of 73),
-vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (131 checks).
+vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (149 checks).

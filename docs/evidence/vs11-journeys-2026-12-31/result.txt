@@ -19,7 +19,11 @@ ok  D: Studio: made-up credits are written down for this business; the owner agr
 ok  D: The sample AI makes the photos; a second check marks one; the owner says no to it with a reason and gets a new one free
 ok  D: The owner must say they looked, then approves, downloads the photos and puts the product on website 2
 ok  D: The AI service does not answer: the owner is told in plain words, nothing is lost, and Retry finishes the work
+ok  G: A customer builds a selection on website 2, changes colour and number, removes one and puts it back
+ok  G: The selection belongs to that website only; website 1 keeps its own
+ok  G: One tap on Send is counted once, for that website; nothing is sold and no stock moves
+ok  G: The fashion feed comes back to where the customer was
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-23 steps, 131 checks, 61 pictures. Nothing wrong.
+27 steps, 149 checks, 67 pictures. Nothing wrong.
