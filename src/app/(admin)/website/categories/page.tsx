@@ -205,7 +205,7 @@ export default function WebsiteCategoriesPage() {
                   <div className="flex flex-col gap-1">
                     <button
                       type="button"
-                      className="btn btn-sm btn-ghost px-2"
+                      className="btn btn-sm btn-ghost min-h-11 min-w-11 px-2"
                       onClick={() => move(index, -1)}
                       disabled={index === 0}
                       aria-label={`Move ${c.name} up`}
@@ -214,7 +214,7 @@ export default function WebsiteCategoriesPage() {
                     </button>
                     <button
                       type="button"
-                      className="btn btn-sm btn-ghost px-2"
+                      className="btn btn-sm btn-ghost min-h-11 min-w-11 px-2"
                       onClick={() => move(index, 1)}
                       disabled={index === categories.length - 1}
                       aria-label={`Move ${c.name} down`}

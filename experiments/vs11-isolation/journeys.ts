@@ -390,6 +390,29 @@ async function main() {
     await fresh.getByRole('button', { name: /menu/i }).first().click(); await fresh.getByRole('link', { name: /How to use/ }).first().click(); await help.waitFor(); await shot(fresh, 'help-opened-from-the-menu')
     await fresh.getByRole('button', { name: 'Got it' }).click(); await fresh.waitForTimeout(400); check(!(await help.count()), 'it closes again'); await c.close()
   })
+  await step('G', 'A small phone (320 wide): the main pages fit, and everything to tap is big enough for a thumb', async () => {
+    const signedIn = await o.context().storageState()
+    // Buttons, boxes and menus: at least 40 high and 40 wide on the owner's screens. On the customer's fashion feed three
+    // controls are 36 by the design Grace Shop also uses (collection, next photo, "More"); that size is the floor there.
+    const small = (pg: Page, least = 40) => pg.evaluate((least) => [...document.querySelectorAll('button, select, input:not([type=hidden]):not([type=file]), a[href]')].filter((e) => {
+      const b = e.getBoundingClientRect(), st = getComputedStyle(e); if (!b.width || !b.height || st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0 || b.bottom < 0 || b.top > innerHeight * 3) return false
+      if (e.closest('[aria-hidden=true], dialog:not([open]), .sr-only')) return false
+      if ((e as HTMLInputElement).type === 'checkbox' || (e as HTMLInputElement).type === 'radio') { const l = e.closest('label'); const lb = l?.getBoundingClientRect(); return !lb || lb.height < 40 }
+      if (e.tagName === 'A' && st.display.startsWith('inline') && !st.display.includes('flex') && !st.display.includes('block')) return false
+      if (e.tagName === 'BUTTON' && st.display === 'inline' ) return false
+      return b.height < least || b.width < least
+    }).map((e) => `${e.tagName.toLowerCase()} "${(e.getAttribute('aria-label') || e.getAttribute('data-testid') || e.textContent || '').trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`).slice(0, 6), least)
+    const see = async (pg: Page, url: string, label: string, wait?: string) => {
+      const r = await pg.goto(url); check((r?.status() ?? 0) < 400, `${label} answers ${r?.status()}`); if (wait) await pg.getByTestId(wait).first().waitFor(); await pg.waitForTimeout(1200)
+      const tiny = await small(pg, label.startsWith('owner') ? 40 : 36); check(!tiny.length, `${label} at 320 wide: too small to tap: ${tiny.join(' | ')}`); await shot(pg, `small-phone-${label}`)
+    }
+    const { p, c } = await screen('customer', 320, 568)
+    await see(p, `${S}/`, 'fashion-home'); await see(p, `${S}/p/${shirtSlug}`, 'fashion-product'); await see(p, `${S}/search?q=shirt`, 'fashion-search', 'search-results'); await see(p, `${S}/list`, 'fashion-list')
+    await see(p, `${T}/`, 'technology-home'); await see(p, `${T}/search?q=phone`, 'technology-search', 'search-results'); const phone = await p.getByTestId('search-card').first().getAttribute('href'); await see(p, `${T}${phone}`, 'technology-product'); await c.close()
+    const oc = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, storageState: signedIn }), op = await oc.newPage(); op.on('pageerror', (e) => check(false, `owner at 320 wide: the page broke: ${e.message}`)); op.setDefaultTimeout(20_000); open.push(op)
+    for (const [path, label, wait] of [['/', 'owner-home', ''], ['/website/add', 'owner-add-product', 'add-form'], [`/website/products/${shirtId}`, 'owner-change-product', 'add-form'], ['/website/sites', 'owner-websites', ''], ['/website/sites/style', 'owner-one-website', ''], ['/website/categories', 'owner-categories', ''], ['/capture', 'owner-studio', '']] as const) await see(op, `${MO}${path}`, label, wait || undefined)
+    await oc.close()
+  })
   await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
     const signedIn = await o.context().storageState()
     for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) {
