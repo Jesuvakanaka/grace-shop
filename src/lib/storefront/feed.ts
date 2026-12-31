@@ -5,7 +5,7 @@
 // the paging and what one slide shows, from public DTOs only. Data loading is
 // in ./feed-data.ts (server), the UI in src/components/storefront/feed/*.
 // Tested in tests/storefront-feed.test.ts. See docs/storefront/feed.md.
-import { ASK_FOR_PRICE, formatPriceUsd } from '@/components/storefront/product'
+import { ASK_FOR_PRICE, formatCardPriceUsd, formatPriceUsd } from '@/components/storefront/product'
 import { feedRatingText, ratingLabel, type RatingSummary } from '@/lib/reviews/aggregate'
 import { buildWhatsAppLink, type WhatsAppContactSettings } from '@/lib/site-settings/whatsapp'
 import { orderFeedByRanking, type FeedRanking } from '@/lib/ranking/feed-order'
@@ -274,7 +274,7 @@ export function toFeedItem(p: PublicProduct, ctx: FeedItemContext): FeedItem {
     slug: p.slug,
     name: p.name,
     category: p.category.name,
-    price: formatPriceUsd(p.priceUsd) ?? ASK_FOR_PRICE,
+    price: formatCardPriceUsd(p) ?? ASK_FOR_PRICE,
     badge: feedBadge(p, ctx.brand),
     soldOut,
     ...(p.preOrder ? { preOrder: p.preOrder } : {}),

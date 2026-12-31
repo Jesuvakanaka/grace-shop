@@ -5,6 +5,7 @@ import { nameWithSizes, readSpecs, specRows } from '@/lib/storefront-model/specs
 import type { PublicProduct } from '@/lib/storefront/dto'
 import { EMPTY_SEARCH, filterCount, parseSearch, search, searchString, shownCount, type SearchQuery } from '@/lib/storefront/search'
 import { checkNewProduct } from '@/lib/websites/validate'
+import { formatCardPriceUsd } from '@/components/storefront/product'
 
 const p = (slug: string, name: string, priceUsd: number | null, specs?: PublicProduct['specs'], more: Partial<PublicProduct> = {}): PublicProduct => ({
   slug, name, description: null, category: { slug: 'phones', name: 'Phones' }, colours: null, sizes: null, availability: 'IN_STOCK', images: [], isNew: false, featured: false, priceUsd, ...(specs ? { specs } : {}), ...more,
@@ -136,4 +137,18 @@ describe('sizes and colours', () => {
   it('an electronics website shows no size or colour list when nothing has one', () => {
     assert.deepEqual(search(shop, EMPTY_SEARCH).facets.map((f) => f.facet).filter((f) => f === 'size' || f === 'colour'), [])
   })
+  it('a size that costs more: the price filter and the order use the lowest and highest price, and the card says where it begins', () => {
+    const shirt = p('shirt', 'Shirt', 26, undefined, { priceDiffs: [['M', 'Blue', 4]] }), plain = p('plain', 'Plain', 28)
+    const found = (q: Partial<SearchQuery>) => search([shirt, plain], { ...EMPTY_SEARCH, ...q }).products.map((x) => x.slug)
+    assert.deepEqual(found({ min: 29 }), ['shirt'])
+    assert.deepEqual(found({ max: 27 }), ['shirt'])
+    assert.deepEqual(found({ min: 27, max: 29 }).sort(), ['plain', 'shirt'])
+    assert.deepEqual(found({ min: 31 }), [])
+    assert.deepEqual(found({ sort: 'price-asc' }), ['shirt', 'plain'])
+    assert.equal(formatCardPriceUsd(shirt), 'From $26')
+    assert.equal(formatCardPriceUsd({ priceUsd: 26, priceDiffs: [['S', '', -2]] }), 'From $24')
+    assert.equal(formatCardPriceUsd(plain), '$28')
+    assert.equal(formatCardPriceUsd({ priceUsd: null, priceDiffs: [['M', '', 4]] }), null)
+  })
+
 })

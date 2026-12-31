@@ -1,7 +1,7 @@
 // ZP-1673: what the Technology design shows, worked out from the website's own published products. Pure; safe on the
 // client and server.
 import type { Brand } from '@/lib/brand'
-import { ASK_FOR_PRICE, formatPriceUsd } from '@/components/storefront/product'
+import { ASK_FOR_PRICE, formatCardPriceUsd, formatPriceUsd } from '@/components/storefront/product'
 import { CONDITIONS, sizeLabel } from '@/lib/storefront-model/specs'
 import type { PublicCategory, PublicImage, PublicProduct } from './dto'
 import { feedBadge } from './feed'
@@ -21,7 +21,7 @@ export function cardOf(p: PublicProduct, base: SiteBase, brand: Pick<Brand, 'sel
     slug: p.slug,
     name: p.name,
     href: sitePath(base, SITE_ROUTES.product(p.slug)),
-    price: formatPriceUsd(p.priceUsd) ?? ASK_FOR_PRICE,
+    price: formatCardPriceUsd(p) ?? ASK_FOR_PRICE,
     badge: feedBadge(p, brand)?.label ?? null,
     facts: [p.specs?.condition && CONDITIONS[p.specs.condition], p.specs?.warranty && `Warranty: ${p.specs.warranty}`].filter((x): x is string => !!x).join(' · '),
     image: picture(p.images[0]),

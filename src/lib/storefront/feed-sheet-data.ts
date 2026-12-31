@@ -6,7 +6,7 @@
 // (ZP-513) the 5-minute "asked this week" counts. No per-visitor database
 // query. The DTO is built by buildSheetExtras (./feed-sheet.ts, public fields only).
 import 'server-only'
-import { ASK_FOR_PRICE, formatPriceUsd } from '@/components/storefront/product'
+import { ASK_FOR_PRICE, formatCardPriceUsd, formatPriceUsd } from '@/components/storefront/product'
 import { getPublicSiteSettings } from '@/lib/site-settings/public'
 import { isValidSlug } from '@/lib/storefront-model/slug'
 import { getAskedBySlug } from './asked'
@@ -20,7 +20,7 @@ function toAlsoLike(p: PublicProduct): AlsoLikePiece {
   return {
     slug: p.slug,
     name: p.name,
-    price: formatPriceUsd(p.priceUsd) ?? ASK_FOR_PRICE,
+    price: formatCardPriceUsd(p) ?? ASK_FOR_PRICE,
     image: first ? { src: first.url, srcSet: first.srcSet, alt: first.alt } : null,
   }
 }
