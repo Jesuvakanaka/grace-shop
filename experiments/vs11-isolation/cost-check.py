@@ -42,6 +42,18 @@ for name, col, row in (('Google', 'B', 14), ('Amazon', 'C', 22), ('Microsoft', '
         if theirs is None or abs(mine - theirs) > 0.005: bad.append(f'{name}, {n} businesses: worked out {mine:.2f}, the workbook shows {theirs}')
     print(f'{name:10} a month, by businesses  ' + '   '.join(line))
 
+# The two ways the one Google server is prepared: sleeping when idle (the approved "about $72") and always running (the Hosting sheet).
+T, tw = shown['Two Google set-ups'], {}
+for col in 'BC':
+    n, hours, core, memory, gb, per_visit, million = (num(T[f'{col}{r}'].value) for r in range(4, 11)); p = price['B']
+    lines = [p[4], max(10, n * db_gb) * (p[5] + p[6]), hours * 3600 * 365 / 12 * (core + memory * gb), n * websites * visits * per_visit / 1e6 * million, n * photo_gb * p[13], max(0, n * websites * visits * mb / 1024 - p[12]) * p[11]]
+    tw[col] = sum(lines)
+    for r, mine in zip(range(13, 19), lines):
+        if abs(mine - num(T[f'{col}{r}'].value)) > 0.005: bad.append(f'Two Google set-ups!{col}{r}: worked out {mine:.2f}, the workbook shows {T[f"{col}{r}"].value}')
+    if abs(tw[col] - T[f'{col}19'].value) > 0.005: bad.append(f'Two Google set-ups!{col}19: worked out {tw[col]:.2f}, the workbook shows {T[f"{col}19"].value}')
+if abs(tw['C'] - hosting('B', 1)) > 0.005: bad.append(f'always running here ({tw["C"]:.2f}) is not the Hosting sheet for one business ({hosting("B", 1):.2f})')
+print(f'Google, one business: sleeping when idle {tw["B"]:,.2f} (busy {T["B5"].value} hours a day, not measured; the plan said {T["B20"].value}), always running {tw["C"]:,.2f}; the difference {tw["C"] - tw["B"]:,.2f} is the program server alone')
+
 pilot = shown['Pilot']
 for col, want in (('B', 12 * (30 + 30 * 0.8) + 100), ('C', 12 * 60 + 100)):
     if abs(pilot[f'{col}7'].value - want) > 0.005: bad.append(f'Pilot!{col}7 shows {pilot[f"{col}7"].value}, worked out {want}')
@@ -55,6 +67,8 @@ if '--export' in sys.argv and not bad:
             for col in 'BCD': out.writerow(['Prices', f'{col}{r}', P[f'A{r}'].value, P[f'{col}3'].value, P[f'{col}{r}'].value, P[f'E{r}'].value])
         for r in range(4, A.max_row + 1):
             if A[f'A{r}'].value is not None: out.writerow(['Assumptions', f'B{r}', A[f'A{r}'].value, '', A[f'B{r}'].value, A[f'C{r}'].value])
+        for r in range(4, 11):
+            for col in 'BC': out.writerow(['Two Google set-ups', f'{col}{r}', T[f'A{r}'].value, T[f'{col}3'].value, typed['Two Google set-ups'][f'{col}{r}'].value, T[f'D{r}'].value])
         for name in ('Pilot', 'AI'):
             s = shown[name]; t = typed[name]
             for r in range(4, s.max_row + 1):

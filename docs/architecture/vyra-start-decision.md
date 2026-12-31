@@ -38,7 +38,7 @@ move is an import. Nothing here ties us to Google except the photo store and the
 
 | | Shared server, own database (chosen) | Own server for each business |
 | --- | --- | --- |
-| Start of the first customer | about $72 a month | about $65 to $72 a month |
+| Start of the first customer | about $72 a month, sleeping when idle ($108 always running) | about $65 to $72 a month, the same way |
 | Tenth customer | about $4.50 more a month | about $65 more a month |
 | A mistake in a query | Cannot reach another business: another database | The same |
 | A break-in to the program | Reaches every business on the server | Reaches one |
@@ -56,7 +56,7 @@ for one shop only. The price is a larger image and one start command that is our
 
 ## 3. Hosting
 
-Numbers, sources and dates are in the workbook. All the time running, 1 / 10 / 50 businesses, two websites each with 5,000 visits:
+Numbers, sources and dates are in the workbook. Program server running all the time (not the sleeping set-up of about $72, see below), 1 / 10 / 50 businesses, two websites each with 5,000 visits:
 
 | | 1 | 10 | 50 |
 | --- | --- | --- | --- |
@@ -65,7 +65,12 @@ Numbers, sources and dates are in the workbook. All the time running, 1 / 10 / 5
 | Microsoft, Johannesburg | $144 | $180 | $526 |
 | Liquid, Zimbabwe | no public price; a written quote is needed | | |
 
-- Google also sells a server that sleeps when nobody visits; prepared like that, the pilot is about $72. Amazon's equivalent has no sleep.
+- **$72 and $108 are the same Google server prepared in two ways.** The table above is a program server that runs all the time ($52.56 a month).
+  What is prepared, and what Michael approved as "about $72", is a program server that sleeps when nobody visits and is paid only while it
+  answers: about $15 if it is busy 5 hours a day. Database ($51.50), photos and sending ($4.32) are the same in both. Line by line, and at other
+  busy hours: sheet "Two Google set-ups" ($70.41 against $108.38; sleeping stops being cheaper above 18 busy hours a day). The busy hours are
+  not measured; the first bill will tell. The price of sleeping: after a quiet time the first visitor waits while the program starts, not yet
+  measured at Google. Amazon's equivalent has no sleep.
 - Stay with Google: cheapest of the three that could be priced, already prepared, and the way of releasing to it has worked on the demo.
 - With a standby copy of the database: Google $159, Amazon $194, Microsoft $426 for the first business. Not chosen.
 - Google's $49 for the database is printed for Iowa. One other list gives the same for Johannesburg; the first bill will tell. The other prices are for South Africa or its price group.

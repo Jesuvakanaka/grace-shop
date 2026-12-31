@@ -65,12 +65,26 @@ Assumptions,B9,Businesses on one database server,,23,"Measured rule: 2 connectio
 Assumptions,B10,Visits a second one program server takes,,10,"Measured 30 December on one local core, 20 shops, small drawn photos. Not measured at Google"
 Assumptions,B11,Part of a day’s visits in the busiest hour,,0.15,Guess
 Assumptions,B12,"Standby copy of the database? 1 = yes, 0 = no",,0,"About doubles the database lines. Michael approved about $72 a month, without it"
+Two Google set-ups,B4,Businesses,As prepared: sleeps when idle,1,One customer with two websites
+Two Google set-ups,C4,Businesses,Always running,=B4,One customer with two websites
+Two Google set-ups,B5,Hours a day the program server is awake and busy,As prepared: sleeps when idle,5,"NOT MEASURED. 5 hours is what the “about $15” of the plan of 29 December works back to. Only a first bill, or a test at Google, gives the real number"
+Two Google set-ups,C5,Hours a day the program server is awake and busy,Always running,24,"NOT MEASURED. 5 hours is what the “about $15” of the plan of 29 December works back to. Only a first bill, or a test at Google, gives the real number"
+Two Google set-ups,B6,"Price of one core, a second",As prepared: sleeps when idle,2.4e-05,"Google Cloud Run, cloud.google.com/run/pricing, read 31 Dec 2026. Left: paid only while answering visitors. Right: paid all the time, at a lower price. Johannesburg is in the cheaper price group"
+Two Google set-ups,C6,"Price of one core, a second",Always running,1.8e-05,"Google Cloud Run, cloud.google.com/run/pricing, read 31 Dec 2026. Left: paid only while answering visitors. Right: paid all the time, at a lower price. Johannesburg is in the cheaper price group"
+Two Google set-ups,B7,"Price of 1 GB of memory, a second",As prepared: sleeps when idle,2.5e-06,Same page
+Two Google set-ups,C7,"Price of 1 GB of memory, a second",Always running,2e-06,Same page
+Two Google set-ups,B8,"Memory, GB",As prepared: sleeps when idle,=Prices!$B$9,As prepared: 1 GB
+Two Google set-ups,C8,"Memory, GB",Always running,=Prices!$B$9,As prepared: 1 GB
+Two Google set-ups,B9,Requests for each visit,As prepared: sleeps when idle,20,"NOT MEASURED, a guess. Left: $0.40 for a million requests. Right: requests are not charged"
+Two Google set-ups,C9,Requests for each visit,Always running,0,"NOT MEASURED, a guess. Left: $0.40 for a million requests. Right: requests are not charged"
+Two Google set-ups,B10,Price of a million requests,As prepared: sleeps when idle,0.4,Same page
+Two Google set-ups,C10,Price of a million requests,Always running,0,Same page
 Pilot,B4,"First website, a month",With 20% off the second,30,Plus plan (ZP-991)
 Pilot,C4,"First website, a month",Without,30,Plus plan (ZP-991)
 Pilot,B6,"Set-up with help, once",With 20% off the second,100,ZP-1671
 Pilot,C6,"Set-up with help, once",Without,100,ZP-1671
-Pilot,B10,"Hosting, a month: server that sleeps when idle",With 20% off the second,72,"Plan of 29 December, approved by Michael: database $52, program about $15, sending $5. The first real bill replaces it"
-Pilot,C10,"Hosting, a month: server that sleeps when idle",Without,72,"Plan of 29 December, approved by Michael: database $52, program about $15, sending $5. The first real bill replaces it"
+Pilot,B10,"Hosting, a month: server that sleeps when idle",With 20% off the second,72,"Plan of 29 December, approved by Michael: database $52, program about $15, sending $5, each rounded up. Line by line next to the $108 of the Hosting sheet: sheet “Two Google set-ups”. The first real bill replaces it"
+Pilot,C10,"Hosting, a month: server that sleeps when idle",Without,72,"Plan of 29 December, approved by Michael: database $52, program about $15, sending $5, each rounded up. Line by line next to the $108 of the Hosting sheet: sheet “Two Google set-ups”. The first real bill replaces it"
 Pilot,B11,"Payment fees, a month",With 20% off the second,NOT KNOWN,Not known. Needs Michael or the finance lead
 Pilot,C11,"Payment fees, a month",Without,NOT KNOWN,Not known. Needs Michael or the finance lead
 Pilot,B12,"Support time, a month",With 20% off the second,NOT KNOWN,Not known. Needs Michael or the finance lead
