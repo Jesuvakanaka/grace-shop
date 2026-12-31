@@ -1,5 +1,6 @@
 "use client";
 
+import { isFinished } from "@/lib/websites/variants";
 import { useBrand } from "@/components/BrandProvider";
 import { shopWords } from "@/lib/brand";
 import Link from "next/link";
@@ -698,6 +699,8 @@ export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string
   const pickColour = (value: string) => {
     const next = toggleOption(colour, value);
     setColour(next);
+    // ZP-981: the size chosen before may be finished in this colour.
+    if (next && size && isFinished("size", size, next, extras)) setSize(null);
     const c = allowedOption("colour", next);
     if (c) track("colour_select", { slug, colour: c });
   };
@@ -720,7 +723,7 @@ export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string
           </span>
           <div className="flex flex-wrap gap-2">
             {extras.colours.map((c) => (
-              <OptionChip key={c} value={c} on={c === colour} out={!!extras.coloursOut?.includes(c)} onPick={pickColour} />
+              <OptionChip key={c} value={c} on={c === colour} out={isFinished("colour", c, size, extras)} onPick={pickColour} />
             ))}
           </div>
         </div>
@@ -753,7 +756,7 @@ export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string
       {extras.sizes.length > 0 ? (
         <div role="group" aria-label="Size" className="flex flex-wrap gap-2">
           {extras.sizes.map((s) => (
-            <OptionChip key={s} value={s} on={s === size} out={!!extras.sizesOut?.includes(s)} onPick={pickSize} />
+            <OptionChip key={s} value={s} on={s === size} out={isFinished("size", s, colour, extras)} onPick={pickSize} />
           ))}
         </div>
       ) : null}

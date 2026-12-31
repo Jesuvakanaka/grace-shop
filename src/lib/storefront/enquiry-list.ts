@@ -1,5 +1,6 @@
 // ZP-982: a customer's own list of products on one website, asked about in one WhatsApp message. It is kept only on the
 // customer's device; prices, names and stock are always read again from the website. Pure; safe on the client and server.
+import { isFinished, type FinishedPair } from '@/lib/websites/variants'
 import { isValidSlug } from '@/lib/storefront-model/slug'
 import type { Availability } from '@/lib/storefront-model/rules'
 import type { WhatsAppContactSettings } from '@/lib/site-settings/whatsapp'
@@ -50,6 +51,7 @@ export interface ListProduct {
   /** ZP-981: finished for now; they cannot be chosen. */
   sizesOut?: string[]
   coloursOut?: string[]
+  pairsOut?: FinishedPair[]
   availability: Availability
   /** "Pre-order · ships Feb-Mar 2027", or null. */
   preOrder: string | null
@@ -58,9 +60,11 @@ export interface ListProduct {
 
 /** A size or colour the shop no longer offers, or that is finished for now, is dropped; one that has only a single colour names it. */
 export function chosenOptions(l: ListLine, p: ListProduct): { colour: string | null; size: string | null } {
+  const colour = l.colour && p.colours.includes(l.colour) && !p.coloursOut?.includes(l.colour) ? l.colour : p.colours.length === 1 && !p.coloursOut?.length ? p.colours[0] : null
   return {
-    colour: l.colour && p.colours.includes(l.colour) && !p.coloursOut?.includes(l.colour) ? l.colour : p.colours.length === 1 && !p.coloursOut?.length ? p.colours[0] : null,
-    size: l.size && p.sizes.includes(l.size) && !p.sizesOut?.includes(l.size) ? l.size : null,
+    colour,
+    // A size that is finished in the chosen colour is dropped; the colour stays.
+    size: l.size && p.sizes.includes(l.size) && !isFinished('size', l.size, colour, p) ? l.size : null,
   }
 }
 

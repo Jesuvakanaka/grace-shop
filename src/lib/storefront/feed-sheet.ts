@@ -7,6 +7,7 @@
 // content model. UI: src/components/storefront/feed/DetailsSheet.tsx; data:
 // ./feed-sheet-data.ts (server) and ./feed-sheet-actions.ts (server action).
 // Tested in tests/storefront-feed-sheet.test.ts. See docs/storefront/feed.md.
+import type { FinishedPair } from '@/lib/websites/variants'
 import { SHEET_CLOSE_REASONS } from '@/lib/analytics/events'
 import {
   formatAverage,
@@ -203,6 +204,7 @@ export type SheetExtras = {
   /** ZP-981: the ones that are finished for now: shown crossed out, never chosen. Absent when there are none. */
   sizesOut?: string[]
   coloursOut?: string[]
+  pairsOut?: FinishedPair[]
   /** ZP-504: the public enquiry ref ("V-0099"). */
   ref: string | null
   availability: Availability
@@ -278,6 +280,7 @@ export function buildSheetExtras(
     sizes,
     ...(p.sizesOut?.length ? { sizesOut: p.sizesOut } : {}),
     ...(p.coloursOut?.length ? { coloursOut: p.coloursOut } : {}),
+    ...(p.pairsOut?.length ? { pairsOut: p.pairsOut } : {}),
     ref: p.ref ?? null,
     availability: p.availability,
     ...(p.preOrder ? { preOrder: { shipFrom: p.preOrder.shipFrom, shipTo: p.preOrder.shipTo } } : {}),

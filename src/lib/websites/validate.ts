@@ -1,4 +1,5 @@
 // ZP-975: checks for what an owner types about a website and its products. Pure; used by the screens and the API.
+import { checkCountsShape, type VariantCount } from './variants'
 import { normalizePhone } from '@/lib/marketing/consent'
 import { DESIGNS, type Design } from '@/lib/brand'
 import type { SiteOffer, WebsitePatch } from '@/lib/business-context'
@@ -141,6 +142,8 @@ export interface NewWebsiteProduct {
   /** ZP-981: the sizes and colours that are finished for now. Absent: not sent, so kept as they are. */
   sizesOut?: string
   coloursOut?: string
+  /** ZP-981: how many of each size and colour. Absent: not sent, kept. Empty: counted as one number. With rows, `quantity` is their sum. */
+  variants?: VariantCount[]
   costUsd: number | null
   /** Absent: not sent, so kept as it is. */
   specs?: ProductSpecs | null
@@ -192,6 +195,11 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     if ('value' in r) value[field] = r.value
     else errors[field] = r.error
   }
+  if (body.variants !== undefined) {
+    const r = checkCountsShape(body.variants)
+    if (r.ok) value.variants = r.value
+    else errors.variants = r.error
+  }
   if (body.specs !== undefined) value.specs = checkSpecs(body.specs, errors)
   const loose = partial && Array.isArray(body.websiteIds) && !body.websiteIds.length
   const photos = photoKeys(body.imageKeys)
@@ -215,7 +223,7 @@ export function checkNewProduct(body: unknown, partial = false): Checked<NewWebs
     else errors.categoryId = 'Choose a category.'
   }
   if (value.categoryId === null && !value.newCategory && !errors.newCategory && value.websiteIds.length) errors.categoryId = 'Choose a category, so customers can find the product.'
-  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'colours', 'sizesOut', 'coloursOut', 'costUsd', 'itemNumber', 'specs'], errors, value)
+  return result(body, ['name', 'imageKeys', 'priceUsd', 'hidePrice', 'quantity', 'categoryId', 'newCategory', 'websiteIds', 'description', 'sizes', 'colours', 'sizesOut', 'coloursOut', 'variants', 'costUsd', 'itemNumber', 'specs'], errors, value)
 }
 
 /** What was typed as a count: a whole number, or null when it is not one. */

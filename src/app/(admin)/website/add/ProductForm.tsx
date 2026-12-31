@@ -1,6 +1,7 @@
 'use client';
 
 // ZP-975: the form for adding or changing a product and choosing the websites that show it.
+import { variantId, variantKeys, variantLabel, VARIANTS_MAX, type VariantKey } from '@/lib/websites/variants';
 import { finishedOptions, splitOptions } from '@/lib/storefront/product-enquiry';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -15,11 +16,11 @@ import { checkEditedProduct, checkNewProduct, countFromText, ITEM_NUMBER_MAX, pr
 
 const NEW = 'new';
 const NO_SPECS = { brand: '', model: '', ramGb: '', storageGb: '', condition: '', warranty: '', inBox: '' };
-const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', colours: '', sizesOut: [] as string[], coloursOut: [] as string[], cost: '', itemNumber: '', specs: NO_SPECS };
+const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', colours: '', sizesOut: [] as string[], coloursOut: [] as string[], countEach: false, counts: {} as Record<string, string>, cost: '', itemNumber: '', specs: NO_SPECS };
 export type Form = typeof EMPTY;
 /** In the order they are on the screen: the first wrong one is brought into view. */
-const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price', quantity: 'add-quantity', categoryId: 'add-category', newCategory: 'add-new-category', websiteIds: 'add-websites', 'specs.brand': 'add-brand', 'specs.model': 'add-model', 'specs.ramGb': 'add-ram', 'specs.storageGb': 'add-storage', 'specs.condition': 'add-condition', 'specs.warranty': 'add-warranty', 'specs.inBox': 'add-in-box', description: 'add-description', sizes: 'add-sizes', costUsd: 'add-cost', itemNumber: 'add-item-number' } as const;
-const MORE = ['description', 'sizes', 'colours', 'costUsd', 'itemNumber'];
+const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price', quantity: 'add-quantity', categoryId: 'add-category', newCategory: 'add-new-category', websiteIds: 'add-websites', 'specs.brand': 'add-brand', 'specs.model': 'add-model', 'specs.ramGb': 'add-ram', 'specs.storageGb': 'add-storage', 'specs.condition': 'add-condition', 'specs.warranty': 'add-warranty', 'specs.inBox': 'add-in-box', description: 'add-description', sizes: 'add-sizes', variants: 'add-counts', costUsd: 'add-cost', itemNumber: 'add-item-number' } as const;
+const MORE = ['description', 'sizes', 'colours', 'variants', 'costUsd', 'itemNumber'];
 
 // Phones often close the page while the camera is open, so what was typed is kept until it is saved.
 type Draft = Form & { stockWas?: number };
@@ -27,7 +28,7 @@ const draftName = (id?: number) => (id ? `vyra.edit-product.${id}` : 'vyra.add-p
 function readDraft(name: string): Draft | null {
   try {
     const d = JSON.parse(sessionStorage.getItem(name) ?? 'null');
-    return d && Array.isArray(d.imageKeys) && Array.isArray(d.websiteIds) ? { ...EMPTY, ...d, specs: { ...NO_SPECS, ...d.specs }, sizesOut: Array.isArray(d.sizesOut) ? d.sizesOut : [], coloursOut: Array.isArray(d.coloursOut) ? d.coloursOut : [] } : null;
+    return d && Array.isArray(d.imageKeys) && Array.isArray(d.websiteIds) ? { ...EMPTY, ...d, specs: { ...NO_SPECS, ...d.specs }, sizesOut: Array.isArray(d.sizesOut) ? d.sizesOut : [], coloursOut: Array.isArray(d.coloursOut) ? d.coloursOut : [], countEach: d.countEach === true, counts: d.counts && typeof d.counts === 'object' ? d.counts : {} } : null;
   } catch {
     return null;
   }
@@ -43,7 +44,7 @@ export const forgetDraft = (id: number) => keepDraft(draftName(id), null);
 
 const formOf = (p: ProductToEdit['product']): Form => ({
   name: p.name, imageKeys: p.imageKeys, price: p.priceUsd === null ? '' : p.priceUsd.toFixed(2), hidePrice: p.hidePrice, quantity: String(p.quantity), category: p.categoryId === null ? '' : String(p.categoryId), newCategory: '',
-  websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, colours: p.colours, sizesOut: p.sizesOut, coloursOut: p.coloursOut, cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
+  websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, colours: p.colours, sizesOut: p.sizesOut, coloursOut: p.coloursOut, countEach: p.variants.length > 0, counts: Object.fromEntries(p.variants.map((v) => [variantId(v), String(v.quantity)])), cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
   specs: { ...NO_SPECS, ...Object.fromEntries(Object.entries(p.specs ?? {}).map(([k, v]) => [k, String(v)])) },
 });
 
@@ -85,6 +86,11 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   };
 
   const specs = { ...form.specs, ramGb: Number(form.specs.ramGb) || '', storageGb: Number(form.specs.storageGb) || '' };
+  // ZP-981: counted by size and colour: the number of the product is the sum.
+  const keys = form.countEach ? variantKeys(form.sizes, form.colours) : [];
+  const counting = keys.length > 0 && keys.length <= VARIANTS_MAX;
+  const countOf = (k: VariantKey) => { const t = (form.counts[variantId(k)] ?? '').trim(); return /^\d{1,5}$/.test(t) ? Number(t) : null; };
+  const counted = keys.reduce((n, k) => n + (countOf(k) ?? 0), 0);
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (saving || uploading) return;
@@ -93,7 +99,9 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       name: form.name, imageKeys: form.imageKeys, hidePrice: form.hidePrice, websiteIds: form.websiteIds, description: form.description, sizes: form.sizes, colours: form.colours, sizesOut: form.sizesOut.join(', '), coloursOut: form.coloursOut.join(', '), itemNumber: form.itemNumber,
       specs,
       priceUsd: form.hidePrice && !form.price.trim() ? null : (priceFromText(form.price) ?? 0),
-      quantity: countFromText(form.quantity),
+      quantity: counting ? counted : countFromText(form.quantity),
+      // A box left empty is sent as it is, so the answer names it.
+      variants: counting ? keys.map((k) => ({ ...k, quantity: countOf(k) })) : [],
       costUsd: form.cost.trim() ? (priceFromText(form.cost) ?? -1) : null,
       categoryId: isNew || !form.category ? null : Number(form.category), newCategory: isNew ? form.newCategory : '',
     };
@@ -177,7 +185,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
           Hide the price. Customers ask for it on WhatsApp.
         </label>
         <Field id="add-quantity" label="How many do you have?" error={errors.quantity}>
-          <input id="add-quantity" aria-labelledby="add-quantity-label" inputMode="numeric" className={errors.quantity ? 'input-error' : 'input'} placeholder="0" value={form.quantity} aria-invalid={!!errors.quantity} onChange={(e) => set({ quantity: e.target.value }, 'quantity')} />
+          <input id="add-quantity" aria-labelledby="add-quantity-label" inputMode="numeric" className={errors.quantity ? 'input-error' : 'input'} placeholder="0" value={counting ? String(counted) : form.quantity} disabled={counting} aria-invalid={!!errors.quantity} onChange={(e) => set({ quantity: e.target.value }, 'quantity')} />
+          {counting && <span className="text-xs text-slate-500" data-testid="add-quantity-counted">Counted by size and colour, under More details.</span>}
         </Field>
         <Field id="add-category" label="Category" hint="Customers use it to find the product." error={errors.categoryId}>
           <select id="add-category" aria-labelledby="add-category-label" className={errors.categoryId ? 'input-error' : 'input'} value={form.category} aria-invalid={!!errors.categoryId} onChange={(e) => set({ category: e.target.value }, 'categoryId', 'newCategory')}>
@@ -272,6 +281,9 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
             <input id="add-colours" aria-labelledby="add-colours-label" className={errors.colours ? 'input-error' : 'input'} maxLength={SHORT_TEXT_MAX} placeholder="For example: Black, Navy" value={form.colours} aria-invalid={!!errors.colours} onChange={(e) => set({ colours: e.target.value }, 'colours')} />
             <Finished kind="colour" all={form.colours} out={form.coloursOut} onChange={(coloursOut) => set({ coloursOut })} />
           </Field>
+          <CountEach sizes={form.sizes} colours={form.colours} on={form.countEach} counts={form.counts} total={counted} error={errors.variants}
+            stockNow={product && product.variants.length > 0 && product.variants.reduce((n, v) => n + v.quantity, 0) !== product.quantity ? product.quantity : null}
+            onToggle={(countEach) => set({ countEach }, 'variants')} onCount={(id, text) => set({ counts: { ...form.counts, [id]: text } }, 'variants')} />
           <Field id="add-cost" label="What one cost you (US$)" hint="Customers never see this. It is used to work out your profit." error={errors.costUsd}>
             <input id="add-cost" aria-labelledby="add-cost-label" inputMode="decimal" className={errors.costUsd ? 'input-error' : 'input'} placeholder="0.00" value={form.cost} aria-invalid={!!errors.costUsd} onChange={(e) => set({ cost: e.target.value }, 'costUsd')} />
           </Field>
@@ -339,6 +351,44 @@ function Finished({ kind, all, out, onChange }: { kind: 'size' | 'colour'; all: 
         })}
       </div>
       {gone.length > 0 && <p className="m-0 mt-2 text-sm text-brand-ink-soft" data-testid={`add-${kind}s-out-note`}>Customers see {gone.join(', ')} crossed out and cannot choose {gone.length === 1 ? 'it' : 'them'}.</p>}
+    </div>
+  );
+}
+
+/** ZP-981: how many of each size and colour. The product's number becomes their sum; customers only learn what is finished. */
+function CountEach({ sizes, colours, on, counts, total, error, stockNow, onToggle, onCount }: {
+  sizes: string; colours: string; on: boolean; counts: Record<string, string>; total: number; error?: string; stockNow: number | null
+  onToggle: (on: boolean) => void; onCount: (id: string, text: string) => void
+}) {
+  const keys = variantKeys(sizes, colours);
+  if (!keys.length) return null;
+  const tooMany = keys.length > VARIANTS_MAX;
+  const what = keys[0].size && keys[0].colour ? 'size and colour' : keys[0].size ? 'size' : 'colour';
+  return (
+    <div id="add-counts" tabIndex={-1} className="rounded border border-brand-ink/15 p-3" data-testid="add-counts">
+      <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-slate-700" htmlFor="add-count-each">
+        <input id="add-count-each" type="checkbox" className="h-5 w-5" checked={on && !tooMany} disabled={tooMany} onChange={(e) => onToggle(e.target.checked)} data-testid="add-count-each" />
+        Count each {what}
+      </label>
+      {tooMany && <p className="m-0 text-xs text-slate-500">There are {keys.length} to count, which is too many to do one by one ({VARIANTS_MAX} at most). The product is counted as one number.</p>}
+      {on && !tooMany && (
+        <>
+          {stockNow !== null && <p className="m-0 mt-1 rounded bg-amber-50 p-2 text-sm text-amber-900" data-testid="add-count-differs">Your stock says {stockNow}, but these add up to {total}. Something was sold or changed since you counted. Count them again and save.</p>}
+          <ul className="m-0 mt-2 list-none space-y-2 p-0">
+            {keys.map((k) => {
+              const id = variantId(k);
+              return (
+                <li key={id} className="flex items-center justify-between gap-3">
+                  <label htmlFor={`add-count-${id}`} className="min-w-0 flex-1 text-sm text-slate-700">{variantLabel(k)}</label>
+                  <input id={`add-count-${id}`} inputMode="numeric" className="input text-right" style={{ width: '6rem', flex: 'none' }} placeholder="0" maxLength={5} value={counts[id] ?? ''} onChange={(e) => onCount(id, e.target.value)} data-testid="add-count" data-variant={variantLabel(k)} />
+                </li>
+              );
+            })}
+          </ul>
+          <p className="m-0 mt-2 text-sm text-slate-700" data-testid="add-count-total"><strong>{total}</strong> in all. Customers never see these numbers, only which ones are finished.</p>
+        </>
+      )}
+      <LiveMessage tone="error" className="text-xs text-rose-700" data-testid="error-add-counts">{error}</LiveMessage>
     </div>
   );
 }

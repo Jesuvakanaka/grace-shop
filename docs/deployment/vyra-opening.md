@@ -59,3 +59,14 @@ shows it. Adding a check takes nothing off: it is asked the next time a product 
 On the product form the owner taps the sizes or colours they have none of. Customers see them crossed out and
 cannot choose them, their list drops such a choice, and search does not offer them. It is not a change of what a
 website approved, and no stock is counted by size: the product keeps one quantity.
+
+## Stock for each size and colour (ZP-981)
+
+Under "More details" the owner may tick "Count each size and colour" and type how many there are of each one
+(every size in every colour; at most 60 boxes). The product's own number is then the sum and is no longer typed;
+a change of the counts is one ordinary stock correction in the history. Customers never get a number: a size at 0
+in every colour is crossed out, and a size at 0 in one colour is crossed out once that colour is chosen.
+
+The till and the reports still know one number for the product. When something is sold there, that number goes
+down and the counts by size do not: the form then says that they no longer add up and asks the owner to count
+again. A form that changes the sizes without sending counts drops them, and the product is one number again.

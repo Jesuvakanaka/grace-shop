@@ -1114,6 +1114,46 @@ test('category checks: the owner says what a category must have; a product witho
   assert.strictEqual(await db.b.category.count({ where: { NOT: { mustHave: { isEmpty: true } } } }), 0); assert.notStrictEqual((await asOwner(B, `${CATS}/${cat}`, 'PATCH', { mustHave: ['sizes'] })).status === 200 && (await db.a.category.findUniqueOrThrow({ where: { id: cat } })).mustHave.length > 0, true)
 })
 
+test('stock by size: the owner counts each size and colour, the product is their sum, customers learn only what is finished', async () => {
+  const photo = await upload(A, '#aa5577')
+  const v = (size: string, colour: string, quantity: number) => ({ size, colour, quantity })
+  // One count is missing: refused under the counts, and nothing is kept.
+  const before = await db.a.product.count()
+  const missing = await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Count shirt', sizes: 'S, M', colours: 'Red, Navy', variants: [v('S', 'Red', 1)], websiteIds: ['a1', 'a2'] }))
+  assert.strictEqual(missing.status, 400); assert.match(JSON.parse(missing.text).fieldErrors.variants, /Say how many you have of S · Navy and 2 more/); assert.strictEqual(await db.a.product.count(), before)
+  // The typed quantity (4, from the form) gives way to the sum of the counts.
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Count shirt', sizes: 'S, M', colours: 'Red, Navy', variants: [v('S', 'Red', 0), v('S', 'Navy', 2), v('M', 'Red', 0), v('M', 'Navy', 0)], websiteIds: ['a1', 'a2'] })))
+  const row = async () => db.a.product.findUniqueOrThrow({ where: { id }, select: { currentQuantity: true, slug: true, variants: { orderBy: { id: 'asc' }, select: { size: true, colour: true, quantity: true } } } })
+  assert.deepStrictEqual([(await row()).currentQuantity, (await row()).variants.map((x) => `${x.size}/${x.colour}:${x.quantity}`)], [2, ['S/Red:0', 'S/Navy:2', 'M/Red:0', 'M/Navy:0']])
+  const opened1 = await opened(A, id) as unknown as { quantity: number; variants: { size: string; quantity: number }[] }; assert.deepStrictEqual([opened1.quantity, opened1.variants.length], [2, 4])
+  // Customers, on both websites: M is finished, Red is finished, and no number of pieces is told anywhere.
+  const slug = (await row()).slug!, manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
+  const action = Object.entries(manifest.node).find(([, x]) => x.exportedName === 'loadSheetExtrasAction')?.[0]; assert.ok(action)
+  const sheet = async (host: string) => (await call(host, `/p/${slug}`, { json: [slug], headers: { 'next-action': action! } })).text
+  for (const host of [A1.host, A2.host]) { const t = await sheet(host); assert.match(t, /"sizesOut":\["M"\]/, host); assert.match(t, /"coloursOut":\["Red"\]/, host); assert.doesNotMatch(t, /"variants"|"quantity"/, host) }
+  assert.doesNotMatch((await call(A2.host, `/p/${slug}`)).text, /"variants"|"quantity":/)
+  // New counts: the stock follows through one ordinary correction, and S in Red alone stays finished.
+  const moves = () => db.a.stockMovement.count({ where: { productId: id } }), was = await moves()
+  const form = formOf(await opened(A, id)) as Record<string, unknown>
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...form, variants: [v('S', 'Red', 0), v('S', 'Navy', 2), v('M', 'Red', 3), v('M', 'Navy', 1)] })).status, 200)
+  assert.deepStrictEqual([(await row()).currentQuantity, await moves()], [6, was + 1])
+  const t = await sheet(A1.host); assert.match(t, /"pairsOut":\[\["S","Red"\]\]/); assert.doesNotMatch(t, /sizesOut|coloursOut/)
+  assert.strictEqual(await db.a.websiteOffer.count({ where: { productId: id, live: true } }), 2, 'counting is not a change of what was approved')
+  // The database refuses a count below 0, whoever writes it.
+  await assert.rejects(db.a.productVariant.updateMany({ where: { productId: id, size: 'S', colour: 'Navy' }, data: { quantity: -1 } }))
+  // A form from before this change sends no counts: they stay. When it changes the sizes, the counts no longer fit: the product is one number again, with its stock as it was.
+  const { variants: _v, ...old } = formOf(await opened(A, id)) as Record<string, unknown>; void _v
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', old)).status, 200); assert.strictEqual((await row()).variants.length, 4)
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...old, sizes: 'S, M, L' })).status, 200); assert.deepStrictEqual([(await row()).variants.length, (await row()).currentQuantity], [0, 6])
+  // Counting again, then stopping: "counted as one number" keeps the stock.
+  const again = formOf(await opened(A, id)) as Record<string, unknown>
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...again, sizes: 'S', colours: '', variants: [v('S', '', 5)] })).status, 200); assert.deepStrictEqual([(await row()).variants.length, (await row()).currentQuantity], [1, 5])
+  const last = formOf(await opened(A, id)) as Record<string, unknown>
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...last, variants: [] })).status, 200); assert.deepStrictEqual([(await row()).variants.length, (await row()).currentQuantity], [0, 5])
+  // The other business: no counts, and it cannot read these.
+  assert.strictEqual(await db.b.productVariant.count(), 0); assert.doesNotMatch(await sheet(B.shopHost), /Count shirt|pairsOut/)
+})
+
 test('finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none', async () => {
   const photo = await upload(A, '#7755aa')
   const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Finish shirt', sizes: 'S, M, L', colours: 'Black, Navy', sizesOut: ['M', 'XXL'], coloursOut: 'navy', quantity: 6, websiteIds: ['a1', 'a2'] })))

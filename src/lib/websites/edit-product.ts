@@ -1,5 +1,6 @@
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
+import { countedTotal, stillFits, writeCounts, type VariantCount } from './variants'
 import { finishedOptions, finishedText, splitOptions } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
@@ -12,7 +13,7 @@ import { ensurePrimaryImage, publishProduct } from '@/lib/storefront-model/db'
 import { WebsiteError } from '@/lib/website/http'
 import { describeMissing } from '@/lib/website/labels'
 import { revalidateStorefront } from '@/lib/website/revalidate'
-import { addProductChoices, categoryFor, fieldError, shownOn, type AddedProduct, type AddProductChoices } from './add-product'
+import { addProductChoices, categoryFor, fieldError, shownOn, type AddedProduct, type AddProductChoices, fittedCounts } from './add-product'
 import { asApprover } from './approval'
 import { myWebsites, needPictures } from './service'
 import { writeOffer } from './store'
@@ -24,13 +25,15 @@ export interface ProductToEdit extends AddProductChoices {
   product: {
     id: number; itemNumber: string; name: string; imageKeys: string[]; priceUsd: number | null; hidePrice: boolean; quantity: number
     categoryId: number | null; websiteIds: string[]; description: string; sizes: string; colours: string; sizesOut: string[]; coloursOut: string[]; costUsd: number | null; specs: ProductSpecs | null
+    /** ZP-981: how many of each size and colour; empty when the product is counted as one number. */
+    variants: VariantCount[]
     /** What a website shows differently from the product. */
     own: { websiteId: string; title: string | null; price: { usd: number | null } | null; photos: boolean; imageKeys: string[] }[]
   }
 }
 
 const read = async (db: Pick<PrismaClient, 'product'>, id: number) => {
-  const p = await db.product.findUnique({ where: { id }, include: { images: true, websiteOffers: true } })
+  const p = await db.product.findUnique({ where: { id }, include: { images: true, websiteOffers: true, variants: { orderBy: { id: 'asc' } } } })
   if (!p) throw new WebsiteError(404, 'Product not found')
   const offers: SiteOffer[] = p.websiteOffers.map((o) => ({ productId: id, title: o.title, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd), imageKeys: o.imageKeys, live: o.live }))
   return { p, base: { title: p.publicName ?? p.productName, priceUsd: publicPriceUsd(p), imageKeys: [...p.images].sort(compareGalleryImages).map((i) => i.imageKey) }, offers: new Map(offers.map((o, i) => [p.websiteOffers[i].websiteId, o])) }
@@ -56,6 +59,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
     product: {
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
       hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '', colours: p.colours ?? '', sizesOut: finishedOptions(splitOptions(p.sizes), p.sizesOut), coloursOut: finishedOptions(splitOptions(p.colours), p.coloursOut),
+      variants: p.variants.map(({ size, colour, quantity }) => ({ size, colour, quantity })),
       costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live || waiting.has(w.id)).map((w) => w.id) : [],
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
@@ -107,6 +111,11 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
   const websites = await myWebsites(db)
   if (!e.websiteIds.every((x) => websites.some((w) => w.id === x))) throw fieldError(400, 'websiteIds', 'One of these websites is not there any more. Choose again.')
   const before = await read(db, id)
+  // ZP-981: counted by size and colour: the quantity is the sum. Counts that no longer fit the sizes (changed by a form
+  // that sent no counts) are dropped, and the product is one number again.
+  const coloursNow = e.colours ?? before.p.colours
+  const counts = e.variants === undefined ? (stillFits(before.p.variants, e.sizes, coloursNow) ? null : []) : fittedCounts(e.variants, e.sizes, coloursNow)
+  if (counts?.length) e = { ...e, quantity: countedTotal(counts) }
   await needPictures(e.imageKeys.filter((k) => !before.base.imageKeys.includes(k)), 'imageKeys')
   // Its category may be hidden for now: the product keeps it, and shows again when the category does.
   const keeps = !e.newCategory && e.categoryId === before.p.categoryId
@@ -130,6 +139,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
         sizesOut: finishedText(e.sizes, e.sizesOut ?? p.sizesOut), coloursOut: finishedText(e.colours ?? p.colours, e.coloursOut ?? p.coloursOut), ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
       },
     })
+    if (counts) await writeCounts(tx, id, counts)
     if (!same(e.imageKeys, base.imageKeys)) {
       await tx.productImage.deleteMany({ where: { productId: id, imageKey: { notIn: e.imageKeys } } })
       await tx.productImage.updateMany({ where: { productId: id }, data: { isPrimary: false } })

@@ -1,4 +1,5 @@
 // ZP-975: add a product from a phone and put it on the business's websites in one step. Server only.
+import { countedTotal, fitCounts, writeCounts, type VariantCount } from './variants'
 import { finishedText } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { Website } from '@/lib/business-context'
@@ -38,6 +39,13 @@ export async function addProductChoices(db: PrismaClient): Promise<AddProductCho
   return { websites: websites.map(({ id, name, sells, mainColour, background }) => ({ id, name, sells, colours: { mainColour, background } })), categories, known: { brands: used('brand'), models: used('model') } }
 }
 
+/** The counts for what the product has, or a refusal the form can show under them. */
+export function fittedCounts(given: readonly VariantCount[] | undefined, sizes: string | null | undefined, colours: string | null | undefined): VariantCount[] {
+  const r = fitCounts(given ?? [], sizes, colours)
+  if (!r.ok) throw fieldError(400, 'variants', r.error)
+  return r.value
+}
+
 export const fieldError = (status: number, field: string, message: string, extra = {}) => new WebsiteError(status, message, { fieldErrors: { [field]: message }, ...extra })
 
 export async function categoryFor(db: PrismaClient, p: Pick<NewWebsiteProduct, 'newCategory' | 'categoryId'>): Promise<number | null> {
@@ -70,6 +78,9 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
   const chosen = websites.filter((w) => p.websiteIds.includes(w.id))
   if (chosen.length !== p.websiteIds.length) throw fieldError(400, 'websiteIds', 'One of these websites is not there any more. Choose again.')
   await needPictures(p.imageKeys, 'imageKeys')
+  // ZP-981: counted by size and colour: the product's quantity is the sum.
+  const counts = fittedCounts(p.variants, p.sizes, p.colours)
+  if (counts.length) p = { ...p, quantity: countedTotal(counts) }
   const categoryId = await categoryFor(db, p)
   const price = p.priceUsd ?? 0
   const added = await db.$transaction(async (tx) => {
@@ -95,6 +106,7 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
         imageUrl: imageUrlForKey(p.imageKeys[0]), images: { create: p.imageKeys.map((imageKey, i) => ({ imageKey, sortOrder: i, isPrimary: i === 0 })) },
       },
     })
+    await writeCounts(tx, id, counts)
     if (chosen.length) {
       const r = await publishProduct(tx, id, { publish: true })
       if (!r.ok) throw new WebsiteError(400, `${describeMissing(r.missing)} first.`)

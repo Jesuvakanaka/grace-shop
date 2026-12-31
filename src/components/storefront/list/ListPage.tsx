@@ -1,6 +1,7 @@
 "use client";
 
 // ZP-982: the customer's list: change sizes and numbers, take things off, then send one WhatsApp message.
+import { isFinished } from "@/lib/websites/variants";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics/client";
@@ -144,8 +145,8 @@ function Line({ full: { line, product: p }, onRemove }: { full: FullLine; onRemo
           {p.availability === "SOLD_OUT" ? <p className="m-0 text-sm text-brand-ink-soft">Sold out now. We will ask when it is back.</p> : p.preOrder ? <p className="m-0 text-sm text-brand-ink-soft">{p.preOrder}</p> : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          {p.sizes.length ? pick("Size", chosen.size, p.sizes, (size) => change({ size }), p.sizesOut) : null}
-          {p.colours.length > 1 ? pick("Colour", chosen.colour, p.colours, (colour) => change({ colour }), p.coloursOut) : null}
+          {p.sizes.length ? pick("Size", chosen.size, p.sizes, (size) => change({ size }), p.sizes.filter((s) => isFinished("size", s, chosen.colour, p))) : null}
+          {p.colours.length > 1 ? pick("Colour", chosen.colour, p.colours, (colour) => change({ colour }), p.colours.filter((c) => isFinished("colour", c, chosen.size, p))) : null}
           <div className="flex flex-col gap-1 text-xs text-brand-ink-soft">
             <span id={`${id}-n`}>How many</span>
             <div role="group" aria-labelledby={`${id}-n`} className="flex items-center rounded-[2px] border border-brand-ink/25! bg-white text-brand-ink">

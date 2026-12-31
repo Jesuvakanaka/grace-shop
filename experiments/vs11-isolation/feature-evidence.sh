@@ -2,24 +2,26 @@
 # ZP-1669: the feature evidence, run from a clean checkout of one commit and kept as files.
 # It is the same thing a reviewable job would do, on this machine only: no cloud, no CI, no shared database.
 #   bash experiments/vs11-isolation/feature-evidence.sh <commit> <folder for everything it writes>
-# It makes its own working copy of <commit> (git worktree), so nothing uncommitted can take part. node_modules is
-# borrowed from the checkout it is started from. Needs Postgres on this machine (DATABASE_URL, VS11_ADMIN_URL or the
+# It makes its own working copy of <commit> (git worktree) beside this checkout, so nothing uncommitted can take part.
+# The installed packages are the ones of the checkout it is started from (linked file by file, nothing is installed);
+# the database client is generated afresh from the commit's own schema. Needs Postgres on this machine (DATABASE_URL, VS11_ADMIN_URL or the
 # defaults) and a Chromium (PLAYWRIGHT_CHROMIUM_PATH when it is not Playwright's own).
 # Every command is written to run-record.txt with its exit status and its counts; every log and picture is kept
 # beside it with its sha256, so a reviewer can run the same lines and compare.
 set -u
 HERE="$(cd "$(dirname "$0")/../.." && pwd)"
 COMMIT=$(git -C "$HERE" rev-parse "${1:?commit}") || exit 2
-OUT=$(mkdir -p "${2:?folder}" && cd "$2" && pwd); COPY="/tmp/feature-evidence-${COMMIT:0:10}"
+OUT=$(mkdir -p "${2:?folder}" && cd "$2" && pwd); COPY="$(dirname "$HERE")/.feature-evidence-${COMMIT:0:10}"
 git -C "$HERE" worktree remove --force "$COPY" >/dev/null 2>&1; rm -rf "$COPY"
 git -C "$HERE" worktree add --detach "$COPY" "$COMMIT" >/dev/null 2>&1 || { echo "cannot check out $COMMIT"; exit 2; }
-ln -s "$HERE/node_modules" "$COPY/node_modules"
+cp -al "$HERE/node_modules" "$COPY/node_modules" || { echo "cannot link the packages"; exit 2; }
+rm -rf "$COPY/node_modules/.prisma" "$COPY/node_modules/.cache"; cp -r "$HERE/node_modules/.prisma" "$COPY/node_modules/.prisma"
 cd "$COPY"; mkdir -p "$OUT/pictures"; R="$OUT/run-record.txt"; FAILED=0
 {
   echo "Feature evidence run record"
   echo "started (UTC):     $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "commit:            $COMMIT"
-  echo "working copy:      a fresh git worktree of that commit; uncommitted files in it: $(git status --porcelain | grep -v '^?? node_modules$' | wc -l)"
+  echo "working copy:      a fresh git worktree of that commit; uncommitted files in it: $(git status --porcelain | wc -l)"
   echo "node:              $(node --version)   postgres: $(psql --version 2>/dev/null | head -1)"
   echo "environment:       made-up data only; GRACE_MULTI_BUSINESS=true, VYRA_SAMPLE_AI=true (no AI key), local photo storage; every database is made and dropped by the run"
   echo
@@ -52,5 +54,5 @@ step "journeys A to G in a browser (retry of the AI service is in D)" 6-journeys
   echo "--- sha256 of every log ---"; (cd "$OUT" && sha256sum ./*.log | sed 's/  \.\//  /')
   echo "--- sha256 of every picture ($(ls "$OUT"/pictures/*.png 2>/dev/null | wc -l)) ---"; (cd "$OUT/pictures" && sha256sum ./*.png 2>/dev/null | sed 's/  \.\//  /')
 } >> "$R"
-cd "$HERE"; git worktree remove --force "$COPY" >/dev/null 2>&1
+cd "$HERE"; git worktree remove --force "$COPY" >/dev/null 2>&1; rm -rf "$COPY"
 echo "overall exit $FAILED, record in $R"; exit $FAILED
