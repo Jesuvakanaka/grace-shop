@@ -1,0 +1,3 @@
+
+1. One shop is damaged
+NOT RIGHT: saving from the copy says that one photo the database names is not in the photo storage
