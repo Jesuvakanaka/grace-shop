@@ -1,0 +1,6 @@
+$ ONLY=a1-Home (then a1-List) THROTTLING=devtools LIGHTHOUSE=... npx tsx experiments/vs11-isolation/speed.ts <folder> 3
+31 December 2026, vs11/zp-495-help-in-menu, build with GRACE_MULTI_BUSINESS=true, this machine
+
+| Website | Page | Speed | Ease of use | Good practice | Search | Main picture (s) | Jumps | Busy (ms) | Weight (KB) |
+| Msasa Style | Home | 93 | 100 | 96 | 100 | 1.9 | 0.000 | 221 | 571 |
+| Msasa Style | List | 93 | 100 | 96 | 100 | 1.9 | 0.000 | 220 | 576 |

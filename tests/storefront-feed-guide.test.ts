@@ -85,6 +85,11 @@ describe('when the pop-up opens', () => {
     assert.strictEqual(shouldOpenGuide({ hidden: false, hash: '#top', replay: false }), true);
   });
 
+  test("on Vyra's websites: never by itself, always from the menu", () => {
+    assert.strictEqual(shouldOpenGuide({ hidden: false, hash: '', replay: false, menuOnly: true }), false);
+    assert.strictEqual(shouldOpenGuide({ hidden: false, hash: '', replay: true, menuOnly: true }), true);
+  });
+
   test('from the menu (?guide=1): opens even when hidden', () => {
     assert.strictEqual(shouldOpenGuide({ hidden: true, hash: '', replay: true }), true);
   });

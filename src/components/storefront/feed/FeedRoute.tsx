@@ -4,6 +4,7 @@
 // on About / Visit us) opened after hydration, when the URL becomes the
 // feed's (FlipFeed `route`). Server component; the same cached reads as the
 // landing page (src/app/site/page.tsx).
+import { multiBusiness } from "@/lib/business-context";
 import { notFound } from "next/navigation";
 import { buildWhatsAppLink } from "@/lib/site-settings/whatsapp";
 import { loadFeed } from "@/lib/storefront/feed-data";
@@ -30,6 +31,7 @@ export async function FeedRoute({ route }: { route: FoldedRoute }) {
       links={{ visit: to(SITE_ROUTES.visit), call: telHref(shell.settings.contacts.phone), home: to(SITE_ROUTES.home) }}
       hasWhatsApp={buildWhatsAppLink(shell.settings) !== null}
       menu={{ nav: shell.nav, whatsappHref: shell.whatsappHref, social: shell.social, current: shell.homeHref }}
+      helpInMenu={multiBusiness()}
       route={{ overlay: landing.overlay }}
     />
   );

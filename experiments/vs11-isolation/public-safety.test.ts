@@ -153,3 +153,11 @@ test('a shared link shows its own product, price and the way to ask before any s
   assert.ok(await later.evaluate(() => 'feedMore' in document.documentElement.dataset))
   await later.close()
 })
+
+test('a first visit shows the product and no help window; the help opens from the menu', async () => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 } }), help = p.locator('dialog[open]').filter({ hasText: /How to use/ })
+  await p.goto(`http://${SHOPS[0]}:${port}/`, { waitUntil: 'load' }); await p.waitForFunction(() => 'feedMore' in document.documentElement.dataset); await p.waitForTimeout(2500)
+  assert.strictEqual(await help.count(), 0, 'nothing opens by itself')
+  await p.getByRole('button', { name: /menu/i }).first().click(); await p.getByRole('link', { name: /How to use/ }).first().click()
+  await help.waitFor(); await p.close()
+})

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { CatalogueHome } from "@/components/storefront/catalogue/CatalogueHome";
 import { hasPages } from "@/lib/brand";
-import { currentBrand } from "@/lib/business-context";
+import { currentBrand, multiBusiness } from "@/lib/business-context";
 import { isValidSlug } from "@/lib/storefront-model/slug";
 import { SHEET_PARAM } from "@/lib/storefront/feed-sheet";
 import { FlipFeed } from "@/components/storefront/feed/FlipFeed";
@@ -49,6 +49,7 @@ export default async function StorefrontHome({ searchParams }: Props) {
       links={{ visit: to(SITE_ROUTES.visit), call: telHref(shell.settings.contacts.phone), home: to(SITE_ROUTES.home) }}
       hasWhatsApp={buildWhatsAppLink(shell.settings) !== null}
       menu={{ nav: shell.nav, whatsappHref: shell.whatsappHref, social: shell.social, current: shell.homeHref }}
+      helpInMenu={multiBusiness()}
     />
   );
 }

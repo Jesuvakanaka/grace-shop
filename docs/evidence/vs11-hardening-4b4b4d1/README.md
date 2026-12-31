@@ -13,10 +13,10 @@ with `GRACE_MULTI_BUSINESS=true`. Nothing was merged or deployed, no live server
 | Public routes limited | Products, reviews, visits and hearts; other visitors are not slowed down. The counts are kept in the server's memory, so with two servers a visitor gets twice as much | `public-safety.txt` |
 | Safety headers | **New.** Strict content policy with a new number on each page, HSTS, nosniff, referrer, permissions, no framing. 250 pages opened in a real browser: nothing blocked | `public-safety.txt` |
 | Strange requests, private words | 1,182 requests: no private value, no trace. **Two faults found and corrected**: an address that cannot be read (`/p/%`) and an unknown method gave a breakdown (500), now 400 and 405. By the engineer's own test; the *independent* review is open | `public-safety.txt` |
-| `npm audit`, runtime | No critical. 4 high, all inside the Prisma command line (`deepmerge-ts`, `effect`), which reads only our own files at release and answers no visitor; the correction is Prisma 8, a breaking change. 2 moderate: corrected afterwards on `vs11/zp-495-dependencies` (five small versions in `package-lock.json`: fast-xml-parser 5.12.2 with its three helpers, semver 7.8.6 inside sharp), kept apart because it also changes Grace Shop | `npm audit --omit=dev` |
+| `npm audit`, runtime | No critical. 4 high, all in the Prisma command line: each one, by command, with what we do about it, is below. 2 moderate: corrected on `vs11/zp-495-dependencies` | "The four findings that stay" |
 | Found by search engines | **New.** Every website was hidden for good. Now an open website has its own robots.txt and sitemap, on a server named `production` only. Test copies stay hidden | `public-safety.txt` |
 | Ease of use, good practice, search at least 95 | Passed on all six pages: 100, 96 to 100, 100 | `speed.txt` |
-| Speed at least 85, first picture under 2.5 s, jumps under 0.1 | Five of the six kinds of visit pass; see below | `speed.txt` |
+| Speed at least 85, first picture under 2.5 s, jumps under 0.1 | Every kind of visit measured passes, after Michael's decision of 31 December about the help window; see below. On this machine, not at Google | `speed.txt`, `speed-help-in-menu.txt` |
 | Cold start | The program is ready in 2.0 to 2.9 s on one core here, and its first page takes 0.3 to 0.4 s more. Google adds its own time for a new machine: **not measured** | below |
 
 ## Speed
@@ -33,12 +33,56 @@ Lighthouse 12, mobile, really slowed line and processor (`--throttling-method=de
 | Electronics | List | 94 | 95 | 1.7 s | 1.8 s |
 | Electronics | Product | 97 | 95 | 1.9 s | 1.9 s |
 
-"Before" is one run each. The figures in bold are **below the gate**. On a first visit the photo is there after about 2 seconds; the help window (how to move around the feed) opens when the
-program is ready, after about 4, and Lighthouse counts its words as the main thing on the page. Without that window the same page passes. It was not removed: whether new visitors get the help is the
-owner's choice. Lighthouse's calculated mode was used once, before the changes (`simulate`: 80 to 94); it was not repeated.
+"Before" is one run each. The figures in bold were **below the gate** on `4b4b4d1`: the help window opened over the product after about 4 seconds, and Lighthouse counts its words as the
+main thing on the page.
+
+**Decided by Michael, 31 December 2026: on Vyra's fashion websites the help opens only from the menu.** Grace Shop still opens it on a first visit. Branch `vs11/zp-495-help-in-menu`. Only what this
+touches was measured again, in the same way (middle of three):
+
+| Website | Page | With the window | Without | First picture, with | Without |
+| -- | -- | -- | -- | -- | -- |
+| Fashion | Home, first visit | 79 | 93 | 4.2 s | 1.9 s |
+| Fashion | List, first visit | 77 | 93 | 4.3 s | 1.9 s |
+
+Run again for it: help window tests 16 of 16; three public page tests in a real browser (every page opens with nothing blocked, a shared link, and a new one: nothing opens by itself and the menu opens
+the help); Grace Shop's storefront smoke, which checks that its own window still opens: 19 passed, 1 skipped. On a slow line the first photos are there after about 3 seconds; from about 7 seconds
+the page slides once through that product's photos, as it did before.
 
 A shared link of the fashion website was wrong, not only slow: until the program was ready it showed the *first* product of the feed. Now it shows the product itself, its price, and a working WhatsApp link, also without any script.
 The window then grew once more when the details came (jump 0.215); they now come with the page (0.000).
+
+## The four findings that stay
+
+`npm audit --omit=dev` on `6cb4356`, 31 December 2026: 4 high, 0 of any other kind. They are two faults and the two packages that bring them in. All come with `prisma` 6.19.3 (`prisma` > `@prisma/config` > `effect` 3.21.0 and
+`deepmerge-ts` 7.1.5). npm offers one correction, `prisma` 8.0.1, a breaking change.
+
+| Finding | What sets it off | Does our use set it off? | What we do |
+| -- | -- | -- | -- |
+| `effect` up to 3.22.0, [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) | A long text checked against a `Schema.TemplateLiteral` with two or more free parts | No. Neither `@prisma/config` nor the Prisma program makes one (searched in both) | Accepted for release use. First choice of correction below |
+| `deepmerge-ts` before 8.0.0, [GHSA-ggr8-5vv4-36mx](https://github.com/advisories/GHSA-ggr8-5vv4-36mx) | Two objects that contain themselves are merged. Plain JSON cannot | No. It only merges a `prisma.config` file, and we have none | Accepted for release use. **Do not add a `prisma.config` file** before it is corrected |
+| `@prisma/config` | Only because it holds the two above | As above | Goes away with them |
+| `prisma` | Only because it holds `@prisma/config` | As above | Goes away with them |
+
+By command. Loading was watched (a loader hook, Node 22): every Prisma command loads both packages, so the table says what each one is given.
+
+| Command | Where it runs | What it reads | Can a visitor or a shop reach it? | Disposition |
+| -- | -- | -- | -- | -- |
+| `prisma generate` (`postinstall`, both Dockerfiles) | A developer's machine, GitHub, the image build | Our `schema.prisma` and `package.json` | No | Accepted |
+| `prisma migrate deploy` (`npm run migrate`, `server/migrate.ts`, the release job) | GitHub, the release job, once for each business | Our schema and migrations, the address of the database | No | Accepted. A stuck run stops the release, and the shops go on with the old version |
+| `prisma migrate status` (`npm run migrate:status`) | By hand | The same | No | Accepted |
+| `prisma db push`, `prisma migrate reset`, `prisma studio` (`db:push`, `db:reset`, `db:studio`, `scripts/init-system.js`) | A developer's machine only; the first two are refused on a live database by `scripts/lib/db-safety.js` | The same | No | Accepted for development. Never on a server |
+| The running shop (`server/vyra.ts`, Next's `server.js`, `@prisma/client`) | The server | Visitors' requests | Yes | **Loads neither package** (watched with a real query). Nothing to accept |
+
+The packages do lie in the image, because the release job uses the same image. They are files there, not a running part.
+
+Next, as a small piece of its own and not done here: `effect` 3.22.6 has the correction and is the same main version, so an npm `overrides` line can bring it without Prisma 8; then `deepmerge-ts` 8 or Prisma 8. Each changes the program that
+updates every shop's database, so it needs the release rehearsal, not only an audit. Look again at the latest before the first real customer, or at once if a `prisma.config` file or a new use of these packages comes in.
+
+## Known limit: some presses on WhatsApp are not counted
+
+On a shared link the WhatsApp button works before the page's own program has come. A visitor on slow internet who presses it in those first seconds **reaches the shop, but the press is not counted**. So the count of ZP-1678
+(`vs11/zp-1678-first-results`, `docs/deployment/vyra-results.md`) is a lowest number, never the number of messages. It is kept as it is on purpose: counting it would mean sending the visitor through an address of ours first, which is
+slower and one more thing that can fail between a customer and the shop. For the first customer's review, ask the owner how many messages came.
 
 ## Tests
 
@@ -51,7 +95,7 @@ The window then grew once more when the details came (jump 0.215); they now come
 | Storefront and related tests | 568: 567 passed, 1 failed because it compared the old text of one line; test corrected, its file passes (3 of 3). `vyra-public-pages.test.ts` (3) is new |
 | Grace Shop, before and after | 55 screens and 94 addresses the same; storefront smoke 19 passed, 1 skipped; its headers are unchanged |
 
-Not run: the complete set of tests, CI on this branch, speed on Google or on a phone in Zimbabwe, a real phone, a screen reader, an independent review.
+Not run: the complete set of tests (one was started on the joined version on 31 December, run 52901883197, and stopped unfinished at Michael's later instruction: it gives no result), CI on this branch, speed on Google or on a phone in Zimbabwe, a real phone, a screen reader, an independent review.
 
 ## Choices made here, easy to change
 

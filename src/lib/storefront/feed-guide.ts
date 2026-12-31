@@ -63,10 +63,12 @@ export function withoutGuideParam(pathname: string, search: string, hash: string
 /**
  * Open on mount? Never when the page opened on a `#look-<slug>` (a shared
  * look, or coming back mid-browse). Otherwise from the menu always; on a
- * landing unless the visitor chose not to see it again.
+ * landing unless the visitor chose not to see it again, or `menuOnly`
+ * (ZP-495, Vyra's websites: the product comes first, the help is in the menu).
  */
-export function shouldOpenGuide(input: { hidden: boolean; hash: string; replay: boolean }): boolean {
+export function shouldOpenGuide(input: { hidden: boolean; hash: string; replay: boolean; menuOnly?: boolean }): boolean {
   if (parseLookHash(input.hash) !== null) return false
+  if (input.menuOnly && !input.replay) return false
   return input.replay || !input.hidden
 }
 

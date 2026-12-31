@@ -111,6 +111,8 @@ export type FlipFeedProps = {
    * overlay, the overlay entry (?o=…) is pushed on top (oneViewHistory).
    */
   route?: { overlay: FeedOverlay | null };
+  /** ZP-495: on Vyra's websites the pop-up opens only from the menu. */
+  helpInMenu?: boolean;
 };
 
 /** ZP-518: once per page load, so a soft navigation (a collection from the menu) does not bring the pop-up back. */
@@ -139,6 +141,7 @@ export function FlipFeed({
   menu,
   landing,
   route,
+  helpInMenu = false,
 }: FlipFeedProps) {
   /** The tab of the items on screen (changes only together with them). */
   // ZP-1159: the looks, the tab and paging (useFeedPaging.ts).
@@ -372,7 +375,7 @@ export function FlipFeed({
       const open =
         !guideShownThisLoad &&
         initialItems.length > 0 &&
-        shouldOpenGuide({ hidden: readGuideHidden(localStore()), hash: window.location.hash, replay: false });
+        shouldOpenGuide({ hidden: readGuideHidden(localStore()), hash: window.location.hash, replay: false, menuOnly: helpInMenu });
       setGuide(open ? "open" : "done");
       if (open) {
         guideShownThisLoad = true;
