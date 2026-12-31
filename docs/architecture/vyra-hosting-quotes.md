@@ -1,8 +1,13 @@
-# Asking for written hosting prices (ZP-976)
+# Asking for written hosting prices (ZP-976): draft
 
-Not sent. It is a message to companies outside, in Vyra's name, so Michael decides if, by whom and under which company name. Nothing in it
-names a customer. The answers go in the workbook `vyra-hosting-costs.xlsx`, sheet Quotes; until then Liquid has no number anywhere.
+**Draft. Not sent, and not to be sent without Michael's word** (31 December 2026: use Vyra as the company name; do not send). It names no customer.
+Still to fill in before sending: who signs, and the address for the answer. The answers go in the workbook `vyra-hosting-costs.xlsx`, sheet Quotes; until
+then Liquid has no number anywhere.
 
+> To: Liquid Intelligent Technologies, Zimbabwe (cloud services)
+> From: Vyra
+> Subject: Request for a written price: hosting for online shops
+>
 > We run small online shops for businesses in Zimbabwe and want a written monthly price, in US dollars and with tax shown apart, valid for 60 days:
 >
 > 1. One virtual server, 2 cores and 4 GB, 40 GB of fast disk, running all the time, and where it stands (Harare, Johannesburg or elsewhere).
@@ -14,5 +19,9 @@ names a customer. The answers go in the workbook `vyra-hosting-costs.xlsx`, shee
 > 7. Help: hours, languages, how fast you answer, and its price.
 > 8. Set-up cost, shortest contract, notice, and what it costs to take our data away.
 > 9. Protection against attacks, and which security certificates you hold.
+> 10. Whether our customers' data stays inside Zimbabwe at all times, copies included.
+>
+> Thank you. Vyra
 
-For Google, Microsoft and Amazon only 5 to 7 are open, and for Google the database price for Johannesburg in writing.
+For Google, Microsoft and Amazon the same letter with only points 5 to 7, and for Google the database price for Johannesburg in writing. What their public pages
+already answer is in `vyra-hosting-providers.md`.

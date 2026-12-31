@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""ZP-976: checks docs/architecture/vyra-hosting-costs.xlsx without trusting its formulas, and writes its typed-in numbers as CSV.
+
+  python3 experiments/vs11-isolation/cost-check.py            # check
+  python3 experiments/vs11-isolation/cost-check.py --export   # check, then write docs/architecture/vyra-cost-inputs.csv
+
+It reads the numbers a person typed in (Prices, Assumptions), works the hosting totals out again here in plain Python, and compares them
+with what the workbook shows. It also counts the formulas and looks for any cell showing an error. Needs openpyxl. The workbook must have
+been opened and saved by a spreadsheet program (or recalc.py), so that it holds its results."""
+import csv, math, os, sys
+import openpyxl
+
+HERE = os.path.dirname(os.path.abspath(__file__)); BOOK = os.path.join(HERE, '../../docs/architecture/vyra-hosting-costs.xlsx'); OUT = os.path.join(HERE, '../../docs/architecture/vyra-cost-inputs.csv')
+shown = openpyxl.load_workbook(BOOK, data_only=True); typed = openpyxl.load_workbook(BOOK)
+bad = []
+
+formulas = errors = empty = 0
+for s in typed:
+    for row in s.iter_rows():
+        for c in row:
+            if isinstance(c.value, str) and c.value.startswith('='):
+                formulas += 1; v = shown[s.title][c.coordinate].value
+                if v is None: empty += 1
+                if isinstance(v, str) and v.startswith('#'): errors += 1; bad.append(f'{s.title}!{c.coordinate} shows {v}')
+print(f'{formulas} formulas, {errors} showing an error, {empty} without a result')
+if empty: bad.append('some formulas have no result: open and save the workbook in a spreadsheet program first')
+
+P, A, H = shown['Prices'], shown['Assumptions'], shown['Hosting']
+num = lambda v: v if isinstance(v, (int, float)) else 0.0
+price = {col: {r: num(P[f'{col}{r}'].value) for r in range(4, 18)} for col in 'BCD'}
+websites, visits, mb, photo_gb, db_gb, per_db, per_second, busiest, standby = (A[f'B{r}'].value for r in range(4, 13))
+
+def hosting(col, n):
+    p = price[col]; dbs = math.ceil(n / per_db); programs = max(1, math.ceil(n * websites * visits / 30 * busiest / 3600 / per_second)); gb = n * websites * visits * mb / 1024
+    database = dbs * (p[14] if standby == 1 else p[4]) + max(10 * dbs, n * db_gb) * (p[5] * (1 + standby) + p[6])
+    return database + programs * (p[7] + p[8] * p[9]) + p[10] + n * photo_gb * p[13] + max(0, gb - p[12]) * p[11]
+
+for name, col, row in (('Google', 'B', 14), ('Amazon', 'C', 22), ('Microsoft', 'D', 30)):
+    line = []
+    for c in 'BCDEF':
+        n = H[f'{c}4'].value; mine = hosting(col, n); theirs = H[f'{c}{row}'].value; line.append(f'{n}: {mine:,.2f}')
+        if theirs is None or abs(mine - theirs) > 0.005: bad.append(f'{name}, {n} businesses: worked out {mine:.2f}, the workbook shows {theirs}')
+    print(f'{name:10} a month, by businesses  ' + '   '.join(line))
+
+pilot = shown['Pilot']
+for col, want in (('B', 12 * (30 + 30 * 0.8) + 100), ('C', 12 * 60 + 100)):
+    if abs(pilot[f'{col}7'].value - want) > 0.005: bad.append(f'Pilot!{col}7 shows {pilot[f"{col}7"].value}, worked out {want}')
+print(f'Pilot, money in over 12 months: {pilot["B7"].value:,.0f} and {pilot["C7"].value:,.0f}')
+
+if '--export' in sys.argv and not bad:
+    with open(OUT, 'w', newline='') as f:
+        out = csv.writer(f); out.writerow(['sheet', 'cell', 'what', 'for', 'value', 'source or reason'])
+        for r in range(4, P.max_row + 1):
+            if P[f'A{r}'].value is None: continue
+            for col in 'BCD': out.writerow(['Prices', f'{col}{r}', P[f'A{r}'].value, P[f'{col}3'].value, P[f'{col}{r}'].value, P[f'E{r}'].value])
+        for r in range(4, A.max_row + 1):
+            if A[f'A{r}'].value is not None: out.writerow(['Assumptions', f'B{r}', A[f'A{r}'].value, '', A[f'B{r}'].value, A[f'C{r}'].value])
+        for name in ('Pilot', 'AI'):
+            s = shown[name]; t = typed[name]
+            for r in range(4, s.max_row + 1):
+                for col in 'BC':
+                    v = t[f'{col}{r}'].value
+                    if s[f'A{r}'].value is None or col == 'C' and name == 'AI': continue
+                    if v is None or isinstance(v, (int, float)): out.writerow([name, f'{col}{r}', s[f'A{r}'].value, s[f'{col}3'].value if name == 'Pilot' else '', 'NOT KNOWN' if v is None else v, s[f'{"D" if name == "Pilot" else "C"}{r}'].value])
+    print(f'written: {os.path.relpath(OUT)}')
+for b in bad: print('NOT RIGHT:', b)
+sys.exit(1 if bad else 0)

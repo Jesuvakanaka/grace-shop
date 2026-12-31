@@ -71,6 +71,7 @@ Numbers, sources and dates are in the workbook. All the time running, 1 / 10 / 5
 - Google's $49 for the database is printed for Iowa. One other list gives the same for Johannesburg; the first bill will tell. The other prices are for South Africa or its price group.
 - The older monthly figures for 1,000 shops ($1,369, $1,537, $1,753) had about the same traffic and photos, but leave only $74 to $397 for databases. A database for each shop, 23 on a server, costs about
   $2,300 to $2,900 by itself. With their traffic our way comes to about $3,900 (Google). A pooler or larger servers would lower it. Neither was tried, and no 500 or 1,000-shop benchmark was run.
+- Limits, promised uptime, help and where the data lies, company by company: `vyra-hosting-providers.md`. At Google a database without a standby has no promised uptime.
 - **Still missing for ZP-976:** written quotes (the request is ready: `vyra-hosting-quotes.md`), promised uptime, volume discounts, the real cost of help, set-up and winning a customer, and speed measured at a provider.
   Condition by condition: `vyra-start-acceptance.md`.
 
