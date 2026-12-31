@@ -103,4 +103,17 @@ describe('a size or colour that costs more or less', () => {
     // Kept for its price alone, a row says nothing about stock.
     assert.equal(toPublicProduct(row('SHOW_PRICE'), { now: new Date() }).sizesOut, undefined)
   })
+  it('every size finished: the product is sold out by itself, while one size left keeps it on sale', () => {
+    const row = (sizesOut: string | null, coloursOut: string | null = null) => ({ id: 1, itemNumber: 'V-1', productName: 'Shirt', publicName: null, slug: 'shirt', publicDescription: null, colours: 'Red, Navy', sizes: 'S, M', sizesOut, coloursOut, variants: [], featured: false, sortOrder: 0, published: true, publishedAt: null, priceDisplay: 'SHOW_PRICE', sellingPriceUsd: 25, currentQuantity: 40, listingType: 'IN_STOCK', preorderShipFrom: null, preorderShipTo: null, loveCount: 0, specs: null, category: { slug: 'tops', name: 'Tops' }, images: [] }) as unknown as PublicProductRow
+    const now = { now: new Date() }
+    assert.equal(toPublicProduct(row('S, M'), now).availability, 'SOLD_OUT')
+    assert.equal(toPublicProduct(row(null, 'Red, Navy'), now).availability, 'SOLD_OUT')
+    assert.equal(toPublicProduct(row('S'), now).availability, 'IN_STOCK')
+    assert.equal(toPublicProduct(row(null), now).availability, 'IN_STOCK')
+    // No sizes and no colours: only the number counts.
+    assert.equal(toPublicProduct({ ...row(null), sizes: null, colours: null } as PublicProductRow, now).availability, 'IN_STOCK')
+    // A product still to arrive is never sold out.
+    assert.equal(toPublicProduct({ ...row('S, M'), listingType: 'PRE_ORDER', currentQuantity: 0 } as unknown as PublicProductRow, now).availability, 'IN_STOCK')
+  })
+
 })

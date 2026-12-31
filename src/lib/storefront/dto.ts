@@ -228,6 +228,10 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
   const marked = (all: string[], text: string | null | undefined, zero: string[]) => all.filter((o) => finishedOptions(all, text).includes(o) || zero.includes(o))
   const sizesOut = marked(splitOptions(row.sizes), row.sizesOut, counted.sizes), coloursOut = marked(splitOptions(row.colours), row.coloursOut, counted.colours)
   const pairsOut = counted.pairs.filter(([s, c]) => !sizesOut.includes(s) && !coloursOut.includes(c))
+  // ZP-981: when every size, or every colour, is finished there is nothing left to choose, so the product is sold out.
+  const allSizes = splitOptions(row.sizes), allColours = splitOptions(row.colours)
+  const nothingLeft = (allSizes.length > 0 && allSizes.every((o) => sizesOut.includes(o))) || (allColours.length > 0 && allColours.every((o) => coloursOut.includes(o)))
+    || (allSizes.length > 0 && allColours.length > 0 && allSizes.every((sz) => sizesOut.includes(sz) || allColours.every((c) => coloursOut.includes(c) || pairsOut.some(([ps, pc]) => ps === sz && pc === c))))
   const dto: PublicProduct = {
     slug: row.slug ?? '',
     name,
@@ -240,7 +244,7 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     ...(pairsOut.length ? { pairsOut } : {}),
     ...(publicPriceUsd(row) !== null && diffsOf(variants).length ? { priceDiffs: diffsOf(variants) } : {}),
     // A pre-order is never sold out (its stock is 0 until it arrives).
-    availability: preOrder ? 'IN_STOCK' : getAvailability(row.currentQuantity, options.fewLeftThreshold ?? FEW_LEFT_THRESHOLD),
+    availability: preOrder ? 'IN_STOCK' : nothingLeft ? 'SOLD_OUT' : getAvailability(row.currentQuantity, options.fewLeftThreshold ?? FEW_LEFT_THRESHOLD),
     preOrder,
     images,
     video: video(row.video),
