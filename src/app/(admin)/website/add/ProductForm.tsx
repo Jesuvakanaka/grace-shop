@@ -369,6 +369,15 @@ function OwnDetails({ product, websiteId }: { product: ProductToEdit['product'];
       It has {new Intl.ListFormat('en').format(parts)}.{' '}
       <Link href={`/website/sites/${websiteId}?product=${product.id}&q=${encodeURIComponent(product.itemNumber)}`} className="link-btn">Change them</Link>
     </p>
+    {/* ZP-1331: the website's own photos themselves, so that a photo somebody changed is seen here before a save says yes to it. */}
+    {own.photos && own.imageKeys.length > 0 && (
+      <div className="-mt-1 mb-2 pl-8" data-testid={`add-site-photos-${websiteId}`}>
+        <p className="m-0 text-xs text-slate-500">{own.imageKeys.length === 1 ? 'The photo this website shows:' : 'The photos this website shows:'}</p>
+        <ul className="m-0 mt-1 flex list-none flex-wrap gap-2 p-0">
+          {own.imageKeys.map((key, i) => <li key={key}><Picture imageKey={key} size={72} alt={`Photo ${i + 1} on this website`} /></li>)}
+        </ul>
+      </div>
+    )}
     {waits}
     </>
   );

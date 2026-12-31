@@ -472,6 +472,14 @@ async function main() {
     await o.reload(); await more(); const seen2 = await words()
     check(await typed() === 'Typed while a photo was waiting.' && (await notice()) === 1 && /its own (price, \$65 and its own )?photos|own photos/.test(seen2), `after the reload the typing is kept and the form says the website has its own photos: ${seen2.slice(Math.max(0, seen2.indexOf('It has')), seen2.indexOf('It has') + 70)}`)
     check(await o.getByTestId('add-save').isDisabled() && same(await state(), photoWaits), 'nothing is approved or written by reloading'); await shot(o, 'draft-after-reload-photo-waiting')
+    // The changed photo itself is in the form, beside the website it is for: the owner sees it before any yes.
+    const shownPhoto = o.getByTestId('add-site-photos-style').locator('img'), src = (await shownPhoto.first().getAttribute('src').catch(() => null)) ?? ''
+    check((await shownPhoto.count()) === 1 && src.includes(path.basename(otherPhoto).replace(/\.[a-z]+$/, '')), `the form shows the photo that waits: ${src.slice(0, 120)}`)
+    check(await shownPhoto.first().evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0).catch(() => false), 'and the picture really loads'); await shot(o, 'draft-changed-photo-is-shown', 'add-site-photos-style')
+    check(same(await state(), photoWaits), 'looking at it approves nothing: not on show, no approval, same stock and other websites')
+    // Only now, having seen it and said so, the owner's save is the yes for that photo.
+    await o.getByTestId('add-sites-looked').check(); await saveNow(); const a4 = await state()
+    check(a4.live && !a4.waiting && a4.photos === otherPhoto && a4.approvals === photoWaits.approvals + 1 && a4.stock === photoWaits.stock && a4.others === photoWaits.others && a4.text === 'Typed while a photo was waiting.', `after the explicit yes it is on show with the photo the owner saw: ${JSON.stringify(a4)}`)
 
     // Put back as it was, so the next steps find the shop as before.
     // (As an approver, in one transaction: a change of the description by anybody else would itself take the shirt off its website.)
