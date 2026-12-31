@@ -1,0 +1,51 @@
+Grace Shop (one shop, GRACE_MULTI_BUSINESS not set) with the two corrected packages in place. 31 December 2026, one machine, made-up catalogue.
+node_modules: effect 3.22.6, deepmerge-ts 8.0.2 (npm ls: both 'overridden' under @prisma/config 6.19.3)
+
+$ npm audit --omit=dev; npx prisma generate; npx prisma migrate deploy; npm run smoke:fixture; npx next build
+found 0 vulnerabilities
+
+
+No pending migrations to apply.
+> tsx scripts/storefront-smoke-fixture.ts
+
+Storefront smoke fixture: 5 published pieces in 2 categories.
+└ ƒ /website/sites/[site]/own
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+BUILD_EXIT 0
+
+$ npx playwright test -c playwright.smoke.config.ts --trace off
+[WebServer] ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+
+Running 20 tests using 1 worker
+
+  ✓   1 [phone] › tests/smoke/storefront.spec.ts:39:5 › the feed shows the published pieces with a real link to each (1.4s)
+  -   2 [phone] › tests/smoke/storefront.spec.ts:47:5 › on a computer the arrow keys move between looks
+  ✓   3 [phone] › tests/smoke/storefront.spec.ts:62:5 › a piece's address opens it with its own title and details (1.1s)
+  ✓   4 [phone] › tests/smoke/storefront.spec.ts:71:5 › a piece's old address redirects to its current one (962ms)
+  ✓   5 [phone] › tests/smoke/storefront.spec.ts:87:7 › /collections/smoke-dresses loads (985ms)
+  ✓   6 [phone] › tests/smoke/storefront.spec.ts:87:7 › /visit loads (987ms)
+  ✓   7 [phone] › tests/smoke/storefront.spec.ts:87:7 › /about loads (988ms)
+  ✓   8 [phone] › tests/smoke/storefront.spec.ts:87:7 › /privacy loads (888ms)
+  ✓   9 [phone] › tests/smoke/storefront.spec.ts:96:7 › /p/smoke-no-such-piece is a proper not-found page (887ms)
+  ✓  10 [phone] › tests/smoke/storefront.spec.ts:96:7 › /no-such-page is a proper not-found page (865ms)
+  ✓  11 [desktop] › tests/smoke/storefront.spec.ts:39:5 › the feed shows the published pieces with a real link to each (932ms)
+  ✓  12 [desktop] › tests/smoke/storefront.spec.ts:47:5 › on a computer the arrow keys move between looks (2.6s)
+  ✓  13 [desktop] › tests/smoke/storefront.spec.ts:62:5 › a piece's address opens it with its own title and details (928ms)
+  ✓  14 [desktop] › tests/smoke/storefront.spec.ts:71:5 › a piece's old address redirects to its current one (898ms)
+  ✓  15 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /collections/smoke-dresses loads (874ms)
+  ✓  16 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /visit loads (883ms)
+  ✓  17 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /about loads (872ms)
+  ✓  18 [desktop] › tests/smoke/storefront.spec.ts:87:7 › /privacy loads (792ms)
+  ✓  19 [desktop] › tests/smoke/storefront.spec.ts:96:7 › /p/smoke-no-such-piece is a proper not-found page (813ms)
+  ✓  20 [desktop] › tests/smoke/storefront.spec.ts:96:7 › /no-such-page is a proper not-found page (824ms)
+
+  1 skipped
+  19 passed (22.2s)
+
+Not run: the complete set of tests, a release.
