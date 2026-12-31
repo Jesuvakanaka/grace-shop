@@ -1,0 +1,246 @@
+// ZP-1669, 31 Dec 2026: the six journeys Michael asked for (A to F), walked in a real browser on the real server, with two
+// made-up businesses, sample AI and made-up credits. Nothing leaves this machine. It writes pictures and a list of what was
+// checked; a line "NOT RIGHT" is a fault found, never hidden.
+//   GRACE_MULTI_BUSINESS=true npx next build
+//   npx tsx experiments/vs11-isolation/journeys.ts <folder for the pictures>
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import https from 'node:https'
+import os from 'node:os'
+import path from 'node:path'
+import { chromium, type BrowserContext, type Page } from '@playwright/test'
+import sharp from 'sharp'
+import { codeAt, stepAt } from '../../src/lib/one-time-code'
+import { openDb } from './fixture'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
+const APP = 4098, FRONT = 4444, out = path.resolve(process.argv[2] ?? '/tmp/journeys')
+const M = { id: 'moyo', db: 'vs11_journey_moyo', office: 'office.moyo.example', style: 'style.moyo.example', tech: 'tech.moyo.example' }, K = { id: 'kuda', db: 'vs11_journey_kuda', office: 'office.kuda.example', shop: 'shop.kuda.example' }
+const dbUrl = (name: string) => { const u = new URL(ADMIN); u.pathname = `/${name}`; return u.toString() }
+const PASSWORD = 'mango tree by the gate', env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'production', GRACE_ENV: 'uat', GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', PORT: String(APP), NEXT_TELEMETRY_DISABLED: '1',
+  JWT_SECRET: 'a'.repeat(40), LOVES_HASH_SECRET: 'b'.repeat(40), MARKETING_TOKEN_KEY: 'c'.repeat(40), VYRA_SAMPLE_AI: 'true', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', VYRA_DB_MOYO: dbUrl(M.db), VYRA_DB_KUDA: dbUrl(K.db) }
+delete env.DATABASE_URL; delete env.DIRECT_URL
+let server: ChildProcess, log = ''
+const vyra = (file: string, args: string[] = [], more: Record<string, string> = {}) => { const r = spawnSync(process.execPath, ['--import', 'tsx', `server/${file}.ts`, ...args], { cwd: ROOT, env: { ...env, ...more }, encoding: 'utf8' }); if (r.status) throw new Error(`${file}: ${r.stdout}${r.stderr}`); return r.stdout }
+async function start() {
+  server = spawn(process.execPath, ['--import', 'tsx', 'server/vyra.ts'], { cwd: ROOT, env }); for (const s of [server.stdout!, server.stderr!]) s.on('data', (d) => { log += d })
+  for (let i = 0; i < 100; i++) { if (await new Promise((r) => http.get({ port: APP, path: '/api/health' }, (x) => { x.resume(); r(x.statusCode === 200) }).on('error', () => r(false)))) return; await new Promise((r) => setTimeout(r, 200)) }
+  throw new Error(`did not start: ${log}`)
+}
+const stop = () => new Promise<void>((r) => { if (server.exitCode !== null) return r(); server.once('exit', () => r()); server.kill('SIGTERM') })
+
+const wrong: string[] = [], done: string[] = [], pictures: string[] = []; let now = '', letter = 'E', n = 0, checks = 0
+const check = (ok: unknown, what: string) => { checks++; if (!ok) { wrong.push(`${now}: ${what}`); console.log(`   NOT RIGHT: ${what}`) } }
+const open: Page[] = []
+async function step(journey: string, name: string, fn: () => Promise<void>) {
+  if (journey !== letter) { letter = journey; n = 0 } now = `${journey}: ${name}`; const from = Date.now(), before = wrong.length
+  try { await fn() } catch (e) { wrong.push(`${now}: STOPPED: ${(e as Error).message.split('\n').slice(0, 3).join(' ')}`); console.log(`   STOPPED: ${(e as Error).message.slice(0, 700)}`); await Promise.all(open.map((p, i) => p.isClosed() ? null : p.screenshot({ path: `${out}/stopped-${journey}-${n}-${i}.png` }).catch(() => {}))) }
+  const ok = wrong.length === before; done.push(`${ok ? 'ok ' : 'NOT'} ${now}`); console.log(`${ok ? '✓' : '✗'} ${now}: ${((Date.now() - from) / 1000).toFixed(1)} s`)
+}
+
+async function main() {
+  await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true }); await rm(path.join(ROOT, '.next/cache/fetch-cache'), { recursive: true, force: true })
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'vyra-journeys-')), photosM = path.join(tmp, 'moyo'), photosK = path.join(tmp, 'kuda'); await mkdir(photosM); await mkdir(photosK)
+  env.VYRA_DIRECTORY = JSON.stringify([{ id: 'moyo', name: 'Moyo Trading', office: M.office, websites: { style: M.style, tech: M.tech }, photos: photosM }, { id: 'kuda', name: 'Kuda Wear', office: K.office, websites: { shop: K.shop }, photos: photosK }])
+  env.VYRA_BILLING = JSON.stringify({ seller: { name: 'Vyra (made up)', address: '1 Example Road, Harare' }, accounts: [{ id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }], test: true })
+  const root = openDb(ADMIN); for (const d of [M.db, K.db]) { await root.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${d} WITH (FORCE)`); await root.$executeRawUnsafe(`CREATE DATABASE ${d}`) }
+  const pem = path.join(tmp, 'k.pem'), cert = path.join(tmp, 'c.pem'); spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=moyo.example', '-keyout', pem, '-out', cert])
+  const front = https.createServer({ key: readFileSync(pem), cert: readFileSync(cert) }, (req, res) => { req.pipe(http.request({ port: APP, path: req.url, method: req.method, headers: { ...req.headers, 'x-forwarded-proto': 'https' } }, (r) => { res.writeHead(r.statusCode!, r.headers); r.pipe(res) }).on('error', () => res.writeHead(502).end())) }); await new Promise<void>((r) => front.listen(FRONT, r))
+  // The made-up addresses are on this machine, and nothing else can be reached, so no message can leave.
+  const dm = openDb(dbUrl(M.db)), dk = openDb(dbUrl(K.db)), browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined, args: ['--no-proxy-server', `--host-resolver-rules=MAP *.moyo.example:443 127.0.0.1:${FRONT}, MAP *.kuda.example:443 127.0.0.1:${FRONT}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`] })
+  const screen = async (who: string, width = 360, height = 740): Promise<{ p: Page; c: BrowserContext }> => {
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: width < 700, hasTouch: width < 1000, ignoreHTTPSErrors: true, acceptDownloads: true })
+    // A phone hands a share to its own sheet; here it is written down instead.
+    await c.addInitScript("window.shared = []; Object.defineProperty(navigator, 'share', { value: function (d) { window.shared.push(d); return Promise.resolve() }, configurable: true })")
+    const p = await c.newPage(); p.on('pageerror', (e) => check(false, `${who}: the page broke: ${e.message}`)); p.on('response', (r) => { if (r.status() >= 500 && !(who !== 'owner' && r.status() === 503)) check(false, `${who}: ${r.status()} ${r.url()}`) }); p.setDefaultTimeout(20_000); open.push(p)
+    return { p, c }
+  }
+  const shot = async (p: Page, name: string, id?: string) => {
+    if (id) await p.getByTestId(id).first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })); await p.waitForTimeout(500)
+    const file = `${letter}-${String(++n).padStart(2, '0')}-${name}.png`; await p.screenshot({ path: `${out}/${file}` }); pictures.push(file)
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); check(over <= 0, `${name} is ${over} wider than the screen`)
+  }
+  const picture = async (colour: string, shape: string, name = 'IMG_1.jpg') => ({ name, mimeType: 'image/jpeg', buffer: await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="2000"><rect width="1500" height="2000" fill="#e9e4da"/>${shape.replace(/FILL/g, colour)}</svg>`)).jpeg().toBuffer() })
+  const dress = '<path d="M600 400h300l80 300-60 60 180 900H400l180-900-60-60z" fill="FILL"/>', mobile = '<rect x="500" y="400" width="500" height="1100" rx="70" fill="FILL"/><circle cx="600" cy="520" r="50" fill="#111"/><circle cx="600" cy="660" r="50" fill="#111"/>'
+  const bag = '<rect x="420" y="700" width="660" height="820" rx="60" fill="FILL"/><path d="M560 700c0-260 380-260 380 0" stroke="FILL" stroke-width="50" fill="none"/>', bagSide = '<rect x="560" y="700" width="380" height="820" rx="60" fill="FILL"/><rect x="700" y="560" width="100" height="160" fill="FILL"/>'
+  const MO = `https://${M.office}`, S = `https://${M.style}`, T = `https://${M.tech}`, KO = `https://${K.office}`, KS = `https://${K.shop}`
+
+  await step('E', 'Vyra makes two businesses, each with its own database and photo folder', async () => {
+    vyra('migrate')
+    vyra('new-shop', [], { VYRA_SHOP: JSON.stringify({ id: 'moyo', owner: { username: 'chipo', fullName: 'Chipo Moyo' }, websites: [{ id: 'style', name: 'Moyo Style', sells: 'fashion' }, { id: 'tech', name: 'Moyo Tech', sells: 'other' }] }), VYRA_OWNER_PASSWORD: 'never-given-to-anybody' })
+    vyra('new-shop', [], { VYRA_SHOP: JSON.stringify({ id: 'kuda', owner: { username: 'kuda', fullName: 'Kuda Sibanda' }, websites: [{ id: 'shop', name: 'Kuda Wear', sells: 'fashion' }] }), VYRA_OWNER_PASSWORD: 'never-given-to-anybody' }); await start()
+  })
+  /** A person's first sign-in: the link, an own password, then the code for the second step. */
+  const firstSignIn = async (p: Page, shop: string, user: string, phone: string, pictures = false) => {
+    let used = 0; const link = /https:\/\/\S+/.exec(vyra('new-login', [shop, user, phone, 'desk']))![0]; await p.goto(link)
+    await p.locator('#join-phone').fill(phone); await p.locator('#join-password').fill(PASSWORD); if (pictures) await shot(p, 'link-from-vyra'); await p.getByTestId('join-save').click()
+    await p.getByTestId('step-start').click(); await p.locator('#step-password').fill(PASSWORD); await p.getByTestId('step-submit').click(); const secret = (await p.getByTestId('step-key').innerText()).replace(/\s/g, '')
+    const code = async () => { while (stepAt(Date.now()) <= used) await p.waitForTimeout(500); used = stepAt(Date.now()); return codeAt(secret, used) }
+    await p.locator('#step-code').fill(await code()); await p.getByTestId('step-submit').click(); await p.getByTestId('step-codes').waitFor(); await p.getByTestId('step-codes-done').click(); await p.getByTestId('notice-private').first().waitFor()
+    return code
+  }
+  const { p: o } = await screen('owner'); let code: () => Promise<string> = async () => ''
+  await step('E', 'The owner signs in for the first time and sees what is still to do', async () => { code = await firstSignIn(o, 'moyo', 'chipo', '0775550140', true); await shot(o, 'home-both-websites-private') })
+  await step('E', 'The owner starts the set-up of website 1 and stops half way', async () => {
+    await o.goto(`${MO}/website/sites/style`); await o.getByTestId('site-save').waitFor(); await shot(o, 'set-up-nothing-done', 'get-ready')
+    await o.locator('#site-tagline').fill('Clothes for every day'); await o.locator('#site-whatsapp').fill('0775550141'); await o.getByTestId('site-colours-picker').getByRole('button', { name: 'Red' }).first().click(); await o.getByTestId('site-save').click(); await o.waitForTimeout(1500)
+    check((await o.locator('[data-testid^=ready-][data-done=false]').count()) > 0, 'something must still be open'); await shot(o, 'set-up-half-done', 'get-ready')
+  })
+  await step('E', 'The owner comes back later, signs in again and goes on where they stopped', async () => {
+    await o.context().clearCookies(); await o.goto(MO); await o.getByTestId('login-username').fill('chipo'); await o.getByTestId('login-password').fill(PASSWORD); await o.getByTestId('login-submit').click(); await o.getByTestId('login-code').fill(await code()); await o.getByTestId('login-submit').click(); await o.getByTestId('bottom-nav').waitFor()
+    await shot(o, 'home-says-what-is-left'); await o.goto(`${MO}/website/sites/style`); await o.getByTestId('site-save').waitFor()
+    check((await o.locator('#site-tagline').inputValue()) === 'Clothes for every day' && /775550141/.test(await o.locator('#site-whatsapp').inputValue()), 'what was typed before must still be there')
+    const empty = await o.evaluate(() => fetch('/api/website/sites/style', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ whatsappNumber: '12' }) }).then(async (r) => [r.status, await r.text()])); check(empty[0] === 400, `a number that cannot be right is refused: ${empty.join(' ').slice(0, 200)}`)
+    await o.locator('#site-terms').fill('Pay with EcoCash, card or cash.\nCollect at our shop, or ask about delivery.\nExchange within 7 days with your receipt.'); await o.getByTestId('site-save').click(); await o.locator('[data-testid=ready-terms][data-done=true]').waitFor()
+    check((await o.getByTestId('ready-number').getByRole('link').getAttribute('href'))?.includes('Test%20from'), 'the test message to the owner\'s own number'); await o.getByTestId('ready-arrived').click(); await o.locator('[data-testid=ready-number][data-done=true]').waitFor(); await shot(o, 'set-up-almost-done', 'get-ready')
+  })
+  await step('E', 'Website 2: its own words, number and colour', async () => {
+    await o.goto(`${MO}/website/sites/tech`); await o.getByTestId('site-save').waitFor(); await o.locator('#site-tagline').fill('Phones that work'); await o.locator('#site-whatsapp').fill('0775550142'); await o.getByTestId('site-colours-picker').getByRole('button', { name: 'Blue' }).first().click()
+    await o.locator('#site-terms').fill('Pay with EcoCash, card or cash.\nCollect at our shop.\nSeven days to bring it back if it does not work.'); await o.getByTestId('site-save').click(); await o.locator('[data-testid=ready-terms][data-done=true]').waitFor(); await o.getByTestId('ready-arrived').click(); await o.locator('[data-testid=ready-number][data-done=true]').waitFor(); await shot(o, 'website-2-own-details')
+  })
+
+  type Extra = { sizes?: string; colours?: string; description?: string; brand?: string; model?: string; ram?: string; storage?: string; quantity?: string; preview?: string }
+  /** The owner adds a product on the phone: photos, name, price, where it shows, and the details customers choose by. */
+  const add = async (sites: string[], name: string, price: string, category: string, files: Awaited<ReturnType<typeof picture>>[], x: Extra = {}) => {
+    await o.goto(`${MO}/`); await o.getByTestId('bottom-nav-action').click(); await o.getByRole('link', { name: /Add product/ }).first().click(); await o.getByTestId('add-form').waitFor()
+    await o.getByTestId('add-photo-file').setInputFiles(files); await o.getByText('Add more photos').waitFor(); await o.getByTestId('add-photo-list').locator('img').nth(files.length - 1).waitFor(); await o.locator('#add-name').fill(name); await o.locator('#add-price').fill(price); await o.locator('#add-quantity').fill(x.quantity ?? '4')
+    const own = o.locator('#add-category'); if (await own.count()) { const has = (await own.locator('option').allInnerTexts()).find((t) => t.trim() === category); await own.selectOption(has ? { label: has } : 'new') } if (await o.locator('#add-new-category').isVisible()) await o.locator('#add-new-category').fill(category)
+    for (const id of ['style', 'tech']) await o.getByTestId(`add-site-${id}`).setChecked(sites.includes(id))
+    if (x.brand) { await o.locator('#add-brand').fill(x.brand); await o.locator('#add-model').fill(x.model!); await o.locator('#add-ram').selectOption(x.ram!); await o.locator('#add-storage').selectOption(x.storage!) }
+    if (x.sizes || x.colours || x.description) { if (!(await o.locator('#add-description').isVisible())) await o.getByTestId('add-more-toggle').click(); if (x.description) await o.locator('#add-description').fill(x.description); if (x.sizes) await o.locator('#add-sizes').fill(x.sizes); if (x.colours) await o.locator('#add-colours').fill(x.colours) }
+    if (x.preview) { await shot(o, `${x.preview}-form`, 'add-save'); await o.getByTestId('add-preview').click(); await o.getByTestId('preview-name').waitFor(); await shot(o, `${x.preview}-what-customers-will-see`); check((await o.getByTestId('preview-name').innerText()).includes(name) && (await o.getByTestId('preview-price').innerText()).includes(price), 'the look before saving shows the name and price'); if (x.colours) check((await o.getByTestId('preview-colours').innerText()).includes(x.colours.split(',')[0]), 'the look shows the colours'); await o.getByRole('button', { name: 'Close' }).click() }
+    await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor(); if (x.preview) await shot(o, `${x.preview}-saved`)
+    return (await dm.product.findFirstOrThrow({ where: { productName: name }, orderBy: { id: 'desc' } }))
+  }
+  let bagId = 0, dressId = 0, scarfId = 0, bagSlug = '', dressSlug = ''
+  await step('A', 'The owner makes a product: two photos, price, colours, both websites, and looks before saving', async () => {
+    const b = await add(['style', 'tech'], 'Canvas laptop bag', '30', 'Bags', [await picture('#5b6b3a', bag, 'front.jpg'), await picture('#5b6b3a', bagSide, 'side.jpg')], { colours: 'Olive, Black', description: 'Strong canvas. Fits a 15 inch laptop.', quantity: '5', preview: 'bag' }); bagId = b.id; bagSlug = b.slug!
+    check((await dm.productImage.count({ where: { productId: b.id } })) === 2 || (await dm.websiteOffer.findFirstOrThrow({ where: { productId: b.id } })).imageKeys.length === 2, 'both photos are kept'); check((await dm.websiteOffer.count({ where: { productId: b.id, live: true, approvedBy: 'chipo' } })) === 2, 'it is approved for both websites by the owner')
+    check((await readdir(path.join(photosM))).length > 0 && (await readdir(photosK)).length === 0, 'the photos are in this business\'s own folder only')
+  })
+  await step('A', 'More products for both websites', async () => {
+    const d = await add(['style'], 'Red wrap dress', '35', 'Dresses', [await picture('#a3202c', dress)], { sizes: 'S, M, L', colours: 'Red, Navy', description: 'Cotton, lined.' }); dressId = d.id; dressSlug = d.slug!
+    scarfId = (await add(['style'], 'Blue scarf', '12', 'Scarves', [await picture('#2c4f9e', '<rect x="300" y="800" width="900" height="300" rx="40" fill="FILL"/>')])).id
+    for (const [ram, storage, price, colour] of [['8', '128', '120', '#23456b'], ['8', '256', '140', '#3a3a3a'], ['12', '256', '165', '#7a5c1e']]) await add(['tech'], 'Kite 7 phone', price, 'Phones', [await picture(colour, mobile)], { brand: 'Kite', model: 'Kite 7', ram, storage })
+    await add(['tech'], 'Pebble earbuds', '25', 'Sound', [await picture('#444444', '<circle cx="600" cy="1000" r="160" fill="FILL"/><circle cx="950" cy="1000" r="160" fill="FILL"/>')], { brand: 'Pebble', model: 'Buds 2', ram: '', storage: '' })
+    await add(['tech'], 'Zed 5 phone', '90', 'Phones', [await picture('#8a2b2b', mobile)], { brand: 'Zed', model: 'Zed 5', ram: '4', storage: '64', quantity: '0' })
+  })
+  /** The last steps before a website opens: agree, look at it privately, open it. */
+  const openSite = async (id: string, host: string) => {
+    const { p: stranger, c } = await screen('stranger'); await stranger.goto(host); check(await stranger.getByText('This shop opens soon.').count(), 'a stranger must not see it yet'); if (id === 'style') await shot(stranger, 'stranger-sees-nothing-yet')
+    await o.goto(`${MO}/website/sites/${id}`); await o.getByTestId('ready-agree').waitFor(); await o.getByTestId('agree-yes').click(); await o.locator('[data-testid=ready-agree][data-done=true]').waitFor()
+    const [look] = await Promise.all([o.context().waitForEvent('page'), o.getByTestId('ready-look').click()]); await look.waitForLoadState(); await look.waitForTimeout(1500); open.push(look); await shot(look, `${id}-private-look`); await look.close(); await o.bringToFront(); await o.reload()
+    await o.locator('[data-testid=ready-seen][data-done=true]').waitFor(); await shot(o, `${id}-ready-to-open`, 'get-ready'); await o.getByTestId('ready-open').click(); await o.getByRole('button', { name: 'Open it', exact: true }).click(); await o.getByTestId('just-opened').waitFor(); await shot(o, `${id}-opened`)
+    await stranger.goto(host); check(!(await stranger.getByText('opens soon').count()), 'a stranger must see it now'); await c.close()
+  }
+  letter = 'E'; n = 20
+  await step('E', 'Everything needed is there: website 1 opens', async () => { n = Math.max(n, 20); await openSite('style', S) })
+  await step('E', 'Website 2 has no free trial: it says so, a made-up payment is written down, then it opens', async () => {
+    await o.goto(`${MO}/website/sites/tech`); await o.getByTestId('ready-plan').waitFor(); await shot(o, 'tech-needs-a-plan', 'ready-plan'); check((await o.getByTestId('ready-plan').getAttribute('data-done')) === 'false', 'the second website has no free trial')
+    await o.getByTestId('ready-plan').getByRole('link').click(); await o.getByTestId('bill-new').click(); await o.getByTestId('pay-website:tech-essential').click(); await o.getByTestId('pay-website:style-none').click(); await o.getByTestId('pay-total').waitFor(); await o.getByTestId('pay-make').click(); await o.getByTestId('bill-how').waitFor()
+    const number = /V-MOYO-\d+/.exec(o.url())![0], day = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10); vyra('bills', ['moyo', 'paid', number, '15.00', 'USD', 'ecocash', day, 'MADE-UP-1', 'desk']); await openSite('tech', T)
+  })
+
+  const { p: cu } = await screen('customer')
+  const waText = async (p: Page, sel = 'a[href*="wa.me"]:visible') => decodeURIComponent((await p.locator(sel).first().getAttribute('href')) ?? '')
+  await step('A', 'A customer looks around website 1, opens the bag, chooses a colour and gets the WhatsApp message ready', async () => {
+    letter = 'A'; n = Math.max(n, 10)
+    await cu.goto(`${S}/`); await cu.waitForTimeout(1500); await shot(cu, 'customer-home-website-1'); await cu.goto(`${S}/p/${bagSlug}`); await cu.waitForTimeout(1500); await shot(cu, 'customer-product')
+    const black = cu.getByRole('button', { name: 'Black', exact: true }).first(); if (await black.count()) { await black.click(); await cu.waitForTimeout(300) } else check(false, 'the customer cannot choose a colour on this page')
+    await shot(cu, 'customer-chose-black'); const text = (await cu.locator(`a[href*="wa.me"][href*="${bagSlug}"]`).evaluateAll((l) => l.map((a) => decodeURIComponent((a as HTMLAnchorElement).href)))).find((t) => /Black/.test(t)) ?? await waText(cu, `a[href*="wa.me"][href*="${bagSlug}"]:visible`); check(text.includes('263775550141') && text.includes('Canvas laptop bag') && /Black/.test(text) && text.includes(M.style), `the message goes to website 1's number, with the product, colour and link: ${text.slice(0, 300)}`)
+    check((await cu.evaluate(() => fetch('https://wa.me').then(() => 'reached', () => 'blocked'))) === 'blocked', 'nothing can leave this machine')
+  })
+  await step('A', 'A change nobody approved takes two products off; the owner sees why, says yes to both at once: one comes back, one is told why not', async () => {
+    // A helper's change that did not pass an approver, however it reached the database.
+    await dm.product.update({ where: { id: dressId }, data: { sizes: 'S, M', colours: 'Red', updatedBy: 'tariro' } })
+    // And one that lost its category, which every product on a website needs.
+    await dm.product.update({ where: { id: scarfId }, data: { categoryId: null, updatedBy: 'tariro' } })
+    check((await dm.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: 'style', productId: dressId } } })).needsApproval, 'the dress waits'); check((await dm.product.findUniqueOrThrow({ where: { id: dressId } })).currentQuantity === 4, 'its stock is untouched')
+    await o.goto(`${MO}/website/sites/style`); await o.getByTestId('site-waiting-note').waitFor(); await shot(o, 'owner-is-told-two-wait', 'site-waiting-note'); await o.getByTestId('site-which-waiting').click(); await o.getByTestId('site-approve-all').waitFor(); await shot(o, 'owner-sees-what-waits-and-why', 'site-approve-all'); check(/tariro changed.*sizes.*colours/i.test(await o.getByTestId(`site-why-${dressId}`).innerText()) && /category/i.test(await o.getByTestId(`site-why-${scarfId}`).innerText()), `the list says who changed what: ${(await o.getByTestId('site-products').innerText()).replace(/\n/g, ' | ').slice(0, 300)}`)
+    await o.getByTestId('site-approve-all').click(); await o.getByTestId('site-approve-results').waitFor(); await shot(o, 'one-shown-again-one-told-why-not', 'site-approve-results'); const said = await o.getByTestId('site-approve-results').innerText(); check(/Red wrap dress: on show again/.test(said) && /Blue scarf: .*category/i.test(said), `each product gets its own answer: ${said.replace(/\n/g, ' | ').slice(0, 300)}`)
+    check((await dm.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: 'style', productId: dressId } } })).live, 'the dress is on show again'); check(!(await dm.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: 'style', productId: scarfId } } })).live, 'the scarf that is not complete stays off')
+    await cu.goto(`${S}/p/${dressSlug}`); await cu.waitForTimeout(1200); check((await cu.getByText('Red wrap dress').count()) > 0, 'the customer sees the dress again'); await shot(cu, 'customer-sees-the-dress-again')
+  })
+
+  await step('B', 'Website 2 gets its own price and its own photo for the same bag', async () => {
+    await o.goto(`${MO}/website/sites/tech`); await o.getByTestId(`site-product-${bagId}`).click(); await o.getByTestId('offer-form').waitFor(); await o.locator('#offer-price').fill('28'); await o.locator('#offer-title').fill('Laptop bag, 15 inch')
+    await o.getByTestId('offer-photo-file').setInputFiles([await picture('#1d1d1d', bag, 'black.jpg')]); await o.waitForTimeout(2500); for (const i of [0, 1]) { const b = o.getByTestId(`offer-photo-${i}`); if ((await b.getAttribute('aria-pressed')) === 'true') await b.click() } await shot(o, 'own-price-and-photo-for-website-2', 'offer-save'); await o.getByTestId('offer-save').click(); await o.getByTestId('offer-form').waitFor({ state: 'detached' })
+    const a = await dm.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: 'style', productId: bagId } } }), b = await dm.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: 'tech', productId: bagId } } })
+    check(Number(a.priceUsd) === 30 && Number(b.priceUsd) === 28 && b.title === 'Laptop bag, 15 inch', `the two prices: ${a.priceUsd} and ${b.priceUsd}`); check(a.imageKeys.join() !== b.imageKeys.join() && b.imageKeys.length === 1, `the two sets of photos differ: ${a.imageKeys.length} and ${b.imageKeys.length}`)
+    await cu.goto(`${S}/p/${bagSlug}`); await cu.waitForTimeout(1200); check(await cu.getByText('$30').count(), 'website 1 shows $30'); await shot(cu, 'website-1-shows-30')
+    await cu.goto(`${T}/p/${bagSlug}`); await cu.waitForTimeout(1200); check((await cu.getByText('$28').count()) > 0 && (await cu.getByText('Laptop bag, 15 inch').count()) > 0, 'website 2 shows its own name and $28'); await shot(cu, 'website-2-shows-28-own-photo')
+  })
+  await step('B', 'The bag comes off website 1; website 2 still shows it; the stock is the same', async () => {
+    await o.goto(`${MO}/website/sites/style`); await o.getByTestId(`site-product-${bagId}`).click(); await o.getByTestId('offer-form').waitFor(); await o.getByTestId('offer-live').click(); await shot(o, 'taking-it-off-website-1'); await o.getByTestId('offer-save').click(); await o.getByTestId('offer-form').waitFor({ state: 'detached' })
+    const r1 = await cu.goto(`${S}/p/${bagSlug}`); check(r1?.status() === 404, `website 1 no longer has the page: ${r1?.status()}`); await shot(cu, 'website-1-no-longer-has-it'); await cu.goto(`${S}/shop`).catch(() => null); check(!(await cu.getByText('Canvas laptop bag').count()), 'not in website 1\'s list')
+    const r2 = await cu.goto(`${T}/p/${bagSlug}`); check(r2?.status() === 200 && (await cu.getByText('$28').count()) > 0, 'website 2 still shows it'); await shot(cu, 'website-2-still-has-it')
+    check((await dm.product.findUniqueOrThrow({ where: { id: bagId } })).currentQuantity === 5, 'five are still in stock'); check((await dm.stockMovement.count({ where: { productId: bagId } })) <= 1, 'no stock was moved')
+    await o.goto(`${MO}/website/sites/style`); await o.getByTestId(`site-product-${bagId}`).click(); await o.getByTestId('offer-history-toggle').click(); await o.getByTestId('offer-history').waitFor(); await shot(o, 'what-happened-before', 'offer-history'); check(/Taken off/.test(await o.getByTestId('offer-history').innerText()), 'the history says it was taken off')
+  })
+
+  await step('C', 'A customer on website 2 searches, filters by storage, and sees a sold-out product marked', async () => {
+    await cu.goto(`${T}/`); await cu.waitForTimeout(1500); await shot(cu, 'customer-home-website-2'); await cu.goto(`${T}/search?q=phone`); await cu.getByTestId('search-results').waitFor(); await shot(cu, 'search-phone')
+    check(/Sold out/i.test(await cu.getByTestId('search-results').innerText()), 'the phone with none left says sold out'); const before = await cu.getByTestId('search-card').count()
+    await cu.getByTestId('search-filters').click(); await cu.getByRole('dialog').getByText('256 GB', { exact: true }).first().click(); await shot(cu, 'filters'); await cu.getByTestId('search-show').click(); await cu.waitForTimeout(1200); await shot(cu, 'only-256-gb')
+    const after = await cu.getByTestId('search-card').count(); check(before === 4 && after === 2, `four phones, two with 256 GB: ${before} and ${after}`)
+  })
+  await step('C', 'The customer opens the Kite 7, chooses 12 GB and 256 GB, shares it and gets the message ready', async () => {
+    await cu.getByTestId('search-card').first().click(); await cu.getByTestId('versions').waitFor(); await shot(cu, 'versions', 'versions'); check((await cu.getByTestId('versions').locator('a').count()) === 3, 'three versions of the same model')
+    await cu.getByTestId('versions').getByRole('link', { name: /12\s*GB/ }).click(); await cu.waitForURL(/\/p\//); await cu.waitForTimeout(1200); check(await cu.getByText('$165').count(), 'the price of the chosen version'); await shot(cu, 'chosen-12-256')
+    await cu.getByRole('button', { name: 'Share' }).first().click(); await cu.waitForTimeout(400); const shared = await cu.evaluate(() => (window as unknown as { shared: { url: string; title: string }[] }).shared); check(shared.length === 1 && shared[0].url.includes(M.tech) && shared[0].url.includes('/p/') && /Kite 7/.test(shared[0].title), `what is shared: ${JSON.stringify(shared)}`)
+    const text = await waText(cu, '[data-testid=product-ask]:visible'); check(text.includes('263775550142') && /Kite 7/.test(text) && /12\s*GB/.test(text) && /256\s*GB/.test(text) && text.includes(M.tech), `the message goes to website 2's number with model, memory and storage: ${text.slice(0, 300)}`); check(!text.includes('263775550141'), 'not to website 1\'s number')
+  })
+  await step('C', 'Several products in one message', async () => {
+    await cu.getByTestId('list-add').first().click(); await cu.goto(`${T}/search?q=earbuds`); await cu.getByTestId('search-card').first().click(); await cu.getByTestId('list-add').first().waitFor(); await cu.getByTestId('list-add').first().click(); await cu.getByTestId('list-open').first().click(); await cu.getByTestId('list-send').waitFor(); await shot(cu, 'list-of-two')
+    const text = await waText(cu, '[data-testid=list-send]'); check(text.includes('263775550142') && /Kite 7/.test(text) && /Pebble earbuds/.test(text) && /190/.test(await cu.getByTestId('list-total').innerText()), `one message with both and the total: ${text.slice(0, 400)}`)
+  })
+  await step('C', 'The same pages on a tablet and on a computer', async () => {
+    for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) { const { p, c } = await screen('customer', w, h); await p.goto(`${T}/search?q=phone`); await p.getByTestId('search-results').waitFor(); await p.waitForTimeout(800); await shot(p, `website-2-${name}`); await p.goto(`${S}/`); await p.waitForTimeout(1500); await shot(p, `website-1-${name}`); await c.close() }
+  })
+
+  await step('D', 'Studio: made-up credits are written down for this business; the owner agrees and sends a photo', async () => {
+    await o.goto(`${MO}/capture`); await o.getByTestId('agree-yes').click(); await o.getByTestId('capture-form').waitFor(); await shot(o, 'studio-no-credits-yet'); await o.getByTestId('studio-credits').locator('button').first().click(); await o.getByTestId('ask-500').click(); await o.getByTestId('ask-go').click(); await o.getByTestId('ask-open').waitFor(); await o.getByTestId('ask-bill').click(); await o.getByTestId('bill-how').waitFor()
+    const number = /V-MOYO-\d+/.exec(o.url())![0], day = new Date(Date.now() + 2 * 3600_000).toISOString().slice(0, 10); vyra('bills', ['moyo', 'paid', number, '5.00', 'USD', 'ecocash', day, 'MADE-UP-2', 'desk']); await o.goto(`${MO}/capture`); await o.getByTestId('studio-available').waitFor(); check(/500/.test(await o.getByTestId('studio-available').innerText()), 'the 500 made-up credits are there')
+    await o.getByTestId('capture-subject-PRODUCT').click(); await o.getByTestId('capture-reference-input').setInputFiles([await picture('#6b4a23', mobile)]); await o.waitForTimeout(700); await o.locator('#capture-price').fill('95'); await shot(o, 'studio-photo-and-price', 'capture-submit'); await o.getByTestId('capture-submit').click()
+  })
+  const left = async (d = dm) => (await d.studioAccount.findUnique({ where: { id: 1 } }))?.available ?? 0
+  await step('D', 'The sample AI makes the photos; a second check marks one; the owner says no to it with a reason and gets a new one free', async () => {
+    await o.getByTestId('capture-review').click({ timeout: 60_000 }); await o.getByTestId('capture-remake-1').waitFor({ timeout: 60_000 }); const had = await left(); check(had === 420, `420 credits must be left, not ${had}`); await shot(o, 'studio-result-with-a-mark')
+    check((await dm.studioCheck.count()) > 0, 'every made photo was looked at by the second check'); check(await o.getByText(/Sample: here a second check/).count(), 'the mark tells the owner what to compare')
+    await o.getByTestId('capture-remake-1').click(); await o.locator('#again-words').fill('There is one lens too many'); await shot(o, 'studio-say-what-is-wrong'); await o.getByTestId('again-go').click(); await o.getByTestId('again').waitFor({ state: 'detached' }); await o.getByTestId('capture-remake-1').waitFor(); await o.waitForTimeout(800); check((await left()) === had, 'the correction was free')
+  })
+  await step('D', 'The owner must say they looked, then approves, downloads the photos and puts the product on website 2', async () => {
+    await o.getByTestId('capture-to-websites').click(); await o.waitForTimeout(1200); check(/\/capture\//.test(o.url()) && (await dm.product.count({ where: { productName: 'Sample product' } })) === 0, 'it cannot be used before the owner says they looked'); await shot(o, 'studio-marked-must-look-first', 'capture-looked'); await o.getByTestId('capture-looked').check()
+    await o.getByTestId('capture-to-websites').click(); await o.waitForURL(/website\/products/); await o.getByTestId('add-form').waitFor(); await o.getByTestId('add-site-tech').check(); const c = o.locator('#add-category'); if (await c.count() && !(await c.inputValue())) await c.selectOption({ index: 1 }); await shot(o, 'studio-product-form'); await o.getByTestId('add-save').click(); await o.getByText(/is changed|Changed|saved/i).first().waitFor()
+    await o.goto(`${MO}/capture`); await o.getByTestId('capture-archive').waitFor(); await shot(o, 'studio-download', 'capture-archive'); const [file] = await Promise.all([o.waitForEvent('download'), o.getByTestId('capture-archive').click()]); const where = path.join(tmp, 'studio.zip'); check(!(await file.failure()), `the download: ${await file.failure()}`); await file.saveAs(where); const list = spawnSync('python3', ['-I', '-m', 'zipfile', '-l', where], { encoding: 'utf8' }).stdout; check((list.match(/\.(webp|png|jpg)/g) ?? []).length >= 3, `the finished photos are in the download: ${list.slice(0, 300)}`)
+    await cu.goto(`${T}/search?q=Sample`); await cu.waitForTimeout(1200); check(await cu.getByText('Sample product').count(), 'the Studio product is on website 2'); await shot(cu, 'studio-product-on-website-2')
+  })
+
+  const { p: k, c: kc } = await screen('owner')
+  await step('F', 'A second business signs in: it sees only its own website and no product of the first', async () => {
+    await firstSignIn(k, 'kuda', 'kuda', '0775550160'); await shot(k, 'second-business-home'); await k.goto(`${KO}/products`); await k.waitForTimeout(1500); await shot(k, 'second-business-has-no-products'); check(!(await k.getByText(/Kite 7|Canvas laptop bag|Red wrap dress/).count()), 'none of the first business\'s products')
+    check((await dk.product.count()) === 0 && (await dm.product.count()) >= 9, `products: ${await dk.product.count()} and ${await dm.product.count()}`); check((await dk.user.count()) === 1 && (await dm.user.findFirst({ where: { username: 'kuda' } })) === null && (await dk.user.findFirst({ where: { username: 'chipo' } })) === null, 'each business has only its own people')
+  })
+  await step('F', 'The second owner\'s sign-in opens nothing in the first business; photos, credits and enquiries stay apart', async () => {
+    const mine = await kc.cookies(); const { p: thief, c } = await screen('thief'); await c.addCookies(mine.map((x) => ({ ...x, domain: M.office }))); const tried: Record<string, number> = {}
+    await thief.goto(`${MO}/login`).catch(() => null); for (const u of ['/api/website/sites/style', `/api/website/edit-product/${bagId}`, '/api/products', '/api/studio/archive', '/api/sales']) tried[u] = await thief.evaluate((w) => fetch(w).then((r) => r.status), u)
+    check(Object.values(tried).every((s) => s === 401 || s === 403), `the first business refuses the second owner's sign-in: ${JSON.stringify(tried)}`); await thief.goto(`${MO}/products`); await thief.waitForTimeout(1000); await shot(thief, 'other-business-asks-to-sign-in'); check(await thief.getByTestId('login-username').count(), 'it asks to sign in'); await c.close()
+    const key = (await dm.websiteOffer.findFirstOrThrow({ where: { websiteId: 'tech', live: true } })).imageKeys[0].split('/').pop()!
+    const at = async (host: string) => (await cu.goto(`${host}/api/images/public/${key}`).catch(() => null))?.status() ?? 0; check((await at(T)) === 200 && [404, 503].includes(await at(KS)) && (await at(KO)) !== 200, `a photo of the first business: ${await at(T)} on its own website, ${await at(KS)} on the other's`)
+    check((await readdir(photosK)).length === 0, 'no file of the first business is in the second\'s folder')
+    check((await left(dm)) === 420 && (await left(dk)) === 0 && (await dk.captureDraft.count()) === 0, `credits: ${await left(dm)} and ${await left(dk)}`); await k.goto(`${KO}/capture`); await k.waitForTimeout(1500); await shot(k, 'second-business-studio-has-no-credits')
+    // A program's browser is never counted as a visitor. For this one check it says it is a person's.
+    const pc = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36' }), person = await pc.newPage(); await pc.addInitScript("Object.defineProperty(Navigator.prototype, 'webdriver', { get: function () { return false } })"); await person.goto(`${T}/p/${bagSlug}`); await person.waitForTimeout(1500)
+    await person.locator('[data-testid=product-ask]:visible').first().evaluate((a: HTMLAnchorElement) => { a.addEventListener('click', (e) => e.preventDefault()); a.click() }); await person.waitForTimeout(500); await person.goto(`${T}/`); await person.waitForTimeout(2500); await pc.close()
+    const asked = (d: typeof dm) => d.analyticsEvent.count({ where: { type: 'whatsapp_enquire' } }); check((await asked(dm)) > 0 && (await asked(dk)) === 0, `enquiries counted: ${await asked(dm)} for the first, ${await asked(dk)} for the second`)
+    await k.goto(`${KO}/website/sites/shop`); await k.getByTestId('site-save').waitFor(); await shot(k, 'second-business-own-website'); check((await dk.website.count()) === 1 && (await dm.website.count()) === 2, 'websites stay apart')
+  })
+
+  await browser.close(); front.closeAllConnections(); front.close(); await stop(); await dm.$disconnect(); await dk.$disconnect(); for (const d of [M.db, K.db]) await root.$executeRawUnsafe(`DROP DATABASE ${d} WITH (FORCE)`); await root.$disconnect(); await rm(tmp, { recursive: true, force: true })
+  const bad = log.split('\n').filter((l) => /error|unhandled/i.test(l)); if (bad.length) console.log(`The server said:\n${[...new Set(bad)].slice(0, 12).join('\n')}`)
+  const report = `${done.join('\n')}\n\n${done.length} steps, ${checks} checks, ${pictures.length} pictures. ${wrong.length ? `NOT RIGHT:\n${wrong.join('\n')}` : 'Nothing wrong.'}\n`
+  await writeFile(path.join(out, 'result.txt'), report); console.log(`\n${report}`); process.exitCode = wrong.length ? 1 : 0
+}
+main().catch(async (e) => { console.error(e); if (server) await stop(); process.exit(1) })
