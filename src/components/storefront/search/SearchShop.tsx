@@ -101,7 +101,7 @@ export function SearchShop({ path, initial, shown, total, nothingToSell, cards, 
                 type="search"
                 name="q"
                 aria-label="Search products"
-                placeholder="Name, brand or model"
+                placeholder={brand.sells === "other" ? "Name, brand or model" : "What are you looking for?"}
                 autoComplete="off"
                 enterKeyHint="search"
                 maxLength={SEARCH_TEXT_MAX}

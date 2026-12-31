@@ -2,24 +2,24 @@
 
 Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
 merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `vs11/zp-1331-seen-revision`
-(run records: `e452a98`, then `a7e0ab3` with journey G, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
+(run records: `e452a98`, then `a7e0ab3` with journey G, then `673cd20` with the fashion search, in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
 
 **Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
 
 | Class | Count |
 |---|---|
-| Fully implemented and tested | 47 |
+| Fully implemented and tested | 48 |
 | Implemented but insufficiently tested | 1 |
-| Partially implemented | 3 |
+| Partially implemented | 2 |
 | Missing | 0 |
 | Blocked by a genuine dependency | 0 |
 | Awaiting external or owner validation (works with sample AI only) | 3 |
 
-Coverage: **47 of 54 = 87 %** fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
+Coverage: **48 of 54 = 89 %** (47 at checkpoint 09; fashion search added after it) fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
 
 Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (73 tests, two businesses, three websites, 73 pass);
 `server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
-`experiments/vs11-isolation/journeys.ts` (27 steps, 149 checks, 67 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
+`experiments/vs11-isolation/journeys.ts` (28 steps, 162 checks, 72 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
 FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
 
 ## 1. Product and inventory (ZP-981)
@@ -60,7 +60,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Fashion storefront | ZP-982 | Y | Y | Y | Y | real-app "each website has its own design"; J-A | the first-visit help window still opens by itself on this line (the menu-only change is on the unmerged ZP-495 line, f5ae087) | in 702c3c6 |
 | Electronics storefront | ZP-982 | Y | Y | Y | Y | real-app "electronics:", "an electronics website speaks of products"; J-C | none found | in 702c3c6 |
 | Product details and variants | ZP-982 | Y | Y | Y | Y | J-A (colour chosen), J-C (three versions, price follows) | see "Categories and variants" | in 702c3c6 |
-| Product search and filters | ZP-982 | Y | Y | Y | Y | real-app "electronics: ... found by their details"; J-C (4 phones, 2 with 256 GB) | **Partial.** The fashion design has collections but no search page or filters | in 702c3c6 |
+| Product search and filters | ZP-982 | Y | Y | Y | Y | real-app "electronics: ... found by their details"; J-C (4 phones, 2 with 256 GB) | none found. Since `e7b166e` a customer's fashion website has the search page too, with size and colour lists (tests/electronics-search "sizes and colours"; J-G: size M gives 2 of 6, M and white 1, a word finds one, the product opens, website 2's phones are not found). VYRA's own website keeps none | **e7b166e** |
 | Product sharing | ZP-982 | Y | - | - | Y | J-C (the shared link and title are checked) | sharing from the fashion design exists but was not walked today | in 702c3c6 |
 | Sold-out and unavailable states | ZP-982 | Y | Y | Y | Y | J-C ("Sold out" on the card), J-B ("This piece has moved on", 404) | none found | in 702c3c6 |
 | Multiple-product WhatsApp enquiries | ZP-982 | Y | Y | - | Y | real-app "a customer's list is answered only from the website it is on"; J-C (two products, total $190, one message) | none found | in 702c3c6 |
@@ -111,7 +111,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Item | Linear | Result | Commit |
 |---|---|---|---|
 | Unexplained server test failure from checkpoint 08 | ZP-975 | Cause proven: the test took a sign-in code counted from its first moment; after the server's stop and start that code was too old when the test began in the last seconds of a 30-second step. `VS11_UNLUCKY_SECOND=1` forces that moment: 14 of 15 before, 15 of 15 after, 15 of 15 in a normal run. The program was right; only the test changed | 77524ed |
-| Journeys A to F | ZP-1669 | 23 steps, 131 checks, 61 pictures, nothing wrong; exit status 0, recorded for commit e452a98 | 94707be, 702c3c6, e452a98 |
+| Journeys A to G | ZP-1669 | 28 steps, 162 checks, 72 pictures, nothing wrong; exit status 0, recorded for commit 673cd20 (earlier: e452a98, a7e0ab3) | 94707be, 702c3c6, e452a98 |
 
 ## Journeys
 
@@ -128,4 +128,4 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 ## Not run
 
 No complete test run, no cloud, no real AI, no real payment, no message to anybody. Focused tests only: real-app (73 of 73),
-vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (149 checks).
+vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (162 checks).
