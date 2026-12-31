@@ -62,29 +62,30 @@ Numbers, sources and dates are in the workbook. All the time running, 1 / 10 / 5
 | --- | --- | --- | --- |
 | Google, Johannesburg | $108 | $149 | $431 |
 | Amazon, Cape Town | $133 | $164 | $474 |
-| Microsoft, Johannesburg | database alone $63; the rest is not on its public pages | | |
+| Microsoft, Johannesburg | $144 | $180 | $526 |
 | Liquid, Zimbabwe | no public price; a written quote is needed | | |
 
 - Google also sells a server that sleeps when nobody visits; prepared like that, the pilot is about $72. Amazon's equivalent has no sleep.
-- Stay with Google: cheapest of the two that could be priced, already prepared, and the way of releasing to it has worked on the demo.
-- The older monthly figures for 1,000 shops ($1,369, $1,537, $1,753) are not reproduced: at 1,000 visits to a website the workbook gives about $3,300
-  for 1,000 businesses with two websites, because each has its own database and one server holds 23. A pooler or larger servers would lower it. Neither
-  was tried, and no 500 or 1,000-shop benchmark was run.
-- **Still missing for ZP-976:** a Microsoft total, quotes from Liquid and the others, promised uptime and support, volume discounts, labour, support, payment
-  fees and the cost of winning a customer, and speed measured at a provider.
+- Stay with Google: cheapest of the three that could be priced, already prepared, and the way of releasing to it has worked on the demo.
+- With a standby copy of the database: Google $159, Amazon $194, Microsoft $426 for the first business. Not chosen.
+- Google's $49 for the database is printed for Iowa. One other list gives the same for Johannesburg; the first bill will tell. The other prices are for South Africa or its price group.
+- The older monthly figures for 1,000 shops ($1,369, $1,537, $1,753) had about the same traffic and photos, but leave only $74 to $397 for databases. A database for each shop, 23 on a server, costs about
+  $2,300 to $2,900 by itself. With their traffic our way comes to about $3,900 (Google). A pooler or larger servers would lower it. Neither was tried, and no 500 or 1,000-shop benchmark was run.
+- **Still missing for ZP-976:** written quotes (the request is ready: `vyra-hosting-quotes.md`), promised uptime, volume discounts, the real cost of help, set-up and winning a customer, and speed measured at a provider.
+  Condition by condition: `vyra-start-acceptance.md`.
 
 ## 4. Backup and recovery
 
 | What | Prepared | Tested |
 | --- | --- | --- |
-| Whole database server | Nightly, 14 kept, and to any moment between (`deploy/vyra/setup.sh`) | The method, yes: on this machine a server was made again from its nightly copy and its log as it was one second before the damage (`recovery.ts`). At Google, no |
+| Whole database server | Nightly, 14 kept, and to any moment of the last 7 days (`deploy/vyra/setup.sh`; 7 is Google's most for this kind of server, corrected 31 December) | The method, yes: on this machine a server was made again from its nightly copy and its log as it was one second before the damage (`recovery.ts`). At Google, no |
 | One damaged shop, from the whole server's copy | Those two steps, then `server/backup.ts` | Yes, on this machine: every row back, and the other shops kept what they did after the damage. 3.5 s of computer time with 500 products |
 | One business, photos too | `server/backup.ts` | Yes, on the real server program: damaged, brought back, the others byte for byte the same |
 | Largest loss of data | minutes, if Google's any-moment restore works as sold | No |
 | Time to bring one small business back | 1.2 s for the database with 30 shops present; a person's time comes on top | Locally only |
 | Standby copy | Not chosen (about $53 more a month) | No |
 
-First job on the lasting server, before a customer: bring one made-up business back from Google's own backup and write down the time.
+First job on the lasting server, before a customer: bring one made-up business back from Google's own backup and write down the time. The steps: `docs/deployment/vyra-restore-rehearsal.md`.
 
 ## 5. Room for growth
 

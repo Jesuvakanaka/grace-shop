@@ -37,10 +37,10 @@ What was done after the backup is not in it. Look at these with the owner:
 
 ## On Google (not tried yet)
 
-Google saves the whole database server every night and can go back to any minute of the kept days; it cannot bring back one
+Google saves the whole database server every night and can go back to any minute of the last 7 days; it cannot bring back one
 business alone. To do that: make a second database server from the wanted minute (it costs money while it exists), run `save` with
 the business's `VYRA_DB_<ID>` pointing at that second server, run `restore --replace` with the usual setting, then delete the second
-server. Deleted photos can be brought back from the bucket for 30 days; do that before `save`.
+server. Every step: `vyra-restore-rehearsal.md`. Deleted photos can be brought back from the bucket for 30 days; do that before `save`.
 
 ## Tested
 
