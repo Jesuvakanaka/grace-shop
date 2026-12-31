@@ -14,7 +14,7 @@ repeated, not that somebody else agreed. Tested version: `3a9f22b` (`docs/eviden
 | Phone product entry, WhatsApp enquiry, own addresses, separation | Shown on phone-sized screens. **Not** on a real phone or by a real shop owner | `rehearsal.ts`, 22 of 22 |
 | Fitting with Google, AI, photo storage | Demo runs at Google. The lasting server, its database and private photo storage there have **never run**. No real AI call was made with credits on | `deploy/vyra/` |
 | How hard it is to build and run | Written; one release loop, one start command of our own | `vyra-start-decision.md` parts 1 and 2 |
-| Decision record, data boundaries, way back | Written, **proposed**. Michael has approved the separate databases and Google, not yet the choice of program | `vyra-start-decision.md` |
+| Decision record, data boundaries, way back | Written. Michael has approved the separate databases, Google and, on 31 December, keeping our own program. The independent review is open | `vyra-start-decision.md` |
 | No unsupported claim about live payment | Kept: Vyra takes no payment in the program, and nothing says Stripe works in Zimbabwe | same, part 1 |
 | Tests, logs, going back | Shown for the program: the older version ran again on the newer database | `vs11-integration-3a9f22b` |
 | Going back at Google | **Open.** Steps are ready | `docs/deployment/vyra-restore-rehearsal.md` |
@@ -44,7 +44,6 @@ A correction: the Google database price of $49 is printed for Iowa. One other pu
 | What | Who |
 | -- | -- |
 | Independent review of `vs11/zp-975-integration` and this branch | The reviewer |
-| Yes or no to keeping our own program | Michael |
 | Lasting server switched on, then the restore rehearsal | Michael, then engineering |
 | Request for quotes sent, or this condition moved to after the first customer | Michael |
 | Hours of help, what an hour costs, what winning a customer may cost | Michael |

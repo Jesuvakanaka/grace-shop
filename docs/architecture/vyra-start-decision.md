@@ -1,12 +1,12 @@
 # ZP-975 decision record: the program, the separation and the hosting
 
-30 December 2026. Status: proposed for review. Hosting at Google (about $72 a month) and a separate database per business were approved by
-Michael on 27 and 29 December; the choice of program below still needs that approval. How it works: `vyra-start-hosting-and-data.md`.
+30 December 2026. Status: decided by Michael, waiting for the independent review. Hosting at Google (about $72 a month) and a separate database per business were approved by
+Michael on 27 and 29 December, and keeping our own program on 31 December. How it works: `vyra-start-hosting-and-data.md`.
 Costs: `vyra-hosting-costs.xlsx`. Joining the main code: `vyra-start-integration.md`.
 
 ## 1. Program: keep the one we have
 
-**Proposed: keep Next.js, Prisma and PostgreSQL. Do not move to Medusa 2 with Mercur for Vyra Start.** Look again before a shared
+**Decided (Michael, 31 December 2026): keep Next.js, Prisma and PostgreSQL. Do not move to Medusa 2 with Mercur for Vyra Start.** Look again before a shared
 marketplace with checkout, which is what Mercur is made for.
 
 Both were run. Medusa 2.23.2 with `@mercurjs/core` 2.5.1 (22 December 2026) was installed from npm on an empty local Postgres and Redis,
