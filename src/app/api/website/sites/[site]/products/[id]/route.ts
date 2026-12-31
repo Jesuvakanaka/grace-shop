@@ -1,5 +1,5 @@
 // ZP-975, ZP-1331: what one website shows for one product. 404 on a single-shop server.
-//   PUT { title, priceUsd | null, imageKeys, live } -> { product } | 400 { error, fieldErrors }
+//   PUT { title, priceUsd | null, imageKeys, live, seen? } -> { product } | 400 { error, fieldErrors } | 409 when it changed since `seen`
 //       From the owner or a manager this is the approval. From anybody else a change to a product on show is kept, off the website, until one of them looks.
 //   GET -> { events }: what happened to it on this website, newest first
 //   POST { eventId } -> { product }: on show again exactly as that earlier approval had it. Owner or manager only.
@@ -20,10 +20,12 @@ export async function PUT(request: Request, { params }: Ctx) {
   const { site, id } = await params
   const productId = parseIdParam(id)
   if (!productId) return badRequest('Invalid product id')
-  const checked = checkOffer(await readJson(request))
+  const body = await readJson(request), seen = (body as { seen?: unknown } | null)?.seen
+  // `seen` is not part of what the website shows: it says what the sender looked at.
+  const checked = checkOffer(body && typeof body === 'object' && !Array.isArray(body) ? Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'seen')) : body)
   if (!checked.ok) return NextResponse.json({ error: 'Please fix the highlighted fields', fieldErrors: checked.errors }, { status: 400 })
   try {
-    return NextResponse.json({ product: await saveOffer(prisma, site, { productId, ...checked.value }, auth.session.username, runsShop(auth.session.role)) })
+    return NextResponse.json({ product: await saveOffer(prisma, site, { productId, ...checked.value }, auth.session.username, runsShop(auth.session.role), 'APPROVED', { seen: typeof seen === 'string' ? seen : undefined }) })
   } catch (error) {
     return errorResponse(error, 'save website product')
   }
@@ -51,7 +53,7 @@ export async function POST(request: Request, { params }: Ctx) {
   if (!productId) return badRequest('Invalid product id')
   if (!Number.isInteger(eventId) || (eventId as number) < 1) return badRequest('Choose which earlier state to go back to.')
   try {
-    return NextResponse.json({ product: await goBackTo(prisma, site, productId, eventId as number, auth.session.username) })
+    return NextResponse.json({ product: await goBackTo(prisma, site, productId, eventId as number, auth.session.username, typeof (body as { seen?: unknown }).seen === 'string' ? (body as { seen: string }).seen : undefined) })
   } catch (error) {
     return errorResponse(error, 'go back to an earlier website product')
   }

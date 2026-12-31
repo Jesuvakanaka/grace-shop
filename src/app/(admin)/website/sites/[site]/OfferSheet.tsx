@@ -11,9 +11,13 @@ import type { OfferEvent } from '@/lib/websites/approval';
 import type { WebsiteProduct } from '@/lib/websites/service';
 import { checkOffer, priceFromText } from '@/lib/websites/validate';
 
-type Props = { siteName: string; url: string; product: WebsiteProduct; onClose: () => void; onSaved: (p: WebsiteProduct) => void };
+// The same words as STALE in src/lib/websites/approval.ts, which is server only.
+const STALE = 'This changed after you looked at it. Look at it again, then say yes.';
 
-export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) {
+/** onChanged: the product changed after this sheet opened, so what it shows is old: the list is read again. */
+type Props = { siteName: string; url: string; product: WebsiteProduct; onClose: () => void; onSaved: (p: WebsiteProduct) => void; onChanged: () => void };
+
+export function OfferSheet({ siteName, url, product, onClose, onSaved, onChanged }: Props) {
   const toast = useToast();
   const first = product.offer ?? product.start;
   // Waiting for a yes: ticked, so that saving shows it again.
@@ -45,9 +49,9 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
 
   const goBack = async (eventId: number) => {
     setGoingBack(eventId);
-    const r = await send<{ product: WebsiteProduct }>(url, 'POST', { eventId });
+    const r = await send<{ product: WebsiteProduct }>(url, 'POST', { eventId, seen: product.seen });
     setGoingBack(null);
-    if (!r.ok) return toast.error(r.data.error || 'Could not put it back. Try again.');
+    if (!r.ok) { toast.error(r.data.error || 'Could not put it back. Try again.'); if (r.status === 409 && r.data.error === STALE) onChanged(); return; }
     toast.success(`On show at ${siteName} as it was then`);
     onSaved(r.data.product);
   };
@@ -59,11 +63,12 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
     if (!check.ok) { setErrors(check.errors); return focusField(check.errors.title ? 'offer-title' : 'offer-price'); }
     setErrors({});
     setSaving(true);
-    const r = await send<{ product: WebsiteProduct }>(url, 'PUT', check.value);
+    const r = await send<{ product: WebsiteProduct }>(url, 'PUT', { ...check.value, seen: product.seen });
     setSaving(false);
     if (!r.ok) {
       setErrors(r.data.fieldErrors ?? {});
       toast.error(r.data.error || 'Could not save. Try again.');
+      if (r.status === 409 && r.data.error === STALE) onChanged();
       return;
     }
     toast.success(r.data.product.waiting ? `Saved. The owner must look before ${siteName} shows it` : live ? `On show at ${siteName}` : `Saved. Not on show at ${siteName}`);
@@ -76,7 +81,7 @@ export function OfferSheet({ siteName, url, product, onClose, onSaved }: Props) 
         <p className="text-sm text-slate-600">These details are for {siteName} only. {product.stock} in stock, shared by all your websites.</p>
         {product.waiting && (
           <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900" role="status" data-testid="offer-waiting">
-            {siteName} took this product off on {when(product.waiting.at)}, because {product.waiting.by} changed {product.waiting.words}. Check it below. When it is right, save, and customers see it again.
+            {siteName} took this product off on {when(product.waiting.at)}, because {product.waiting.by} changed {product.waiting.words}. {product.waiting.now?.length ? `${product.waiting.now.join('. ')}. ` : ''}Check it below. When it is right, save, and customers see it again.
           </p>
         )}
         {!product.needs ? (

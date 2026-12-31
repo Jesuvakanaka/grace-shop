@@ -67,7 +67,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
   /** Says yes to every waiting product in the list. The answer names each one that could not be shown, with its reason. */
   const approveAll = async () => {
     setApproving(true);
-    const r = await send<{ results: ApprovalResult[] }>(`${url}/approve`, 'POST', { ids: products.filter((p) => p.waiting).map((p) => p.id) });
+    const r = await send<{ results: ApprovalResult[] }>(`${url}/approve`, 'POST', { items: products.filter((p) => p.waiting).map((p) => ({ id: p.id, seen: p.seen })) });
     setApproving(false);
     if (!r.ok) return toast.error(r.data.error || 'Could not do that. Try again.');
     setResults(r.data.results);
@@ -176,6 +176,7 @@ export function SiteEditor({ siteId, openProduct, search }: { siteId: string; op
           url={`${url}/products/${editing.id}`}
           product={editing}
           onClose={() => setEditing(null)}
+          onChanged={() => { setEditing(null); load(1); }}
           onSaved={(p) => {
             setEditing(null);
             setProducts((all) => all.map((x) => (x.id === p.id ? p : x)));
@@ -197,7 +198,7 @@ function ProductRow({ product: p, onOpen }: { product: WebsiteProduct; onOpen: (
           <span className="block truncate font-medium text-slate-900">{p.offer?.title ?? p.start.title}</span>
           <span className="block text-sm text-slate-600">{p.offer ? priceLabel(p.offer.priceUsd) : 'No price set for this website'}</span>
           <span className="block text-xs text-slate-500">{p.itemNumber} · {p.stock} in stock</span>
-          {p.waiting && <span className="mt-0.5 block break-words text-xs text-amber-900" data-testid={`site-why-${p.id}`}>{p.waiting.by} changed {p.waiting.words}</span>}
+          {p.waiting && <span className="mt-0.5 block break-words text-xs text-amber-900" data-testid={`site-why-${p.id}`}>{p.waiting.by} changed {p.waiting.words}{p.waiting.now?.length ? `. ${p.waiting.now.join('. ')}` : ''}</span>}
         </span>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : p.waiting ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'}`}>
           {on ? 'On show' : p.waiting ? 'Waiting for you' : p.needs ? 'Not ready' : 'Off'}

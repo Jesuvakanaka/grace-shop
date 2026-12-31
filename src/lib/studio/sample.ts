@@ -10,9 +10,21 @@ export const sampleAi = (): boolean =>
 /** Nobody looks at a made-up picture. The last one is marked, so that the owner sees what a mark is. */
 const SAMPLE_MARK = 'Sample: here a second check tells you what to compare with your own photos.'
 
+/**
+ * A test copy can try what the owner sees when the AI service is down: a note with these words fails the first request made
+ * with it, as a service that does not answer (503), and works after that. Nothing else reads the words.
+ */
+export const SAMPLE_DOWN_ONCE = 'sample: the service is down once'
+const wentDown = new Set<string>()
+function downOnce(notes: string | null | undefined): void {
+  if (!notes?.includes(SAMPLE_DOWN_ONCE) || wentDown.has(notes)) return
+  wentDown.add(notes)
+  throw Object.assign(new Error('503 Service Unavailable'), { status: 503 })
+}
+
 export const sampleDeps: Pick<RunDeps, 'writeListing' | 'generateFashionPhoto' | 'check'> = {
   check: async ({ made }) => ({ model: 'sample', findings: 'photo' in made && made.slot === 2 ? [{ code: 'unclear', sure: false, note: SAMPLE_MARK }] : [] }),
-  writeListing: async ({ notes }) => ({
+  writeListing: async ({ notes }) => (downOnce(notes), {
     listing: { publicName: 'Sample product', description: `Sample wording. The real Studio describes what it sees in your photos.${notes ? ` Your note: ${notes}` : ''}`, categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Sample product', details: [] },
     costCents: 0, writer: 'openai',
   }),

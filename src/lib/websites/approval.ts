@@ -2,6 +2,7 @@
 // with the product's own details as they were then. When any of it changes without an approver, the website takes the product
 // off until one of them says yes again. Everything that happened is kept, and an earlier approved state can be brought back.
 // Server only. The database itself watches the product's details (the trigger in migration 20261231160000_offer_approvals).
+import { createHash } from 'node:crypto'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
 
@@ -21,6 +22,40 @@ const content = (o: Pick<SiteOffer, 'title' | 'priceUsd' | 'imageKeys'>) => ({ t
 /** The same content, whatever order its fields come in: the database gives a stored record back in its own order. */
 const ordered = (v: unknown): unknown => Array.isArray(v) ? v.map(ordered) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, x]) => [k, ordered(x)])) : v
 const same = (a: unknown, b: unknown) => JSON.stringify(ordered(a)) === JSON.stringify(ordered(b))
+
+/** A yes counts only for what was looked at. Told when the offer or the product's details changed in between. */
+export const STALE = 'This changed after you looked at it. Look at it again, then say yes.'
+type Stored = { title: string; priceUsd: Prisma.Decimal | number | null; imageKeys: string[] }
+/**
+ * What exactly a yes is for: this website's name, price and photos for the product, and the product's own details. Any change
+ * to either gives another value. The screens carry it from the list to the yes; the server compares it under a lock.
+ */
+export function revisionOf(offer: Stored | null, facts: unknown): string {
+  const o = offer && { title: offer.title, priceUsd: offer.priceUsd === null ? null : Number(offer.priceUsd), imageKeys: [...offer.imageKeys] }
+  return createHash('sha256').update(JSON.stringify(ordered({ offer: o, facts: JSON.parse(JSON.stringify(facts ?? null)) }))).digest('hex').slice(0, 20)
+}
+export async function revisions(db: Db, websiteId: string, productIds: number[]): Promise<Map<number, string>> {
+  if (!productIds.length) return new Map()
+  const [offers, facts] = await Promise.all([
+    db.websiteOffer.findMany({ where: { websiteId, productId: { in: productIds } }, select: { productId: true, title: true, priceUsd: true, imageKeys: true } }),
+    db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, ...FACTS } }),
+  ])
+  const by = new Map(offers.map((o) => [o.productId, o]))
+  return new Map(facts.map(({ id, ...f }) => [id, revisionOf(by.get(id) ?? null, f)]))
+}
+/**
+ * Inside a transaction: holds the product and this website's offer still until the transaction ends, and says what they are
+ * now. A change to either waits for the yes to finish, or the yes sees it. Product first, as every other writer does.
+ */
+export async function heldRevision(tx: Prisma.TransactionClient, websiteId: string, productId: number): Promise<{ rev: string; needsApproval: boolean; stored: (Stored & { priceUsd: number | null }) | null }> {
+  await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR UPDATE`
+  await tx.$queryRaw`SELECT "productId" FROM "WebsiteOffer" WHERE "websiteId" = ${websiteId} AND "productId" = ${productId} FOR UPDATE`
+  const [offer, facts] = await Promise.all([
+    tx.websiteOffer.findUnique({ where: { websiteId_productId: { websiteId, productId } }, select: { title: true, priceUsd: true, imageKeys: true, needsApproval: true } }),
+    tx.product.findUnique({ where: { id: productId }, select: FACTS }),
+  ])
+  return { rev: revisionOf(offer, facts), needsApproval: !!offer?.needsApproval, stored: offer && { title: offer.title, priceUsd: offer.priceUsd === null ? null : Number(offer.priceUsd), imageKeys: offer.imageKeys } }
+}
 
 /** In the owner's words: why a website took a product off. */
 const WORDS: Record<string, string> = { description: 'its description', sizes: 'its sizes', colours: 'its colours', details: 'its fit, fabric or care', specifications: 'its specifications', category: 'its category', availability: 'when it is available', offer: 'its name, price or photos on this website' }
@@ -93,8 +128,11 @@ export async function approvedBefore(db: Db, websiteId: string, productId: numbe
 }
 
 /** Why each waiting product was taken off, by product id. */
-export async function waitingReasons(db: Db, websiteId: string, productIds: number[]): Promise<Map<number, { words: string; by: string; at: string }>> {
+export async function waitingReasons(db: Db, websiteId: string, productIds: number[]): Promise<Map<number, { words: string; by: string; at: string; now: string[] }>> {
   if (!productIds.length) return new Map()
+  const facts = new Map((await db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, publicDescription: true, sizes: true, colours: true } })).map((p) => [p.id, p]))
+  // What the changed details are now, where one line can say it.
+  const now = (id: number, reason: string | null) => (reason ?? '').split(',').flatMap((r) => { const f = facts.get(id); const v = r === 'sizes' ? f?.sizes : r === 'colours' ? f?.colours : r === 'description' ? f?.publicDescription : undefined; return v === undefined ? [] : [`${r === 'sizes' ? 'Sizes' : r === 'colours' ? 'Colours' : 'Description'} now: ${v?.trim() ? (v.length > 120 ? `${v.slice(0, 120)}…` : v) : 'none'}`] })
   const rows = await db.websiteOfferEvent.findMany({ where: { websiteId, productId: { in: productIds }, kind: 'NEEDS_APPROVAL' }, orderBy: { id: 'asc' }, select: { productId: true, reason: true, by: true, at: true } })
-  return new Map(rows.map((r) => [r.productId, { words: whyWords(r.reason), by: r.by, at: r.at.toISOString() }]))
+  return new Map(rows.map((r) => [r.productId, { words: whyWords(r.reason), by: r.by, at: r.at.toISOString(), now: now(r.productId, r.reason) }]))
 }
