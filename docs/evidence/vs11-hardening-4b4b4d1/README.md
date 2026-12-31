@@ -13,7 +13,7 @@ with `GRACE_MULTI_BUSINESS=true`. Nothing was merged or deployed, no live server
 | Public routes limited | Products, reviews, visits and hearts; other visitors are not slowed down. The counts are kept in the server's memory, so with two servers a visitor gets twice as much | `public-safety.txt` |
 | Safety headers | **New.** Strict content policy with a new number on each page, HSTS, nosniff, referrer, permissions, no framing. 250 pages opened in a real browser: nothing blocked | `public-safety.txt` |
 | Strange requests, private words | 1,182 requests: no private value, no trace. **Two faults found and corrected**: an address that cannot be read (`/p/%`) and an unknown method gave a breakdown (500), now 400 and 405. By the engineer's own test; the *independent* review is open | `public-safety.txt` |
-| `npm audit`, runtime | No critical. 4 high, all in the Prisma command line: each one, by command, with what we do about it, is below. 2 moderate: corrected on `vs11/zp-495-dependencies` | "The four findings that stay" |
+| `npm audit`, runtime | No critical. 4 high, all in the Prisma command line: each one, by command, is below, with a proposed correction that brings them to 0. 2 moderate: corrected on `vs11/zp-495-dependencies` | "The four findings that stay" |
 | Found by search engines | **New.** Every website was hidden for good. Now an open website has its own robots.txt and sitemap, on a server named `production` only. Test copies stay hidden | `public-safety.txt` |
 | Ease of use, good practice, search at least 95 | Passed on all six pages: 100, 96 to 100, 100 | `speed.txt` |
 | Speed at least 85, first picture under 2.5 s, jumps under 0.1 | Every kind of visit measured passes, after Michael's decision of 31 December about the help window; see below. On this machine, not at Google | `speed.txt`, `speed-help-in-menu.txt` |
@@ -58,8 +58,8 @@ The window then grew once more when the details came (jump 0.215); they now come
 
 | Finding | What sets it off | Does our use set it off? | What we do |
 | -- | -- | -- | -- |
-| `effect` up to 3.22.0, [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) | A long text checked against a `Schema.TemplateLiteral` with two or more free parts | No. Neither `@prisma/config` nor the Prisma program makes one (searched in both) | Accepted for release use. First choice of correction below |
-| `deepmerge-ts` before 8.0.0, [GHSA-ggr8-5vv4-36mx](https://github.com/advisories/GHSA-ggr8-5vv4-36mx) | Two objects that contain themselves are merged. Plain JSON cannot | No. It only merges a `prisma.config` file, and we have none | Accepted for release use. **Do not add a `prisma.config` file** before it is corrected |
+| `effect` up to 3.22.0, [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) | A long text checked against a `Schema.TemplateLiteral` with two or more free parts | No. Neither `@prisma/config` nor the Prisma program makes one (searched in both) | Proposed: correct it (below). Until the owner has looked: not accepted |
+| `deepmerge-ts` before 8.0.0, [GHSA-ggr8-5vv4-36mx](https://github.com/advisories/GHSA-ggr8-5vv4-36mx) | Two objects that contain themselves are merged. Plain JSON cannot | No. It only merges a `prisma.config` file, and we have none | Proposed: correct it (below). Until then **do not add a `prisma.config` file** |
 | `@prisma/config` | Only because it holds the two above | As above | Goes away with them |
 | `prisma` | Only because it holds `@prisma/config` | As above | Goes away with them |
 
@@ -67,16 +67,29 @@ By command. Loading was watched (a loader hook, Node 22): every Prisma command l
 
 | Command | Where it runs | What it reads | Can a visitor or a shop reach it? | Disposition |
 | -- | -- | -- | -- | -- |
-| `prisma generate` (`postinstall`, both Dockerfiles) | A developer's machine, GitHub, the image build | Our `schema.prisma` and `package.json` | No | Accepted |
-| `prisma migrate deploy` (`npm run migrate`, `server/migrate.ts`, the release job) | GitHub, the release job, once for each business | Our schema and migrations, the address of the database | No | Accepted. A stuck run stops the release, and the shops go on with the old version |
-| `prisma migrate status` (`npm run migrate:status`) | By hand | The same | No | Accepted |
-| `prisma db push`, `prisma migrate reset`, `prisma studio` (`db:push`, `db:reset`, `db:studio`, `scripts/init-system.js`) | A developer's machine only; the first two are refused on a live database by `scripts/lib/db-safety.js` | The same | No | Accepted for development. Never on a server |
-| The running shop (`server/vyra.ts`, Next's `server.js`, `@prisma/client`) | The server | Visitors' requests | Yes | **Loads neither package** (watched with a real query). Nothing to accept |
+| `prisma generate` (`postinstall`, both Dockerfiles) | A developer's machine, GitHub, the image build | Our `schema.prisma` and `package.json` | No | Proposed: may go on while the correction is reviewed |
+| `prisma migrate deploy` (`npm run migrate`, `server/migrate.ts`, the release job) | GitHub, the release job, once for each business | Our schema and migrations, the address of the database | No | Proposed: may go on while the correction is reviewed. A stuck run stops the release, and the shops go on with the old version |
+| `prisma migrate status` (`npm run migrate:status`) | By hand | The same | No | Proposed: may go on while the correction is reviewed |
+| `prisma db push`, `prisma migrate reset`, `prisma studio` (`db:push`, `db:reset`, `db:studio`, `scripts/init-system.js`) | A developer's machine only; the first two are refused on a live database by `scripts/lib/db-safety.js` | The same | No | Proposed: development only, never on a server |
+| The running shop (`server/vyra.ts`, Next's `server.js`, `@prisma/client`) | The server | Visitors' requests | Yes | **Loads neither package** (watched with a real query) |
 
 The packages do lie in the image, because the release job uses the same image. They are files there, not a running part.
 
-Next, as a small piece of its own and not done here: `effect` 3.22.6 has the correction and is the same main version, so an npm `overrides` line can bring it without Prisma 8; then `deepmerge-ts` 8 or Prisma 8. Each changes the program that
-updates every shop's database, so it needs the release rehearsal, not only an audit. Look again at the latest before the first real customer, or at once if a `prisma.config` file or a new use of these packages comes in.
+Every line above is a **proposal for the owner and the reviewer**, not an acceptance (review of checkpoint 05).
+
+**Proposed correction, on `vs11/zp-495-prisma-findings`, unmerged.** Two lines of npm `overrides` in `package.json` bring `effect` 3.22.6 and `deepmerge-ts` 8.0.2 (the version Prisma itself
+moved to in 7.10.1). Prisma stays 6.19.3, so nothing of Prisma 8 is taken on. Only those two entries of `package-lock.json` change; both packages were checked against the registry's checksums.
+
+| Check, 31 December 2026 | Result |
+| -- | -- |
+| `npm audit --omit=dev` | 0 findings (before: 4 high) |
+| `prisma validate`, `prisma generate` | Work; the generated client is byte for byte the same as before |
+| `prisma migrate deploy` on a new empty database, then `migrate status`, then again | 58 migrations applied, 87 tables, "up to date", nothing to do |
+| `prisma validate` with a `prisma.config.ts` made for the check and removed | Works: the only path that uses `deepmerge-ts` |
+| The server as its own program, whose release step updates three businesses with this Prisma | 15 of 15 |
+
+Not done: a release with it (none is allowed), the complete set of tests, Grace Shop's own build and smoke (its program code and generated client do not change). The risk that stays is in the
+program that updates every shop's database, so it should go through one release rehearsal before it is merged. Raw output: `prisma-check.txt`.
 
 ## Known limit: some presses on WhatsApp are not counted
 

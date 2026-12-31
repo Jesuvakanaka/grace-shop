@@ -1,0 +1,55 @@
+31 December 2026, branch vs11/zp-495-prisma-findings, one machine. effect 3.22.6 and deepmerge-ts 8.0.2 through npm overrides; Prisma stays 6.19.3.
+
+$ npm ls effect deepmerge-ts
+`-- prisma@6.19.3
+  `-- @prisma/config@6.19.3
+    +-- deepmerge-ts@8.0.2 overridden
+    `-- effect@3.22.6 overridden
+
+
+$ npm audit --omit=dev
+found 0 vulnerabilities
+
+$ npx prisma --version
+Prisma schema loaded from prisma/schema.prisma
+prisma                  : 6.19.3
+@prisma/client          : 6.19.3
+Node.js                 : v22.24.0
+Query Engine (Node-API) : libquery-engine c2990dca591cba766e3b7ef5d9e8a84796e47ab7 (at node_modules/@prisma/engines/libquery_engine-debian-openssl-3.0.x.so.node)
+Schema Engine           : schema-engine-cli c2990dca591cba766e3b7ef5d9e8a84796e47ab7 (at node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x)
+
+$ npx prisma validate
+The schema at prisma/schema.prisma is valid 🚀
+
+$ npx prisma generate
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/@prisma/client in 394ms
+5822fd02dddad8d019e5bc809a318da96edab6c468f32144abd0d6a5b703b373  node_modules/.prisma/client/index.js
+05e8e83d640ccdd1d7ed4354bc64a5883bc1d5b4d3c217cfd60d5dfdd570f49c  node_modules/.prisma/client/schema.prisma
+before the change:
+5822fd02dddad8d019e5bc809a318da96edab6c468f32144abd0d6a5b703b373  node_modules/.prisma/client/index.js
+05e8e83d640ccdd1d7ed4354bc64a5883bc1d5b4d3c217cfd60d5dfdd570f49c  node_modules/.prisma/client/schema.prisma
+
+$ npx prisma migrate deploy   (a new empty database)
+58 migrations found in prisma/migrations
+The following migration(s) have been applied:
+All migrations have been successfully applied.
+
+$ npx prisma migrate status
+
+Database schema is up to date!
+
+$ npx prisma migrate deploy   (again: nothing to do)
+No pending migrations to apply.
+
+tables made:
+87
+
+$ npx prisma validate   (with a prisma.config.ts made for this check and removed again: the only path that uses deepmerge-ts)
+Prisma config detected, skipping environment variable loading.
+Prisma schema loaded from prisma/schema.prisma
+The schema at prisma/schema.prisma is valid 🚀
+
+$ npx tsx --test experiments/vs11-isolation/vyra-server.test.ts   (the release program updates three businesses with this Prisma)
+ℹ tests 15
+ℹ pass 15
+ℹ fail 0
