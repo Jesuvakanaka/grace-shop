@@ -8,8 +8,9 @@ Answers the independent review of 31 Dec 13:55 on ZP-1669. Made-up data, one mac
 | An old open product form cannot approve an unseen price, photo or taking-off | ZP-1331, ZP-981 | `1548fbc` | `old-form-approval-before.txt` (200 where 409 is due: the $65 went on show) | `old-form-approval-after.txt` |
 | Search: size, colour, price and "can be had" must fit one choice; counts follow | ZP-982 | `09257f9` | `search-one-choice-before.txt` (4 of 6 fail) | `search-one-choice-after.txt` (6 of 6) |
 | Small phone: every page, top to bottom, 40 by 40; only three named feed controls may be 36 | ZP-981, ZP-982 | `b91d5c6` | (check made stricter; nothing new found) | `result.txt` |
+| A card found by a size, colour or price says what that costs ($30 for Medium, not "From $25") | ZP-982 | `96aa0b5` | `card-price-asked-before.txt` | `run-record.txt` (rules), `result.txt` (journey G) |
 
-Whole proof from a clean copy of `b91d5c6`: `run-record.txt`, `result.txt`.
+Whole proof from a clean copy of `96aa0b5` (it contains all of the above): `run-record.txt`, `result.txt`.
 
 ## How the old-form test uses two sessions
 The owner's form is opened and saved through the running program (its own database connection). The other person's change
@@ -20,6 +21,5 @@ the number of approvals are exactly as before. Opened again, the owner sees the 
 
 ## Limits
 - The owner must open the product again and type their change again; what they typed is not merged.
-- A result card still says "From $25" when a filter found the product by its $30 Medium.
 - The three feed controls stay 36 (shared Grace Shop design). No real phone, accessibility tool or real owner has tried any of it.
 - The till still counts one number per product (POS work, later).
