@@ -277,7 +277,7 @@ async function main() {
     check(/size=m/.test(cu.url()), `the choice is in the address, so it can be shared: ${cu.url()}`); await shot(cu, 'fashion-size-m')
     await cu.goto(`${S}/search?size=m&colour=white`); await cu.getByTestId('search-results').waitFor(); check((await cu.getByTestId('search-card').count()) === 1, 'size M and white gives only the shirt')
     await cu.goto(`${S}/search?q=trouser`); await cu.getByTestId('search-results').waitFor(); check((await cu.getByTestId('search-card').count()) === 1, 'a typed word finds the trousers'); await shot(cu, 'fashion-search-word')
-    await cu.getByTestId('search-card').first().getByRole('link').first().click(); await cu.waitForURL(/\/p\/linen-trousers/); await cu.waitForTimeout(1500); check(/Linen trousers/.test(await cu.locator('body').innerText()), 'the trousers open from the search'); await shot(cu, 'fashion-product-from-search')
+    await cu.getByTestId('search-card').first().click(); await cu.waitForURL(/\/p\/linen-trousers/); await cu.waitForTimeout(1500); check(/Linen trousers/.test(await cu.locator('body').innerText()), 'the trousers open from the search'); await shot(cu, 'fashion-product-from-search')
     await cu.goto(`${S}/search?q=kite`); await cu.waitForTimeout(1000); check((await cu.getByTestId('search-card').count()) === 0, 'website 2\'s phones are not found on website 1')
   })
   await selC.close()
