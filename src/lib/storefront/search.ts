@@ -3,11 +3,8 @@
 import { CONDITIONS, isCondition, isRam, isStorage, sizeLabel, type Condition } from '@/lib/storefront-model/specs'
 import type { PublicProduct } from './dto'
 import { splitOptions } from './product-enquiry'
-import { priceSpan } from '@/lib/websites/variants'
+import { choices, priceSpan, type Choice } from '@/lib/websites/variants'
 
-/** ZP-982: a size or colour may cost more or less, so a product can have a lowest and a highest price. */
-const lowest = (p: PublicProduct): number => priceSpan(p)?.from ?? p.priceUsd ?? 0
-const highest = (p: PublicProduct): number => priceSpan(p)?.to ?? p.priceUsd ?? 0
 
 export const SEARCH_SORTS = { newest: 'Newest first', 'price-asc': 'Lowest price first', 'price-desc': 'Highest price first' } as const
 export type SearchSort = keyof typeof SEARCH_SORTS
@@ -137,36 +134,58 @@ export interface SearchResult {
   hasPrices: boolean
 }
 
+/** The lists that are about one thing a customer chooses (a size, a colour), not about the product as a whole. */
+const CHOICE_FACETS = ['size', 'colour'] as const
+type ChoiceFacet = (typeof CHOICE_FACETS)[number]
+const isChoiceFacet = (f: Facet): f is ChoiceFacet => f === 'size' || f === 'colour'
+/** What can be chosen of a product now. Only when nothing can (all finished, sold out) is it everything it comes in. */
+const canChoose = (p: PublicProduct): Choice[] => { const all = choices(p), can = all.filter((c) => c.available); return can.length ? can : all }
+
 export function search(all: readonly PublicProduct[], s: SearchQuery): SearchResult {
   const typed = wordsOf(s.q)
   const [min, max] = s.min !== null && s.max !== null && s.min > s.max ? [s.max, s.min] : [s.min, s.max]
+  const priced = min !== null || max !== null
+  // ZP-982: the size, the colour and the price that are asked for must all be true of ONE thing that can be chosen. A product
+  // with Small at $25 and Medium at $30 has no Medium for $26, and nothing between $26 and $29. `skip`: for the numbers
+  // beside a list, that list's own ticks do not count.
+  // A hidden price never hints at itself: such a product is left out as soon as a price is asked for.
+  const fits = (p: PublicProduct, c: Choice, skip?: Facet): boolean =>
+    CHOICE_FACETS.every((f) => f === skip || !s[f].length || (!!c[f] && s[f].includes(key(c[f])))) &&
+    (!priced || (p.priceUsd !== null && c.priceUsd !== null && c.priceUsd >= (min ?? 0) && c.priceUsd <= (max ?? Infinity)))
+  const fitting = (p: PublicProduct, skip?: Facet): Choice[] => canChoose(p).filter((c) => fits(p, c, skip))
+  const whole = (p: PublicProduct, skip?: Facet): boolean => FACETS.every((f) => f === skip || isChoiceFacet(f) || inFacet(p, s, f))
   const plain = all.filter((p) =>
     matchesText(p, typed) &&
-    // A hidden price never hints at itself: such a product is left out as soon as a price is asked for.
-    ((min === null && max === null) || (p.priceUsd !== null && highest(p) >= (min ?? 0) && lowest(p) <= (max ?? Infinity))) &&
     (!s.warranty || !!p.specs?.warranty) &&
     (!s.available || p.availability !== 'SOLD_OUT'))
-  const matches = plain.filter((p) => FACETS.every((f) => inFacet(p, s, f)))
+  const matches = plain.filter((p) => whole(p) && fitting(p).length > 0)
 
   const label = (f: Facet, v: { value: string | number; label?: string }): string =>
     v.label ?? (f === 'condition' ? CONDITIONS[v.value as Condition] : sizeLabel(v.value as number))
   const facets = FACETS.flatMap((f) => {
     const options = new Map<string, FacetOption & { order: number }>()
-    const add = (p: PublicProduct, n: number, only?: string | number) => {
-      for (const v of valuesOf[f](p)) {
-        if (only !== undefined && v.value !== only) continue
-        const o = options.get(String(v.value)) ?? { value: String(v.value), label: label(f, v), count: 0, order: orderOf(f, v.value) }
-        o.count += n
-        options.set(o.value, o)
-      }
+    const add = (v: { value: string | number; label?: string }, n: number) => {
+      const o = options.get(String(v.value)) ?? { value: String(v.value), label: label(f, v), count: 0, order: orderOf(f, v.value) }
+      o.count += n
+      options.set(o.value, o)
     }
-    for (const p of plain) if (FACETS.every((g) => g === f || inFacet(p, s, g))) add(p, 1)
+    for (const p of plain) {
+      if (!whole(p, f)) continue
+      const left = fitting(p, f)
+      if (!left.length) continue
+      // A size counts a product once, and only when that size itself fits the colour and price asked for.
+      if (isChoiceFacet(f)) for (const [value, text] of new Map(left.filter((c) => c[f]).map((c) => [key(c[f]), c[f]]))) add({ value, label: text }, 1)
+      else for (const v of valuesOf[f](p)) add(v, 1)
+    }
     // What is ticked stays on the list with 0, so it can always be taken off again.
-    for (const v of s[f] as (string | number)[]) if (!options.has(String(v))) { const p = all.find((x) => valuesOf[f](x).some((o) => o.value === v)); if (p) add(p, 0, v) }
+    for (const v of s[f] as (string | number)[]) if (!options.has(String(v))) { const o = all.flatMap((x) => valuesOf[f](x)).find((x) => x.value === v); if (o) add(o, 0) }
     const list = [...options.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'en', { numeric: true })).map(({ value, label, count }) => ({ value, label, count }))
     return list.length > 1 || s[f].length ? [{ facet: f, label: FACET_LABELS[f], options: list }] : []
   })
 
+  // In price order, a product stands where the cheapest thing that fits what was asked puts it.
+  const asked = new Map(matches.map((p) => [p, Math.min(...fitting(p).flatMap((c) => (c.priceUsd === null ? [] : [c.priceUsd])), Infinity)]))
+  const lowest = (p: PublicProduct): number => { const n = asked.get(p) ?? Infinity; return Number.isFinite(n) ? n : (priceSpan(p)?.from ?? p.priceUsd ?? 0) }
   const last = (p: PublicProduct) => Number(p.availability === 'SOLD_OUT')
   const dir = s.sort === 'price-asc' ? 1 : -1
   return {

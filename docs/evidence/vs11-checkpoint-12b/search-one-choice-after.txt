@@ -1,0 +1,9 @@
+    ok 1 - failure 1 of the review: Medium up to $26 finds nothing (Medium costs $30)
+    ok 2 - failure 2 of the review: from $26 to $29 finds nothing (it costs $25 or $30, never between)
+    ok 3 - failure 3 of the review: Red in Medium finds nothing when only Red Small and Blue Medium can be had
+    ok 4 - what does fit is found: Small up to $26, Medium at $30, Red Small, Blue Medium
+    ok 5 - the numbers beside each size and colour say what ticking it would really give
+    ok 6 - a hidden price, a sold-out product and a plain product keep their rules
+# tests 6
+# pass 6
+# fail 0

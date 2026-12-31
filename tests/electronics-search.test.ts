@@ -142,7 +142,8 @@ describe('sizes and colours', () => {
     const found = (q: Partial<SearchQuery>) => search([shirt, plain], { ...EMPTY_SEARCH, ...q }).products.map((x) => x.slug)
     assert.deepEqual(found({ min: 29 }), ['shirt'])
     assert.deepEqual(found({ max: 27 }), ['shirt'])
-    assert.deepEqual(found({ min: 27, max: 29 }).sort(), ['plain', 'shirt'])
+    // The shirt costs $26 or $30, never something between: $27 to $29 finds only the plain one (ZP-982, review of 31 Dec).
+    assert.deepEqual(found({ min: 27, max: 29 }), ['plain'])
     assert.deepEqual(found({ min: 31 }), [])
     assert.deepEqual(found({ sort: 'price-asc' }), ['shirt', 'plain'])
     assert.equal(formatCardPriceUsd(shirt), 'From $26')

@@ -396,7 +396,7 @@ test('change a product: websites follow it, except where they have their own nam
   assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(open, { priceUsd: 23 }))).status, 200)
   assert.strictEqual((await opened(A, id)).quantity, 5)
   // (Its own save above changed what the first website shows, so the old form takes what the websites have now: ZP-1331.)
-  const clash = await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf({ ...open, offersWas: (await opened(A, id)).offersWas }, { quantity: 9, priceUsd: 50 }))
+  const clash = await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf({ ...open, offersWas: (await opened(A, id)).offersWas } as unknown as typeof open, { quantity: 9, priceUsd: 50 }))
   assert.strictEqual(clash.status, 409); assert.match(clash.text, /changed to 5/); assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).sellingPriceUsd, 23)
   // Off one website, then off both.
   assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id), { websiteIds: ['a1'] }))).status, 200)

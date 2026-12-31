@@ -371,6 +371,11 @@ async function main() {
     const sendText = async () => decodeURIComponent((await buyer.getByTestId('list-send').getAttribute('href')) ?? '')
     const first = await sendText(); check(/wa\.me\/263775550141\?/.test(first) && /Size: S, Quantity: 2, \$25 each/.test(first) && /Total: \$50/.test(first) && first.includes(`${S}/p/${slug}`), `two of Small: ${first.slice(0, 260)}`)
     check((await buyer.getByTestId('list-total').innerText()).replace(/\s+/g, ' ') === 'Total $50', 'the total on the screen is $50'); await shot(buyer, 'list-two-small-total-50')
+    // Search: size and price must both be true of one choice. Medium costs $30, so "Medium up to $26" and "$26 to $29" find nothing.
+    const cards = async (q: string) => { await buyer.goto(`${S}/search?q=plain%20tee&${q}`); await buyer.waitForTimeout(1500); return buyer.getByTestId('search-card').count() }
+    const [mTo26, between, sTo26] = [await cards('size=m&max=26'), await cards('min=26&max=29'), await cards('size=s&max=26')]
+    check(mTo26 === 0 && between === 0 && sTo26 === 1, `Medium up to $26: ${mTo26}; $26 to $29: ${between}; Small up to $26: ${sTo26}`); await shot(buyer, 'search-small-up-to-26')
+    await buyer.goto(`${S}/list`); await buyer.getByTestId('list-send').waitFor()
     // The owner has no Small left.
     await openForm(); await o.getByTestId('add-sizes-out').getByRole('button', { name: 'S', exact: true }).click(); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
     await buyer.reload(); await buyer.getByTestId('list-line-gone').waitFor(); const page = (await buyer.locator('main').innerText()).replace(/\s+/g, ' ')
