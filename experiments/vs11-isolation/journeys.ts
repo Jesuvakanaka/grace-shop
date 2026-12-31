@@ -550,6 +550,34 @@ async function main() {
     await o.goto(`${MO}/website/products/${phone.id}`); await o.getByTestId('add-form').waitFor(); await o.getByTestId('add-site-tech').check(); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor(); check((await cardsOf('brand=kite')).length === 3, 'ticked again by the owner, it is back: three Kite phones')
     await c.close()
   })
+  await step('G', 'Electronics website with the keyboard alone: search, open the filters, tick one, close with Escape, open a phone, add it to the list and reach Send', async () => {
+    // A narrow window, where the filters open as a panel over the page: the harder case for a keyboard.
+    const { p, c } = await screen('customer', 420, 800)
+    const at = () => p.evaluate(() => { const e = document.activeElement as HTMLElement | null; const s = e && getComputedStyle(e); return e ? { tag: e.tagName, id: e.getAttribute('data-testid') ?? '', text: (e.getAttribute('aria-label') || e.textContent || (e as HTMLInputElement).placeholder || e.closest('label')?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 50), href: (e as HTMLAnchorElement).href || '', ring: !!s && ((s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none') || [...(e.closest('label')?.querySelectorAll('*') ?? [])].some((x) => { const t = getComputedStyle(x); return (t.outlineStyle !== 'none' && parseFloat(t.outlineWidth) > 0) || t.boxShadow !== 'none' }), inDialog: !!e.closest('[role=dialog], dialog') || e === document.body } : null })
+    type At = NonNullable<Awaited<ReturnType<typeof at>>>
+    const tabTo = async (what: string, is: (f: At) => boolean, most = 60, key = 'Tab') => { let seen: At | null = null; const trail: string[] = []; for (let i = 0; i < most && !seen; i++) { await p.keyboard.press(key); const f = await at(); if (f) { trail.push(`${f.tag}:${f.id || f.text.slice(0, 16)}`); if (is(f)) seen = f } } check(!!seen, `the keyboard reaches ${what}${seen ? '' : ` (went past: ${trail.slice(0, 14).join(', ')})`}`); if (seen) check(seen.ring, `where the keyboard is can be seen on ${what}`); return seen }
+    await p.goto(`${T}/search`); await p.getByTestId('search-results').waitFor(); await p.waitForTimeout(800)
+    // Type in the search box and press Enter.
+    const box = await tabTo('the search box', (f) => f.tag === 'INPUT'); if (box) { await p.keyboard.type('kite'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500) }
+    check(/q=kite/.test(p.url()) && (await p.getByTestId('search-card').count()) === 3, `typing "kite" and Enter finds the three Kite phones: ${new URL(p.url()).search}`)
+    // Open the filters, tick 256 GB with Space, show the results, all without a mouse.
+    const filters = await tabTo('the Filters button', (f) => f.id === 'search-filters'); if (filters) await p.keyboard.press('Enter'); await p.waitForTimeout(600)
+    check((await p.getByRole('dialog').count()) === 1, 'Enter opens the filters'); const first = await at(); check((!!first?.inDialog && first.tag !== 'BODY') || !!(await tabTo('something inside the filters', (f) => f.inDialog, 3)), `the keyboard is inside the filters once they open: ${JSON.stringify(first)}`)
+    const tick = await tabTo('the 256 GB box', (f) => f.inDialog && /256\s*GB/.test(f.text), 60); if (tick) await p.keyboard.press('Space'); await p.waitForTimeout(600)
+    let stayed = true; for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); const f = await at(); if (f && !f.inDialog) stayed = false } check(stayed, 'Tab stays inside the open filters (or leaves the page altogether, as a browser does) and never lands on the page behind')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(600); const back = await at()
+    check((await p.getByRole('dialog').count()) === 0 && back?.id === 'search-filters', `Escape closes the filters and the keyboard is back on the Filters button: ${JSON.stringify(back)}`)
+    check(/storage=256/.test(p.url()) && (await p.getByTestId('search-card').count()) === 2, `the tick counted: two Kite phones with 256 GB: ${new URL(p.url()).search}`); await shot(p, 'keyboard-electronics-filtered')
+    // Open the first phone, add it to the list, go to the list and reach Send.
+    const card = await tabTo('a product in the results', (f) => f.tag === 'A' && /\/p\//.test(f.href)); if (card) await p.keyboard.press('Enter'); await p.waitForURL(/\/p\//).catch(() => null); await p.waitForTimeout(1500)
+    const addIt = await tabTo('"Add to list" on the product page', (f) => f.tag === 'BUTTON' && /^Add .*to (your )?list$/.test(f.text), 80); if (addIt) await p.keyboard.press('Enter'); await p.waitForTimeout(600)
+    const see = await tabTo('the link to the list', (f) => f.tag === 'A' && /\/list$/.test(f.href), 80, 'Shift+Tab') ?? await tabTo('the link to the list, going forward', (f) => f.tag === 'A' && /\/list$/.test(f.href), 80); if (see) await p.keyboard.press('Enter'); await p.waitForURL(/\/list$/).catch(() => null); await p.waitForTimeout(1500)
+    check((await p.getByTestId('list-line').count()) === 1, 'the phone is on the list')
+    const more = await tabTo('"One more"', (f) => f.tag === 'BUTTON' && f.text === 'One more'); if (more) await p.keyboard.press('Enter'); await p.waitForTimeout(400)
+    const send = await tabTo('Send on WhatsApp', (f) => f.id === 'list-send'); const text = decodeURIComponent(send?.href ?? '')
+    check(/Kite 7 phone/.test(text) && /Quantity: 2/.test(text) && text.includes('263775550142'), `the draft has the phone, two of it, to website 2's number: ${text.slice(0, 220)}`); await shot(p, 'keyboard-electronics-list-send')
+    await c.close()
+  })
   await step('G', 'Tablet and computer: the customer\'s pages of both websites and the owner\'s main pages fit, with nothing cut off or wider than the screen', async () => {
     const signedIn = await o.context().storageState()
     for (const [name, w, h] of [['tablet', 820, 1180], ['computer', 1366, 800]] as const) {

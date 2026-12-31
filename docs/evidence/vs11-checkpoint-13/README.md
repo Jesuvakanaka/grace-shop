@@ -14,7 +14,7 @@ the demonstrations themselves, and not acceptance. Commits `e943e81` and `507aad
 | Availability without a delivery promise | G finished sizes, counts by size, sold out by itself | walked; no delivery wording exists |
 | Edit a selection of several products; variant details, links, seller; one enquiry event; no stock or payment | G (three selection steps), G "$20 product…" | walked |
 | 320 wide | G "A small phone (320 wide)…" | walked (emulated) |
-| Keyboard access | G "Fashion website, the awkward cases…": Tab to size M, Enter, Tab to WhatsApp | walked for the product page only |
+| Keyboard access | G "Fashion website, the awkward cases…": Tab to size M, Enter, Tab to WhatsApp | walked for the fashion product page; the electronics website is walked end to end (below) |
 | Inactive link | same step: a product taken off, and an address that never was: 404, plain words, a way on | walked |
 | Missing media | same step: the photo file is moved away; page opens, plain tile, no broken picture | walked |
 | Sold-out variant | G finished sizes; "$20 product… when Small is gone" | walked |
@@ -53,3 +53,10 @@ Walked with two sessions in journey G ("Typing kept by the form…", part 4): a 
 a reload the form shows that very photo and it loads; looking approves nothing (not on show, no approval, same stock, other
 websites the same); only after "I have looked at my websites below" and Save is it on show, with the photo the owner saw
 and exactly one new approval.
+
+## Keyboard only, electronics website (journeys step added after `507aade`; no program file changed)
+Search box and Enter; Filters opened with Enter; a tick with Space; Tab never lands on the page behind the open filters;
+Escape closes them and the keyboard is back on the Filters button; a phone opened with Enter; "Add to list"; the list;
+"One more"; Send on WhatsApp reached, its draft right. A visible focus mark is checked at each stop. All of it worked as
+it was. Result of that walk: `result-keyboard-walk.txt` (40 steps, 439 checks, nothing wrong), run on the build of
+`507aade`. The other suites were not run again for it: only the walk's own file changed.
