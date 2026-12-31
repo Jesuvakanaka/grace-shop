@@ -235,13 +235,17 @@ export function countFromText(text: string): number | null {
 export type EditedWebsiteProduct = NewWebsiteProduct & {
   /** The stock the owner saw. Stock changes only when they typed another number. */
   stockWas: number
+  /** ZP-981: the counts and prices by size and colour the owner saw. Theirs are written only when they changed them, and only over exactly these. */
+  variantsWas?: VariantCount[]
 }
 
 export function checkEditedProduct(body: unknown): Checked<EditedWebsiteProduct> {
   if (!isBody(body)) return { ok: false, errors: { _form: 'Expected the product details.' } }
-  const { stockWas, ...rest } = body
+  const { stockWas, variantsWas, ...rest } = body
   const r = checkNewProduct(rest, true)
   if (!r.ok) return r
   if (!Number.isInteger(stockWas)) return { ok: false, errors: { quantity: 'Open the product again.' } }
-  return { ok: true, value: { ...r.value, stockWas: stockWas as number } }
+  const was = variantsWas === undefined ? undefined : checkCountsShape(variantsWas)
+  if (was && !was.ok) return { ok: false, errors: { variants: 'Open the product again.' } }
+  return { ok: true, value: { ...r.value, stockWas: stockWas as number, ...(was ? { variantsWas: was.value } : {}) } }
 }

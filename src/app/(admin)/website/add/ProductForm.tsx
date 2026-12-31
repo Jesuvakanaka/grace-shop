@@ -1,7 +1,7 @@
 'use client';
 
 // ZP-975: the form for adding or changing a product and choosing the websites that show it.
-import { variantId, variantKeys, variantLabel, VARIANTS_MAX, type VariantKey } from '@/lib/websites/variants';
+import { variantId, variantKeys, variantLabel, VARIANTS_MAX, type VariantCount, type VariantKey } from '@/lib/websites/variants';
 import { finishedOptions, splitOptions } from '@/lib/storefront/product-enquiry';
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
@@ -23,7 +23,7 @@ const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price
 const MORE = ['description', 'sizes', 'colours', 'variants', 'costUsd', 'itemNumber'];
 
 // Phones often close the page while the camera is open, so what was typed is kept until it is saved.
-type Draft = Form & { stockWas?: number };
+type Draft = Form & { stockWas?: number; variantsWas?: VariantCount[] };
 const draftName = (id?: number) => (id ? `vyra.edit-product.${id}` : 'vyra.add-product');
 function readDraft(name: string): Draft | null {
   try {
@@ -56,6 +56,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const draftKey = draftName(product?.id);
   const [draft] = useState(() => readDraft(draftKey));
   const [stockWas, setStockWas] = useState(draft?.stockWas ?? product?.quantity);
+  // ZP-981: the counts by size as this form got them. The server writes this person's counts only over exactly these.
+  const [variantsWas, setVariantsWas] = useState(draft?.variantsWas ?? product?.variants);
   const [form, setForm] = useState<Form>(() => (draft ? { ...draft, websiteIds: draft.websiteIds.filter((id) => websites.some((w) => w.id === id)), category: draft.category === NEW || categories.some((c) => String(c.id) === draft.category) ? draft.category : start.category } : start));
   const [restored, setRestored] = useState(!!draft);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -67,7 +69,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const formRef = useRef<HTMLFormElement>(null);
 
   const change = (next: (f: Form) => Form, ...fields: string[]) => {
-    setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas }); return n; });
+    setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas, variantsWas }); return n; });
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !fields.includes(k))));
     setProblem(null);
   };
@@ -112,16 +114,18 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
     // A box left empty or not understood is named here: sent as it is, it could be read as "not counted".
     const blank = counting ? keys.find((k) => countOf(k) === null) : undefined, odd = pricing ? keys.find((k) => Number.isNaN(diffOf(k))) : undefined;
     if (blank || odd) return showErrors({ variants: blank ? `Say how many you have of ${variantLabel(blank)}: a whole number, 0 or more.` : `Say how much more or less ${variantLabel(odd!)} costs, for example 5 or -2.50.` });
-    const check = product ? checkEditedProduct({ ...typed, stockWas }) : checkNewProduct(typed);
+    const check = product ? checkEditedProduct({ ...typed, stockWas, variantsWas }) : checkNewProduct(typed);
     if (!check.ok) return showErrors(isNew && check.errors.categoryId ? { ...check.errors, categoryId: '', newCategory: 'Type a name for the new category.' } : check.errors);
     setSaving(true);
     setProblem(null);
-    const r = await send<{ product: AddedProduct; quantity?: number }>(product ? `/api/website/edit-product/${product.id}` : '/api/website/add-product', product ? 'PUT' : 'POST', check.value);
+    const r = await send<{ product: AddedProduct; quantity?: number; variants?: VariantCount[] }>(product ? `/api/website/edit-product/${product.id}` : '/api/website/add-product', product ? 'PUT' : 'POST', check.value);
     setSaving(false);
     if (!r.ok) {
       setProblem(r.status === 0 ? 'No connection. What you typed is kept. Check your internet and press the button again.' : r.data.error || 'Could not save. Try again.');
       // Sold meanwhile: the next press goes by the stock they have now been told.
       if (typeof r.data.quantity === 'number') setStockWas(r.data.quantity);
+      // Counted again by somebody else meanwhile: the boxes now show those numbers, and the next save goes by them.
+      if (Array.isArray(r.data.variants)) { const now = r.data.variants; setVariantsWas(now); setForm((f) => ({ ...f, countEach: now.some((x) => x.quantity !== null), counts: Object.fromEntries(now.filter((x) => x.quantity !== null).map((x) => [variantId(x), String(x.quantity)])) })); }
       showErrors(r.data.fieldErrors ?? {});
       return;
     }

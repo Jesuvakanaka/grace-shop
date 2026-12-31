@@ -1,6 +1,6 @@
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
-import { countedTotal, countsOf, isCounted, stillFits, writeCounts, type VariantCount } from './variants'
+import { countedTotal, countsOf, isCounted, sameCounts, stillFits, writeCounts, type VariantCount } from './variants'
 import { finishedOptions, finishedText, splitOptions } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
@@ -115,7 +115,6 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
   // that sent no counts) are dropped, and the product is one number again.
   const coloursNow = e.colours ?? before.p.colours
   const counts = e.variants === undefined ? (stillFits(before.p.variants, e.sizes, coloursNow) ? null : []) : fittedCounts(e.variants, e.sizes, coloursNow, e.hidePrice ? null : e.priceUsd)
-  if (counts && isCounted(counts)) e = { ...e, quantity: countedTotal(counts) }
   await needPictures(e.imageKeys.filter((k) => !before.base.imageKeys.includes(k)), 'imageKeys')
   // Its category may be hidden for now: the product keeps it, and shows again when the category does.
   const keeps = !e.newCategory && e.categoryId === before.p.categoryId
@@ -125,9 +124,28 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
     if (approver) await asApprover(tx, username)
     await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${id} FOR UPDATE`
     const { p, base, offers } = await read(tx, id)
-    if (e.quantity !== e.stockWas) {
-      if (p.currentQuantity !== e.stockWas) throw fieldError(409, 'quantity', `The stock changed to ${p.currentQuantity} while you were here, perhaps by a sale. Check the number again.`, { quantity: p.currentQuantity })
-      await moveStock(tx, { productId: id, movementDate: new Date(), movementType: 'ADJUSTMENT', quantity: 0, targetQuantity: e.quantity, notes: `Stock set to ${e.quantity} when changing the product`, createdBy: username })
+    // ZP-981: the counts by size are read here, under the lock. What this person did not change is not written: whatever
+    // is newer stays. What they did change is written only over exactly what they saw; otherwise they are told and look again.
+    const kept = countsOf(p.variants), sold = (to: number) => `The stock changed to ${to} while you were here, perhaps by a sale. Check the number again.`
+    const nowCounts = { quantity: p.currentQuantity, variants: kept }
+    let write: VariantCount[] | null = null, target = e.quantity
+    if (counts) {
+      const touched = !sameCounts(counts, e.variantsWas ?? kept)
+      if (!touched) target = isCounted(counts) || isCounted(kept) ? e.stockWas : e.quantity // counts nobody touched say nothing new about the stock
+      else {
+        if (!e.variantsWas && kept.length) throw fieldError(409, 'variants', 'Open the product again to change how many you have of each one.', nowCounts)
+        if (e.variantsWas && !sameCounts(e.variantsWas, kept)) throw fieldError(409, 'variants', 'The sizes and colours were counted again while you were here. Look at the numbers as they are now, then change them.', nowCounts)
+        if (isCounted(counts)) {
+          const numbersTouched = !sameCounts(counts.map(({ size, colour, quantity }) => ({ size, colour, quantity })), (e.variantsWas ?? kept).map(({ size, colour, quantity }) => ({ size, colour, quantity })))
+          if (numbersTouched && p.currentQuantity !== e.stockWas) throw fieldError(409, 'variants', sold(p.currentQuantity), nowCounts)
+          target = numbersTouched ? countedTotal(counts) : e.stockWas
+        }
+        write = counts
+      }
+    } else if (isCounted(kept)) target = e.stockWas // counted by size, and this form sent no counts: the stock is not its to set
+    if (target !== e.stockWas) {
+      if (p.currentQuantity !== e.stockWas) throw fieldError(409, 'quantity', sold(p.currentQuantity), { quantity: p.currentQuantity })
+      await moveStock(tx, { productId: id, movementDate: new Date(), movementType: 'ADJUSTMENT', quantity: 0, targetQuantity: target, notes: `Stock set to ${target} when changing the product`, createdBy: username })
     }
     await tx.product.update({
       where: { id },
@@ -139,7 +157,7 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
         sizesOut: finishedText(e.sizes, e.sizesOut ?? p.sizesOut), coloursOut: finishedText(e.colours ?? p.colours, e.coloursOut ?? p.coloursOut), ...(e.specs === undefined ? {} : { specs: e.specs ? { ...e.specs } : Prisma.DbNull }), updatedBy: username, ...(e.imageKeys.length ? {} : { imageUrl: null }),
       },
     })
-    if (counts) await writeCounts(tx, id, counts)
+    if (write) await writeCounts(tx, id, write)
     if (!same(e.imageKeys, base.imageKeys)) {
       await tx.productImage.deleteMany({ where: { productId: id, imageKey: { notIn: e.imageKeys } } })
       await tx.productImage.updateMany({ where: { productId: id }, data: { isPrimary: false } })

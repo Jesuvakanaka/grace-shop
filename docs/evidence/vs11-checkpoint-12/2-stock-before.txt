@@ -1,0 +1,21 @@
+5:not ok 1 - stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written
+6-  ---
+7-  duration_ms: 6658.443694
+8-  type: 'test'
+9-  location: '/home/user/vs11-spike/experiments/vs11-isolation/real-app.test.ts:13:84197'
+10-  failureType: 'testCodeFailure'
+11-  error: |-
+12-    {"product":{"id":6,"itemNumber":"P-0001","shownOn":[{"id":"a1","name":"Msasa Style","url":"https://a.localhost/p/stale-after-sale","wholeCatalogue":false,"open":true}]}}
+13-    
+14-    200 !== 409
+15-    
+16-  code: 'ERR_ASSERTION'
+17-  name: 'AssertionError'
+18-  expected: 409
+19-  actual: 200
+20-  operator: 'strictEqual'
+21-  stack: |-
+22-    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/real-app.test.ts:13:85964)
+23-    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+24-    async Test.run (node:internal/test_runner/test:1054:7)
+25-    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)

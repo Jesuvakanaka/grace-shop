@@ -378,7 +378,7 @@ test('add a product: a business with one website shows it straight from its cata
 const EDIT = '/api/website/edit-product'
 const opened = async (b: typeof A, id: number) => { const r = await asOwner(b, `${EDIT}/${id}`); assert.strictEqual(r.status, 200, r.text); return JSON.parse(r.text).product as Record<string, never> & { own: object[]; websiteIds: string[]; imageKeys: string[]; quantity: number } }
 /** What the form sends for a product as it was opened. */
-const formOf = ({ id: _id, own: _own, itemNumber: _n, ...p }: Awaited<ReturnType<typeof opened>>, o: object = {}) => ({ ...p, stockWas: p.quantity, ...o })
+const formOf = ({ id: _id, own: _own, itemNumber: _n, ...p }: Awaited<ReturnType<typeof opened>>, o: object = {}) => ({ ...p, stockWas: p.quantity, variantsWas: (p as { variants?: unknown }).variants, ...o })
 test('change a product: websites follow it, except where they have their own name, price or photos', async () => {
   const { id } = added(await asOwner(A, ADD, 'POST', fresh([await upload(A, '#5a5a11')], { name: 'Canvas bag', priceUsd: 20, websiteIds: ['a1', 'a2'] })))
   const before = await opened(A, id); assert.deepStrictEqual([before.websiteIds, before.own], [['a1', 'a2'], []])
@@ -1370,4 +1370,52 @@ test('approval: a price that changes while the list is loading is never approved
     assert.strictEqual(Number((await row(race)).priceUsd), next, `round ${i}: the change itself is kept`)
   }
   for (const id of [during, afterId, race]) assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 7, 'stock is as it was')
+})
+
+// ZP-981, review of 31 Dec 12:08: a form that was opened earlier never writes its old counts over newer ones.
+test('stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written', async () => {
+  const photo = await upload(A, '#557799')
+  const v = (size: string, quantity: number) => ({ size, colour: '', quantity })
+  const make = async (name: string) => added(await asOwner(A, ADD, 'POST', fresh([photo], { name, priceUsd: 20, sizes: 'S, M', variants: [v('S', 2), v('M', 3)], websiteIds: ['a1'] }))).id
+  const now = async (id: number) => { const p = await db.a.product.findUniqueOrThrow({ where: { id }, select: { currentQuantity: true, publicDescription: true, variants: { orderBy: { id: 'asc' }, select: { size: true, quantity: true } } } }); return [p.currentQuantity, p.variants.map((x) => `${x.size}:${x.quantity}`).join(' '), p.publicDescription] }
+  const moves = (id: number) => db.a.stockMovement.count({ where: { productId: id, movementType: 'ADJUSTMENT' } })
+  const sell = async (id: number) => { const r = await asOwner(A, '/api/sales', 'POST', { saleDate: new Date().toISOString(), paymentType: 'CASH', cashAmount: 20, creditAmount: 0, items: [{ productId: id, quantity: 1, unitPrice: 20 }] }); assert.ok(r.status < 300, r.text) }
+  const save = (id: number, form: object) => asOwner(A, `${EDIT}/${id}`, 'PUT', form)
+
+  // A. Opened at 5 (S 2, M 3). One is sold at the till: 4. The old form is saved with only its description changed.
+  const a = await make('Stale after sale'), formA = formOf(await opened(A, a)); assert.deepStrictEqual(await now(a), [5, 'S:2 M:3', null])
+  await sell(a); assert.strictEqual((await now(a))[0], 4)
+  const a1 = await save(a, { ...formA, description: 'Soft cotton.' }); assert.strictEqual(a1.status, 200, a1.text)
+  assert.deepStrictEqual([await now(a), await moves(a)], [[4, 'S:2 M:3', 'Soft cotton.'], 0], 'the sale is kept: the stock is 4, and nothing set it back to 5')
+  // The same old form, now with other counts that add up to the same 5: a real clash. Told, and nothing is written.
+  const a2 = await save(a, { ...formA, variants: [v('S', 3), v('M', 2)] }); assert.strictEqual(a2.status, 409, a2.text)
+  assert.match(JSON.parse(a2.text).fieldErrors.variants ?? JSON.parse(a2.text).fieldErrors.quantity, /changed to 4 while you were here/); assert.strictEqual(JSON.parse(a2.text).quantity, 4)
+  assert.deepStrictEqual([await now(a), await moves(a)], [[4, 'S:2 M:3', 'Soft cotton.'], 0])
+  // Opened again after the sale: the form says 4 in stock and S 2, M 3. Saved as it is, the stock stays 4.
+  const formA3 = formOf(await opened(A, a)); assert.strictEqual(formA3.stockWas, 4)
+  const a3 = await save(a, { ...formA3, description: 'Softer cotton.' }); assert.strictEqual(a3.status, 200, a3.text)
+  assert.deepStrictEqual([await now(a), await moves(a)], [[4, 'S:2 M:3', 'Softer cotton.'], 0], 'counts nobody touched do not set the stock back to their sum')
+  // The owner counts again, S 2 and M 2: saved, and the stock is still 4 with no correction needed. Then M 1: the stock follows to 3.
+  const a4 = await save(a, { ...formOf(await opened(A, a)), variants: [v('S', 2), v('M', 2)] }); assert.strictEqual(a4.status, 200, a4.text); assert.deepStrictEqual([(await now(a)).slice(0, 2), await moves(a)], [[4, 'S:2 M:2'], 0])
+  const a5 = await save(a, { ...formOf(await opened(A, a)), variants: [v('S', 2), v('M', 1)] }); assert.strictEqual(a5.status, 200, a5.text); assert.deepStrictEqual([(await now(a)).slice(0, 2), await moves(a)], [[3, 'S:2 M:1'], 1])
+
+  // B. Two sessions have the product open at S 2, M 3. The second moves one from M to S: the total stays 5.
+  const b = await make('Stale same total'), one = formOf(await opened(A, b)), two = formOf(await opened(A, b))
+  const b0 = await save(b, { ...two, variants: [v('S', 3), v('M', 2)] }); assert.strictEqual(b0.status, 200, b0.text); assert.deepStrictEqual((await now(b)).slice(0, 2), [5, 'S:3 M:2'])
+  // The first saves its old form with only the description changed: the newer counts stay.
+  const b1 = await save(b, { ...one, description: 'Linen.' }); assert.strictEqual(b1.status, 200, b1.text)
+  assert.deepStrictEqual(await now(b), [5, 'S:3 M:2', 'Linen.'], 'the newer counts are kept')
+  // The first now changes counts in its old form (S 1, M 4, again 5): a real clash. Told what the counts are now; nothing is written.
+  const b2 = await save(b, { ...one, variants: [v('S', 1), v('M', 4)] }); assert.strictEqual(b2.status, 409, b2.text)
+  assert.match(JSON.parse(b2.text).fieldErrors.variants, /were counted again while you were here/); assert.deepStrictEqual((JSON.parse(b2.text).variants as { size: string; quantity: number }[]).map((x) => `${x.size}:${x.quantity}`), ['S:3', 'M:2'])
+  assert.deepStrictEqual(await now(b), [5, 'S:3 M:2', 'Linen.'])
+  // A form that does not say what it saw cannot change counts that are there.
+  const { variantsWas: _w, ...blind } = formOf(await opened(A, b)) as Record<string, unknown>
+  const b3 = await save(b, { ...blind, variants: [v('S', 1), v('M', 4)] }); assert.strictEqual(b3.status, 409, b3.text); assert.deepStrictEqual((await now(b)).slice(0, 2), [5, 'S:3 M:2'])
+  // Opened again, the same change goes through.
+  const b4 = await save(b, { ...formOf(await opened(A, b)), variants: [v('S', 1), v('M', 4)] }); assert.strictEqual(b4.status, 200, b4.text); assert.deepStrictEqual([(await now(b)).slice(0, 2), await moves(b)], [[5, 'S:1 M:4'], 0])
+  // Two saves of different counts at the very same moment, from the same view: one is kept, the other is told.
+  const c = await make('Stale at once'), view = formOf(await opened(A, c))
+  const both = await Promise.all([save(c, { ...view, variants: [v('S', 4), v('M', 1)] }), save(c, { ...view, variants: [v('S', 0), v('M', 5)] })])
+  assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 409], both.map((r) => r.text).join(' | ')); assert.ok(['S:4 M:1', 'S:0 M:5'].includes((await now(c))[1] as string)); assert.strictEqual((await now(c))[0], 5)
 })

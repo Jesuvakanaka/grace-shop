@@ -61,6 +61,11 @@ export function fitCounts(given: readonly VariantCount[], sizes: string | null |
   return { ok: true, value: counting || value.some((v) => v.priceDiffUsd) ? value : [] }
 }
 
+/** The same sizes and colours with the same numbers and the same price differences, in any order. */
+export function sameCounts(a: readonly VariantCount[], b: readonly VariantCount[]): boolean {
+  const line = (rows: readonly VariantCount[]) => rows.map((r) => `${variantId(r)}=${r.quantity ?? '-'}/${Math.round((r.priceDiffUsd ?? 0) * 100)}`).sort().join(';')
+  return line(a) === line(b)
+}
 export const isCounted = (rows: readonly VariantCount[]): boolean => rows.some((r) => r.quantity !== null)
 export const countedTotal = (rows: readonly VariantCount[]): number => rows.reduce((n, r) => n + (r.quantity ?? 0), 0)
 

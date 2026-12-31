@@ -1,0 +1,15 @@
+ok 1 - add a product: it is on the chosen website at once, with its stock, price and photos, and nowhere else
+ok 2 - add a product: sent twice on a bad connection, even at the same moment, it is saved once
+ok 3 - add a product: kept off every website, with a new category, then switched on from the website
+ok 4 - add a product: refused with a reason, and nothing half-saved
+ok 5 - add a product: a business with one website shows it straight from its catalogue
+ok 6 - change a product: websites follow it, except where they have their own name, price or photos
+ok 7 - change a product: opening and saving with no change changes nothing but the time and the name of who saved
+ok 8 - change a product: only its owner, and a business with one website can hide and show it
+ok 9 - stock by size: the owner counts each size and colour, the product is their sum, customers learn only what is finished
+ok 10 - price by size: a size may cost more or less, on the own price of each website; it is part of what is approved
+ok 11 - finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none
+ok 12 - stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written
+# tests 12
+# pass 12
+# fail 0
