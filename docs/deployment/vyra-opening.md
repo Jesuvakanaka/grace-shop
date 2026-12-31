@@ -36,6 +36,9 @@ A website shows a product only as the owner or a manager approved it for that we
 - "What happened before" lists every approval, withdrawal and change, with who and when. "Show it like this again" puts back the
   name, price and photos of an earlier approval. It does not change the product's own details or stock.
 - Each website is separate: approving on one does not show the product on the other.
+- A yes counts only for exactly what was looked at. The list gives each product a value made from that website's name, price
+  and photos and the product's own details; the yes sends it back, and the server compares it while it holds both still. If
+  anything changed in between, that product is refused with "This changed after you looked at it", and the others go on.
 
 Code: `src/lib/websites/approval.ts`, migration `20261231160000_offer_approvals`. Tests: `experiments/vs11-isolation/real-app.test.ts`
 ("approval:"). Not built: a checklist the owner sets for each category, and telling the owner by message that something waits.

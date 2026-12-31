@@ -1,8 +1,8 @@
 # Vyra Start: feature coverage, 31 December 2026 (checkpoint 09)
 
 Everything here ran on one machine with made-up businesses, sample AI and made-up credits and payments. Nothing was released,
-merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `702c3c6` on
-`vs11/zp-1668-approval-notice` (it contains every commit named below).
+merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. Tip of the line: `vs11/zp-1331-seen-revision`
+(run record for `e452a98` in `docs/evidence/vs11-journeys-2026-12-31/run-record.txt`) (it contains every commit named below).
 
 **Denominator: the 54 features named in Michael's instruction of 31 December (areas 1 to 6).**
 
@@ -17,9 +17,9 @@ merged or sent. Nothing is accepted yet: the reviewer and Michael decide that. T
 
 Coverage: **47 of 54 = 87 %** fully implemented and tested locally. Counting nothing that ran only with sample AI as complete.
 
-Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (72 tests, two businesses, three websites, 72 pass);
+Evidence names: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (73 tests, two businesses, three websites, 73 pass);
 `server` = `experiments/vs11-isolation/vyra-server.test.ts` (15 pass); `J-A` to `J-F` = the browser journeys in
-`experiments/vs11-isolation/journeys.ts` (22 steps, 118 checks, 57 pictures, result in `docs/evidence/vs11-journeys-2026-12-31/`).
+`experiments/vs11-isolation/journeys.ts` (23 steps, 131 checks, 61 pictures, result and run record in `docs/evidence/vs11-journeys-2026-12-31/`).
 FE = screens, BE = server code, DB = tables and rules in the database, Int = joined with the rest. Y = there, - = not needed.
 
 ## 1. Product and inventory (ZP-981)
@@ -43,7 +43,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Feature | Linear | FE | BE | DB | Int | Tests | Remaining gaps | Commit |
 |---|---|---|---|---|---|---|---|---|
 | Product readiness checks | ZP-1331 | Y | Y | Y | Y | real-app "add a product: refused with a reason"; J-A (scarf without category refused) | **Partial.** The checks are the same for every product (name, photo, price or "ask", category). No list of checks the owner sets for each category | in 702c3c6 |
-| Website-specific approval | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (new); J-A | none found | **324ee39** (today) |
+| Website-specific approval | ZP-1331 | Y | Y | Y | Y | real-app "approval:" x2 (new); J-A. A yes counts only for exactly what was looked at (review of 31 Dec): four products, two sessions, twelve rounds of two people at the same moment | none found | **324ee39**, **39a18eb** (today) |
 | Approval invalidation when relevant details change | ZP-1331 | Y | Y | Y (trigger) | Y | real-app "approval:": description, sizes, colours and 9 more fields; stock, cost and till price do not invalidate | a change made straight in the database is taken off at once in lists and for the owner, but a saved shop page can stay up to its refresh time; changes through the program refresh at once | **324ee39** |
 | Clear reasons for blocked publication | ZP-1331 | Y | Y | Y | Y | real-app "approval:"; J-A ("tariro changed its sizes and its colours", "Choose a category for this product first") | none found | **324ee39**, **5c6a807** |
 | Mixed ready and blocked product batches | ZP-1331 | Y | Y | Y | Y | real-app "approval:" (mixed batch, each its own answer); J-A | at most 200 in one batch | **324ee39**, **5c6a807** |
@@ -91,7 +91,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Reject and correct workflow | ZP-1099 | Y | Y | Y | Y | J-D (says what is wrong, new photo, credits unchanged); tests/studio-credits | after 3 free corrections a person at Vyra looks first (an engineering choice) | 08f0a4b |
 | Owner review and approval | ZP-1099 | Y | Y | Y | Y | J-D (cannot be used before "I looked, and it is right") | none found | 7bb7706 |
 | Download and product attachment | ZP-1099 | Y | Y | Y | Y | J-D (ZIP with the photos; product on website 2) | none found | 12cff34 |
-| Error recovery and retry | ZP-1099 | Y | Y | Y | Y | server "photos survive a stop"; real-app "AI photos off"; tests/studio-attempts | none found | 12cff34 |
+| Error recovery and retry | ZP-1099 | Y | Y | Y | Y | server "photos survive a stop"; real-app "AI photos off"; tests/studio-attempts; J-D (service down once, Retry) | none found | 12cff34, 39a18eb |
 | Standalone and website-connected usage | ZP-1099 | Y | Y | Y | Y | server "the Studio without a website ... a website later shows the same products"; J-D (connected) | none found | 12cff34 |
 
 ## 6. Seller onboarding and notifications (ZP-980, ZP-1668)
@@ -111,7 +111,7 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | Item | Linear | Result | Commit |
 |---|---|---|---|
 | Unexplained server test failure from checkpoint 08 | ZP-975 | Cause proven: the test took a sign-in code counted from its first moment; after the server's stop and start that code was too old when the test began in the last seconds of a 30-second step. `VS11_UNLUCKY_SECOND=1` forces that moment: 14 of 15 before, 15 of 15 after, 15 of 15 in a normal run. The program was right; only the test changed | 77524ed |
-| Journeys A to F | ZP-1669 | 22 steps, 118 checks, 57 pictures, nothing wrong | 94707be, 702c3c6 |
+| Journeys A to F | ZP-1669 | 23 steps, 131 checks, 61 pictures, nothing wrong; exit status 0, recorded for commit e452a98 | 94707be, 702c3c6, e452a98 |
 
 ## Journeys
 
@@ -120,11 +120,11 @@ FE = screens, BE = server code, DB = tables and rules in the database, Int = joi
 | A: create, photos, offers, preview, approve, publish, browse, enquiry | works; also: unapproved change taken off, owner told on the first screen, mixed batch |
 | B: one business, two websites, same product, own price and photo, withdraw from one | works; stock 5 before and after |
 | C: electronics, choose model, memory and storage, filter, share, enquiry | works; plus two products in one message, tablet and computer sizes |
-| D: Studio submission, sample generation, check, rejection, correction, approval, download | works with sample AI and made-up credits only |
+| D: Studio submission, sample generation, check, rejection, correction, approval, download | works with sample AI and made-up credits only; also a service that does not answer, plain words, Retry, paid once |
 | E: owner sets up, stops, resumes, completes, website ready and open | works; second website needs a plan first (a made-up payment was written down) |
 | F: two businesses: products, photos, people, credits and enquiries apart | works |
 
 ## Not run
 
-No complete test run, no cloud, no real AI, no real payment, no message to anybody. Focused tests only: real-app (72 of 72),
-vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (118 checks).
+No complete test run, no cloud, no real AI, no real payment, no message to anybody. Focused tests only: real-app (73 of 73),
+vyra-server (15 of 15, three runs), product-preview (4 of 4), journeys (131 checks).

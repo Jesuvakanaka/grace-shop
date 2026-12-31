@@ -18,7 +18,8 @@ ok  C: The same pages on a tablet and on a computer
 ok  D: Studio: made-up credits are written down for this business; the owner agrees and sends a photo
 ok  D: The sample AI makes the photos; a second check marks one; the owner says no to it with a reason and gets a new one free
 ok  D: The owner must say they looked, then approves, downloads the photos and puts the product on website 2
+ok  D: The AI service does not answer: the owner is told in plain words, nothing is lost, and Retry finishes the work
 ok  F: A second business signs in: it sees only its own website and no product of the first
 ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
 
-22 steps, 118 checks, 57 pictures. Nothing wrong.
+23 steps, 131 checks, 61 pictures. Nothing wrong.

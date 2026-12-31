@@ -1,0 +1,104 @@
+Journeys run record
+started (UTC):     2026-12-31T09:10:17Z
+commit:            e452a985d9bb8524db4d2fa96f386b96b2cc804c
+branch:            vs11/zp-1331-seen-revision
+uncommitted files: 0
+node:              v22.24.0   postgres: psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+environment:       GRACE_MULTI_BUSINESS=true, VYRA_SAMPLE_AI=true (no AI key), GRACE_IMAGE_STORAGE=local, two empty databases made and dropped by the run
+
+$ rm -rf .next/types .next/cache/fetch-cache && GRACE_MULTI_BUSINESS=true npx next build
+✓ Compiled successfully in 1494ms
+build exit status: 0
+
+$ npx tsx experiments/vs11-isolation/journeys.ts /tmp/journeys
+journeys exit status: 0
+finished (UTC):    2026-12-31T09:13:07Z
+
+--- result.txt ---
+ok  E: Vyra makes two businesses, each with its own database and photo folder
+ok  E: The owner signs in for the first time and sees what is still to do
+ok  E: The owner starts the set-up of website 1 and stops half way
+ok  E: The owner comes back later, signs in again and goes on where they stopped
+ok  E: Website 2: its own words, number and colour
+ok  A: The owner makes a product: two photos, price, colours, both websites, and looks before saving
+ok  A: More products for both websites
+ok  E: Everything needed is there: website 1 opens
+ok  E: Website 2 has no free trial: it says so, a made-up payment is written down, then it opens
+ok  A: A customer looks around website 1, opens the bag, chooses a colour and gets the WhatsApp message ready
+ok  A: A change nobody approved takes two products off; the owner sees why, says yes to both at once: one comes back, one is told why not
+ok  B: Website 2 gets its own price and its own photo for the same bag
+ok  B: The bag comes off website 1; website 2 still shows it; the stock is the same
+ok  C: A customer on website 2 searches, filters by storage, and sees a sold-out product marked
+ok  C: The customer opens the Kite 7, chooses 12 GB and 256 GB, shares it and gets the message ready
+ok  C: Several products in one message
+ok  C: The same pages on a tablet and on a computer
+ok  D: Studio: made-up credits are written down for this business; the owner agrees and sends a photo
+ok  D: The sample AI makes the photos; a second check marks one; the owner says no to it with a reason and gets a new one free
+ok  D: The owner must say they looked, then approves, downloads the photos and puts the product on website 2
+ok  D: The AI service does not answer: the owner is told in plain words, nothing is lost, and Retry finishes the work
+ok  F: A second business signs in: it sees only its own website and no product of the first
+ok  F: The second owner's sign-in opens nothing in the first business; photos, credits and enquiries stay apart
+
+23 steps, 131 checks, 61 pictures. Nothing wrong.
+--- pictures kept (61), sha256 of each ---
+90c52c201ba1877b764fcc57279ffddabefb0738b9d4b27b0ec71b27af52b560  A-01-bag-form.png
+415903db6226f6fa15bdc36485d1828c116c657737ba2147b2c4c085d2c63da5  A-02-bag-what-customers-will-see.png
+475f8cfa193e3c99c23f734b4086186c85a53d071737aa1dfe005cc64faef156  A-03-bag-saved.png
+50cb49f44d5cd9b4f0f84092121714da6055b894476f63566358e719baadda95  A-11-customer-home-website-1.png
+edf2ec3ba950c680b94d2c08ab43d7431b06c17a464a5d95e0330f89b89f4ccd  A-12-customer-product.png
+b4f1fe7fc4fd7b674db586497d017d5c437a6832ea6d12edcca37acaf9d621b5  A-13-customer-chose-black.png
+5cf279b86ba56014f44f43969b37dc8d2d2ae269063fe1457e637d28912132a2  A-14-home-says-two-products-wait.png
+1c8721c65867735c219fd226f91d9842735a303a6dd6c0aba9d7665a9071474b  A-15-owner-is-told-two-wait.png
+539ded42c6d38b93ce0c3211cca48f6acccc68697447cad99c32807ad828603d  A-16-owner-sees-what-waits-and-why.png
+0376da4f94bcb7a4eb316b57ec52a4060f687d97922e02b8e229416cad7475ad  A-17-a-yes-for-something-that-changed-meanwhile-is-not-taken.png
+715f4a0a6c0a60b3fb1f64d96986ecefbf6e9710260a2c31abc1ab74e7780529  A-18-the-list-now-shows-the-newer-change.png
+2de42daa0e1113437a16676d6751ad2554e857d1f4014576a4d3fa2782c1a919  A-19-one-shown-again-one-told-why-not.png
+17a01e0a3b632412709f0aecb7269a398b462610471010701fe1644645fff338  A-20-customer-sees-the-dress-again.png
+c5d187c741b80c363075bd78f96b347f8af00155f7d0943aaee98ac69e9070a1  B-01-own-price-and-photo-for-website-2.png
+f64162adcc24e71607805897ea108fb04403c70eaa74d9507d119fae225120b7  B-02-website-1-shows-30.png
+018207265ddfa6b7a03819d032c12755040b933d5fb725745a3a26ff4c5602f8  B-03-website-2-shows-28-own-photo.png
+71d7faebd43c9ff4f6895a2ca18940106c7b9a16012e934ddc471e2426b60361  B-04-taking-it-off-website-1.png
+bd7fc224d12c1abdd004c419c2e40c894f9c4dd8ba5978044a0c80519389f756  B-05-website-1-no-longer-has-it.png
+018207265ddfa6b7a03819d032c12755040b933d5fb725745a3a26ff4c5602f8  B-06-website-2-still-has-it.png
+76cf275881c1c590d8dafd964b750d7d4424421171d38ba6afa436b5a69fa107  B-07-what-happened-before.png
+c5fe40fb8e82c6385e5969a22be8357c88eb06dc7c0d6cf84fbe3b198b9984eb  C-01-customer-home-website-2.png
+15b4abed99e3dad69a5125c187c72c537bd8eac19510151c980f331e7b1d270c  C-02-search-phone.png
+1f88b64bc6213185502bd07210812018eb48e7d692191a59a620a3766e83cf5b  C-03-filters.png
+83b95f58c19493807ec884fdb86257495327fa8a3650d585c7638e8ff7d14820  C-04-only-256-gb.png
+aa7c3c8ca6c33b936a1da70371da32428b7813676d52bbb520a2666543102ca3  C-05-versions.png
+aa7c3c8ca6c33b936a1da70371da32428b7813676d52bbb520a2666543102ca3  C-06-chosen-12-256.png
+d2593d8bcca28ee1155433825cfd9b08005d10b464db04a352b84f76eddbfdbc  C-07-list-of-two.png
+a47d9e774932b749bc972ed69218a6bdbdadc8c1d39f8f26841840b222f26acd  C-08-website-2-tablet.png
+dfb617779d8e7c637c1b3eeeebc4934659e48ec1c5daf87c98428768dffed1d5  C-09-website-1-tablet.png
+d577742877b81441a35584813ec7857b1aa46cb29f153fb90c7d4071b7928f73  C-10-website-2-computer.png
+977116effb50518d5ea781082dac228705ba74ad9f7fd492819c4de508e56c91  C-11-website-1-computer.png
+e16585729c9437fb5a4cd45d16f9b61dcb496a227bbf2add514dfa4afff25c4c  D-01-studio-no-credits-yet.png
+22c403c0d6a405e77803ae1935458dad5650f677f2b6273714ff72e6462cee1d  D-02-studio-photo-and-price.png
+fb81af8dcf8ce0f59793e7e2939aab479fb8ddbf5ad042ae4ce46b61efa1e3ba  D-03-studio-result-with-a-mark.png
+c88e048cf65c58f33daa3a6240c592285eb0c97773f2aa0640dddc4212bb7f2f  D-04-studio-say-what-is-wrong.png
+a7256dc58f51e4491b5ac42d15d632323b51f717f472b7bd6bbd904c1925cfa1  D-05-studio-marked-must-look-first.png
+1ddffbb29c587eb5992676772d88dd463ff14e333b1709ac2537d4db20860e4e  D-06-studio-product-form.png
+f7a9d615e18519e6b61c523539f3553b20d53ee9924e9ba375349d9b5fc75bb1  D-07-studio-download.png
+4397dacf5942430dfb85c35af87eebdc211c91d47e9e22db8c6357b461a4c3b1  D-08-studio-product-on-website-2.png
+be2474da1f03506475f56b4f99e70715e81941824e0169d8b0f7baf29ecad0d9  D-09-studio-the-service-did-not-answer.png
+1bae37c68bbc5695444615a696defc3aef9a73cebd75c3dcd692a08fa0ec7300  D-10-studio-after-retry-it-is-made.png
+17f12e652773780f11d53a2c44ba7ecdfcabba4c4686a192a6a6111b184e8355  E-01-link-from-vyra.png
+10026123f473c2a9d1eb0e807bd686fd4bd8b071d423d8389899f69ff9864590  E-02-home-both-websites-private.png
+05e5b573762af128934f38ebf814e9dcc4f6a444cf826fb8e3305120ea93d844  E-03-set-up-nothing-done.png
+d459172afaa3e614805c9432c3b35260415cae0fca91a19d370cc782384b814a  E-04-set-up-half-done.png
+10026123f473c2a9d1eb0e807bd686fd4bd8b071d423d8389899f69ff9864590  E-05-home-says-what-is-left.png
+871dad84797af40de4dfabad182a079eb06fb7e2846d11549c505f710b24a54c  E-06-set-up-almost-done.png
+6102135c2dd04e261f0ddbd070d4c5c42885afc5ca0de8ccd4d691ef8c37cd65  E-07-website-2-own-details.png
+a83a33e67a1840439cb8a7c54d7fb7864d3eeefc94da5be644a0cd019f60df39  E-21-stranger-sees-nothing-yet.png
+90cd851e608d3573d2af2c4d3fa745d2a4d5ead3a531ce839c28664189f18370  E-22-style-private-look.png
+89c49766e4d6459e2e5739c55231643135b51d7d10d831bebfbead01a165f7f2  E-23-style-ready-to-open.png
+895299c43e68c6132188690d57fa1559b53a756f0c90aac18cb69b23610b4a2d  E-24-style-opened.png
+41999bca5f46b8d6065c1356351cd79a561085cc59cf3acf89d3da2b420f6ac2  E-25-tech-needs-a-plan.png
+9fb4b2f673a9e13d79b1dc851a6581970a0e0142048287a118b035d62d04b64c  E-26-tech-private-look.png
+47a8d43a8e2902845e1a44c0b17563ade9cafa09823fba86466a21c31a690dfe  E-27-tech-ready-to-open.png
+5db3031d1c9b53ae5499dd5208b94886eca608ac279b457a0726faa49c10d423  E-28-tech-opened.png
+dcbf10cfa5d137abd7ce8f84f9d89d40f25c9e0a8775eead413055d6eb0998de  F-01-second-business-home.png
+6ddaa5b8282268862f6275ec1f30e6c3d1ccaf18dab16ecaf7defe3720de747e  F-02-second-business-has-no-products.png
+e7b82e1c5f01ef645efafa582558eba1216f77d6a781fbcbb0cba3f18ea8a350  F-03-other-business-asks-to-sign-in.png
+540d08ac10688d82c44fde8385f3b1b3ce066db87a3dd75bc907af1b3da6c702  F-04-second-business-studio-has-no-credits.png
+64262dd813fd199b61519ef54b8ed034a89fd7e926382b7f61c12afd58233660  F-05-second-business-own-website.png
