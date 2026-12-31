@@ -2,7 +2,9 @@
 // brings it back. It never reaches another business: it uses only that business's own login and photo storage.
 //   npx tsx server/backup.ts save <business id> <new folder>
 //   npx tsx server/backup.ts check <folder>
-//   npx tsx server/backup.ts restore <business id> <folder> [--replace]
+//   npx tsx server/backup.ts restore <business id> <folder> [--replace] [--other-server] [--without-missing-photos]
+// restore stops, before it changes anything, when the saved database names a photo or video that is neither in the backup nor
+// in the shop's photo storage. --other-server also stops unless the backup was saved from another database than the one it goes into.
 // The steps to follow, and what to look at afterwards: docs/deployment/vyra-backup.md. Needs psql and pg_dump of the same
 // version as the database. The folder holds customer details: keep it as private as the shop itself.
 import { spawn } from 'node:child_process'
@@ -30,8 +32,14 @@ interface Backup {
   sequences: Record<string, string>
   /** Photo or video key to the SHA-256 of its bytes. */
   photos: Record<string, string>
+  /** Where it was saved from: the database's server and name, never its login. Backups made before 31 December 2026 have none. */
+  from?: string
+  /** Files the saved database names that the photo storage did not have at that moment. */
+  missing?: string[]
 }
 class Stop extends Error {} // a reason that is safe to print
+/** A database's server and name, without its login. */
+const place = (b: DirectoryEntry) => { const u = new URL(b.databaseUrl); return `${u.searchParams.get('host') ?? u.host}${u.pathname}` }
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex')
 const isKey = (k: string) => isValidImageKey(k) || isValidVideoKey(k) || isValidPosterKey(k)
@@ -118,38 +126,42 @@ async function save(b: DirectoryEntry, folder: string): Promise<void> {
       const bytes = await store.read(key), to = path.join(folder, 'photos', ...key.split('/'))
       await mkdir(path.dirname(to), { recursive: true }); await writeFile(to, bytes); photos[key] = sha(bytes)
     }
-    const backup: Backup = { kind: 'vyra-backup-1', business: b.id, savedAt: new Date().toISOString(), ...read, database: await fileSha(sql), photos }
+    const missing = (await named(sql)).filter((name) => !has(Object.keys(photos), name))
+    const backup: Backup = { kind: 'vyra-backup-1', business: b.id, savedAt: new Date().toISOString(), ...read, database: await fileSha(sql), photos, from: place(b), missing }
     await writeFile(path.join(folder, 'backup.json'), JSON.stringify(backup, null, 1)) // last: without it the folder is not a backup
     await open(folder)
-    console.log(`${b.id}: saved. ${describe(backup)}`)
-    const lost = await notSaved(sql, photos)
-    if (lost) console.log(`LOOK AT THIS: the database names ${lost} photo or video file(s) that the photo storage does not have.`)
+    console.log(`${b.id}: saved from ${backup.from}. ${describe(backup)}`)
+    if (missing.length) console.log(`LOOK AT THIS: the database names ${missing.length} photo or video file(s) that the photo storage does not have. Bringing this backup back is refused until they are in the photo storage again.`)
   } finally { await db.$disconnect() }
 }
 const describe = (x: Backup) => `${Object.keys(x.tables).length} tables, ${Object.values(x.tables).reduce((n, t) => n + Number(t.split(':')[0]), 0)} rows, ${Object.keys(x.photos).length} photos and videos, saved at ${x.savedAt}.`
 
-/** How many files the database names, anywhere, that are not among the photos. */
-async function notSaved(sql: string, photos: Backup['photos']): Promise<number> {
-  const have = new Set(Object.keys(photos).map((k) => k.slice(k.lastIndexOf('/') + 1))), lost = new Set<string>()
-  for await (const line of createInterface({ input: createReadStream(sql), crlfDelay: Infinity })) for (const [name] of line.matchAll(/\b[a-f0-9]{32}\.(?:webp|mp4)\b/g)) if (!have.has(name)) lost.add(name)
-  return lost.size
+/** Every photo and video file the saved database names, anywhere. */
+async function named(sql: string): Promise<string[]> {
+  const names = new Set<string>()
+  for await (const line of createInterface({ input: createReadStream(sql), crlfDelay: Infinity })) for (const [name] of line.matchAll(/\b[a-f0-9]{32}\.(?:webp|mp4)\b/g)) names.add(name)
+  return [...names].sort()
 }
+/** Is a file of that name among these keys? A key is its folder and its name. */
+const has = (keys: string[], name: string) => keys.some((k) => k.slice(k.lastIndexOf('/') + 1) === name)
 
 /** Reads a backup and proves that every file in it is whole. */
 async function open(folder: string): Promise<Backup> {
   let x: Backup
   try { x = JSON.parse(await readFile(path.join(folder, 'backup.json'), 'utf8')) as Backup } catch { throw new Stop('This folder is not a finished backup: backup.json is missing or damaged.') }
   const fits = (o: unknown, value: RegExp, key: (k: string) => boolean) => !!o && typeof o === 'object' && Object.entries(o).every(([k, v]) => key(k) && typeof v === 'string' && value.test(v))
-  if (x.kind !== 'vyra-backup-1' || !HASH.test(x.database) || !fits(x.tables, ROWS, (k) => NAME.test(k)) || !Object.keys(x.tables).length || !fits(x.sequences, /^\d+:(true|false)$/, (k) => NAME.test(k)) || !fits(x.photos, HASH, isKey)) throw new Stop('backup.json is not of the expected kind.')
+  if (x.kind !== 'vyra-backup-1' || !HASH.test(x.database) || !fits(x.tables, ROWS, (k) => NAME.test(k)) || !Object.keys(x.tables).length || !fits(x.sequences, /^\d+:(true|false)$/, (k) => NAME.test(k)) || !fits(x.photos, HASH, isKey) || (x.from !== undefined && typeof x.from !== 'string') || (x.missing !== undefined && !(Array.isArray(x.missing) && x.missing.every((m) => typeof m === 'string' && /^[a-f0-9]{32}\.(webp|mp4)$/.test(m))))) throw new Stop('backup.json is not of the expected kind.')
   if (await fileSha(path.join(folder, 'database.sql')).catch(() => '') !== x.database) throw new Stop('The backup is damaged: database.sql is not what was saved.')
   for (const [key, was] of Object.entries(x.photos)) if (await fileSha(path.join(folder, 'photos', ...key.split('/'))).catch(() => '') !== was) throw new Stop(`The backup is damaged: ${key} is not what was saved.`)
   return x
 }
 const tablesIn = async (db: PrismaClient) => (await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace WHERE s.nspname = 'public'`)[0].n
 
-async function restore(b: DirectoryEntry, folder: string, replace: boolean): Promise<void> {
+async function restore(b: DirectoryEntry, folder: string, replace: boolean, otherServer: boolean, withoutMissing: boolean): Promise<void> {
   const x = await open(folder)
   if (x.business !== b.id) throw new Stop(`This is a backup of ${x.business}, not of ${b.id}. Nothing was changed.`)
+  if (otherServer && !x.from) throw new Stop('This backup does not say where it was saved from, so it cannot be shown to come from another server. Nothing was changed.')
+  if (otherServer && x.from === place(b)) throw new Stop(`This backup was saved from the database it would go into (${x.from}), not from another server. Nothing was changed.`)
   const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] }), work = await mkdtemp(path.join(os.tmpdir(), 'vyra-restore-'))
   try {
     await sameVersion(db, b)
@@ -157,6 +169,11 @@ async function restore(b: DirectoryEntry, folder: string, replace: boolean): Pro
     if (full && !replace) throw new Stop(`${b.id}: its database is not empty. Nothing was changed. With --replace, what is there now is put aside, not deleted.`)
     // Photos first, so the shop never shows a product without its photo. A photo made after the backup stays.
     const store = await photoStore(b), there = new Set(await store.list())
+    // Before anything is written: every photo the saved database names must be in the backup or already in the shop's storage.
+    // Else the shop would come back showing products whose photos are gone.
+    const gone = (await named(path.join(folder, 'database.sql'))).filter((name) => !has(Object.keys(x.photos), name) && !has([...there], name))
+    if (gone.length && !withoutMissing) throw new Stop(`${b.id}: NOT brought back. Nothing was changed. The saved database names ${gone.length} photo or video file(s) that are neither in this backup nor in the photo storage: ${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ', …' : ''}. Bring them back into the photo storage and save again, or, if they are lost for good, say so with --without-missing-photos.`)
+    if (gone.length) console.log(`LOOK AT THIS: brought back without ${gone.length} photo or video file(s) that the saved database names: ${gone.join(', ')}`)
     let back = 0
     for (const [key, was] of Object.entries(x.photos)) {
       if (there.has(key) && sha(await store.read(key)) === was) continue
@@ -181,12 +198,13 @@ async function restore(b: DirectoryEntry, folder: string, replace: boolean): Pro
 }
 
 async function main() {
-  const [what, ...rest] = process.argv.slice(2), replace = rest.includes('--replace'), [first, second, more] = rest.filter((a) => a !== '--replace')
-  if (what === 'check' && first && !second && !replace) { const x = await open(first); console.log(`Whole. A backup of ${x.business}. ${describe(x)}`); return }
-  if (!['save', 'restore'].includes(what) || !first || !second || more || (what === 'save' && replace)) throw new Stop('Use: save <business id> <new folder>, check <folder>, or restore <business id> <folder> [--replace]')
+  const FLAGS = ['--replace', '--other-server', '--without-missing-photos']
+  const [what, ...rest] = process.argv.slice(2), flag = (f: string) => rest.includes(f), replace = flag('--replace'), anyFlag = FLAGS.some(flag), [first, second, more] = rest.filter((a) => !FLAGS.includes(a))
+  if (what === 'check' && first && !second && !anyFlag) { const x = await open(first); console.log(`Whole. A backup of ${x.business}. ${describe(x)}`); return }
+  if (!['save', 'restore'].includes(what) || !first || !second || more || (what === 'save' && anyFlag) || rest.some((a) => a.startsWith('--') && !FLAGS.includes(a))) throw new Stop('Use: save <business id> <new folder>, check <folder>, or restore <business id> <folder> [--replace] [--other-server] [--without-missing-photos]')
   const b = readDirectory(process.env).find((e) => e.id === first)
   if (!b) throw new Stop(`There is no business "${first}".`)
-  await (what === 'save' ? save(b, path.resolve(second)) : restore(b, path.resolve(second), replace))
+  await (what === 'save' ? save(b, path.resolve(second)) : restore(b, path.resolve(second), replace, flag('--other-server'), flag('--without-missing-photos')))
 }
 main().catch((e: unknown) => {
   // A failed statement can carry the login or a customer's row in its text: say only what kind of failure it was.

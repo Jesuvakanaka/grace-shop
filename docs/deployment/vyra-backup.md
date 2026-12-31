@@ -24,6 +24,11 @@ The folder holds customer details and password hashes. Keep it as private as the
 What the program makes sure of:
 
 - It refuses another business's backup, a damaged or unfinished one, and a full database without `--replace`.
+- It refuses, before anything is changed, a backup whose database names a photo or video that is neither in the backup nor in the shop's photo
+  storage. `save` already says so ("LOOK AT THIS"). Bring the files back into the storage and save again. Only when they are lost for good:
+  `--without-missing-photos`, and the products concerned will show no photo.
+- With `--other-server` it also refuses a backup that was saved from the very database it would go into. Use it whenever the backup comes from a
+  second database server.
 - Photos come back first. The database is then replaced in one step and every table is compared with what was saved. If anything
   differs, or the load fails, the database stays as it was.
 - Nothing is deleted. The replaced data stays in the same database as `before_restore_<time>`, and photos made after the backup

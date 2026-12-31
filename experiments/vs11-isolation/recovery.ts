@@ -6,9 +6,9 @@
 //   GRACE_MULTI_BUSINESS=true npx next build     first
 //   npx tsx experiments/vs11-isolation/recovery.ts    as root, with Postgres 16 installed; makes and removes its own database servers
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { chownSync, mkdirSync } from 'node:fs'
-import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -33,6 +33,17 @@ async function main() {
   const entry = (id: string) => ({ id, name: `Shop ${id}`, office: `office.${id}.example`, websites: { main: `${id}.example` }, photos: at(`photos-${id}`) })
   const settings = (ids: readonly string[], port: number, more: Record<string, string> = {}) => { const { DATABASE_URL: _a, DIRECT_URL: _b, ...clean } = process.env; return { ...clean, NODE_ENV: 'production', GRACE_ENV: 'test', GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', NEXT_TELEMETRY_DISABLED: '1', JWT_SECRET: 'a'.repeat(40), LOVES_HASH_SECRET: 'b'.repeat(40), MARKETING_TOKEN_KEY: 'c'.repeat(40), OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', VYRA_DIRECTORY: JSON.stringify(ids.map(entry)), VYRA_DB_ADMIN: link(port, 'postgres', 'admin', 'admin'), ...Object.fromEntries(ids.map((id) => [`VYRA_DB_${id.toUpperCase()}`, link(port, id)])), ...more } as NodeJS.ProcessEnv }
   const vyra = (file: string, env: NodeJS.ProcessEnv, ...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', `server/${file}.ts`, ...args], { cwd: ROOT, env, encoding: 'utf8' }); if (r.status) throw new Error(`${file}: ${r.stdout}${r.stderr}`); return r.stdout }
+  /** Like vyra, for a run that may be refused: its exit code and what it said. */
+  const attempt = (file: string, env: NodeJS.ProcessEnv, ...args: string[]) => { const r = spawnSync(process.execPath, ['--import', 'tsx', `server/${file}.ts`, ...args], { cwd: ROOT, env, encoding: 'utf8' }); return { code: r.status, out: r.stdout + r.stderr } }
+  /** A product with a photo of its own in the shop's photo storage. Gives the photo's file name. */
+  const withPhoto = async (id: string, name: string) => {
+    const bytes = Buffer.from(`a made-up photo of ${name} for ${id} ${randomUUID()}`), file = `${createHash('md5').update(bytes).digest('hex')}.webp`
+    await mkdir(at(`photos-${id}/products`), { recursive: true }); await writeFile(at(`photos-${id}/products/${file}`), bytes)
+    await db(MAIN, id, async (c) => { const category = await c.category.findFirstOrThrow(); await c.product.create({ data: { itemNumber: randomUUID(), productName: name, sellingPriceUsd: 10, categoryId: category.id, published: true, publishedAt: new Date(), slug: randomUUID(), imageUrl: `/api/images/${file}` } }) })
+    return file
+  }
+  /** Every photo file of a shop with the hash of its bytes. */
+  const photos = async (id: string) => { const out: Record<string, string> = {}; for (const f of (await readdir(at(`photos-${id}/products`)).catch(() => [])).sort()) out[f] = createHash('sha256').update(await readFile(at(`photos-${id}/products/${f}`))).digest('hex'); return JSON.stringify(out) }
   const db = async <T>(port: number, id: string, does: (db: PrismaClient) => Promise<T>): Promise<T> => { const c = new PrismaClient({ datasources: { db: { url: link(port, id) } }, log: [] }); try { return await does(c) } finally { await c.$disconnect() } }
   /** Every row of every table, as one number for each table. */
   const print = (port: number, id: string) => db(port, id, async (c) => { const out: Record<string, string> = {}; for (const { t } of await c.$queryRaw<{ t: string }[]>`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`) out[t] = (await c.$queryRawUnsafe<{ h: string }[]>(`SELECT count(*) || ':' || md5(coalesce(string_agg(md5(x::text), '' ORDER BY md5(x::text)), '')) AS h FROM "${t}" x`))[0].h; return JSON.stringify(out) })
@@ -51,11 +62,14 @@ async function main() {
     console.log('\n1. One shop is damaged')
     await seconds('the nightly copy of the whole server', () => pg('pg_basebackup', '-D', at('again'), '-h', 'localhost', '-p', String(MAIN), '-U', 'admin', '-X', 'none', '-c', 'fast'))
     for (const id of IDS) await add(id, 20, 'After the copy')
+    const dress = await withPhoto('msasa', 'Dress with a photo'); await withPhoto('msasa', 'Shirt with a photo'); await withPhoto('jaca', 'Phone with a photo')
+    const goodPhotos = await photos('msasa'); await copyFile(at(`photos-msasa/products/${dress}`), at('kept-for-30-days.webp'))
     const good = await print(MAIN, 'msasa'), [{ now }] = await db(MAIN, 'msasa', (c) => c.$queryRaw<{ now: string }[]>`SELECT clock_timestamp()::text AS now`)
     await new Promise((r) => setTimeout(r, 1500))
     await db(MAIN, 'msasa', async (c) => { await c.product.updateMany({ data: { sellingPriceUsd: 0, productName: 'Broken' } }); await c.product.deleteMany({ where: { id: { gt: 100 } } }) })
+    await rm(at(`photos-msasa/products/${dress}`)) // the damage also took a photo out of the photo storage
     for (const id of ['jaca', 'moyo']) await add(id, 7, 'After the damage')
-    const others = [await print(MAIN, 'jaca'), await print(MAIN, 'moyo')]
+    const others = [await print(MAIN, 'jaca'), await print(MAIN, 'moyo')], otherPhotos = await photos('jaca'), damaged = await print(MAIN, 'msasa'), damagedPhotos = await photos('msasa')
     await db(MAIN, 'postgres', (c) => c.$queryRaw`SELECT 1`).catch(() => {}); const root = new PrismaClient({ datasources: { db: { url: link(MAIN, 'postgres', 'admin', 'admin') } }, log: [] }); await root.$queryRaw`SELECT pg_switch_wal()::text`; for (let i = 0; i < 50 && (await root.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready'`)[0].n > BigInt(0); i++) await new Promise((r) => setTimeout(r, 200)); await root.$disconnect()
     await seconds('the server made again as it was one moment before the damage', async () => {
       await appendFile(at('again/postgresql.conf'), `\nport=${AGAIN}\narchive_mode=off\nrestore_command='cp ${log}/%f %p'\nrecovery_target_time='${now}'\nrecovery_target_action='promote'\n`); await writeFile(at('again/recovery.signal'), ''); chownSync(at('again/recovery.signal'), uid, uid); up('again')
@@ -63,10 +77,23 @@ async function main() {
       throw new Error('it did not finish')
     })
     must((await print(AGAIN, 'msasa')) === good, 'the damaged shop is there exactly as it was, also what was added after the nightly copy')
+    // The database is of the moment before the damage; the photo storage is of now. One photo that the database names is gone from it.
+    const short = at('copy-msasa-short'), saved = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', short)
+    must(saved.code === 0 && /LOOK AT THIS: the database names 1 photo/.test(saved.out), 'saving from the copy says that one photo the database names is not in the photo storage')
+    const refused = attempt('backup', env, 'restore', 'msasa', short, '--replace', '--other-server')
+    must(refused.code === 1 && /NOT brought back\. Nothing was changed\./.test(refused.out) && refused.out.includes(dress), 'bringing it back is refused, and the missing photo is named')
+    must((await print(MAIN, 'msasa')) === damaged && (await photos('msasa')) === damagedPhotos && (await db(MAIN, 'msasa', (c) => c.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_namespace WHERE nspname LIKE 'before_restore%'`))[0].n === BigInt(0), 'the refusal changed nothing: the shop\'s rows and photos are as the damage left them, and nothing was put aside')
+    must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await photos('jaca')) === otherPhotos, 'and it changed nothing of the other shops')
+    // The source and the place it goes to must be two: a backup of the damaged database itself is refused as the way back.
+    const self = at('copy-msasa-self'); vyra('backup', env, 'save', 'msasa', self)
+    const same = attempt('backup', env, 'restore', 'msasa', self, '--replace', '--other-server')
+    must(same.code === 1 && /saved from the database it would go into/.test(same.out) && (await print(MAIN, 'msasa')) === damaged, 'a backup saved from the damaged database itself is refused, and nothing changed')
+    // The photo is taken back from what the photo storage keeps for 30 days. Then the same steps go through.
+    await copyFile(at('kept-for-30-days.webp'), at(`photos-msasa/products/${dress}`))
     const copy = at('copy-msasa')
-    await seconds('that one shop saved from it', () => vyra('backup', settings(IDS, AGAIN), 'save', 'msasa', copy))
-    await seconds('and brought back to the real server', () => vyra('backup', env, 'restore', 'msasa', copy, '--replace'))
-    must((await print(MAIN, 'msasa')) === good, 'every row of the damaged shop is back'); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await count(MAIN, 'jaca', 'After the damage')) === 7, 'the other two shops kept everything, also what they did after the damage')
+    await seconds('that one shop saved from it, with the photo back in the storage', () => { const r = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', copy); if (r.code !== 0 || /LOOK AT THIS/.test(r.out)) throw new Error(r.out) })
+    await seconds('and brought back to the real server', () => vyra('backup', env, 'restore', 'msasa', copy, '--replace', '--other-server'))
+    must((await print(MAIN, 'msasa')) === good, 'every row of the damaged shop is back'); must((await photos('msasa')) === goodPhotos, 'every photo of it is there, byte for byte as before the damage'); must((await photos('jaca')) === otherPhotos, 'the other shop\'s photos are byte for byte the same'); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await count(MAIN, 'jaca', 'After the damage')) === 7, 'the other two shops kept everything, also what they did after the damage')
 
     console.log('\n2. One shop moves to a server of its own')
     await serve(env, 4097); must((await ask(4097, 'moyo.example', '/')).status === 200 && (await ask(4097, 'jaca.example', '/')).status === 200, 'both shops open on the shared server')
