@@ -316,6 +316,8 @@ model Category {
   // ZP-1019: "Show after ladies' pieces in the feed" (e.g. Men, Girls). The
   // main feed shows this category's available pieces after the others'.
   showLastInFeed Boolean  @default(false)
+  // ZP-1331: what a product of this category must have before a website shows it (src/lib/websites/category-checks.ts).
+  mustHave       String[] @default([])
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

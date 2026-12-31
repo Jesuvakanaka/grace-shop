@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
+import { needCategoryChecks } from './category-checks'
 
 type Db = PrismaClient | Prisma.TransactionClient
 export type OfferEventKind = 'APPROVED' | 'WITHDRAWN' | 'NEEDS_APPROVAL' | 'ROLLED_BACK'
@@ -99,6 +100,8 @@ export async function recordOffer(db: Db, websiteId: string, offer: SiteOffer, b
   const last = was?.live ? await db.websiteOfferEvent.findFirst({ where: { websiteId, productId }, orderBy: { id: 'desc' }, select: { kind: true, shown: true } }) : null
   const unchanged = kind === 'APPROVED' && !!was?.live && !was.needsApproval && same(before, now) && (!last || ((last.kind === 'APPROVED' || last.kind === 'ROLLED_BACK') && same(last.shown, JSON.parse(JSON.stringify(shown)))))
   if (unchanged) return { live: true, needsApproval: false }
+  // ZP-1331: what the owner asks of this category, for what this website would show.
+  await needCategoryChecks(db, productId, now)
   await put({ live: true, needsApproval: false, approvedAt: new Date(), approvedBy: by })
   await event(db, websiteId, productId, kind, shown, by)
   return { live: true, needsApproval: false }

@@ -1,4 +1,5 @@
 // Admin website tools for categories (ZP-483). Server only.
+import { readChecks } from '@/lib/websites/category-checks'
 import type { Prisma, PrismaClient } from '@prisma/client'
 import { isReservedSlug, slugify, uniqueSlug } from '@/lib/storefront-model'
 import { getImageStorage, imageUrlForKey } from '@/lib/storage/images'
@@ -19,6 +20,7 @@ type CategoryRow = {
   sortOrder: number
   published: boolean
   showLastInFeed: boolean
+  mustHave: string[]
   _count?: { products: number }
 }
 
@@ -33,6 +35,7 @@ function toDto(c: CategoryRow) {
     sortOrder: c.sortOrder,
     published: c.published,
     showLastInFeed: c.showLastInFeed,
+    mustHave: readChecks(c.mustHave),
     productCount: c._count?.products ?? 0,
   }
 }
@@ -86,6 +89,7 @@ export async function createCategory(db: PrismaClient, input: CategoryInput) {
         heroImageKey: input.heroImageKey ?? null,
         published: input.published ?? false,
         showLastInFeed: input.showLastInFeed ?? false,
+        mustHave: input.mustHave ?? [],
         sortOrder: (last._max.sortOrder ?? -1) + 1,
       },
       include: withCount,
@@ -106,6 +110,7 @@ export async function updateCategory(db: PrismaClient, id: number, input: Catego
     if (input.heroImageKey !== undefined) data.heroImageKey = input.heroImageKey
     if (input.published !== undefined) data.published = input.published
     if (input.showLastInFeed !== undefined) data.showLastInFeed = input.showLastInFeed
+    if (input.mustHave !== undefined) data.mustHave = input.mustHave
     const row = await tx.category.update({ where: { id }, data, include: withCount })
     return { oldSlug: current.slug, category: toDto(row) }
   })

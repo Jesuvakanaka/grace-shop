@@ -2,6 +2,7 @@
 // ZP-483: website categories (OWNER only). Create, rename, slug, reorder,
 // publish, hero image, delete when empty. ZP-1019: "Show after ladies' pieces
 // in the feed" (the feed order).
+import { CATEGORY_CHECKS, type CategoryCheck } from '@/lib/websites/category-checks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/components/AuthProvider';
 import { useToast } from '@/components/Toast';
@@ -20,6 +21,7 @@ interface Category {
   published: boolean;
   /** ZP-1019: "Show after ladies' pieces in the feed". */
   showLastInFeed: boolean;
+  mustHave?: CategoryCheck[];
   productCount: number;
 }
 
@@ -230,6 +232,7 @@ export default function WebsiteCategoriesPage() {
                     <p className="text-sm text-slate-500">
                       {c.slug} · {c.productCount} {c.productCount === 1 ? 'product' : 'products'}
                     </p>
+                    {c.mustHave?.length ? <p className="text-sm text-slate-600" data-testid="category-must-list">Must have: {c.mustHave.map((k) => CATEGORY_CHECKS[k].toLowerCase()).join(', ')}</p> : null}
                   </div>
                   <span className={`badge ${c.published ? 'badge-success' : 'badge-neutral'}`} data-testid="category-status">
                     {c.published ? 'Published' : 'Hidden'}
@@ -278,6 +281,7 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
   const [description, setDescription] = useState(category.description ?? '');
   const [hero, setHero] = useState<string | null>(category.heroImageUrl);
   const [showLast, setShowLast] = useState(category.showLastInFeed);
+  const [mustHave, setMustHave] = useState<CategoryCheck[]>(category.mustHave ?? []);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<FieldErrors>(null);
@@ -301,7 +305,7 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
     e.preventDefault();
     setSaving(true);
     setError(null);
-    const body: Record<string, unknown> = { name, description: description || null, heroImageUrl: hero, showLastInFeed: showLast };
+    const body: Record<string, unknown> = { name, description: description || null, heroImageUrl: hero, showLastInFeed: showLast, mustHave };
     if (slug !== category.slug) body.slug = slug;
     const r = await send(`/api/website/categories/${category.id}`, 'PATCH', body);
     setSaving(false);
@@ -378,6 +382,19 @@ function CategoryEditor({ category, onCancel, onSaved }: { category: Category; o
         <p id={`cat-show-last-hint-${category.id}`} className="text-xs text-slate-500 mt-1">{SHOW_LAST_HINT}</p>
         {error?.field === 'showLastInFeed' && <p className="text-sm text-rose-700 mt-1">{error.error}</p>}
       </div>
+      <fieldset data-testid="category-must-have">
+        <legend className="text-sm font-medium text-slate-700">Before a website shows a product of this category, it must have</legend>
+        <div className="mt-1 grid gap-1 sm:grid-cols-2">
+          {(Object.keys(CATEGORY_CHECKS) as CategoryCheck[]).map((k) => (
+            <label key={k} className="flex min-h-11 items-center gap-2 text-sm text-slate-700" htmlFor={`cat-must-${k}-${category.id}`}>
+              <input id={`cat-must-${k}-${category.id}`} type="checkbox" className="h-5 w-5" checked={mustHave.includes(k)} onChange={(e) => setMustHave((now) => (e.target.checked ? [...now, k] : now.filter((x) => x !== k)))} />
+              {CATEGORY_CHECKS[k]}
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500 mt-1">Every product already needs a name, a photo and a category. Tick what else this category needs. Products already on a website stay; the check is asked the next time one is shown or changed.</p>
+        {error?.field === 'mustHave' && <p className="text-sm text-rose-700 mt-1">{error.error}</p>}
+      </fieldset>
       {error && !error.field && <p className="text-sm text-rose-700">{error.error}</p>}
       <div className="flex gap-2 justify-end">
         <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={saving}>Cancel</button>

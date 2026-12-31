@@ -1,6 +1,7 @@
 // Request validation for the admin website API (ZP-483). Pure; allow-lists only.
 // Anything not listed is refused, so a client can never write columns such as
 // published, publishedAt, cost or stock through these routes.
+import { isCategoryCheck, readChecks, type CategoryCheck } from '@/lib/websites/category-checks'
 import { imageKeyFromImageUrl } from '@/lib/storefront-model'
 import { parseSizeChart, type SizeChartRow } from '@/lib/storefront-model/size-chart'
 import {
@@ -314,9 +315,11 @@ export type CategoryInput = {
   published?: boolean
   /** ZP-1019: "Show after ladies' pieces in the feed". */
   showLastInFeed?: boolean
+  /** ZP-1331: what a product of this category must have before a website shows it. */
+  mustHave?: CategoryCheck[]
 }
 
-const CATEGORY_FIELDS = ['name', 'slug', 'description', 'heroImageUrl', 'published', 'showLastInFeed'] as const
+const CATEGORY_FIELDS = ['name', 'slug', 'description', 'heroImageUrl', 'published', 'showLastInFeed', 'mustHave'] as const
 
 export function parseCategoryInput(body: unknown, { create }: { create: boolean }): Parsed<CategoryInput> {
   if (!isPlainObject(body)) return fail('Invalid JSON body')
@@ -357,6 +360,10 @@ export function parseCategoryInput(body: unknown, { create }: { create: boolean 
       return fail('"Show after ladies\' pieces in the feed" must be true or false.', 'showLastInFeed')
     }
     data.showLastInFeed = body.showLastInFeed
+  }
+  if (body.mustHave !== undefined) {
+    if (!Array.isArray(body.mustHave) || !body.mustHave.every(isCategoryCheck)) return fail('Choose from the checks on the list.', 'mustHave')
+    data.mustHave = readChecks(body.mustHave)
   }
   return { ok: true, data }
 }

@@ -1071,6 +1071,49 @@ test('approval: a change nobody approved takes the product off both websites, ou
 })
 
 // ZP-981: colours are part of the product, like sizes: typed once, shown on every website that has it.
+test('category checks: the owner says what a category must have; a product without it is not shown, on that website only, and is told why', async () => {
+  const CATS = '/api/website/categories'
+  const p1 = await upload(A, '#335577'), p2 = await upload(A, '#557733')
+  // A category of its own, made with a first product that no website shows yet.
+  const first = added(await asOwner(A, ADD, 'POST', fresh([p1], { name: 'Check coat', websiteIds: [], newCategory: 'Checked coats', categoryId: null }))).id
+  const cat = (await db.a.category.findFirstOrThrow({ where: { name: 'Checked coats' } })).id
+  await db.a.category.update({ where: { id: cat }, data: { published: true } })
+  // Only known checks; only this business's owner.
+  assert.strictEqual((await asOwner(A, `${CATS}/${cat}`, 'PATCH', { mustHave: ['stock'] })).status, 400)
+  assert.strictEqual((await call(A.adminHost, `${CATS}/${cat}`, { method: 'PATCH', json: { mustHave: ['sizes'] } })).status, 401)
+  const set = await asOwner(A, `${CATS}/${cat}`, 'PATCH', { mustHave: ['twoPhotos', 'sizes', 'price'] }); assert.strictEqual(set.status, 200, set.text)
+  assert.deepStrictEqual(JSON.parse(set.text).mustHave, ['sizes', 'price', 'twoPhotos']); assert.deepStrictEqual((await db.a.category.findUniqueOrThrow({ where: { id: cat } })).mustHave, ['sizes', 'price', 'twoPhotos'])
+  // The product may be kept unfinished, but no website takes it: the answer says what is missing, and nothing is on show.
+  const no = await asOwner(A, `${SITES}/a1/products/${first}`, 'PUT', offer({ title: 'Check coat', priceUsd: 50, imageKeys: [p1] }))
+  assert.strictEqual(no.status, 409); assert.strictEqual(JSON.parse(no.text).error, 'Checked coats must have sizes and at least two photos before a website shows them. Add them first.')
+  assert.strictEqual(await db.a.websiteOffer.count({ where: { productId: first, live: true } }), 0)
+  // A new product straight onto a website is refused the same way, and is not kept half-made.
+  const before = await db.a.product.count()
+  const refused = await asOwner(A, ADD, 'POST', fresh([p1, p2], { name: 'Check jacket', websiteIds: ['a1'], categoryId: cat, sizes: '' }))
+  assert.ok(refused.status === 409 || refused.status === 400, refused.text); assert.match(refused.text, /Checked coats must have sizes before a website shows them/); assert.strictEqual(await db.a.product.count(), before)
+  // With sizes and two photos it goes on website 1. Website 2 wants to show it with "ask for the price": that website is not ready, the other stays.
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([p1, p2], { name: 'Check jacket', websiteIds: ['a1'], categoryId: cat, sizes: 'M, L' })))
+  const live = async () => (await db.a.websiteOffer.findMany({ where: { productId: id, live: true }, orderBy: { websiteId: 'asc' } })).map((o) => o.websiteId)
+  assert.deepStrictEqual(await live(), ['a1'])
+  const ask = await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', offer({ title: 'Check jacket', priceUsd: null, imageKeys: [p1, p2] }))
+  assert.strictEqual(ask.status, 409); assert.match(ask.text, /must have a price customers can see before a website shows them\. Add it first\./); assert.deepStrictEqual(await live(), ['a1'])
+  assert.strictEqual((await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', offer({ title: 'Check jacket', priceUsd: 61, imageKeys: [p1, p2] }))).status, 200); assert.deepStrictEqual(await live(), ['a1', 'a2'])
+  // A helper takes the sizes away: it comes off for approval, and the owner's yes is answered with the reason; the stock is as it was.
+  await db.a.product.update({ where: { id }, data: { sizes: null, updatedBy: 'a helper' } })
+  const yes = JSON.parse((await asOwner(A, `${SITES}/a1/approve`, 'POST', { items: [{ id, seen: await looked('a1', id) }] })).text) as { results: { id: number; ok: boolean; reason?: string }[] }
+  assert.deepStrictEqual(yes.results.map((r) => [r.id, r.ok]), [[id, false]]); assert.match(yes.results[0].reason ?? "", /Checked coats must have sizes/); assert.deepStrictEqual(await live(), [])
+  assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 4)
+  // A new check does not take off what is already on show; it is asked the next time.
+  await db.a.product.update({ where: { id }, data: { sizes: 'M, L', updatedBy: 'owner' } })
+  for (const site of ['a1', 'a2']) assert.deepStrictEqual((JSON.parse((await asOwner(A, `${SITES}/${site}/approve`, 'POST', { items: [{ id, seen: await looked(site, id) }] })).text) as { results: { ok: boolean }[] }).results.map((r) => r.ok), [true], site)
+  assert.strictEqual((await asOwner(A, `${CATS}/${cat}`, 'PATCH', { mustHave: ['sizes', 'price', 'twoPhotos', 'colours'] })).status, 200); assert.deepStrictEqual(await live(), ['a1', 'a2'])
+  // Taking the checks away opens the way again for the first coat.
+  assert.strictEqual((await asOwner(A, `${CATS}/${cat}`, 'PATCH', { mustHave: [] })).status, 200)
+  assert.strictEqual((await asOwner(A, `${SITES}/a1/products/${first}`, 'PUT', offer({ title: 'Check coat', priceUsd: 50, imageKeys: [p1] }))).status, 200)
+  // The other business has no such checks and cannot set this one.
+  assert.strictEqual(await db.b.category.count({ where: { NOT: { mustHave: { isEmpty: true } } } }), 0); assert.notStrictEqual((await asOwner(B, `${CATS}/${cat}`, 'PATCH', { mustHave: ['sizes'] })).status === 200 && (await db.a.category.findUniqueOrThrow({ where: { id: cat } })).mustHave.length > 0, true)
+})
+
 test('finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none', async () => {
   const photo = await upload(A, '#7755aa')
   const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Finish shirt', sizes: 'S, M, L', colours: 'Black, Navy', sizesOut: ['M', 'XXL'], coloursOut: 'navy', quantity: 6, websiteIds: ['a1', 'a2'] })))

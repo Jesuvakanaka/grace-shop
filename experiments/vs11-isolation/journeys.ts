@@ -102,7 +102,7 @@ async function main() {
     await o.locator('#site-terms').fill('Pay with EcoCash, card or cash.\nCollect at our shop.\nSeven days to bring it back if it does not work.'); await o.getByTestId('site-save').click(); await o.locator('[data-testid=ready-terms][data-done=true]').waitFor(); await o.getByTestId('ready-arrived').click(); await o.locator('[data-testid=ready-number][data-done=true]').waitFor(); await shot(o, 'website-2-own-details')
   })
 
-  type Extra = { sizes?: string; colours?: string; description?: string; brand?: string; model?: string; ram?: string; storage?: string; quantity?: string; preview?: string }
+  type Extra = { sizes?: string; colours?: string; description?: string; brand?: string; model?: string; ram?: string; storage?: string; quantity?: string; preview?: string; refused?: RegExp }
   /** The owner adds a product on the phone: photos, name, price, where it shows, and the details customers choose by. */
   const add = async (sites: string[], name: string, price: string, category: string, files: Awaited<ReturnType<typeof picture>>[], x: Extra = {}) => {
     await o.goto(`${MO}/`); await o.getByTestId('bottom-nav-action').click(); await o.getByRole('link', { name: /Add product/ }).first().click(); await o.getByTestId('add-form').waitFor()
@@ -112,6 +112,7 @@ async function main() {
     if (x.brand) { await o.locator('#add-brand').fill(x.brand); await o.locator('#add-model').fill(x.model!); await o.locator('#add-ram').selectOption(x.ram!); await o.locator('#add-storage').selectOption(x.storage!) }
     if (x.sizes || x.colours || x.description) { if (!(await o.locator('#add-description').isVisible())) await o.getByTestId('add-more-toggle').click(); if (x.description) await o.locator('#add-description').fill(x.description); if (x.sizes) await o.locator('#add-sizes').fill(x.sizes); if (x.colours) await o.locator('#add-colours').fill(x.colours) }
     if (x.preview) { await shot(o, `${x.preview}-form`, 'add-save'); await o.getByTestId('add-preview').click(); await o.getByTestId('preview-name').waitFor(); await shot(o, `${x.preview}-what-customers-will-see`); check((await o.getByTestId('preview-name').innerText()).includes(name) && (await o.getByTestId('preview-price').innerText()).includes(price), 'the look before saving shows the name and price'); if (x.colours) check((await o.getByTestId('preview-colours').innerText()).includes(x.colours.split(',')[0]), 'the look shows the colours'); await o.getByRole('button', { name: 'Close' }).click() }
+    if (x.refused) { await o.getByTestId('add-save').click(); await o.getByText(x.refused).first().waitFor(); await shot(o, 'product-refused-says-what-is-missing'); return { id: 0, slug: null as string | null } }
     await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor(); if (x.preview) await shot(o, `${x.preview}-saved`)
     return (await dm.product.findFirstOrThrow({ where: { productName: name }, orderBy: { id: 'desc' } }))
   }
@@ -293,6 +294,18 @@ async function main() {
     const sm = cu.getByRole('button', { name: 'S', exact: true }).first(); await sm.click(); check((await sm.getAttribute('aria-pressed')) === 'true', 'the other size can be chosen'); await shot(cu, 'customer-sees-size-finished')
     await cu.goto(`${S}/search?size=m`); await cu.getByTestId('search-results').waitFor(); const found = await cu.getByTestId('search-results').innerText(); check((await cu.getByTestId('search-card').count()) === 1 && /Navy shirt/.test(found), `looking for size M now finds only the shirt: ${found.replace(/\s+/g, ' ').slice(0, 80)}`)
     check((await stock()) === before && (await dm.stockMovement.count()) === moves, 'no stock changed')
+  })
+  await step('G', 'The owner says what trousers must have; a product without it is refused with the reason, and goes on once it has it', async () => {
+    await o.goto(`${MO}/website/categories`); const rowOf = o.locator('[data-testid=category-row][data-slug=trousers]'); await rowOf.waitFor(); await rowOf.getByTestId('category-edit').click()
+    const must = o.getByTestId('category-must-have'); await must.waitFor(); await must.getByLabel('Sizes').check(); await must.getByLabel('At least two photos').check(); await shot(o, 'owner-sets-what-a-category-must-have', 'category-must-have')
+    await o.getByTestId('category-save').click(); await rowOf.getByTestId('category-must-list').waitFor(); check(/sizes, at least two photos/.test(await rowOf.getByTestId('category-must-list').innerText()), 'the list of categories shows the checks')
+    const count = await dm.product.count()
+    await add(['style'], 'Wide trousers', '34', 'Trousers', [await picture('#555577', dress)], { refused: /Trousers must have sizes and at least two photos before a website shows them/ })
+    check((await dm.product.count()) === count, 'nothing half-made was kept'); check((await dm.websiteOffer.findFirstOrThrow({ where: { productId: trousersId, websiteId: 'style' } })).live, 'the trousers already on the website stay')
+    const made = await add(['style'], 'Wide trousers', '34', 'Trousers', [await picture('#555577', dress), await picture('#777755', dress, 'back.jpg')], { sizes: 'M, L' })
+    check((await dm.websiteOffer.findFirstOrThrow({ where: { productId: made.id, websiteId: 'style' } })).live, 'with sizes and two photos it goes on the website')
+    await cu.goto(`${S}/search?q=wide`); await cu.getByTestId('search-results').waitFor(); check((await cu.getByTestId('search-card').count()) === 1, 'a customer finds it')
+    check((await dk.category.count({ where: { NOT: { mustHave: { isEmpty: true } } } })) === 0, 'the other business has no such check')
   })
   await selC.close()
 
