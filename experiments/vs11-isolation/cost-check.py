@@ -54,6 +54,27 @@ for col in 'BC':
 if abs(tw['C'] - hosting('B', 1)) > 0.005: bad.append(f'always running here ({tw["C"]:.2f}) is not the Hosting sheet for one business ({hosting("B", 1):.2f})')
 print(f'Google, one business: sleeping when idle {tw["B"]:,.2f} (busy {T["B5"].value} hours a day, not measured; the plan said {T["B20"].value}), always running {tw["C"]:,.2f}; the difference {tw["C"] - tw["B"]:,.2f} is the program server alone')
 
+# Price scenarios (ZP-1671): infrastructure for 1, 2, 5, 10 and 20 customers on the sleeping server, and what five prices leave.
+S = shown['Price scenarios']; fee, h1, hadd = S['B4'].value, S['B5'].value, S['B6'].value; p = price['B']
+core, memory, gb, per_visit, million = (num(T[f'B{r}'].value) for r in range(6, 11)); core_on, memory_on = num(T['C6'].value), num(T['C7'].value)
+def infra(n):
+    month = 3600 * 365 / 12; dbs = math.ceil(n / per_db)
+    program = min(min(24, h1 + (n - 1) * hadd) * month * (core + memory * gb), 24 * month * (core_on + memory_on * gb))
+    return program + dbs * p[4] + max(10 * dbs, n * db_gb) * (p[5] + p[6]) + n * websites * visits * per_visit / 1e6 * million + n * photo_gb * p[13] + max(0, n * websites * visits * mb / 1024 - p[12]) * p[11]
+monthly = [54, 60, 558 / 12, 90, infra(1) / (1 - fee)]
+print('Customers                 ' + ''.join(f'{n:>10}' for n in (1, 2, 5, 10, 20)) + '   needed to pay the infrastructure')
+print('Infrastructure a month    ' + ''.join(f'{infra(n):>10,.2f}' for n in (1, 2, 5, 10, 20)))
+for c, n in zip('EFGHI', (1, 2, 5, 10, 20)):
+    if abs(infra(n) - S[f'{c}12'].value) > 0.005: bad.append(f'Price scenarios!{c}12: worked out {infra(n):.2f}, the workbook shows {S[f"{c}12"].value}')
+for i, m in enumerate(monthly):
+    r = 16 + i; need = next((n for n in range(1, 24) if n * m * (1 - fee) >= infra(n) - 1e-9), 'more than 23'); line = []
+    if abs(m - S[f'B{r}'].value) > 0.005: bad.append(f'Price scenarios!B{r}: expected {m:.2f}, the workbook shows {S[f"B{r}"].value}')
+    if need != S[f'D{r}'].value: bad.append(f'Price scenarios!D{r}: worked out {need}, the workbook shows {S[f"D{r}"].value}')
+    for c, n in zip('EFGHI', (1, 2, 5, 10, 20)):
+        left = n * m * (1 - fee) - infra(n); line.append(f'{left:>10,.2f}')
+        if abs(left - S[f'{c}{r}'].value) > 0.005: bad.append(f'Price scenarios!{c}{r}: worked out {left:.2f}, the workbook shows {S[f"{c}{r}"].value}')
+    print(f'{"ABCDE"[i]} at {m:6.2f} a month: left ' + ''.join(line) + f'   {need}')
+
 pilot = shown['Pilot']
 for col, want in (('B', 12 * (30 + 30 * 0.8) + 100), ('C', 12 * 60 + 100)):
     if abs(pilot[f'{col}7'].value - want) > 0.005: bad.append(f'Pilot!{col}7 shows {pilot[f"{col}7"].value}, worked out {want}')
@@ -69,6 +90,8 @@ if '--export' in sys.argv and not bad:
             if A[f'A{r}'].value is not None: out.writerow(['Assumptions', f'B{r}', A[f'A{r}'].value, '', A[f'B{r}'].value, A[f'C{r}'].value])
         for r in range(4, 11):
             for col in 'BC': out.writerow(['Two Google set-ups', f'{col}{r}', T[f'A{r}'].value, T[f'{col}3'].value, typed['Two Google set-ups'][f'{col}{r}'].value, T[f'D{r}'].value])
+        out.writerow(['Price scenarios', 'B6', S['A6'].value, '', typed['Price scenarios']['B6'].value, S['J6'].value])
+        for r in range(16, 21): out.writerow(['Price scenarios', f'B{r} and C{r}', S[f'A{r}'].value, 'a month, and set-up once', f"{typed['Price scenarios'][f'B{r}'].value} and {typed['Price scenarios'][f'C{r}'].value}", S[f'J{r}'].value])
         for name in ('Pilot', 'AI'):
             s = shown[name]; t = typed[name]
             for r in range(4, s.max_row + 1):

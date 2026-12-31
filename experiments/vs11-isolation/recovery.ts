@@ -53,12 +53,19 @@ async function main() {
     await db(MAIN, id, async (c) => { const product = await c.product.findFirstOrThrow({ where: { productName: 'Shirt with a photo' } }); await c.productVideo.create({ data: { productId: product.id, status: 'READY', videoKey: `videos/${md5(film)}.mp4`, posterKey: `videos/${poster}` } }) })
     return poster
   }
+  /** A video and a picture that the database names only by the addresses pages use: /api/videos/<name> and /api/videos/public/<name>. */
+  const byAddress = async (id: string) => {
+    const film = Buffer.from(`a made-up video ${randomUUID()}`), still = Buffer.from(`a made-up picture ${randomUUID()}`), md5 = (b: Buffer) => createHash('md5').update(b).digest('hex'), names = { film: `${md5(film)}.mp4`, still: `${md5(still)}.webp` }
+    await put(id, `videos/${names.film}`, film); await put(id, `videos/${names.still}`, still)
+    await db(MAIN, id, async (c) => { const category = await c.category.findFirstOrThrow(); await c.product.create({ data: { itemNumber: randomUUID(), productName: 'Named by address', notes: `{"video":"/api/videos/${names.film}","picture":"/api/videos/public/${names.still}"}`, sellingPriceUsd: 10, categoryId: category.id, published: true, publishedAt: new Date(), slug: randomUUID() } }) })
+    return names
+  }
   const db = async <T>(port: number, id: string, does: (db: PrismaClient) => Promise<T>): Promise<T> => { const c = new PrismaClient({ datasources: { db: { url: link(port, id) } }, log: [] }); try { return await does(c) } finally { await c.$disconnect() } }
   /** Every row of every table, as one number for each table. */
   const print = (port: number, id: string) => db(port, id, async (c) => { const out: Record<string, string> = {}; for (const { t } of await c.$queryRaw<{ t: string }[]>`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`) out[t] = (await c.$queryRawUnsafe<{ h: string }[]>(`SELECT count(*) || ':' || md5(coalesce(string_agg(md5(x::text), '' ORDER BY md5(x::text)), '')) AS h FROM "${t}" x`))[0].h; return JSON.stringify(out) })
   const add = (id: string, n: number, name: string) => db(MAIN, id, async (c) => { const category = (await c.category.findFirst()) ?? (await c.category.create({ data: { name: 'All', slug: 'all', published: true } })); await c.product.createMany({ data: Array.from({ length: n }, () => ({ itemNumber: randomUUID(), productName: name, sellingPriceUsd: 10, categoryId: category.id, published: true, publishedAt: new Date(), slug: randomUUID() })) }); await c.website.updateMany({ data: { openedAt: new Date(), openedBy: 'rehearsal' } }) })
   const count = (port: number, id: string, name: string) => db(port, id, (c) => c.product.count({ where: { productName: name } }))
-  const serve = async (env: NodeJS.ProcessEnv, port: number) => { let text = ''; server = spawn(process.execPath, ['--import', 'tsx', 'server/vyra.ts'], { cwd: ROOT, env: { ...env, PORT: String(port) } }); for (const s of [server.stdout!, server.stderr!]) s.on('data', (d) => { text += d }); for (let i = 0; i < 100; i++) { if ((await ask(port, 'any', '/api/health')).status === 200) return; await new Promise((r) => setTimeout(r, 200)) } throw new Error(`the server did not start: ${text}`) }
+  const serve = async (env: NodeJS.ProcessEnv, port: number) => { let text = ''; server = spawn(process.execPath, ['--import', 'tsx', 'server/vyra.ts'], { cwd: ROOT, env: { ...env, PORT: String(port) } }); for (const s of [server.stdout!, server.stderr!]) s.on('data', (d) => { text += d }); const began = Date.now(); for (let i = 0; i < 400; i++) { if ((await ask(port, 'any', '/api/health')).status === 200) return Date.now() - began; await new Promise((r) => setTimeout(r, 50)) } throw new Error(`the server did not start: ${text}`) }
   const ask = (port: number, host: string, where: string) => new Promise<{ status: number; text: string }>((r) => http.get({ host: '127.0.0.1', port, path: where, headers: { host } }, (x) => { let text = ''; x.on('data', (d) => { text += d }).on('end', () => r({ status: x.statusCode!, text })) }).on('error', () => r({ status: 0, text: '' })))
   const halt = () => new Promise<void>((r) => { if (!server || server.exitCode !== null) return r(); server.once('exit', () => r()); server.kill('SIGTERM') })
   try {
@@ -72,7 +79,7 @@ async function main() {
     await seconds('the nightly copy of the whole server', () => pg('pg_basebackup', '-D', at('again'), '-h', 'localhost', '-p', String(MAIN), '-U', 'admin', '-X', 'none', '-c', 'fast'))
     for (const id of IDS) await add(id, 20, 'After the copy')
     const dress = await withPhoto('msasa', 'Dress with a photo'); await withPhoto('msasa', 'Shirt with a photo'); await withPhoto('jaca', 'Phone with a photo')
-    const poster = await withVideo('msasa')
+    const poster = await withVideo('msasa'), addressed = await byAddress('msasa')
     // Another shop happens to have a file of the very same name. And a visitor's browser sent photo names that never existed.
     await put('jaca', `products/${dress}`, await readFile(at(`photos-msasa/products/${dress}`)))
     await db(MAIN, 'msasa', (c) => c.analyticsDailyPhoto.createMany({ data: ['f'.repeat(32) + '.webp', `products/${'e'.repeat(32)}.webp`].map((image, i) => ({ day: new Date('2026-12-01'), productId: 1, photoIndex: i + 1, image, slug: 'sent-by-a-visitor' })) }))
@@ -112,6 +119,18 @@ async function main() {
     must(saved2.code === 0 && JSON.parse(await readFile(path.join(wrong2, 'backup.json'), 'utf8')).missing.join() === `videos/${poster}`, 'a file of the same name in the products folder does not count as the video\'s first picture when saving')
     const refused2 = attempt('backup', env, 'restore', 'msasa', wrong2, '--replace', '--other-server')
     must(refused2.code === 1 && /NOT brought back\. Nothing was changed\./.test(refused2.out) && refused2.out.includes(`videos/${poster}`) && (await photos('msasa')) === before, 'nor when bringing back: refused, named with its folder, the photo storage untouched'); await unchanged('same name among the product photos')
+    // Both page addresses of a video mean the videos folder: /api/videos/<name> and /api/videos/public/<name>. Each file is taken away in turn,
+    // with a file of the same name put among the product photos.
+    await rename(at(`photos-msasa/products/${poster}`), at(`photos-msasa/videos/${poster}`))
+    for (const [name, address] of [[addressed.film, '/api/videos/'], [addressed.still, '/api/videos/public/']] as const) {
+      await rename(at(`photos-msasa/videos/${name}`), at(`photos-msasa/products/${name}`)); before = await photos('msasa')
+      const folder = at(`copy-msasa-address-${name.slice(-4)}`), s3 = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', folder)
+      must(s3.code === 0 && JSON.parse(await readFile(path.join(folder, 'backup.json'), 'utf8')).missing.join() === `videos/${name}`, `a file named only as ${address}<name> is looked for in the videos folder when saving`)
+      const r3 = attempt('backup', env, 'restore', 'msasa', folder, '--replace', '--other-server')
+      must(r3.code === 1 && /NOT brought back\. Nothing was changed\./.test(r3.out) && r3.out.includes(`videos/${name}`) && (await photos('msasa')) === before, 'and bringing back is refused, the photo storage untouched'); await unchanged(`named as ${address}`)
+      await rename(at(`photos-msasa/products/${name}`), at(`photos-msasa/videos/${name}`))
+    }
+    await rename(at(`photos-msasa/videos/${poster}`), at(`photos-msasa/products/${poster}`))
     // The same file name in another shop's storage (jaca has the dress photo's name) did not help either: both runs above were refused.
     await rm(at(`photos-msasa/products/${poster}`)); await rm(at(`photos-msasa/products/${dress}`))
     // The source and the place it goes to must be two: a backup of the damaged database itself is refused as the way back.
@@ -126,7 +145,11 @@ async function main() {
     must((await print(MAIN, 'msasa')) === good, 'every row of the damaged shop is back'); must((await photos('msasa')) === goodPhotos, 'every photo and video of it is there, in its own folder, byte for byte as before the damage'); must((await photos('jaca')) === otherPhotos, 'the other shop\'s photos are byte for byte the same'); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await count(MAIN, 'jaca', 'After the damage')) === 7, 'the other two shops kept everything, also what they did after the damage')
 
     console.log('\n2. One shop moves to a server of its own')
-    await serve(env, 4097); must((await ask(4097, 'moyo.example', '/')).status === 200 && (await ask(4097, 'jaca.example', '/')).status === 200, 'both shops open on the shared server')
+    // How long a visitor waits when the program was asleep: from starting the program until it answers, and then its first page.
+    // On this machine only. At Google the wait also has the time to fetch and unpack the program, which is not measured here.
+    const awake = await serve(env, 4097), t0 = Date.now(), first = await ask(4097, 'moyo.example', '/'), firstMs = Date.now() - t0, t1 = Date.now(), second = await ask(4097, 'moyo.example', '/'), secondMs = Date.now() - t1
+    console.log(`${(awake / 1000).toFixed(1).padStart(6)} s  from starting the program until it answers; its first shop page then took ${(firstMs / 1000).toFixed(1)} s, the same page again ${(secondMs / 1000).toFixed(2)} s`)
+    must(first.status === 200 && second.status === 200 && (await ask(4097, 'jaca.example', '/')).status === 200, 'both shops open on the shared server')
     const moved = settings(['moyo'], OWN), left = settings(['msasa', 'jaca'], MAIN)
     await seconds('its own database server, made and filled', async () => { await make('own', OWN); vyra('new-database', moved) })
     // Its owner is told: from here until the end of this step the shop is closed, so nothing can be saved in the old place.

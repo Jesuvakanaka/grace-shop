@@ -65,6 +65,7 @@ Numbers, sources and dates are in the workbook. Program server running all the t
 | Microsoft, Johannesburg | $144 | $180 | $526 |
 | Liquid, Zimbabwe | no public price; a written quote is needed | | |
 
+- **Decided (Michael, 31 December 2026): start with the program server that sleeps when idle.** No infrastructure spending is authorised yet.
 - **$72 and $108 are the same Google server prepared in two ways.** The table above is a program server that runs all the time ($52.56 a month).
   What is prepared, and what Michael approved as "about $72", is a program server that sleeps when nobody visits and is paid only while it
   answers: about $15 if it is busy 5 hours a day. Database ($51.50), photos and sending ($4.32) are the same in both. Line by line, and at other

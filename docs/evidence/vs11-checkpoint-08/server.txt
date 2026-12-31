@@ -1,0 +1,5 @@
+vyra-server.test.ts on vs11/zp-975-recovery-suite, 31 December 2026, three runs after the local Postgres was started again:
+run 1: 15 tests, 14 passed, 1 failed (which one was not kept; the run began seconds after Postgres started)
+run 2: 15 passed, 0 failed
+run 3: 15 passed, 0 failed
+Before that, one run with Postgres down: nothing could start (16 failed), not counted.

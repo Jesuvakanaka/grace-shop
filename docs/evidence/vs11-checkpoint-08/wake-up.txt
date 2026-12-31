@@ -1,0 +1,3 @@
+   1.7 s  from starting the program until it answers; its first shop page then took 0.4 s, the same page again 0.06 s
+   1.4 s  from starting the program until it answers; its first shop page then took 0.4 s, the same page again 0.02 s
+   1.5 s  from starting the program until it answers; its first shop page then took 0.3 s, the same page again 0.04 s

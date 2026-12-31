@@ -1,0 +1,45 @@
+  10.2 s  a database server with three shops, 500 products each
+
+1. One shop is damaged
+   1.4 s  the nightly copy of the whole server
+   0.3 s  the server made again as it was one moment before the damage
+          right: the damaged shop is there exactly as it was, also what was added after the nightly copy
+          right: saving from the copy says that one photo the database names is not in the photo storage
+          right: bringing it back is refused, and the missing photo is named with its folder
+          right: the refusal changed nothing: the shop's rows and photos are as the damage left them, and nothing was put aside
+          right: and it changed nothing of the other shops
+          right: a file of the same name in the videos folder does not count as the product's photo when saving
+          right: nor when bringing back: refused, the photo named with its folder, the photo storage untouched
+          right: same name among the videos: the shop's rows are as the damage left them, and nothing was put aside
+          right: same name among the videos: the other shops and their photos are unchanged
+          right: a file of the same name in the products folder does not count as the video's first picture when saving
+          right: nor when bringing back: refused, named with its folder, the photo storage untouched
+          right: same name among the product photos: the shop's rows are as the damage left them, and nothing was put aside
+          right: same name among the product photos: the other shops and their photos are unchanged
+          right: a file named only as /api/videos/<name> is looked for in the videos folder when saving
+          right: and bringing back is refused, the photo storage untouched
+          right: named as /api/videos/: the shop's rows are as the damage left them, and nothing was put aside
+          right: named as /api/videos/: the other shops and their photos are unchanged
+          right: a file named only as /api/videos/public/<name> is looked for in the videos folder when saving
+          right: and bringing back is refused, the photo storage untouched
+          right: named as /api/videos/public/: the shop's rows are as the damage left them, and nothing was put aside
+          right: named as /api/videos/public/: the other shops and their photos are unchanged
+          right: a backup saved from the damaged database itself is refused, and nothing changed
+   0.7 s  that one shop saved from it, with the photo and the picture back in their own folders (the names a visitor sent do not stop it)
+   1.0 s  and brought back to the real server
+          right: every row of the damaged shop is back
+          right: every photo and video of it is there, in its own folder, byte for byte as before the damage
+          right: the other shop's photos are byte for byte the same
+          right: the other two shops kept everything, also what they did after the damage
+
+2. One shop moves to a server of its own
+   1.5 s  from starting the program until it answers; its first shop page then took 0.3 s, the same page again 0.04 s
+          right: both shops open on the shared server
+   0.9 s  its own database server, made and filled
+   4.6 s  the shop is closed, saved, brought over and open again
+          right: it opens on its own server
+          right: and only that shop is there
+          right: every row came along
+          right: the shared server goes on without it
+
+All right.

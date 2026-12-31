@@ -79,6 +79,12 @@ Two Google set-ups,B9,Requests for each visit,As prepared: sleeps when idle,20,"
 Two Google set-ups,C9,Requests for each visit,Always running,0,"NOT MEASURED, a guess. Left: $0.40 for a million requests. Right: requests are not charged"
 Two Google set-ups,B10,Price of a million requests,As prepared: sleeps when idle,0.4,Same page
 Two Google set-ups,C10,Price of a million requests,Always running,0,Same page
+Price scenarios,B6,Busy hours a day added by each further customer,,5,"NOT MEASURED, a careful guess: as if no two customers’ visitors ever came in the same hour. From 5 customers the server then runs all day"
+Price scenarios,B16 and C16,"A. Today’s offer: two Plus websites, 20% off the second","a month, and set-up once",=Pilot!$B$8 and 100,ZP-991 and ZP-1671
+Price scenarios,B17 and C17,"B. Two Plus websites, no discount","a month, and set-up once",=Pilot!$C$8 and 100,ZP-1671 gives this as the second case
+Price scenarios,B18 and C18,C. Two Plus websites paid for a year at once,"a month, and set-up once",=558/12 and 100,"$558 a year (ZP-991): cheaper for the customer, the money comes at the start"
+Price scenarios,B19 and C19,"D. Two Premium websites, 20% off the second","a month, and set-up once",=50+50*(1-0.2) and 100,Premium is $50 (ZP-991)
+Price scenarios,B20 and C20,E. The price at which one customer alone pays the infrastructure,"a month, and set-up once",=$F$40/(1-$B$4) and 100,"Worked out, not a tariff: what the two websites together would have to cost a month"
 Pilot,B4,"First website, a month",With 20% off the second,30,Plus plan (ZP-991)
 Pilot,C4,"First website, a month",Without,30,Plus plan (ZP-991)
 Pilot,B6,"Set-up with help, once",With 20% off the second,100,ZP-1671

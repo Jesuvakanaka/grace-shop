@@ -17,6 +17,7 @@ import { createInterface } from 'node:readline'
 import { Prisma, PrismaClient } from '@prisma/client'
 import { isValidImageKey } from '../src/lib/storage/keys'
 import { isValidPosterKey, isValidVideoKey } from '../src/lib/storage/video-keys'
+import { keysInDump, notThere } from './backup-references'
 import { readDirectory, type DirectoryEntry } from './directory'
 
 interface Backup {
@@ -126,7 +127,7 @@ async function save(b: DirectoryEntry, folder: string): Promise<void> {
       const bytes = await store.read(key), to = path.join(folder, 'photos', ...key.split('/'))
       await mkdir(path.dirname(to), { recursive: true }); await writeFile(to, bytes); photos[key] = sha(bytes)
     }
-    const missing = (await named(sql)).filter((key) => !Object.hasOwn(photos, key))
+    const missing = notThere(await named(sql), Object.keys(photos))
     const backup: Backup = { kind: 'vyra-backup-1', business: b.id, savedAt: new Date().toISOString(), ...read, database: await fileSha(sql), photos, from: place(b), missing }
     await writeFile(path.join(folder, 'backup.json'), JSON.stringify(backup, null, 1)) // last: without it the folder is not a backup
     await open(folder)
@@ -136,26 +137,9 @@ async function save(b: DirectoryEntry, folder: string): Promise<void> {
 }
 const describe = (x: Backup) => `${Object.keys(x.tables).length} tables, ${Object.values(x.tables).reduce((n, t) => n + Number(t.split(':')[0]), 0)} rows, ${Object.keys(x.photos).length} photos and videos, saved at ${x.savedAt}.`
 
-/** The storage key (folder and name) for each way the saved database can name a photo or video: the key itself, or the address
- *  the shop's pages use. /api/images/<name> is products/<name>; /api/videos/<name> and /api/videos/public/<name> are videos/<name>. */
-const REFERENCE = /(products\/|videos\/|\/api\/images\/|\/api\/videos\/(?:public\/)?)([a-f0-9]{32}\.(?:webp|mp4))(?![A-Za-z0-9])/g
-const FOLDER: Record<string, string> = { 'products/': 'products/', 'videos/': 'videos/', '/api/images/': 'products/', '/api/videos/': 'videos/', '/api/videos/public/': 'videos/' }
-function keysIn(line: string): string[] {
-  return [...line.matchAll(REFERENCE)].map(([, how, name]) => `${FOLDER[how]}${name}`).filter(isKey)
-}
-/** Every photo and video the saved database names, as its full storage key. The same name in another folder is another file.
- *  The Analytics tables are left out: what is in them was sent by visitors' browsers and is history, not something a page shows.
- *  A name with no folder or address in front of it (only those tables have such) is not a reference either. */
+/** Every photo and video the saved database names, as its full storage key (server/backup-references.ts). */
 async function named(sql: string): Promise<string[]> {
-  const keys = new Set<string>()
-  let visitors = false
-  for await (const line of createInterface({ input: createReadStream(sql), crlfDelay: Infinity })) {
-    const table = /^COPY public\."?([A-Za-z0-9_]+)"? \(/.exec(line)
-    if (table) { visitors = table[1].startsWith('Analytics'); continue }
-    if (line === '\\.') { visitors = false; continue }
-    if (!visitors) for (const key of keysIn(line)) keys.add(key)
-  }
-  return [...keys].sort()
+  return keysInDump(createInterface({ input: createReadStream(sql), crlfDelay: Infinity }))
 }
 
 /** Reads a backup and proves that every file in it is whole. */
@@ -184,7 +168,7 @@ async function restore(b: DirectoryEntry, folder: string, replace: boolean, othe
     const store = await photoStore(b), there = new Set(await store.list())
     // Before anything is written: every photo the saved database names must be in the backup or already in the shop's storage.
     // Else the shop would come back showing products whose photos are gone.
-    const gone = (await named(path.join(folder, 'database.sql'))).filter((key) => !Object.hasOwn(x.photos, key) && !there.has(key))
+    const gone = notThere(await named(path.join(folder, 'database.sql')), Object.keys(x.photos), there)
     if (gone.length && !withoutMissing) throw new Stop(`${b.id}: NOT brought back. Nothing was changed. The saved database names ${gone.length} photo or video file(s) that are neither in this backup nor in the photo storage: ${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ', …' : ''}. Bring them back into the photo storage and save again, or, if they are lost for good, say so with --without-missing-photos.`)
     if (gone.length) console.log(`LOOK AT THIS: brought back without ${gone.length} photo or video file(s) that the saved database names: ${gone.join(', ')}`)
     let back = 0
