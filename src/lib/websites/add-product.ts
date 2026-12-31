@@ -1,5 +1,5 @@
 // ZP-975: add a product from a phone and put it on the business's websites in one step. Server only.
-import { countedTotal, fitCounts, writeCounts, type VariantCount } from './variants'
+import { countedTotal, fitCounts, isCounted, variantLabel, withDiff, writeCounts, type VariantCount } from './variants'
 import { finishedText } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { Website } from '@/lib/business-context'
@@ -40,9 +40,14 @@ export async function addProductChoices(db: PrismaClient): Promise<AddProductCho
 }
 
 /** The counts for what the product has, or a refusal the form can show under them. */
-export function fittedCounts(given: readonly VariantCount[] | undefined, sizes: string | null | undefined, colours: string | null | undefined): VariantCount[] {
+export function fittedCounts(given: readonly VariantCount[] | undefined, sizes: string | null | undefined, colours: string | null | undefined, priceUsd: number | null): VariantCount[] {
   const r = fitCounts(given ?? [], sizes, colours)
   if (!r.ok) throw fieldError(400, 'variants', r.error)
+  // A price for one size is the product's price and a difference: there must be a price, and none may end at nothing.
+  const priced = r.value.filter((v) => v.priceDiffUsd)
+  if (priced.length && !priceUsd) throw fieldError(400, 'variants', 'Give the product a price customers can see first. Then say which ones cost more or less.')
+  const free = priced.find((v) => withDiff(priceUsd!, v.priceDiffUsd!) <= 0)
+  if (free) throw fieldError(400, 'variants', `${variantLabel(free)} would cost nothing or less. Check what you typed.`)
   return r.value
 }
 
@@ -79,8 +84,8 @@ export async function addProduct(db: PrismaClient, p: NewWebsiteProduct, usernam
   if (chosen.length !== p.websiteIds.length) throw fieldError(400, 'websiteIds', 'One of these websites is not there any more. Choose again.')
   await needPictures(p.imageKeys, 'imageKeys')
   // ZP-981: counted by size and colour: the product's quantity is the sum.
-  const counts = fittedCounts(p.variants, p.sizes, p.colours)
-  if (counts.length) p = { ...p, quantity: countedTotal(counts) }
+  const counts = fittedCounts(p.variants, p.sizes, p.colours, p.hidePrice ? null : p.priceUsd)
+  if (isCounted(counts)) p = { ...p, quantity: countedTotal(counts) }
   const categoryId = await categoryFor(db, p)
   const price = p.priceUsd ?? 0
   const added = await db.$transaction(async (tx) => {

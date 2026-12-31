@@ -16,7 +16,7 @@ import { checkEditedProduct, checkNewProduct, countFromText, ITEM_NUMBER_MAX, pr
 
 const NEW = 'new';
 const NO_SPECS = { brand: '', model: '', ramGb: '', storageGb: '', condition: '', warranty: '', inBox: '' };
-const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', colours: '', sizesOut: [] as string[], coloursOut: [] as string[], countEach: false, counts: {} as Record<string, string>, cost: '', itemNumber: '', specs: NO_SPECS };
+const EMPTY = { name: '', imageKeys: [] as string[], price: '', hidePrice: false, quantity: '', category: '', newCategory: '', websiteIds: [] as string[], description: '', sizes: '', colours: '', sizesOut: [] as string[], coloursOut: [] as string[], countEach: false, counts: {} as Record<string, string>, priceEach: false, diffs: {} as Record<string, string>, cost: '', itemNumber: '', specs: NO_SPECS };
 export type Form = typeof EMPTY;
 /** In the order they are on the screen: the first wrong one is brought into view. */
 const FIELDS = { imageKeys: 'add-photos', name: 'add-name', priceUsd: 'add-price', quantity: 'add-quantity', categoryId: 'add-category', newCategory: 'add-new-category', websiteIds: 'add-websites', 'specs.brand': 'add-brand', 'specs.model': 'add-model', 'specs.ramGb': 'add-ram', 'specs.storageGb': 'add-storage', 'specs.condition': 'add-condition', 'specs.warranty': 'add-warranty', 'specs.inBox': 'add-in-box', description: 'add-description', sizes: 'add-sizes', variants: 'add-counts', costUsd: 'add-cost', itemNumber: 'add-item-number' } as const;
@@ -28,7 +28,7 @@ const draftName = (id?: number) => (id ? `vyra.edit-product.${id}` : 'vyra.add-p
 function readDraft(name: string): Draft | null {
   try {
     const d = JSON.parse(sessionStorage.getItem(name) ?? 'null');
-    return d && Array.isArray(d.imageKeys) && Array.isArray(d.websiteIds) ? { ...EMPTY, ...d, specs: { ...NO_SPECS, ...d.specs }, sizesOut: Array.isArray(d.sizesOut) ? d.sizesOut : [], coloursOut: Array.isArray(d.coloursOut) ? d.coloursOut : [], countEach: d.countEach === true, counts: d.counts && typeof d.counts === 'object' ? d.counts : {} } : null;
+    return d && Array.isArray(d.imageKeys) && Array.isArray(d.websiteIds) ? { ...EMPTY, ...d, specs: { ...NO_SPECS, ...d.specs }, sizesOut: Array.isArray(d.sizesOut) ? d.sizesOut : [], coloursOut: Array.isArray(d.coloursOut) ? d.coloursOut : [], countEach: d.countEach === true, counts: d.counts && typeof d.counts === 'object' ? d.counts : {}, priceEach: d.priceEach === true, diffs: d.diffs && typeof d.diffs === 'object' ? d.diffs : {} } : null;
   } catch {
     return null;
   }
@@ -44,7 +44,8 @@ export const forgetDraft = (id: number) => keepDraft(draftName(id), null);
 
 const formOf = (p: ProductToEdit['product']): Form => ({
   name: p.name, imageKeys: p.imageKeys, price: p.priceUsd === null ? '' : p.priceUsd.toFixed(2), hidePrice: p.hidePrice, quantity: String(p.quantity), category: p.categoryId === null ? '' : String(p.categoryId), newCategory: '',
-  websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, colours: p.colours, sizesOut: p.sizesOut, coloursOut: p.coloursOut, countEach: p.variants.length > 0, counts: Object.fromEntries(p.variants.map((v) => [variantId(v), String(v.quantity)])), cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
+  websiteIds: p.websiteIds, description: p.description, sizes: p.sizes, colours: p.colours, sizesOut: p.sizesOut, coloursOut: p.coloursOut, countEach: p.variants.some((v) => v.quantity !== null), counts: Object.fromEntries(p.variants.filter((v) => v.quantity !== null).map((v) => [variantId(v), String(v.quantity)])),
+  priceEach: p.variants.some((v) => v.priceDiffUsd), diffs: Object.fromEntries(p.variants.filter((v) => v.priceDiffUsd).map((v) => [variantId(v), diffText(v.priceDiffUsd!)])), cost: p.costUsd === null ? '' : String(Math.round(p.costUsd * 100) / 100), itemNumber: '',
   specs: { ...NO_SPECS, ...Object.fromEntries(Object.entries(p.specs ?? {}).map(([k, v]) => [k, String(v)])) },
 });
 
@@ -87,10 +88,13 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
 
   const specs = { ...form.specs, ramGb: Number(form.specs.ramGb) || '', storageGb: Number(form.specs.storageGb) || '' };
   // ZP-981: counted by size and colour: the number of the product is the sum.
-  const keys = form.countEach ? variantKeys(form.sizes, form.colours) : [];
-  const counting = keys.length > 0 && keys.length <= VARIANTS_MAX;
+  const keys = form.countEach || form.priceEach ? variantKeys(form.sizes, form.colours).slice(0, VARIANTS_MAX + 1) : [];
+  const fits = keys.length > 0 && keys.length <= VARIANTS_MAX;
+  const counting = fits && form.countEach, pricing = fits && form.priceEach;
+  /** "5", "+5" or "-2.50": how much more or less. Empty: the same price. NaN: not understood. */
+  const diffOf = (k: VariantKey) => { const t = (form.diffs[variantId(k)] ?? '').trim().replace(/^\$/, '').replace(',', '.'); return !t ? 0 : /^[+-]?\d{1,5}(\.\d{1,2})?$/.test(t) ? Number(t) : NaN; };
   const countOf = (k: VariantKey) => { const t = (form.counts[variantId(k)] ?? '').trim(); return /^\d{1,5}$/.test(t) ? Number(t) : null; };
-  const counted = keys.reduce((n, k) => n + (countOf(k) ?? 0), 0);
+  const counted = counting ? keys.reduce((n, k) => n + (countOf(k) ?? 0), 0) : 0;
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (saving || uploading) return;
@@ -100,12 +104,14 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       specs,
       priceUsd: form.hidePrice && !form.price.trim() ? null : (priceFromText(form.price) ?? 0),
       quantity: counting ? counted : countFromText(form.quantity),
-      // A box left empty is sent as it is, so the answer names it.
-      variants: counting ? keys.map((k) => ({ ...k, quantity: countOf(k) })) : [],
+      variants: counting || pricing ? keys.map((k) => ({ ...k, quantity: counting ? countOf(k) : null, priceDiffUsd: pricing ? diffOf(k) : 0 })) : [],
       costUsd: form.cost.trim() ? (priceFromText(form.cost) ?? -1) : null,
       categoryId: isNew || !form.category ? null : Number(form.category), newCategory: isNew ? form.newCategory : '',
     };
     if (product && !form.websiteIds.length && !form.price.trim()) typed.priceUsd = null;
+    // A box left empty or not understood is named here: sent as it is, it could be read as "not counted".
+    const blank = counting ? keys.find((k) => countOf(k) === null) : undefined, odd = pricing ? keys.find((k) => Number.isNaN(diffOf(k))) : undefined;
+    if (blank || odd) return showErrors({ variants: blank ? `Say how many you have of ${variantLabel(blank)}: a whole number, 0 or more.` : `Say how much more or less ${variantLabel(odd!)} costs, for example 5 or -2.50.` });
     const check = product ? checkEditedProduct({ ...typed, stockWas }) : checkNewProduct(typed);
     if (!check.ok) return showErrors(isNew && check.errors.categoryId ? { ...check.errors, categoryId: '', newCategory: 'Type a name for the new category.' } : check.errors);
     setSaving(true);
@@ -282,7 +288,8 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
             <Finished kind="colour" all={form.colours} out={form.coloursOut} onChange={(coloursOut) => set({ coloursOut })} />
           </Field>
           <CountEach sizes={form.sizes} colours={form.colours} on={form.countEach} counts={form.counts} total={counted} error={errors.variants}
-            stockNow={product && product.variants.length > 0 && product.variants.reduce((n, v) => n + v.quantity, 0) !== product.quantity ? product.quantity : null}
+            pricing={form.priceEach} diffs={form.diffs} price={form.hidePrice ? null : priceFromText(form.price)} onPricing={(priceEach) => set({ priceEach }, 'variants')} onDiff={(id, text) => set({ diffs: { ...form.diffs, [id]: text } }, 'variants')}
+            stockNow={product && product.variants.some((v) => v.quantity !== null) && product.variants.reduce((n, v) => n + (v.quantity ?? 0), 0) !== product.quantity ? product.quantity : null}
             onToggle={(countEach) => set({ countEach }, 'variants')} onCount={(id, text) => set({ counts: { ...form.counts, [id]: text } }, 'variants')} />
           <Field id="add-cost" label="What one cost you (US$)" hint="Customers never see this. It is used to work out your profit." error={errors.costUsd}>
             <input id="add-cost" aria-labelledby="add-cost-label" inputMode="decimal" className={errors.costUsd ? 'input-error' : 'input'} placeholder="0.00" value={form.cost} aria-invalid={!!errors.costUsd} onChange={(e) => set({ cost: e.target.value }, 'costUsd')} />
@@ -355,37 +362,57 @@ function Finished({ kind, all, out, onChange }: { kind: 'size' | 'colour'; all: 
   );
 }
 
-/** ZP-981: how many of each size and colour. The product's number becomes their sum; customers only learn what is finished. */
-function CountEach({ sizes, colours, on, counts, total, error, stockNow, onToggle, onCount }: {
+/** "+5" or "-2.50", as the owner types it. */
+const diffText = (d: number) => `${d > 0 ? '+' : ''}${Number.isInteger(d) ? d : d.toFixed(2)}`;
+
+/**
+ * ZP-981: how many of each size and colour, and which ones cost more or less. The product's number becomes the sum of
+ * the counts; customers only learn what is finished. A price is typed as a difference, so that a website with its own
+ * price for the product adds the same amount.
+ */
+function CountEach({ sizes, colours, on, counts, total, error, stockNow, onToggle, onCount, pricing, diffs, price, onPricing, onDiff }: {
   sizes: string; colours: string; on: boolean; counts: Record<string, string>; total: number; error?: string; stockNow: number | null
   onToggle: (on: boolean) => void; onCount: (id: string, text: string) => void
+  pricing: boolean; diffs: Record<string, string>; price: number | null; onPricing: (on: boolean) => void; onDiff: (id: string, text: string) => void
 }) {
   const keys = variantKeys(sizes, colours);
   if (!keys.length) return null;
   const tooMany = keys.length > VARIANTS_MAX;
   const what = keys[0].size && keys[0].colour ? 'size and colour' : keys[0].size ? 'size' : 'colour';
+  const counting = on && !tooMany, priced = pricing && !tooMany;
+  const box = { width: '5.5rem', flex: 'none' } as const;
   return (
     <div id="add-counts" tabIndex={-1} className="rounded border border-brand-ink/15 p-3" data-testid="add-counts">
       <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-slate-700" htmlFor="add-count-each">
-        <input id="add-count-each" type="checkbox" className="h-5 w-5" checked={on && !tooMany} disabled={tooMany} onChange={(e) => onToggle(e.target.checked)} data-testid="add-count-each" />
+        <input id="add-count-each" type="checkbox" className="h-5 w-5" checked={counting} disabled={tooMany} onChange={(e) => onToggle(e.target.checked)} data-testid="add-count-each" />
         Count each {what}
       </label>
-      {tooMany && <p className="m-0 text-xs text-slate-500">There are {keys.length} to count, which is too many to do one by one ({VARIANTS_MAX} at most). The product is counted as one number.</p>}
-      {on && !tooMany && (
+      <label className="flex min-h-11 items-center gap-3 text-sm font-medium text-slate-700" htmlFor="add-price-each">
+        <input id="add-price-each" type="checkbox" className="h-5 w-5" checked={priced} disabled={tooMany} onChange={(e) => onPricing(e.target.checked)} data-testid="add-price-each" />
+        Some cost more or less
+      </label>
+      {tooMany && <p className="m-0 text-xs text-slate-500">There are {keys.length} of them, which is too many to do one by one ({VARIANTS_MAX} at most). The product has one number and one price.</p>}
+      {(counting || priced) && (
         <>
-          {stockNow !== null && <p className="m-0 mt-1 rounded bg-amber-50 p-2 text-sm text-amber-900" data-testid="add-count-differs">Your stock says {stockNow}, but these add up to {total}. Something was sold or changed since you counted. Count them again and save.</p>}
-          <ul className="m-0 mt-2 list-none space-y-2 p-0">
+          {counting && stockNow !== null && <p className="m-0 mt-1 rounded bg-amber-50 p-2 text-sm text-amber-900" data-testid="add-count-differs">Your stock says {stockNow}, but these add up to {total}. Something was sold or changed since you counted. Count them again and save.</p>}
+          {priced && <p className="m-0 mt-1 text-xs text-slate-500" data-testid="add-price-each-hint">{price ? `The product costs $${Number.isInteger(price) ? price : price.toFixed(2)}. ` : 'Give the product a price first. '}Type how much more one costs, for example 5, or how much less, for example -2. Leave it empty for the same price. A website with its own price adds the same amount.</p>}
+          <div className="mt-2 flex items-center justify-end gap-2 text-xs text-slate-500" aria-hidden>
+            {counting && <span style={box} className="text-right">How many</span>}
+            {priced && <span style={box} className="text-right">More or less (US$)</span>}
+          </div>
+          <ul className="m-0 mt-1 list-none space-y-2 p-0">
             {keys.map((k) => {
-              const id = variantId(k);
+              const id = variantId(k), name = variantLabel(k);
               return (
-                <li key={id} className="flex items-center justify-between gap-3">
-                  <label htmlFor={`add-count-${id}`} className="min-w-0 flex-1 text-sm text-slate-700">{variantLabel(k)}</label>
-                  <input id={`add-count-${id}`} inputMode="numeric" className="input text-right" style={{ width: '6rem', flex: 'none' }} placeholder="0" maxLength={5} value={counts[id] ?? ''} onChange={(e) => onCount(id, e.target.value)} data-testid="add-count" data-variant={variantLabel(k)} />
+                <li key={id} className="flex items-center justify-between gap-2">
+                  <span id={`add-row-${id}`} className="min-w-0 flex-1 text-sm text-slate-700">{name}</span>
+                  {counting && <input id={`add-count-${id}`} aria-label={`How many of ${name}`} inputMode="numeric" className="input text-right" style={box} placeholder="0" maxLength={5} value={counts[id] ?? ''} onChange={(e) => onCount(id, e.target.value)} data-testid="add-count" data-variant={name} />}
+                  {priced && <input id={`add-diff-${id}`} aria-label={`How much more or less ${name} costs`} inputMode="text" className="input text-right" style={box} placeholder="same" maxLength={9} value={diffs[id] ?? ''} onChange={(e) => onDiff(id, e.target.value)} data-testid="add-diff" data-variant={name} />}
                 </li>
               );
             })}
           </ul>
-          <p className="m-0 mt-2 text-sm text-slate-700" data-testid="add-count-total"><strong>{total}</strong> in all. Customers never see these numbers, only which ones are finished.</p>
+          {counting && <p className="m-0 mt-2 text-sm text-slate-700" data-testid="add-count-total"><strong>{total}</strong> in all. Customers never see these numbers, only which ones are finished.</p>}
         </>
       )}
       <LiveMessage tone="error" className="text-xs text-rose-700" data-testid="error-add-counts">{error}</LiveMessage>

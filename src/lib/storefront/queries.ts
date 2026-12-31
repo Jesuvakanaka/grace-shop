@@ -50,7 +50,7 @@ export const PRODUCT_SELECT = {
   sizesOut: true,
   coloursOut: true,
   // ZP-981: read to work out what is finished; the counts themselves never reach a customer.
-  variants: { select: { size: true, colour: true, quantity: true } },
+  variants: { select: { size: true, colour: true, quantity: true, priceDiffUsd: true } },
   featured: true,
   sortOrder: true,
   published: true,

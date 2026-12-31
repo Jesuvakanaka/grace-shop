@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/analytics/client";
 import type { WhatsAppContactSettings } from "@/lib/site-settings/whatsapp";
-import { changeLine, chosenOptions, lineId, listHref, listTotal, QUANTITY_MAX, removeLine, type FullLine, type ListLine, type ListProduct } from "@/lib/storefront/enquiry-list";
+import { changeLine, chosenOptions, lineId, listHref, listTotal, QUANTITY_MAX, removeLine, type FullLine, type ListLine, type ListProduct, linePriceUsd } from "@/lib/storefront/enquiry-list";
 import { loadListAction } from "@/lib/storefront/enquiry-list-actions";
 import { cn } from "../cn";
 import { WhatsAppLogoIcon } from "../icons";
@@ -122,7 +122,7 @@ function Line({ full: { line, product: p }, onRemove }: { full: FullLine; onRemo
   const chosen = chosenOptions(line, p);
   const change = (patch: Partial<Omit<ListLine, "slug">>) => saveList((l) => changeLine(l, line, patch));
   const id = lineId(line);
-  const price = formatPriceUsd(p.priceUsd);
+  const price = formatPriceUsd(linePriceUsd(line, p));
   const pick = (label: string, value: string | null, options: string[], set: (v: string | null) => void, out: string[] = []) => (
     <label className="flex flex-col gap-1 text-xs text-brand-ink-soft">
       {label}

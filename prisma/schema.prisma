@@ -2196,7 +2196,10 @@ model ProductVariant {
   productId Int
   size      String   @default("")
   colour    String   @default("")
-  quantity  Int      @default(0)
+  /// Empty: not counted (the row is there for its price).
+  quantity  Int?
+  /// More (or less, below 0) than the product's price. A website with its own price adds the same.
+  priceDiffUsd Decimal @default(0) @db.Decimal(10, 2)
   updatedAt DateTime @default(now()) @updatedAt
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 

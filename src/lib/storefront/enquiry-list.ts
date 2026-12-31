@@ -1,6 +1,6 @@
 // ZP-982: a customer's own list of products on one website, asked about in one WhatsApp message. It is kept only on the
 // customer's device; prices, names and stock are always read again from the website. Pure; safe on the client and server.
-import { isFinished, type FinishedPair } from '@/lib/websites/variants'
+import { chosenDiff, isFinished, withDiff, type FinishedPair, type PriceDiff } from '@/lib/websites/variants'
 import { isValidSlug } from '@/lib/storefront-model/slug'
 import type { Availability } from '@/lib/storefront-model/rules'
 import type { WhatsAppContactSettings } from '@/lib/site-settings/whatsapp'
@@ -52,6 +52,8 @@ export interface ListProduct {
   sizesOut?: string[]
   coloursOut?: string[]
   pairsOut?: FinishedPair[]
+  /** ZP-981: what a size or colour adds to `priceUsd`. */
+  priceDiffs?: PriceDiff[]
   availability: Availability
   /** "Pre-order · ships Feb-Mar 2027", or null. */
   preOrder: string | null
@@ -70,16 +72,23 @@ export function chosenOptions(l: ListLine, p: ListProduct): { colour: string | n
 
 export interface FullLine { line: ListLine; product: ListProduct }
 
+/** What one piece of this line costs: the product's price, and what the chosen size and colour add. Null: ask for the price. */
+export function linePriceUsd(l: ListLine, p: ListProduct): number | null {
+  if (p.priceUsd === null) return null
+  const { colour, size } = chosenOptions(l, p)
+  return withDiff(p.priceUsd, chosenDiff(p.priceDiffs, size, colour))
+}
+
 /** The total, only when it is the whole truth: every price is shown and everything can be bought. */
 export function listTotal(lines: FullLine[]): number | null {
   if (!lines.length || lines.some(({ product: p }) => p.priceUsd === null || p.availability === 'SOLD_OUT')) return null
-  return lines.reduce((cents, { line, product }) => cents + Math.round(product.priceUsd! * 100) * line.quantity, 0) / 100
+  return lines.reduce((cents, { line, product }) => cents + Math.round(linePriceUsd(line, product)! * 100) * line.quantity, 0) / 100
 }
 
 export function listMessage(shopName: string, lines: FullLine[]): string {
   const items = lines.map(({ line, product: p }, i) => {
     const { colour, size } = chosenOptions(line, p)
-    const price = formatPriceUsd(p.priceUsd)
+    const price = formatPriceUsd(linePriceUsd(line, p))
     const facts = [size && `Size: ${size}`, colour && `Colour: ${colour}`, line.quantity > 1 && `Quantity: ${line.quantity}`, price && (line.quantity > 1 ? `${price} each` : price)].filter(Boolean).join(', ')
     const note = p.availability === 'SOLD_OUT' ? 'Sold out now. Please tell me when it is back.' : p.preOrder
     return [`${i + 1}. ${p.name}${p.ref ? ` (ref ${p.ref})` : ''}`, facts, note, p.url].filter(Boolean).join('\n')

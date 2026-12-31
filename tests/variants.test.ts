@@ -4,7 +4,8 @@ import { describe, it } from 'node:test'
 import { chosenOptions, type ListProduct } from '@/lib/storefront/enquiry-list'
 import { toPublicProduct, type PublicProductRow } from '@/lib/storefront/dto'
 import { checkNewProduct } from '@/lib/websites/validate'
-import { checkCountsShape, countedTotal, finishedByCount, fitCounts, isFinished, stillFits, variantKeys, variantLabel, VARIANTS_MAX } from '@/lib/websites/variants'
+import { linePriceUsd, listMessage, listTotal } from '@/lib/storefront/enquiry-list'
+import { checkCountsShape, chosenDiff, countedTotal, finishedByCount, fitCounts, isCounted, isFinished, priceDiffs, priceRange, stillFits, variantKeys, variantLabel, VARIANTS_MAX, withDiff, type PriceDiff } from '@/lib/websites/variants'
 
 const v = (size: string, colour: string, quantity: number) => ({ size, colour, quantity })
 
@@ -18,8 +19,10 @@ describe('what there is to count', () => {
   it('the shape: whole numbers of 0 or more, not too many rows', () => {
     assert.deepEqual(checkCountsShape([v(' S ', '', 3)]), { ok: true, value: [v('S', '', 3)] })
     assert.deepEqual(checkCountsShape(null), { ok: true, value: [] })
-    for (const bad of ['3', [{ size: 'S', colour: '', quantity: -1 }], [{ size: 'S', colour: '', quantity: 1.5 }], [{ size: 'S', colour: '', quantity: null }], [{ size: 'S' }], [null]]) assert.equal(checkCountsShape(bad).ok, false, JSON.stringify(bad))
-    const named = checkCountsShape([{ size: 'M', colour: 'Red', quantity: null }]); assert.ok(!named.ok && /M · Red/.test(named.error))
+    for (const bad of ['3', [{ size: 'S', colour: '', quantity: -1 }], [{ size: 'S', colour: '', quantity: 1.5 }], [{ size: 'S', colour: '', quantity: '2' }], [{ size: 'S' }], [null]]) assert.equal(checkCountsShape(bad).ok, false, JSON.stringify(bad))
+    const named = checkCountsShape([{ size: 'M', colour: 'Red', quantity: -2 }]); assert.ok(!named.ok && /M · Red/.test(named.error))
+    // Not counted (the row is there for its price) is a shape of its own.
+    assert.deepEqual(checkCountsShape([{ size: 'M', colour: '', quantity: null, priceDiffUsd: 5 }]), { ok: true, value: [{ size: 'M', colour: '', quantity: null, priceDiffUsd: 5 }] })
     assert.equal(checkCountsShape(Array.from({ length: VARIANTS_MAX + 1 }, (_, i) => v(String(i), '', 1))).ok, false)
     const form = checkNewProduct({ name: 'Shirt', imageKeys: [], websiteIds: [], sizes: 'S', quantity: 1, variants: [v('S', '', 2)] }, true); assert.ok(form.ok && form.value.variants?.length === 1)
     const wrong = checkNewProduct({ name: 'Shirt', imageKeys: [], websiteIds: [], sizes: 'S', quantity: 1, variants: 'two' }, true); assert.ok(!wrong.ok && wrong.errors.variants)
@@ -57,5 +60,47 @@ describe('what a customer learns', () => {
     const p = { colours: ['Red', 'Navy'], sizes: ['S', 'M', 'L'], sizesOut: ['M'], pairsOut: [['S', 'Red']] } as ListProduct
     const line = (size: string | null, colour: string | null) => chosenOptions({ slug: 'x', quantity: 1, size, colour }, p)
     assert.deepEqual([line('S', 'Red'), line('S', 'Navy'), line('S', null), line('M', 'Navy')], [{ colour: 'Red', size: null }, { colour: 'Navy', size: 'S' }, { colour: null, size: 'S' }, { colour: 'Navy', size: null }])
+  })
+})
+
+describe('a size or colour that costs more or less', () => {
+  const p = (size: string, colour: string, quantity: number | null, priceDiffUsd?: number) => ({ size, colour, quantity, ...(priceDiffUsd ? { priceDiffUsd } : {}) })
+  it('the shape: a difference with at most two decimals; nothing odd', () => {
+    assert.deepEqual(checkCountsShape([p('XL', '', null, 5), p('S', '', null, -2.5)]), { ok: true, value: [p('XL', '', null, 5), p('S', '', null, -2.5)] })
+    for (const bad of ['5', NaN, 1.234, 100_000, Infinity]) { const r = checkCountsShape([{ size: 'XL', colour: '', quantity: null, priceDiffUsd: bad }]); assert.ok(!r.ok && /XL costs/.test(r.error), String(bad)) }
+  })
+  it('counted or not is for all of them together; rows are kept only when they say something', () => {
+    // Prices only: no count is asked, and the product keeps its one number.
+    const priced = fitCounts([p('S', '', null), p('XL', '', null, 5)], 'S, XL', null)
+    assert.deepEqual(priced, { ok: true, value: [p('S', '', null), p('XL', '', null, 5)] }); assert.equal(priced.ok && isCounted(priced.value), false)
+    // A mix of counted and not counted names the missing one.
+    const mixed = fitCounts([p('S', '', 2), p('XL', '', null, 5)], 'S, XL', null); assert.ok(!mixed.ok && mixed.error === 'Say how many you have of XL.')
+    // Neither counted nor priced differently: nothing to keep.
+    assert.deepEqual(fitCounts([p('S', '', null), p('XL', '', null)], 'S, XL', null), { ok: true, value: [] })
+    const both = fitCounts([p('S', '', 2), p('XL', '', 1, 5)], 'S, XL', null); assert.ok(both.ok && isCounted(both.value) && countedTotal(both.value) === 3)
+  })
+  const diffs: PriceDiff[] = [['XL', 'Red', 5], ['XL', 'Navy', 5], ['S', 'Navy', -2.5]]
+  it('the price follows the choice once it names one size and colour', () => {
+    assert.deepEqual(priceDiffs([p('S', 'Red', 1), p('XL', 'Red', 0, 5)]), [['XL', 'Red', 5]])
+    assert.deepEqual([chosenDiff(diffs, 'XL', 'Red'), chosenDiff(diffs, 'S', 'Navy'), chosenDiff(diffs, 'S', 'Red'), chosenDiff(diffs, 'XL', null), chosenDiff(diffs, null, 'Navy'), chosenDiff(undefined, 'XL', 'Red')], [5, -2.5, 0, 0, 0, 0])
+    // Sizes only: the size is enough.
+    assert.equal(chosenDiff([['XL', '', 5]], 'XL', null), 5)
+    assert.equal(withDiff(19.99, 0.02), 20.01); assert.equal(withDiff(25, -2.5), 22.5)
+    assert.deepEqual(priceRange(25, diffs), { from: 22.5, to: 30 }); assert.equal(priceRange(25, []), null); assert.equal(priceRange(null, diffs), null)
+  })
+  it('the list, its total and the message use the price of what was chosen', () => {
+    const product = { slug: 'shirt', name: 'Shirt', href: '/p/shirt', url: null, priceUsd: 25, image: null, colours: ['Red', 'Navy'], sizes: ['S', 'XL'], availability: 'IN_STOCK', preOrder: null, ref: null, priceDiffs: diffs } as ListProduct
+    const line = (size: string | null, colour: string | null, quantity = 1) => ({ slug: 'shirt', size, colour, quantity })
+    assert.deepEqual([linePriceUsd(line('XL', 'Red'), product), linePriceUsd(line('S', 'Navy'), product), linePriceUsd(line('XL', null), product), linePriceUsd(line(null, null), { ...product, priceUsd: null })], [30, 22.5, 25, null])
+    const lines = [{ line: line('XL', 'Red', 2), product }, { line: line('S', 'Navy'), product }]
+    assert.equal(listTotal(lines), 82.5)
+    const message = listMessage('Moyo Style', lines); assert.match(message, /Size: XL, Colour: Red, Quantity: 2, \$30 each/); assert.match(message, /Size: S, Colour: Navy, \$22\.50/); assert.match(message, /Total: \$82\.50/)
+  })
+  it('the public product carries the differences only while its price is shown', () => {
+    const row = (priceDisplay: string) => ({ id: 1, itemNumber: 'V-1', productName: 'Shirt', publicName: null, slug: 'shirt', publicDescription: null, colours: null, sizes: 'S, XL', sizesOut: null, coloursOut: null, variants: [{ size: 'S', colour: '', quantity: null, priceDiffUsd: '0' }, { size: 'XL', colour: '', quantity: null, priceDiffUsd: '5.00' }], featured: false, sortOrder: 0, published: true, publishedAt: null, priceDisplay, sellingPriceUsd: 25, currentQuantity: 4, listingType: 'IN_STOCK', preorderShipFrom: null, preorderShipTo: null, loveCount: 0, specs: null, category: { slug: 'tops', name: 'Tops' }, images: [] }) as unknown as PublicProductRow
+    assert.deepEqual(toPublicProduct(row('SHOW_PRICE'), { now: new Date() }).priceDiffs, [['XL', '', 5]])
+    assert.equal(toPublicProduct(row('ASK_FOR_PRICE'), { now: new Date() }).priceDiffs, undefined)
+    // Kept for its price alone, a row says nothing about stock.
+    assert.equal(toPublicProduct(row('SHOW_PRICE'), { now: new Date() }).sizesOut, undefined)
   })
 })

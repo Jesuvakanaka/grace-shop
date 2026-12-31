@@ -7,7 +7,9 @@ import { splitOptions } from '@/lib/storefront/product-enquiry'
 /** More rows than this is no longer something to count on a phone. */
 export const VARIANTS_MAX = 60
 export const VARIANT_QUANTITY_MAX = 99_999
-export interface VariantCount { size: string; colour: string; quantity: number }
+/** `quantity` null: not counted. `priceDiffUsd`: more (or less, below 0) than the product's price; absent or 0: the same price. */
+export interface VariantCount { size: string; colour: string; quantity: number | null; priceDiffUsd?: number }
+export const VARIANT_PRICE_DIFF_MAX = 99_999
 export type VariantKey = Pick<VariantCount, 'size' | 'colour'>
 
 const low = (s: string) => s.trim().toLowerCase()
@@ -33,8 +35,12 @@ export function checkCountsShape(given: unknown): CheckedCounts {
   for (const row of given) {
     const r = row as Partial<VariantCount> | null
     if (!r || typeof r !== 'object' || typeof r.size !== 'string' || typeof r.colour !== 'string' || r.size.length > 60 || r.colour.length > 60) return { ok: false, error: 'Say how many you have of each one.' }
-    if (typeof r.quantity !== 'number' || !Number.isInteger(r.quantity) || r.quantity < 0 || r.quantity > VARIANT_QUANTITY_MAX) return { ok: false, error: `Say how many you have of ${variantLabel({ size: r.size, colour: r.colour }) || 'each one'}: a whole number, 0 or more.` }
-    value.push({ size: r.size.trim(), colour: r.colour.trim(), quantity: r.quantity })
+    const name = variantLabel({ size: r.size, colour: r.colour }) || 'each one'
+    const counted = r.quantity !== null && r.quantity !== undefined
+    if (counted && (typeof r.quantity !== 'number' || !Number.isInteger(r.quantity) || r.quantity < 0 || r.quantity > VARIANT_QUANTITY_MAX)) return { ok: false, error: `Say how many you have of ${name}: a whole number, 0 or more.` }
+    const diff = r.priceDiffUsd ?? 0
+    if (typeof diff !== 'number' || !Number.isFinite(diff) || Math.abs(diff) > VARIANT_PRICE_DIFF_MAX || Math.round(diff * 100) !== Number((diff * 100).toFixed(6))) return { ok: false, error: `Say how much more or less ${name} costs, for example 5 or -2.50.` }
+    value.push({ size: r.size.trim(), colour: r.colour.trim(), quantity: counted ? (r.quantity as number) : null, ...(diff ? { priceDiffUsd: diff } : {}) })
   }
   return { ok: true, value }
 }
@@ -45,13 +51,18 @@ export function fitCounts(given: readonly VariantCount[], sizes: string | null |
   const keys = variantKeys(sizes, colours)
   if (!keys.length) return { ok: false, error: 'Write the sizes or the colours first, then say how many you have of each.' }
   if (keys.length > VARIANTS_MAX) return { ok: false, error: `That is too many sizes and colours to count one by one (${VARIANTS_MAX} at most). Count the product as one number.` }
-  const by = new Map(given.map((v) => [variantId(v), v.quantity]))
-  const missing = keys.filter((k) => !by.has(variantId(k)))
+  const by = new Map(given.map((v) => [variantId(v), v]))
+  // Counted: every one has a number. Not counted: none has. A mix would leave the sum meaning nothing.
+  const counting = given.some((v) => v.quantity !== null)
+  const missing = counting ? keys.filter((k) => (by.get(variantId(k))?.quantity ?? null) === null) : []
   if (missing.length) return { ok: false, error: `Say how many you have of ${variantLabel(missing[0])}${missing.length > 1 ? ` and ${missing.length - 1} more` : ''}.` }
-  return { ok: true, value: keys.map((k) => ({ ...k, quantity: by.get(variantId(k))! })) }
+  const value = keys.map((k): VariantCount => { const v = by.get(variantId(k)); return { ...k, quantity: counting ? v!.quantity : null, ...(v?.priceDiffUsd ? { priceDiffUsd: v.priceDiffUsd } : {}) } })
+  // Nothing counted and nothing priced differently: there is nothing to keep.
+  return { ok: true, value: counting || value.some((v) => v.priceDiffUsd) ? value : [] }
 }
 
-export const countedTotal = (rows: readonly VariantCount[]): number => rows.reduce((n, r) => n + r.quantity, 0)
+export const isCounted = (rows: readonly VariantCount[]): boolean => rows.some((r) => r.quantity !== null)
+export const countedTotal = (rows: readonly VariantCount[]): number => rows.reduce((n, r) => n + (r.quantity ?? 0), 0)
 
 /** Whether kept counts still cover what the product has now (its sizes may have been changed without new counts). */
 export const stillFits = (rows: readonly VariantKey[], sizes: string | null | undefined, colours: string | null | undefined): boolean => {
@@ -66,6 +77,7 @@ export type FinishedPair = [size: string, colour: string]
 export interface FinishedByCount { sizes: string[]; colours: string[]; pairs: FinishedPair[] }
 /** From the counts: a pair is finished at 0; a size (or a colour) is finished when every one of its pairs is. */
 export function finishedByCount(rows: readonly VariantCount[]): FinishedByCount {
+  rows = rows.filter((r) => r.quantity !== null) // a row kept for its price alone says nothing about stock
   const whole = (pick: (v: VariantCount) => string) => [...new Set(rows.map(pick).filter(Boolean))].filter((o) => rows.filter((r) => pick(r) === o).every((r) => r.quantity === 0))
   const sizes = whole((r) => r.size), colours = whole((r) => r.colour)
   // Only the pairs that say something more than "this whole size is finished".
@@ -79,13 +91,50 @@ export function isFinished(kind: 'size' | 'colour', value: string, other: string
   return !!out.pairsOut?.some(([s, c]) => (kind === 'size' ? s === value && c === other : c === value && s === other))
 }
 
+// ------------------------------------------------------------- prices
+
+/** A size and colour that costs more or less, with the difference ('' where the product has no sizes, or no colours). */
+export type PriceDiff = [size: string, colour: string, diffUsd: number]
+export const priceDiffs = (rows: readonly VariantCount[]): PriceDiff[] => rows.filter((r) => r.priceDiffUsd).map((r): PriceDiff => [r.size, r.colour, r.priceDiffUsd!])
+/** What the chosen size and colour add to the price: only once the choice names one row (both, when the product has both). */
+export function chosenDiff(diffs: readonly PriceDiff[] | undefined, size: string | null, colour: string | null): number {
+  if (!diffs?.length) return 0
+  const sized = diffs.some(([s]) => s), coloured = diffs.some(([, c]) => c)
+  if ((sized && !size) || (coloured && !colour)) return 0
+  return diffs.find(([s, c]) => (!sized || s === size) && (!coloured || c === colour))?.[2] ?? 0
+}
+const cents = (n: number) => Math.round(n * 100)
+export const withDiff = (priceUsd: number, diffUsd: number): number => (cents(priceUsd) + cents(diffUsd)) / 100
+/** The lowest and highest price a customer can end at, when they are not the same. */
+export function priceRange(priceUsd: number | null, diffs: readonly PriceDiff[] | undefined): { from: number; to: number } | null {
+  if (priceUsd === null || !diffs?.length) return null
+  const all = [0, ...diffs.map((d) => d[2])].map((d) => withDiff(priceUsd, d))
+  const from = Math.min(...all), to = Math.max(...all)
+  return from === to ? null : { from, to }
+}
+
 // ------------------------------------------------------------- database
 
 type Db = PrismaClient | Prisma.TransactionClient
+/** A row as the database gives it (the difference is a decimal there), or as a test writes it. */
+export type VariantRow = { size: string; colour: string; quantity: number | null; priceDiffUsd?: unknown }
+const toCount = (r: VariantRow): VariantCount => { const d = Number(r.priceDiffUsd ?? 0); return { size: r.size, colour: r.colour, quantity: r.quantity, ...(Number.isFinite(d) && d !== 0 ? { priceDiffUsd: d } : {}) } }
 export const readCounts = async (db: Db, productId: number): Promise<VariantCount[]> =>
-  db.productVariant.findMany({ where: { productId }, orderBy: { id: 'asc' }, select: { size: true, colour: true, quantity: true } })
-/** Replaces the counts. An empty list means: counted as one number again. */
+  (await db.productVariant.findMany({ where: { productId }, orderBy: { id: 'asc' }, select: { size: true, colour: true, quantity: true, priceDiffUsd: true } })).map(toCount)
+export const countsOf = (rows: readonly VariantRow[]): VariantCount[] => rows.map(toCount)
+/**
+ * Replaces the counts and prices. An empty list means: one number and one price again. Rows are changed in place and
+ * only when they differ, so that the database's own watch on prices (vyra_variant_price_needs_approval) sees real changes only.
+ */
 export async function writeCounts(db: Db, productId: number, rows: readonly VariantCount[]): Promise<void> {
-  await db.productVariant.deleteMany({ where: { productId } })
-  if (rows.length) await db.productVariant.createMany({ data: rows.map((r) => ({ productId, size: r.size, colour: r.colour, quantity: r.quantity })) })
+  const kept = await db.productVariant.findMany({ where: { productId }, select: { id: true, size: true, colour: true, quantity: true, priceDiffUsd: true } })
+  const want = new Map(rows.map((r) => [variantId(r), r]))
+  const gone = kept.filter((k) => !want.has(variantId(k)) || (want.get(variantId(k))!.size !== k.size || want.get(variantId(k))!.colour !== k.colour))
+  if (gone.length) await db.productVariant.deleteMany({ where: { id: { in: gone.map((k) => k.id) } } })
+  const still = new Map(kept.filter((k) => !gone.includes(k)).map((k) => [variantId(k), k]))
+  for (const r of rows) {
+    const k = still.get(variantId(r)), priceDiffUsd = r.priceDiffUsd ?? 0
+    if (!k) await db.productVariant.create({ data: { productId, size: r.size, colour: r.colour, quantity: r.quantity, priceDiffUsd } })
+    else if (k.quantity !== r.quantity || Number(k.priceDiffUsd) !== priceDiffUsd) await db.productVariant.update({ where: { id: k.id }, data: { quantity: r.quantity, priceDiffUsd } })
+  }
 }

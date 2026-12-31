@@ -1,6 +1,7 @@
 "use client";
 
 // ZP-1673: the ways to ask about one product. On a phone the main button stays at the bottom of the screen.
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { useBrand } from "@/components/BrandProvider";
@@ -50,7 +51,7 @@ export function BuyBox({ name, shareUrl, callHref, visitHref }: { name: string; 
   );
 }
 
-export function StickyAsk({ price, visitHref }: { price: string; visitHref: string }) {
+export function StickyAsk({ price, visitHref }: { price: ReactNode; visitHref: string }) {
   return (
     <div className="sticky bottom-0 z-30 flex items-center gap-4 border-t border-brand-ink/10! bg-brand-cream-50 px-4 pb-[max(env(safe-area-inset-bottom),10px)] pt-2.5 lg:hidden" data-testid="product-bar">
       <span className="max-w-[38%] text-lg font-semibold leading-tight">{price}</span>

@@ -116,7 +116,7 @@ async function main() {
     await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor(); if (x.preview) await shot(o, `${x.preview}-saved`)
     return (await dm.product.findFirstOrThrow({ where: { productName: name }, orderBy: { id: 'desc' } }))
   }
-  let trousersId = 0
+  let trousersId = 0, shirtId = 0, shirtSlug = ''
   let bagId = 0, dressId = 0, scarfId = 0, bagSlug = '', dressSlug = ''
   await step('A', 'The owner makes a product: two photos, price, colours, both websites, and looks before saving', async () => {
     const b = await add(['style', 'tech'], 'Canvas laptop bag', '30', 'Bags', [await picture('#5b6b3a', bag, 'front.jpg'), await picture('#5b6b3a', bagSide, 'side.jpg')], { colours: 'Olive, Black', description: 'Strong canvas. Fits a 15 inch laptop.', quantity: '5', preview: 'bag' }); bagId = b.id; bagSlug = b.slug!
@@ -308,7 +308,7 @@ async function main() {
     check((await dk.category.count({ where: { NOT: { mustHave: { isEmpty: true } } } })) === 0, 'the other business has no such check')
   })
   await step('G', 'The owner counts each size and colour; the product is the sum; a customer sees what is finished in the colour they chose, and never a number', async () => {
-    const made = await add(['style'], 'Striped shirt', '26', 'Tops', [await picture('#335c7a', dress)], { sizes: 'S, M', colours: 'Blue, White' })
+    const made = await add(['style'], 'Striped shirt', '26', 'Tops', [await picture('#335c7a', dress)], { sizes: 'S, M', colours: 'Blue, White' }); shirtId = made.id; shirtSlug = made.slug!
     await o.goto(`${MO}/website/products/${made.id}`); await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-sizes').isVisible())) await o.getByTestId('add-more-toggle').click()
     await o.getByTestId('add-count-each').check(); const boxes = o.getByTestId('add-count'); check((await boxes.count()) === 4, 'four boxes: two sizes in two colours')
     for (const [label, n] of [['S · Blue', '2'], ['S · White', '0'], ['M · Blue', '0'], ['M · White', '0']]) await o.locator(`[data-testid=add-count][data-variant="${label}"]`).fill(n)
@@ -322,9 +322,26 @@ async function main() {
     await o.locator('[data-testid=add-count][data-variant="M · Blue"]').fill('3'); await o.locator('[data-testid=add-count][data-variant="S · White"]').fill('1'); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
     check((await dm.product.findUniqueOrThrow({ where: { id: made.id } })).currentQuantity === 6, 'the stock is now 6'); check((await dm.stockMovement.count({ where: { productId: made.id, movementType: 'ADJUSTMENT' } })) >= 2, 'each change of the counts is in the stock history')
     await cu.goto(`${S}/p/${made.slug}`); await cu.waitForTimeout(2500); check(!(await cu.getByRole('button', { name: 'M, sold out' }).count()), 'M can be chosen again')
-    const mChip = cu.getByRole('button', { name: 'M', exact: true }).first(); await mChip.click(); check((await mChip.getAttribute('aria-pressed')) === 'true', 'M is chosen')
-    await cu.getByRole('button', { name: 'White', exact: true }).first().click(); await cu.waitForTimeout(300); check((await cu.getByRole('button', { name: 'M, sold out' }).count()) > 0 && !(await cu.locator('button[aria-pressed=true]', { hasText: /^M$/ }).count()), 'with White chosen, M is finished and no longer chosen'); await shot(cu, 'customer-chose-white-m-is-finished')
+    const mChip = cu.getByRole('button', { name: 'M', exact: true }).first(); await mChip.click(); await cu.waitForTimeout(300); check((await mChip.getAttribute('aria-pressed')) === 'true' && (await cu.getByRole('button', { name: 'White, sold out' }).count()) > 0, 'with M chosen, White is finished')
+    await mChip.click(); await cu.waitForTimeout(300); await cu.getByRole('button', { name: 'White', exact: true }).first().click(); await cu.waitForTimeout(300); check((await cu.getByRole('button', { name: 'M, sold out' }).count()) > 0, 'with White chosen, M is finished'); await shot(cu, 'customer-chose-white-m-is-finished')
     check((await dk.productVariant.count()) === 0, 'the other business has no counts')
+  })
+  await step('G', 'One size costs more: the owner types the difference, the customer\'s price follows the choice, and the list and its total use it', async () => {
+    await o.goto(`${MO}/website/products/${shirtId}`); await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-sizes').isVisible())) await o.getByTestId('add-more-toggle').click()
+    await o.getByTestId('add-price-each').check(); check(/The product costs \$26/.test(await o.getByTestId('add-price-each-hint').innerText()), 'the owner is told what the difference is added to')
+    await o.locator('[data-testid=add-diff][data-variant="M · Blue"]').fill('abc'); await o.getByTestId('add-save').click(); await o.getByText(/Say how much more or less M · Blue costs/).first().waitFor()
+    await o.locator('[data-testid=add-diff][data-variant="M · Blue"]').fill('4'); await shot(o, 'owner-says-one-size-costs-more', 'add-counts'); await o.getByTestId('add-save').click(); await o.getByTestId('add-done').waitFor()
+    const offer = await dm.websiteOffer.findFirstOrThrow({ where: { productId: shirtId, websiteId: 'style' } }), last = await dm.websiteOfferEvent.findFirstOrThrow({ where: { productId: shirtId, websiteId: 'style' }, orderBy: { id: 'desc' } })
+    check(offer.live && last.kind === 'APPROVED' && JSON.stringify((last.shown as { facts?: { pricesBySize?: unknown } }).facts?.pricesBySize) === '[["M","Blue",4]]', `the owner's change stays on show and is in the record: ${last.kind} ${JSON.stringify((last.shown as { facts?: object }).facts).slice(0, 200)}`)
+    check((await dm.product.findUniqueOrThrow({ where: { id: shirtId } })).currentQuantity === 6, 'the stock is as it was')
+    const { p: buyer, c } = await screen('customer'); await buyer.goto(`${S}/p/${shirtSlug}`); await buyer.waitForTimeout(2500)
+    check(/^From \$26$/.test((await buyer.getByTestId('price-from').first().innerText()).trim()), `before choosing, the price says where it begins: ${await buyer.getByTestId('price-from').first().innerText()}`); await shot(buyer, 'customer-price-before-choosing')
+    await buyer.getByRole('button', { name: 'Blue', exact: true }).first().click(); await buyer.getByRole('button', { name: 'M', exact: true }).first().click(); await buyer.waitForTimeout(300)
+    check((await buyer.getByTestId('price-chosen').first().innerText()).trim() === '$30', `M in Blue costs $30: ${await buyer.getByTestId('price-chosen').first().innerText()}`); await shot(buyer, 'customer-price-follows-the-choice')
+    await buyer.getByRole('button', { name: 'S', exact: true }).first().click(); await buyer.waitForTimeout(300); check((await buyer.getByTestId('price-chosen').first().innerText()).trim() === '$26', 'S in Blue costs $26')
+    await buyer.getByRole('button', { name: 'M', exact: true }).first().click(); await buyer.getByRole('button', { name: /^Add (.* )?to (your )?list$/ }).first().click(); await buyer.waitForTimeout(600)
+    await buyer.goto(`${S}/list`); await buyer.getByTestId('list-send').waitFor(); const text = await buyer.locator('main').innerText(); check(/\$30/.test(text) && !/\$26/.test(text), `the list shows $30 for it: ${text.replace(/\s+/g, ' ').slice(0, 160)}`)
+    const href = await buyer.getByTestId('list-send').getAttribute('href') ?? ''; check(/Size%3A%20M/.test(href) && /%2430/.test(href), `the message names the size and its price: ${decodeURIComponent(href).slice(0, 200)}`); await shot(buyer, 'list-uses-the-price-of-the-size'); await c.close()
   })
   await selC.close()
 

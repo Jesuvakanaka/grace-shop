@@ -70,3 +70,18 @@ in every colour is crossed out, and a size at 0 in one colour is crossed out onc
 The till and the reports still know one number for the product. When something is sold there, that number goes
 down and the counts by size do not: the form then says that they no longer add up and asks the owner to count
 again. A form that changes the sizes without sending counts drops them, and the product is one number again.
+
+## A size or colour that costs more or less (ZP-981)
+
+In the same place the owner may tick "Some cost more or less" and type, beside a size and colour, how much more
+(5) or less (-2) it costs than the product. It is kept as a difference, so a website with its own price for the
+product adds the same amount. The product must have a price customers can see, and no size may end at nothing.
+
+Customers see "From $26" until their choice names one size and colour, then that one's price. Their list, its
+total and the WhatsApp message use the price of what they chose. Cards and the price filter of search still go by
+the product's own price.
+
+A price is part of what a website approved. When the owner or a manager changes a difference, the websites keep
+showing the product and the record says what is shown now. A change by anybody else, by whatever way it reaches the
+database, takes the product off those websites until an approver has looked ("what a size or colour costs"); a yes
+given for an earlier price is not taken.

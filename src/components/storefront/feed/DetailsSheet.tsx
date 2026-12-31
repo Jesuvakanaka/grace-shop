@@ -1,6 +1,7 @@
 "use client";
 
-import { isFinished } from "@/lib/websites/variants";
+import { chosenDiff, isFinished, priceRange, withDiff } from "@/lib/websites/variants";
+import { formatPriceUsd } from "../product";
 import { useBrand } from "@/components/BrandProvider";
 import { shopWords } from "@/lib/brand";
 import Link from "next/link";
@@ -489,7 +490,7 @@ function SheetLayout({
               <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <p className="m-0 text-xl font-medium">
                   <span className="sr-only">Price: </span>
-                  {item.price}
+                  <ChosenPrice fallback={item.price} priced={extras?.priced} />
                 </p>
                 {item.badge ? (
                   <span
@@ -699,8 +700,6 @@ export function SizeAndFit({ extras, slug }: { extras: SheetExtras; slug: string
   const pickColour = (value: string) => {
     const next = toggleOption(colour, value);
     setColour(next);
-    // ZP-981: the size chosen before may be finished in this colour.
-    if (next && size && isFinished("size", size, next, extras)) setSize(null);
     const c = allowedOption("colour", next);
     if (c) track("colour_select", { slug, colour: c });
   };
@@ -999,4 +998,18 @@ function SheetFooter({
       </p>
     </div>
   );
+}
+
+/**
+ * ZP-981: the price, following the chosen size and colour when one of them costs more or less. Until the choice names
+ * one, it says where the prices begin. Without such differences it is the price as it always was.
+ */
+export function ChosenPrice({ fallback, priced }: { fallback: string; priced?: SheetExtras["priced"] }) {
+  const { size, colour } = useEnquiry();
+  if (!priced) return <>{fallback}</>;
+  const sized = priced.diffs.some(([s]) => s), coloured = priced.diffs.some(([, c]) => c);
+  const named = (!sized || !!size) && (!coloured || !!colour);
+  const range = priceRange(priced.priceUsd, priced.diffs);
+  if (!named) return <span data-testid="price-from">{range ? `From ${formatPriceUsd(range.from)}` : fallback}</span>;
+  return <span data-testid="price-chosen">{formatPriceUsd(withDiff(priced.priceUsd, chosenDiff(priced.diffs, size, colour))) ?? fallback}</span>;
 }

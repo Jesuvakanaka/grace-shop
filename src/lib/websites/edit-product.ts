@@ -1,6 +1,6 @@
 // ZP-975: change a product and where it is shown, in one step. Server only.
 // A website follows the product's name, price and photos until the owner gives it its own.
-import { countedTotal, stillFits, writeCounts, type VariantCount } from './variants'
+import { countedTotal, countsOf, isCounted, stillFits, writeCounts, type VariantCount } from './variants'
 import { finishedOptions, finishedText, splitOptions } from '@/lib/storefront/product-enquiry'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import type { SiteOffer } from '@/lib/business-context'
@@ -59,7 +59,7 @@ export async function productToEdit(db: PrismaClient, id: number): Promise<Produ
     product: {
       id, itemNumber: p.itemNumber, name: base.title, imageKeys: base.imageKeys, priceUsd: p.sellingPriceUsd > 0 ? p.sellingPriceUsd : null,
       hidePrice: p.priceDisplay === 'ASK_FOR_PRICE', quantity: p.currentQuantity, categoryId: p.categoryId, description: p.publicDescription ?? '', sizes: p.sizes ?? '', colours: p.colours ?? '', sizesOut: finishedOptions(splitOptions(p.sizes), p.sizesOut), coloursOut: finishedOptions(splitOptions(p.colours), p.coloursOut),
-      variants: p.variants.map(({ size, colour, quantity }) => ({ size, colour, quantity })),
+      variants: countsOf(p.variants),
       costUsd: p.unitCostUsd > 0 ? p.unitCostUsd : null, specs: readSpecs(p.specs), websiteIds: p.published ? websites.filter((w) => w.wholeCatalogue || offers.get(w.id)?.live || waiting.has(w.id)).map((w) => w.id) : [],
       own: websites.flatMap((w) => {
         const o = offers.get(w.id)
@@ -114,8 +114,8 @@ export async function editProduct(db: PrismaClient, id: number, e: EditedWebsite
   // ZP-981: counted by size and colour: the quantity is the sum. Counts that no longer fit the sizes (changed by a form
   // that sent no counts) are dropped, and the product is one number again.
   const coloursNow = e.colours ?? before.p.colours
-  const counts = e.variants === undefined ? (stillFits(before.p.variants, e.sizes, coloursNow) ? null : []) : fittedCounts(e.variants, e.sizes, coloursNow)
-  if (counts?.length) e = { ...e, quantity: countedTotal(counts) }
+  const counts = e.variants === undefined ? (stillFits(before.p.variants, e.sizes, coloursNow) ? null : []) : fittedCounts(e.variants, e.sizes, coloursNow, e.hidePrice ? null : e.priceUsd)
+  if (counts && isCounted(counts)) e = { ...e, quantity: countedTotal(counts) }
   await needPictures(e.imageKeys.filter((k) => !before.base.imageKeys.includes(k)), 'imageKeys')
   // Its category may be hidden for now: the product keeps it, and shows again when the category does.
   const keeps = !e.newCategory && e.categoryId === before.p.categoryId

@@ -1154,6 +1154,58 @@ test('stock by size: the owner counts each size and colour, the product is their
   assert.strictEqual(await db.b.productVariant.count(), 0); assert.doesNotMatch(await sheet(B.shopHost), /Count shirt|pairsOut/)
 })
 
+test('price by size: a size may cost more or less, on the own price of each website; it is part of what is approved', async () => {
+  const photo = await upload(A, '#5577aa')
+  const v = (size: string, quantity: number | null, priceDiffUsd = 0) => ({ size, colour: '', quantity, priceDiffUsd })
+  // Refused with the reason: no price to add to, and a size that would cost nothing.
+  const hidden = await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Price shirt', sizes: 'S, XL', priceUsd: null, hidePrice: true, variants: [v('S', null), v('XL', null, 5)] }))
+  assert.strictEqual(hidden.status, 400); assert.match(JSON.parse(hidden.text).fieldErrors.variants, /Give the product a price customers can see first/)
+  const free = await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Price shirt', sizes: 'S, XL', priceUsd: 25, variants: [v('S', null, -25), v('XL', null, 5)] }))
+  assert.strictEqual(free.status, 400); assert.match(JSON.parse(free.text).fieldErrors.variants, /^S would cost nothing or less/)
+  // XL costs 5 more. Nothing is counted, so the typed quantity (4) stays.
+  const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Price shirt', sizes: 'S, XL', priceUsd: 25, variants: [v('S', null), v('XL', null, 5)], websiteIds: ['a1', 'a2'] })))
+  const rows = async () => (await db.a.productVariant.findMany({ where: { productId: id }, orderBy: { id: 'asc' } })).map((r) => `${r.size}:${r.quantity}:${Number(r.priceDiffUsd)}`)
+  assert.deepStrictEqual([await rows(), (await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity], [['S:null:0', 'XL:null:5'], 4])
+  const slug = (await db.a.product.findUniqueOrThrow({ where: { id } })).slug!, manifest = JSON.parse(await readFile(path.join(__dirname, '..', '..', '.next', 'server', 'server-reference-manifest.json'), 'utf8')) as { node: Record<string, { exportedName?: string }> }
+  const action = Object.entries(manifest.node).find(([, x]) => x.exportedName === 'loadSheetExtrasAction')?.[0]; assert.ok(action)
+  const sheet = async (host: string) => (await call(host, `/p/${slug}`, { json: [slug], headers: { 'next-action': action! } })).text
+  assert.match(await sheet(A1.host), /"priced":\{"priceUsd":25,"diffs":\[\["XL","",5\]\]\}/)
+  // Website 2 has its own price for the shirt: it adds the same 5.
+  assert.strictEqual((await asOwner(A, `${SITES}/a2/products/${id}`, 'PUT', { ...offer({ title: 'Price shirt', priceUsd: 30, imageKeys: [photo] }), seen: await looked('a2', id) })).status, 200)
+  assert.match(await sheet(A2.host), /"priced":\{"priceUsd":30,"diffs":\[\["XL","",5\]\]\}/); assert.match(await sheet(A1.host), /"priceUsd":25/)
+  // The owner's yes covers it.
+  const lastShown = async (site: string) => (await db.a.websiteOfferEvent.findFirstOrThrow({ where: { productId: id, websiteId: site }, orderBy: { id: 'desc' } }))
+  assert.deepStrictEqual(((await lastShown('a1')).shown as { facts: { pricesBySize?: unknown } }).facts.pricesBySize, [['XL', '', 5]])
+  const live = async () => (await db.a.websiteOffer.findMany({ where: { productId: id, live: true }, orderBy: { websiteId: 'asc' } })).map((o) => o.websiteId)
+  // A count changed behind the program's back is stock, not approved content: it stays on show.
+  await db.a.productVariant.updateMany({ where: { productId: id, size: 'S' }, data: { quantity: 3 } }); assert.deepStrictEqual(await live(), ['a1', 'a2'])
+  await db.a.productVariant.updateMany({ where: { productId: id, size: 'S' }, data: { quantity: null } })
+  // A price changed by anybody but the owner or a manager, by whatever way it reaches the database: off both websites, with the reason.
+  await db.a.product.update({ where: { id }, data: { updatedBy: 'a helper' } })
+  await db.a.productVariant.updateMany({ where: { productId: id, size: 'XL' }, data: { priceDiffUsd: 9 } })
+  assert.deepStrictEqual(await live(), []); assert.deepStrictEqual([(await lastShown('a1')).kind, (await lastShown('a1')).reason, (await lastShown('a1')).by], ['NEEDS_APPROVAL', 'prices', 'a helper'])
+  const waiting = JSON.parse((await asOwner(A, `${SITES}/a1?waiting=1`)).text) as { products: { id: number; waiting?: { words: string; by: string } }[] }
+  assert.deepStrictEqual(waiting.products.filter((x) => x.id === id).map((x) => [x.waiting?.words, x.waiting?.by]), [['what a size or colour costs', 'a helper']])
+  // The owner looks; the price changes again before the yes: that yes is not taken. A yes for what is there now is.
+  const old = await looked('a1', id)
+  await db.a.productVariant.updateMany({ where: { productId: id, size: 'XL' }, data: { priceDiffUsd: 7 } })
+  const stale = JSON.parse((await asOwner(A, `${SITES}/a1/approve`, 'POST', { items: [{ id, seen: old }] })).text) as { results: { ok: boolean; stale?: boolean }[] }
+  assert.deepStrictEqual(stale.results.map((r) => [r.ok, r.stale]), [[false, true]]); assert.deepStrictEqual(await live(), [])
+  for (const site of ['a1', 'a2']) assert.deepStrictEqual((JSON.parse((await asOwner(A, `${SITES}/${site}/approve`, 'POST', { items: [{ id, seen: await looked(site, id) }] })).text) as { results: { ok: boolean }[] }).results.map((r) => r.ok), [true], site)
+  assert.deepStrictEqual(await live(), ['a1', 'a2']); assert.deepStrictEqual(((await lastShown('a2')).shown as { facts: { pricesBySize?: unknown } }).facts.pricesBySize, [['XL', '', 7]])
+  // The owner changes it on the form: it stays on show, and the record says what is shown now. Saving again with no change records nothing new.
+  const form = formOf(await opened(A, id)) as Record<string, unknown>
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...form, variants: [v('S', null, -2.5), v('XL', null, 6)] })).status, 200)
+  assert.deepStrictEqual([await live(), await rows(), (await lastShown('a1')).kind], [['a1', 'a2'], ['S:null:-2.5', 'XL:null:6'], 'APPROVED'])
+  const events = () => db.a.websiteOfferEvent.count({ where: { productId: id } }), n = await events()
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', formOf(await opened(A, id)))).status, 200); assert.strictEqual(await events(), n)
+  // One price again: the rows go, and with them the differences.
+  assert.strictEqual((await asOwner(A, `${EDIT}/${id}`, 'PUT', { ...(formOf(await opened(A, id)) as object), variants: [] })).status, 200); assert.deepStrictEqual(await rows(), [])
+  assert.doesNotMatch(await sheet(A1.host), /"priced"/)
+  // The other business: none of it.
+  assert.strictEqual(await db.b.productVariant.count(), 0); assert.doesNotMatch(await sheet(B.shopHost), /Price shirt|priced/)
+})
+
 test('finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none', async () => {
   const photo = await upload(A, '#7755aa')
   const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name: 'Finish shirt', sizes: 'S, M, L', colours: 'Black, Navy', sizesOut: ['M', 'XXL'], coloursOut: 'navy', quantity: 6, websiteIds: ['a1', 'a2'] })))

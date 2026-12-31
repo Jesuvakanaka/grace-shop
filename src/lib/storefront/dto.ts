@@ -7,7 +7,7 @@
 // enquiry `ref` "V-0099" is derived from the id by owner decision; the raw id
 // key is still never copied.)
 // See docs/storefront/public-data-layer.md.
-import { finishedByCount, type FinishedPair, type VariantCount } from '@/lib/websites/variants'
+import { countsOf, finishedByCount, priceDiffs as diffsOf, type FinishedPair, type PriceDiff, type VariantRow } from '@/lib/websites/variants'
 import { isValidImageKey } from '@/lib/storage/keys'
 import { publicProductRef } from './product-ref'
 import { readSizeChart, type SizeChartRow } from '@/lib/storefront-model/size-chart'
@@ -67,6 +67,8 @@ export type PublicProduct = {
   coloursOut?: string[]
   /** A size in one colour that is finished while the size and the colour are still there in others. */
   pairsOut?: FinishedPair[]
+  /** ZP-981: sizes and colours that cost more or less than `priceUsd`, with the difference. Only when the price is shown. */
+  priceDiffs?: PriceDiff[]
   availability: Availability
   /**
    * Pre-order listing (ISO dates, label "Pre-order · ships Feb–Mar 2027"), else null.
@@ -143,7 +145,7 @@ export type PublicProductRow = {
   sizesOut?: string | null
   coloursOut?: string | null
   /** Private counts; only "finished" is copied to the DTO. */
-  variants?: VariantCount[]
+  variants?: VariantRow[]
   featured: boolean
   sortOrder: number
   published: boolean
@@ -221,7 +223,8 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     .map((i) => image(i.imageKey, text(i.alt) ?? name))
   const preOrder = toPreOrderInfo(row)
   // Finished: what the owner marked, and what the counts say is at 0.
-  const counted = finishedByCount(row.variants ?? [])
+  const variants = countsOf(row.variants ?? [])
+  const counted = finishedByCount(variants)
   const marked = (all: string[], text: string | null | undefined, zero: string[]) => all.filter((o) => finishedOptions(all, text).includes(o) || zero.includes(o))
   const sizesOut = marked(splitOptions(row.sizes), row.sizesOut, counted.sizes), coloursOut = marked(splitOptions(row.colours), row.coloursOut, counted.colours)
   const pairsOut = counted.pairs.filter(([s, c]) => !sizesOut.includes(s) && !coloursOut.includes(c))
@@ -235,6 +238,7 @@ export function toPublicProduct(row: PublicProductRow, options: ProductDtoOption
     ...(sizesOut.length ? { sizesOut } : {}),
     ...(coloursOut.length ? { coloursOut } : {}),
     ...(pairsOut.length ? { pairsOut } : {}),
+    ...(publicPriceUsd(row) !== null && diffsOf(variants).length ? { priceDiffs: diffsOf(variants) } : {}),
     // A pre-order is never sold out (its stock is 0 until it arrives).
     availability: preOrder ? 'IN_STOCK' : getAvailability(row.currentQuantity, options.fewLeftThreshold ?? FEW_LEFT_THRESHOLD),
     preOrder,

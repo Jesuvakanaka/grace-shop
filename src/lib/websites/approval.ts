@@ -12,6 +12,10 @@ export type OfferEventKind = 'APPROVED' | 'WITHDRAWN' | 'NEEDS_APPROVAL' | 'ROLL
 
 /** The product's own details an approval covers. Stock and cost are not among them. */
 const FACTS = { publicDescription: true, sizes: true, colours: true, fitNote: true, fabric: true, care: true, specs: true, sizeChart: true, categoryId: true, listingType: true, preorderShipFrom: true, preorderShipTo: true } satisfies Prisma.ProductSelect
+/** ZP-981: a price for one size is part of what is approved. Left out when there is none, so older records read the same. */
+const FACTS_WITH_PRICES = { ...FACTS, variants: { where: { NOT: { priceDiffUsd: 0 } }, orderBy: [{ size: 'asc' }, { colour: 'asc' }], select: { size: true, colour: true, priceDiffUsd: true } } } satisfies Prisma.ProductSelect
+type FactsRow = Prisma.ProductGetPayload<{ select: typeof FACTS_WITH_PRICES }>
+const factsOf = <T extends FactsRow>({ variants, ...facts }: T) => ({ ...facts, ...(variants.length ? { pricesBySize: variants.map((v) => [v.size, v.colour, Number(v.priceDiffUsd)]) } : {}) })
 export type Shown = Pick<SiteOffer, 'title' | 'priceUsd' | 'imageKeys'> & { facts?: Record<string, unknown> }
 
 /** Says, for the rest of this transaction, that an approver is making the changes: the product's websites then keep showing it. */
@@ -39,10 +43,10 @@ export async function revisions(db: Db, websiteId: string, productIds: number[])
   if (!productIds.length) return new Map()
   const [offers, facts] = await Promise.all([
     db.websiteOffer.findMany({ where: { websiteId, productId: { in: productIds } }, select: { productId: true, title: true, priceUsd: true, imageKeys: true } }),
-    db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, ...FACTS } }),
+    db.product.findMany({ where: { id: { in: productIds } }, select: { id: true, ...FACTS_WITH_PRICES } }),
   ])
   const by = new Map(offers.map((o) => [o.productId, o]))
-  return new Map(facts.map(({ id, ...f }) => [id, revisionOf(by.get(id) ?? null, f)]))
+  return new Map(facts.map(({ id, ...f }) => [id, revisionOf(by.get(id) ?? null, factsOf(f))]))
 }
 /**
  * Inside a transaction: holds the product and this website's offer still until the transaction ends, and says what they are
@@ -53,13 +57,13 @@ export async function heldRevision(tx: Prisma.TransactionClient, websiteId: stri
   await tx.$queryRaw`SELECT "productId" FROM "WebsiteOffer" WHERE "websiteId" = ${websiteId} AND "productId" = ${productId} FOR UPDATE`
   const [offer, facts] = await Promise.all([
     tx.websiteOffer.findUnique({ where: { websiteId_productId: { websiteId, productId } }, select: { title: true, priceUsd: true, imageKeys: true, needsApproval: true } }),
-    tx.product.findUnique({ where: { id: productId }, select: FACTS }),
+    tx.product.findUnique({ where: { id: productId }, select: FACTS_WITH_PRICES }),
   ])
-  return { rev: revisionOf(offer, facts), needsApproval: !!offer?.needsApproval, stored: offer && { title: offer.title, priceUsd: offer.priceUsd === null ? null : Number(offer.priceUsd), imageKeys: offer.imageKeys } }
+  return { rev: revisionOf(offer, facts && factsOf(facts)), needsApproval: !!offer?.needsApproval, stored: offer && { title: offer.title, priceUsd: offer.priceUsd === null ? null : Number(offer.priceUsd), imageKeys: offer.imageKeys } }
 }
 
 /** In the owner's words: why a website took a product off. */
-const WORDS: Record<string, string> = { description: 'its description', sizes: 'its sizes', colours: 'its colours', details: 'its fit, fabric or care', specifications: 'its specifications', category: 'its category', availability: 'when it is available', offer: 'its name, price or photos on this website' }
+const WORDS: Record<string, string> = { description: 'its description', sizes: 'its sizes', colours: 'its colours', details: 'its fit, fabric or care', specifications: 'its specifications', category: 'its category', availability: 'when it is available', prices: 'what a size or colour costs', offer: 'its name, price or photos on this website' }
 export function whyWords(reason: string | null | undefined): string {
   const parts = (reason ?? '').split(',').map((r) => WORDS[r]).filter(Boolean)
   if (!parts.length) return 'something about it'
@@ -93,8 +97,8 @@ export async function recordOffer(db: Db, websiteId: string, offer: SiteOffer, b
     await event(db, websiteId, productId, 'NEEDS_APPROVAL', now, by, 'offer')
     return { live: false, needsApproval: true }
   }
-  const facts = await db.product.findUnique({ where: { id: productId }, select: FACTS })
-  const shown: Shown = { ...now, facts: JSON.parse(JSON.stringify(facts ?? {})) }
+  const facts = await db.product.findUnique({ where: { id: productId }, select: FACTS_WITH_PRICES })
+  const shown: Shown = { ...now, facts: JSON.parse(JSON.stringify(facts ? factsOf(facts) : {})) }
   // Saving again with nothing changed is not a new approval. An offer on show from before approvals were kept has no
   // history to compare with: it counts as approved as it is, until its own content changes.
   const last = was?.live ? await db.websiteOfferEvent.findFirst({ where: { websiteId, productId }, orderBy: { id: 'desc' }, select: { kind: true, shown: true } }) : null

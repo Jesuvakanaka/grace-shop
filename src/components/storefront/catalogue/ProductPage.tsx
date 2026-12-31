@@ -11,7 +11,7 @@ import { SITE_ROUTES, sitePath } from "@/lib/storefront/paths";
 import { telHref } from "@/lib/storefront/product-enquiry";
 import { getShellData } from "@/lib/storefront/shell";
 import { cn } from "../cn";
-import { HowToBuy, SizeAndFit } from "../feed/DetailsSheet";
+import { ChosenPrice, HowToBuy, SizeAndFit } from "../feed/DetailsSheet";
 import { AddToList } from "../list/ListButtons";
 import { ProductEnquiryProvider } from "../product/ProductEnquiry";
 import { BuyBox, ProductSeen, StickyAsk } from "./BuyBox";
@@ -59,7 +59,7 @@ export async function ProductPage({ product, item, extras, preview }: { product:
               <div className="flex flex-col gap-2">
                 {item.badge ? <p className="m-0"><span className="inline-block rounded-[2px] bg-brand-ink px-2 py-1 text-xs font-semibold leading-none text-brand-cream-50">{item.badge.label}</span></p> : null}
                 <h1 className="m-0 break-words font-head text-[26px] font-semibold leading-tight lg:text-[34px]">{unbroken(product.name)}</h1>
-                <p className="m-0 text-2xl font-semibold"><span className="sr-only">Price: </span>{item.price}</p>
+                <p className="m-0 text-2xl font-semibold"><span className="sr-only">Price: </span><ChosenPrice fallback={item.price} priced={extras.priced} /></p>
                 {summary && item.rating ? <a href="#reviews" className="sf-focus inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4" aria-label={item.rating.label}>{item.rating.text}</a> : null}
                 <Facts product={product} />
               </div>
@@ -132,7 +132,7 @@ export async function ProductPage({ product, item, extras, preview }: { product:
             </section>
           ) : null}
         </div>
-        <StickyAsk price={item.price} visitHref={visitHref} />
+        <StickyAsk price={<ChosenPrice fallback={item.price} priced={extras.priced} />} visitHref={visitHref} />
       </article>
     </ProductEnquiryProvider>
   );
