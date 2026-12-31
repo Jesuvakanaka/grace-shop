@@ -1,0 +1,7 @@
+$ python3 experiments/vs11-isolation/cost-check.py --export
+518 formulas, 0 showing an error, 0 without a result
+Google     a month, by businesses  1: 108.38   10: 148.64   50: 430.54   500: 3,421.68   1000: 6,843.50
+Amazon     a month, by businesses  1: 133.12   10: 163.80   50: 473.55   500: 3,739.41   1000: 7,472.31
+Microsoft  a month, by businesses  1: 144.35   10: 180.04   50: 526.41   500: 4,194.05   1000: 8,406.20
+Pilot, money in over 12 months: 748 and 820
+written: docs/architecture/vyra-cost-inputs.csv

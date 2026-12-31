@@ -1,0 +1,26 @@
+$ npx tsx --test --test-force-exit --test-reporter=spec experiments/vs11-isolation/vyra-server.test.ts
+branch vs11/zp-975-restore-photos, 102217e, build with GRACE_MULTI_BUSINESS=true
+
+✔ a wrong setting stops the start with a reason, and shows no login (624.386357ms)
+✔ each business gets its own database and login, which opens no other; a second run changes nothing (1731.161747ms)
+✔ updates stop at the first database that fails, then finish; set-up runs once (10071.532668ms)
+✔ empty shops open with their own names; unknown addresses show nothing (2856.648951ms)
+✔ an owner tries a design at the real server: seen with the link only, and not by the other visitors (460.465546ms)
+✔ an owner adds a product; after a stop and a start it is all still there, and only there (2954.954523ms)
+✔ the Studio without a website: photos survive a stop, nothing is made or paid twice, and a website later shows the same products (13640.125765ms)
+✔ Vyra writes down payments and trials: a late website goes offline and comes back, the others stay (4010.267157ms)
+✔ Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays (4978.736522ms)
+✔ an owner who lost the password gets a link from Vyra; it opens only their own business (3175.060958ms)
+✔ a real server opens nothing for an owner without the second step; a copy with made-up data does (3690.048318ms)
+✔ the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody (6565.1337ms)
+✔ Vyra comes in only while the owner allows it, sees no customer, and every change is written down (31887.990289ms)
+✔ a damaged business is brought back from its own backup, photos too, and no other business changes (12187.971109ms)
+✔ one business's database going away does not stop the other, and it comes back on an empty database (4798.395383ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104391.657046
