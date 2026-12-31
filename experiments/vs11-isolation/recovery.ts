@@ -8,7 +8,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { chownSync, mkdirSync } from 'node:fs'
-import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -43,7 +43,16 @@ async function main() {
     return file
   }
   /** Every photo file of a shop with the hash of its bytes. */
-  const photos = async (id: string) => { const out: Record<string, string> = {}; for (const f of (await readdir(at(`photos-${id}/products`)).catch(() => [])).sort()) out[f] = createHash('sha256').update(await readFile(at(`photos-${id}/products/${f}`))).digest('hex'); return JSON.stringify(out) }
+  const photos = async (id: string) => { const out: Record<string, string> = {}, root = at(`photos-${id}`); for (const f of (await readdir(root, { recursive: true, withFileTypes: true }).catch(() => [])).filter((x) => x.isFile()).map((x) => path.relative(root, path.join(x.parentPath, x.name))).sort()) out[f] = createHash('sha256').update(await readFile(path.join(root, f))).digest('hex'); return JSON.stringify(out) }
+  /** A made-up file put in one folder of a shop's photo storage. */
+  const put = async (id: string, key: string, bytes: Buffer) => { await mkdir(path.dirname(at(`photos-${id}/${key}`)), { recursive: true }); await writeFile(at(`photos-${id}/${key}`), bytes) }
+  /** A video with its first picture for one product of a shop, both in the videos folder. Gives the picture's file name. */
+  const withVideo = async (id: string) => {
+    const film = Buffer.from(`a made-up video ${randomUUID()}`), first = Buffer.from(`its first picture ${randomUUID()}`), md5 = (b: Buffer) => createHash('md5').update(b).digest('hex'), poster = `${md5(first)}.webp`
+    await put(id, `videos/${md5(film)}.mp4`, film); await put(id, `videos/${poster}`, first)
+    await db(MAIN, id, async (c) => { const product = await c.product.findFirstOrThrow({ where: { productName: 'Shirt with a photo' } }); await c.productVideo.create({ data: { productId: product.id, status: 'READY', videoKey: `videos/${md5(film)}.mp4`, posterKey: `videos/${poster}` } }) })
+    return poster
+  }
   const db = async <T>(port: number, id: string, does: (db: PrismaClient) => Promise<T>): Promise<T> => { const c = new PrismaClient({ datasources: { db: { url: link(port, id) } }, log: [] }); try { return await does(c) } finally { await c.$disconnect() } }
   /** Every row of every table, as one number for each table. */
   const print = (port: number, id: string) => db(port, id, async (c) => { const out: Record<string, string> = {}; for (const { t } of await c.$queryRaw<{ t: string }[]>`SELECT tablename AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`) out[t] = (await c.$queryRawUnsafe<{ h: string }[]>(`SELECT count(*) || ':' || md5(coalesce(string_agg(md5(x::text), '' ORDER BY md5(x::text)), '')) AS h FROM "${t}" x`))[0].h; return JSON.stringify(out) })
@@ -63,7 +72,11 @@ async function main() {
     await seconds('the nightly copy of the whole server', () => pg('pg_basebackup', '-D', at('again'), '-h', 'localhost', '-p', String(MAIN), '-U', 'admin', '-X', 'none', '-c', 'fast'))
     for (const id of IDS) await add(id, 20, 'After the copy')
     const dress = await withPhoto('msasa', 'Dress with a photo'); await withPhoto('msasa', 'Shirt with a photo'); await withPhoto('jaca', 'Phone with a photo')
-    const goodPhotos = await photos('msasa'); await copyFile(at(`photos-msasa/products/${dress}`), at('kept-for-30-days.webp'))
+    const poster = await withVideo('msasa')
+    // Another shop happens to have a file of the very same name. And a visitor's browser sent photo names that never existed.
+    await put('jaca', `products/${dress}`, await readFile(at(`photos-msasa/products/${dress}`)))
+    await db(MAIN, 'msasa', (c) => c.analyticsDailyPhoto.createMany({ data: ['f'.repeat(32) + '.webp', `products/${'e'.repeat(32)}.webp`].map((image, i) => ({ day: new Date('2026-12-01'), productId: 1, photoIndex: i + 1, image, slug: 'sent-by-a-visitor' })) }))
+    const goodPhotos = await photos('msasa'); await copyFile(at(`photos-msasa/products/${dress}`), at('kept-for-30-days.webp')); await copyFile(at(`photos-msasa/videos/${poster}`), at('kept-poster.webp'))
     const good = await print(MAIN, 'msasa'), [{ now }] = await db(MAIN, 'msasa', (c) => c.$queryRaw<{ now: string }[]>`SELECT clock_timestamp()::text AS now`)
     await new Promise((r) => setTimeout(r, 1500))
     await db(MAIN, 'msasa', async (c) => { await c.product.updateMany({ data: { sellingPriceUsd: 0, productName: 'Broken' } }); await c.product.deleteMany({ where: { id: { gt: 100 } } }) })
@@ -81,19 +94,36 @@ async function main() {
     const short = at('copy-msasa-short'), saved = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', short)
     must(saved.code === 0 && /LOOK AT THIS: the database names 1 photo/.test(saved.out), 'saving from the copy says that one photo the database names is not in the photo storage')
     const refused = attempt('backup', env, 'restore', 'msasa', short, '--replace', '--other-server')
-    must(refused.code === 1 && /NOT brought back\. Nothing was changed\./.test(refused.out) && refused.out.includes(dress), 'bringing it back is refused, and the missing photo is named')
+    must(refused.code === 1 && /NOT brought back\. Nothing was changed\./.test(refused.out) && refused.out.includes(`products/${dress}`), 'bringing it back is refused, and the missing photo is named with its folder')
     must((await print(MAIN, 'msasa')) === damaged && (await photos('msasa')) === damagedPhotos && (await db(MAIN, 'msasa', (c) => c.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_namespace WHERE nspname LIKE 'before_restore%'`))[0].n === BigInt(0), 'the refusal changed nothing: the shop\'s rows and photos are as the damage left them, and nothing was put aside')
     must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await photos('jaca')) === otherPhotos, 'and it changed nothing of the other shops')
+    // The same file name in the wrong folder is not the photo. First: the product's photo is gone, and a file of its name lies with the videos.
+    const unchanged = async (what: string) => { must((await print(MAIN, 'msasa')) === damaged && (await db(MAIN, 'msasa', (c) => c.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM pg_namespace WHERE nspname LIKE 'before_restore%'`))[0].n === BigInt(0), `${what}: the shop's rows are as the damage left them, and nothing was put aside`); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await photos('jaca')) === otherPhotos, `${what}: the other shops and their photos are unchanged`) }
+    await put('msasa', `videos/${dress}`, Buffer.from('another file that only has the same name'))
+    let before = await photos('msasa')
+    const wrong1 = at('copy-msasa-wrong-1'), saved1 = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', wrong1)
+    must(saved1.code === 0 && /LOOK AT THIS: the database names 1 photo/.test(saved1.out) && JSON.parse(await readFile(path.join(wrong1, 'backup.json'), 'utf8')).missing.join() === `products/${dress}`, 'a file of the same name in the videos folder does not count as the product\'s photo when saving')
+    const refused1 = attempt('backup', env, 'restore', 'msasa', wrong1, '--replace', '--other-server')
+    must(refused1.code === 1 && /NOT brought back\. Nothing was changed\./.test(refused1.out) && refused1.out.includes(`products/${dress}`) && (await photos('msasa')) === before, 'nor when bringing back: refused, the photo named with its folder, the photo storage untouched'); await unchanged('same name among the videos')
+    await rm(at(`photos-msasa/videos/${dress}`))
+    // The other way round: the product's photo is back, the video's first picture is gone, and a file of its name lies with the product photos.
+    await copyFile(at('kept-for-30-days.webp'), at(`photos-msasa/products/${dress}`)); await rename(at(`photos-msasa/videos/${poster}`), at(`photos-msasa/products/${poster}`)); before = await photos('msasa')
+    const wrong2 = at('copy-msasa-wrong-2'), saved2 = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', wrong2)
+    must(saved2.code === 0 && JSON.parse(await readFile(path.join(wrong2, 'backup.json'), 'utf8')).missing.join() === `videos/${poster}`, 'a file of the same name in the products folder does not count as the video\'s first picture when saving')
+    const refused2 = attempt('backup', env, 'restore', 'msasa', wrong2, '--replace', '--other-server')
+    must(refused2.code === 1 && /NOT brought back\. Nothing was changed\./.test(refused2.out) && refused2.out.includes(`videos/${poster}`) && (await photos('msasa')) === before, 'nor when bringing back: refused, named with its folder, the photo storage untouched'); await unchanged('same name among the product photos')
+    // The same file name in another shop's storage (jaca has the dress photo's name) did not help either: both runs above were refused.
+    await rm(at(`photos-msasa/products/${poster}`)); await rm(at(`photos-msasa/products/${dress}`))
     // The source and the place it goes to must be two: a backup of the damaged database itself is refused as the way back.
     const self = at('copy-msasa-self'); vyra('backup', env, 'save', 'msasa', self)
     const same = attempt('backup', env, 'restore', 'msasa', self, '--replace', '--other-server')
     must(same.code === 1 && /saved from the database it would go into/.test(same.out) && (await print(MAIN, 'msasa')) === damaged, 'a backup saved from the damaged database itself is refused, and nothing changed')
     // The photo is taken back from what the photo storage keeps for 30 days. Then the same steps go through.
-    await copyFile(at('kept-for-30-days.webp'), at(`photos-msasa/products/${dress}`))
+    await copyFile(at('kept-for-30-days.webp'), at(`photos-msasa/products/${dress}`)); await copyFile(at('kept-poster.webp'), at(`photos-msasa/videos/${poster}`))
     const copy = at('copy-msasa')
-    await seconds('that one shop saved from it, with the photo back in the storage', () => { const r = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', copy); if (r.code !== 0 || /LOOK AT THIS/.test(r.out)) throw new Error(r.out) })
+    await seconds('that one shop saved from it, with the photo and the picture back in their own folders (the names a visitor sent do not stop it)', () => { const r = attempt('backup', settings(IDS, AGAIN), 'save', 'msasa', copy); if (r.code !== 0 || /LOOK AT THIS/.test(r.out)) throw new Error(r.out) })
     await seconds('and brought back to the real server', () => vyra('backup', env, 'restore', 'msasa', copy, '--replace', '--other-server'))
-    must((await print(MAIN, 'msasa')) === good, 'every row of the damaged shop is back'); must((await photos('msasa')) === goodPhotos, 'every photo of it is there, byte for byte as before the damage'); must((await photos('jaca')) === otherPhotos, 'the other shop\'s photos are byte for byte the same'); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await count(MAIN, 'jaca', 'After the damage')) === 7, 'the other two shops kept everything, also what they did after the damage')
+    must((await print(MAIN, 'msasa')) === good, 'every row of the damaged shop is back'); must((await photos('msasa')) === goodPhotos, 'every photo and video of it is there, in its own folder, byte for byte as before the damage'); must((await photos('jaca')) === otherPhotos, 'the other shop\'s photos are byte for byte the same'); must((await print(MAIN, 'jaca')) === others[0] && (await print(MAIN, 'moyo')) === others[1] && (await count(MAIN, 'jaca', 'After the damage')) === 7, 'the other two shops kept everything, also what they did after the damage')
 
     console.log('\n2. One shop moves to a server of its own')
     await serve(env, 4097); must((await ask(4097, 'moyo.example', '/')).status === 200 && (await ask(4097, 'jaca.example', '/')).status === 200, 'both shops open on the shared server')

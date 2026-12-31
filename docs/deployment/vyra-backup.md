@@ -27,6 +27,9 @@ What the program makes sure of:
 - It refuses, before anything is changed, a backup whose database names a photo or video that is neither in the backup nor in the shop's photo
   storage. `save` already says so ("LOOK AT THIS"). Bring the files back into the storage and save again. Only when they are lost for good:
   `--without-missing-photos`, and the products concerned will show no photo.
+  A file counts only in its own folder: `products/<name>` for a product photo, `videos/<name>` for a video and its first picture. A file
+  of the same name in the other folder, or in another shop's storage, is not that file. Names in the statistics tables (`Analytics…`) are
+  not looked at: visitors' browsers send them. The rehearsal never uses `--without-missing-photos`.
 - With `--other-server` it also refuses a backup that was saved from the very database it would go into. Use it whenever the backup comes from a
   second database server.
 - Photos come back first. The database is then replaced in one step and every table is compared with what was saved. If anything

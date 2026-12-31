@@ -34,7 +34,7 @@ interface Backup {
   photos: Record<string, string>
   /** Where it was saved from: the database's server and name, never its login. Backups made before 31 December 2026 have none. */
   from?: string
-  /** Files the saved database names that the photo storage did not have at that moment. */
+  /** Keys (folder and name) the saved database names that the photo storage did not have at that moment. Backups of 31 December 2026 have names without folders. */
   missing?: string[]
 }
 class Stop extends Error {} // a reason that is safe to print
@@ -126,7 +126,7 @@ async function save(b: DirectoryEntry, folder: string): Promise<void> {
       const bytes = await store.read(key), to = path.join(folder, 'photos', ...key.split('/'))
       await mkdir(path.dirname(to), { recursive: true }); await writeFile(to, bytes); photos[key] = sha(bytes)
     }
-    const missing = (await named(sql)).filter((name) => !has(Object.keys(photos), name))
+    const missing = (await named(sql)).filter((key) => !Object.hasOwn(photos, key))
     const backup: Backup = { kind: 'vyra-backup-1', business: b.id, savedAt: new Date().toISOString(), ...read, database: await fileSha(sql), photos, from: place(b), missing }
     await writeFile(path.join(folder, 'backup.json'), JSON.stringify(backup, null, 1)) // last: without it the folder is not a backup
     await open(folder)
@@ -136,21 +136,34 @@ async function save(b: DirectoryEntry, folder: string): Promise<void> {
 }
 const describe = (x: Backup) => `${Object.keys(x.tables).length} tables, ${Object.values(x.tables).reduce((n, t) => n + Number(t.split(':')[0]), 0)} rows, ${Object.keys(x.photos).length} photos and videos, saved at ${x.savedAt}.`
 
-/** Every photo and video file the saved database names, anywhere. */
-async function named(sql: string): Promise<string[]> {
-  const names = new Set<string>()
-  for await (const line of createInterface({ input: createReadStream(sql), crlfDelay: Infinity })) for (const [name] of line.matchAll(/\b[a-f0-9]{32}\.(?:webp|mp4)\b/g)) names.add(name)
-  return [...names].sort()
+/** The storage key (folder and name) for each way the saved database can name a photo or video: the key itself, or the address
+ *  the shop's pages use. /api/images/<name> is products/<name>; /api/videos/<name> and /api/videos/public/<name> are videos/<name>. */
+const REFERENCE = /(products\/|videos\/|\/api\/images\/|\/api\/videos\/(?:public\/)?)([a-f0-9]{32}\.(?:webp|mp4))(?![A-Za-z0-9])/g
+const FOLDER: Record<string, string> = { 'products/': 'products/', 'videos/': 'videos/', '/api/images/': 'products/', '/api/videos/': 'videos/', '/api/videos/public/': 'videos/' }
+function keysIn(line: string): string[] {
+  return [...line.matchAll(REFERENCE)].map(([, how, name]) => `${FOLDER[how]}${name}`).filter(isKey)
 }
-/** Is a file of that name among these keys? A key is its folder and its name. */
-const has = (keys: string[], name: string) => keys.some((k) => k.slice(k.lastIndexOf('/') + 1) === name)
+/** Every photo and video the saved database names, as its full storage key. The same name in another folder is another file.
+ *  The Analytics tables are left out: what is in them was sent by visitors' browsers and is history, not something a page shows.
+ *  A name with no folder or address in front of it (only those tables have such) is not a reference either. */
+async function named(sql: string): Promise<string[]> {
+  const keys = new Set<string>()
+  let visitors = false
+  for await (const line of createInterface({ input: createReadStream(sql), crlfDelay: Infinity })) {
+    const table = /^COPY public\."?([A-Za-z0-9_]+)"? \(/.exec(line)
+    if (table) { visitors = table[1].startsWith('Analytics'); continue }
+    if (line === '\\.') { visitors = false; continue }
+    if (!visitors) for (const key of keysIn(line)) keys.add(key)
+  }
+  return [...keys].sort()
+}
 
 /** Reads a backup and proves that every file in it is whole. */
 async function open(folder: string): Promise<Backup> {
   let x: Backup
   try { x = JSON.parse(await readFile(path.join(folder, 'backup.json'), 'utf8')) as Backup } catch { throw new Stop('This folder is not a finished backup: backup.json is missing or damaged.') }
   const fits = (o: unknown, value: RegExp, key: (k: string) => boolean) => !!o && typeof o === 'object' && Object.entries(o).every(([k, v]) => key(k) && typeof v === 'string' && value.test(v))
-  if (x.kind !== 'vyra-backup-1' || !HASH.test(x.database) || !fits(x.tables, ROWS, (k) => NAME.test(k)) || !Object.keys(x.tables).length || !fits(x.sequences, /^\d+:(true|false)$/, (k) => NAME.test(k)) || !fits(x.photos, HASH, isKey) || (x.from !== undefined && typeof x.from !== 'string') || (x.missing !== undefined && !(Array.isArray(x.missing) && x.missing.every((m) => typeof m === 'string' && /^[a-f0-9]{32}\.(webp|mp4)$/.test(m))))) throw new Stop('backup.json is not of the expected kind.')
+  if (x.kind !== 'vyra-backup-1' || !HASH.test(x.database) || !fits(x.tables, ROWS, (k) => NAME.test(k)) || !Object.keys(x.tables).length || !fits(x.sequences, /^\d+:(true|false)$/, (k) => NAME.test(k)) || !fits(x.photos, HASH, isKey) || (x.from !== undefined && typeof x.from !== 'string') || (x.missing !== undefined && !(Array.isArray(x.missing) && x.missing.every((m) => typeof m === 'string' && (isKey(m) || /^[a-f0-9]{32}\.(webp|mp4)$/.test(m)))))) throw new Stop('backup.json is not of the expected kind.')
   if (await fileSha(path.join(folder, 'database.sql')).catch(() => '') !== x.database) throw new Stop('The backup is damaged: database.sql is not what was saved.')
   for (const [key, was] of Object.entries(x.photos)) if (await fileSha(path.join(folder, 'photos', ...key.split('/'))).catch(() => '') !== was) throw new Stop(`The backup is damaged: ${key} is not what was saved.`)
   return x
@@ -171,7 +184,7 @@ async function restore(b: DirectoryEntry, folder: string, replace: boolean, othe
     const store = await photoStore(b), there = new Set(await store.list())
     // Before anything is written: every photo the saved database names must be in the backup or already in the shop's storage.
     // Else the shop would come back showing products whose photos are gone.
-    const gone = (await named(path.join(folder, 'database.sql'))).filter((name) => !has(Object.keys(x.photos), name) && !has([...there], name))
+    const gone = (await named(path.join(folder, 'database.sql'))).filter((key) => !Object.hasOwn(x.photos, key) && !there.has(key))
     if (gone.length && !withoutMissing) throw new Stop(`${b.id}: NOT brought back. Nothing was changed. The saved database names ${gone.length} photo or video file(s) that are neither in this backup nor in the photo storage: ${gone.slice(0, 5).join(', ')}${gone.length > 5 ? ', …' : ''}. Bring them back into the photo storage and save again, or, if they are lost for good, say so with --without-missing-photos.`)
     if (gone.length) console.log(`LOOK AT THIS: brought back without ${gone.length} photo or video file(s) that the saved database names: ${gone.join(', ')}`)
     let back = 0
