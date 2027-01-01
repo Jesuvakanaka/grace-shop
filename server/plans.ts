@@ -14,6 +14,7 @@ import { choosePlan, extend, hold, keep, noteNotice, pay, planDay, readPlans, re
 import { planState, websiteService } from '../src/lib/plans/stages'
 import { isTier, MONTHS, priceUsd, tierOf, tierOn, type Months } from '../src/lib/plans/tiers'
 import { WebsiteError } from '../src/lib/website/error'
+import { claimPayment } from './payment-claims'
 import { readDirectory, type DirectoryEntry } from './directory'
 
 const NAMES = { on: 'online', ending: 'online, the owner stops it', grace: 'LATE, still online', paused: 'OFFLINE', stored: 'OFFLINE, stored', review: 'OFFLINE, over the kept days' }
@@ -53,7 +54,7 @@ async function main() {
   if (what === 'paid' && process.env.VYRA_BILLING) throw new Error('Payments are checked against a bill: use server/bills.ts.')
   const service = websiteService(website), who = rest.at(-1)!.trim(), [a, b, c] = rest.map((r) => r.trim())
   const plan = await withDb(entry, (db) => ({
-    paid: () => pay(db, service, a, b, c, who), plan: () => { if (!isTier(a)) throw new Error('Choose essential, plus or premium.'); return choosePlan(db, service, a, who) }, trial: () => startTrial(db, service, who), extend: () => extend(db, service, a, b, who), stop: () => stop(db, service, who), keep: () => keep(db, service, who),
+    paid: () => claimPayment(businesses, id, b, null, () => pay(db, service, a, b, c, who)), plan: () => { if (!isTier(a)) throw new Error('Choose essential, plus or premium.'); return choosePlan(db, service, a, who) }, trial: () => startTrial(db, service, who), extend: () => extend(db, service, a, b, who), stop: () => stop(db, service, who), keep: () => keep(db, service, who),
     hold: () => hold(db, service, a, who), release: () => release(db, service, a, who), notice: () => noteNotice(db, service, a, who),
   })[what as 'paid']())
   console.log(`${id} ${website}: ${line(plan, today)}`)

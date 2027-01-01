@@ -17,7 +17,7 @@ export interface Reconciled {
   waiting: number
   bills: number
   credits: { available: number; held: number; bought: number; byHand: number; used: number; back: number }
-  references: { reference: string; number: string }[]
+  references: { reference: string; number: string; paidTo: string }[]
 }
 const LONG = 2 * 86_400_000
 
@@ -40,7 +40,7 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
       if (refused && paid && refused.reference !== paid.reference) look.push(`${b.number}: a second payment ${refused.reference} came for it. Give it back or make another bill.`)
       if (!paid) continue
       r.paid += b.cents
-      references.push({ reference: paid.reference!, number: b.number })
+      references.push({ reference: paid.reference!, number: b.number, paidTo: paid.paidTo ?? '' })
       if (paid.cents !== b.cents || paid.currency !== b.currency) wrong.push(`${b.number}: the payment and the bill are not the same.`)
       if (back) r.returned += b.cents
       const granted = paid.granted as unknown as Granted[]

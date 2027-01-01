@@ -10,6 +10,8 @@ type Tx = Prisma.TransactionClient
 export const tidyReference = (r: string): string => r.replace(/\s+/g, '').toUpperCase()
 /** Held until the transaction ends: two people who write down the same payment at the same moment go one after the other. */
 export const onePayment = async (tx: Tx, reference: string): Promise<void> => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(1677, hashtext(${tidyReference(reference)}))` }
+/** The accounts into which a payment with this number paid a bill here. Used across businesses (server/payment-claims.ts). */
+export const billAccounts = async (tx: Tx, reference: string): Promise<string[]> => (await tx.vyraBillEntry.findMany({ where: { kind: 'PAID', reference: tidyReference(reference) }, select: { paidTo: true } })).map((e) => e.paidTo ?? '')
 /** The bill this payment paid, if any. */
 export const billPaidBy = async (tx: Tx, reference: string): Promise<string | null> => (await tx.vyraBillEntry.findFirst({ where: { kind: 'PAID', reference: tidyReference(reference) }, select: { bill: { select: { number: true } } } }))?.bill.number ?? null
 

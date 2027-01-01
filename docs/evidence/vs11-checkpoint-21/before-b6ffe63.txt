@@ -1,0 +1,222 @@
+TAP version 13
+# Subtest: bill x bill, two businesses, the same moment: two people claim one payment; one business is switched on
+not ok 1 - bill x bill, two businesses, the same moment: two people claim one payment; one business is switched on
+  ---
+  duration_ms: 13932.630631
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:2:5620'
+  failureType: 'testCodeFailure'
+  error: |-
+    switched on 2 businesses:
+    moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP12
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    ---
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP12
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:76:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: bill x bill, two businesses, the same moment, nothing held: three rounds, never two
+not ok 2 - bill x bill, two businesses, the same moment, nothing held: three rounds, never two
+  ---
+  duration_ms: 756.843312
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:3:1667'
+  failureType: 'testCodeFailure'
+  error: |-
+    round 0: 2
+    moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, RACE0
+        Tech: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    ---
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, RACE0
+        Tech: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:95:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: bill x bill, one after the other, typed differently: the second business is refused and it is written on its bill
+not ok 3 - bill x bill, one after the other, typed differently: the second business is refused and it is written on its bill
+  ---
+  duration_ms: 1780.108607
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:4:333'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:104:105)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: website by hand in one business, then a bill in another paid with that number: refused (nobody can say which account it came to)
+not ok 4 - website by hand in one business, then a bill in another paid with that number: refused (nobody can say which account it came to)
+  ---
+  duration_ms: 1218.915908
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:4:1103'
+  failureType: 'testCodeFailure'
+  error: |-
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP12
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:110:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: credits by hand in one business, then a bill in another paid with that number: refused
+not ok 5 - credits by hand in one business, then a bill in another paid with that number: refused
+  ---
+  duration_ms: 1224.180935
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:4:1788'
+  failureType: 'testCodeFailure'
+  error: |-
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP12
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:116:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a bill in one business, then by hand in another (website, credits) with that number: refused
+not ok 6 - a bill in one business, then by hand in another (website, credits) with that number: refused
+  ---
+  duration_ms: 1212.291315
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:4:2434'
+  failureType: 'testCodeFailure'
+  error: |-
+    kuda s: online | paid until 2027-01-31 | NO PLAN CHOSEN
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:121:109)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: by hand x by hand, two businesses (website x website, website x credits, credits x credits), one after the other and at the same moment
+not ok 7 - by hand x by hand, two businesses (website x website, website x credits, credits x credits), one after the other and at the same moment
+  ---
+  duration_ms: 3159.004337
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:4:3221'
+  failureType: 'testCodeFailure'
+  error: |-
+    website after website: kuda s: online | paid until 2027-01-31 | NO PLAN CHOSEN
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:129:270)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: two different payments that happen to have the same number, into two different accounts, for two businesses: both count, and the check points at them
+not ok 8 - two different payments that happen to have the same number, into two different accounts, for two businesses: both count, and the check points at them
+  ---
+  duration_ms: 1363.962044
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:5:76'
+  failureType: 'testCodeFailure'
+  error: |-
+    Payment MP12 already paid a bill of moyo. Nothing was switched on.
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-across.test.ts:140:132)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: separate payments, and one bill for two websites, are not in each other's way
+ok 9 - separate payments, and one bill for two websites, are not in each other's way
+  ---
+  duration_ms: 1367.766438
+  type: 'test'
+  ...
+# Subtest: a business that cannot be read: nothing is switched on anywhere, and it says why without showing an address
+ok 10 - a business that cannot be read: nothing is switched on anywhere, and it says why without showing an address
+  ---
+  duration_ms: 614.781311
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 2
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 27231.088666

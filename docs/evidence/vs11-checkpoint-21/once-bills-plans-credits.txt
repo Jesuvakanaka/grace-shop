@@ -1,0 +1,291 @@
+TAP version 13
+# Subtest: by hand, one after the other: the same payment typed another way is not counted again, for this website or the other one
+ok 1 - by hand, one after the other: the same payment typed another way is not counted again, for this website or the other one
+  ---
+  duration_ms: 4095.399559
+  type: 'test'
+  ...
+# Subtest: by hand: exactly the same again is harmless, however it is typed; other details are refused
+ok 2 - by hand: exactly the same again is harmless, however it is typed; other details are refused
+  ---
+  duration_ms: 142.002501
+  type: 'test'
+  ...
+# Subtest: by hand, at the same moment: one of many ways to type one payment is counted, for one website
+ok 3 - by hand, at the same moment: one of many ways to type one payment is counted, for one website
+  ---
+  duration_ms: 320.682602
+  type: 'test'
+  ...
+# Subtest: by hand first, then a bill paid with the same payment typed another way: refused and written down; the reverse too
+ok 4 - by hand first, then a bill paid with the same payment typed another way: refused and written down; the reverse too
+  ---
+  duration_ms: 204.842038
+  type: 'test'
+  ...
+# Subtest: a bill and a by-hand note for the same payment at the same moment, typed differently: one of them counts
+ok 5 - a bill and a by-hand note for the same payment at the same moment, typed differently: one of them counts
+  ---
+  duration_ms: 353.173247
+  type: 'test'
+  ...
+# Subtest: one bill for two websites is paid with one payment, both are switched on, and a repeat of it changes nothing
+ok 6 - one bill for two websites is paid with one payment, both are switched on, and a repeat of it changes nothing
+  ---
+  duration_ms: 194.660858
+  type: 'test'
+  ...
+# Subtest: references written down before this rule, with spaces and small letters, count as used
+ok 7 - references written down before this rule, with spaces and small letters, count as used
+  ---
+  duration_ms: 160.212055
+  type: 'test'
+  ...
+# Subtest: another business may have the same payment number: nothing of one is seen by the other
+ok 8 - another business may have the same payment number: nothing of one is seen by the other
+  ---
+  duration_ms: 205.704887
+  type: 'test'
+  ...
+# Subtest: credits bought by hand follow the same rule: once, harmless when repeated, and never with a payment used for a website or a bill
+ok 9 - credits bought by hand follow the same rule: once, harmless when repeated, and never with a payment used for a website or a bill
+  ---
+  duration_ms: 371.778992
+  type: 'test'
+  ...
+# Subtest: overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+ok 10 - overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+  ---
+  duration_ms: 2.133117
+  type: 'test'
+  ...
+# Subtest: stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+ok 11 - stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+  ---
+  duration_ms: 0.280242
+  type: 'test'
+  ...
+# Subtest: no plan: always online; stopping it takes effect after today
+ok 12 - no plan: always online; stopping it takes effect after today
+  ---
+  duration_ms: 0.138799
+  type: 'test'
+  ...
+# Subtest: the owner takes a stop back alone, but not to get round a payment
+ok 13 - the owner takes a stop back alone, but not to get round a payment
+  ---
+  duration_ms: 0.174283
+  type: 'test'
+  ...
+# Subtest: the words give the right last day, and never say that something will be removed by itself
+ok 14 - the words give the right last day, and never say that something will be removed by itself
+  ---
+  duration_ms: 0.786633
+  type: 'test'
+  ...
+# Subtest: the page for customers shows the name safely and does not say why
+ok 15 - the page for customers shows the name safely and does not say why
+  ---
+  duration_ms: 0.417789
+  type: 'test'
+  ...
+# Subtest: 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+ok 16 - 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+  ---
+  duration_ms: 274.813721
+  type: 'test'
+  ...
+# Subtest: three photos and a description use 80, and asking again costs nothing more
+ok 17 - three photos and a description use 80, and asking again costs nothing more
+  ---
+  duration_ms: 337.866182
+  type: 'test'
+  ...
+# [capture] step failed for draft 1209 The image service is busy
+# [capture] step failed for draft 1209 The image service is busy
+# Subtest: two photos and a description: 55 used and 25 given back when the owner finishes with those
+ok 18 - two photos and a description: 55 used and 25 given back when the owner finishes with those
+  ---
+  duration_ms: 387.945843
+  type: 'test'
+  ...
+# [capture] step failed for draft 1210 The writer is busy
+# Subtest: nothing made and thrown away: all 100 come back
+ok 19 - nothing made and thrown away: all 100 come back
+  ---
+  duration_ms: 135.48995
+  type: 'test'
+  ...
+# [capture] step failed for draft 1211 This needs 80 credits and you have 79. Your photos are kept. Add credits, then try again.
+# Subtest: not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+ok 20 - not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+  ---
+  duration_ms: 273.461785
+  type: 'test'
+  ...
+# Subtest: own photos: only the description is paid
+ok 21 - own photos: only the description is paid
+  ---
+  duration_ms: 98.058388
+  type: 'test'
+  ...
+# Subtest: a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+ok 22 - a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+  ---
+  duration_ms: 510.828898
+  type: 'test'
+  ...
+# Subtest: another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+ok 23 - another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+  ---
+  duration_ms: 411.75978
+  type: 'test'
+  ...
+# Subtest: the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+ok 24 - the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+  ---
+  duration_ms: 276.646272
+  type: 'test'
+  ...
+# Subtest: two answers for one photo are charged once
+ok 25 - two answers for one photo are charged once
+  ---
+  duration_ms: 438.934759
+  type: 'test'
+  ...
+# Subtest: a payment counts once, and giving back, undoing and paying back are different things
+ok 26 - a payment counts once, and giving back, undoing and paying back are different things
+  ---
+  duration_ms: 89.264626
+  type: 'test'
+  ...
+# [capture] step failed for draft 1218 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# Subtest: the owner’s own monthly limit
+ok 27 - the owner’s own monthly limit
+  ---
+  duration_ms: 440.291333
+  type: 'test'
+  ...
+# Subtest: AI that no credits pay for is off where businesses share a server, and a single shop is as before
+ok 28 - AI that no credits pay for is off where businesses share a server, and a single shop is as before
+  ---
+  duration_ms: 86.207332
+  type: 'test'
+  ...
+# Subtest: a trial, a plan, a payment and a change of plan never touch the credits
+ok 29 - a trial, a plan, a payment and a change of plan never touch the credits
+  ---
+  duration_ms: 225.808524
+  type: 'test'
+  ...
+# Subtest: a period ends the day before the same day of a later month, and never skips one
+ok 30 - a period ends the day before the same day of a later month, and never skips one
+  ---
+  duration_ms: 112.302719
+  type: 'test'
+  ...
+# Subtest: the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+ok 31 - the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+  ---
+  duration_ms: 36.91393
+  type: 'test'
+  ...
+# Subtest: a bigger plan costs the difference for the days that are left, with the same discount
+ok 32 - a bigger plan costs the difference for the days that are left, with the same discount
+  ---
+  duration_ms: 36.550712
+  type: 'test'
+  ...
+# Subtest: one bill for two websites: the second costs 20% less, and paying it switches on both, once
+ok 33 - one bill for two websites: the second costs 20% less, and paying it switches on both, once
+  ---
+  duration_ms: 221.632572
+  type: 'test'
+  ...
+# Subtest: wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+ok 34 - wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+  ---
+  duration_ms: 359.297268
+  type: 'test'
+  ...
+# Subtest: late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+ok 35 - late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+  ---
+  duration_ms: 105.867426
+  type: 'test'
+  ...
+# Subtest: paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+ok 36 - paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+  ---
+  duration_ms: 165.855037
+  type: 'test'
+  ...
+# Subtest: a plan that changed after the bill was made: the payment switches on nothing at all
+ok 37 - a plan that changed after the bill was made: the payment switches on nothing at all
+  ---
+  duration_ms: 133.93526
+  type: 'test'
+  ...
+# Subtest: a private website uses none of its paid days before it opens
+ok 38 - a private website uses none of its paid days before it opens
+  ---
+  duration_ms: 130.678793
+  type: 'test'
+  ...
+# Subtest: a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+ok 39 - a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+  ---
+  duration_ms: 131.567905
+  type: 'test'
+  ...
+# Subtest: credits: only what the owner asked for, only after the money, once
+ok 40 - credits: only what the owner asked for, only after the money, once
+  ---
+  duration_ms: 182.179809
+  type: 'test'
+  ...
+# Subtest: the money goes back: days, plan and unused credits go back once; used credits are named
+ok 41 - the money goes back: days, plan and unused credits go back once; used credits are named
+  ---
+  duration_ms: 275.359469
+  type: 'test'
+  ...
+# Subtest: the check finds what does not add up
+ok 42 - the check finds what does not add up
+  ---
+  duration_ms: 102.575022
+  type: 'test'
+  ...
+# Subtest: what comes from a phone is checked; without Vyra’s accounts there are no bills
+ok 43 - what comes from a phone is checked; without Vyra’s accounts there are no bills
+  ---
+  duration_ms: 45.164129
+  type: 'test'
+  ...
+# Subtest: the whole thing as somebody at Vyra does it
+ok 44 - the whole thing as somebody at Vyra does it
+  ---
+  duration_ms: 3495.798375
+  type: 'test'
+  ...
+# Subtest: one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+ok 45 - one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+  ---
+  duration_ms: 482.542987
+  type: 'test'
+  ...
+# Subtest: a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+ok 46 - a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+  ---
+  duration_ms: 401.020262
+  type: 'test'
+  ...
+1..46
+# tests 46
+# suites 0
+# pass 46
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18660.380647

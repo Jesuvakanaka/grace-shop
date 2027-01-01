@@ -11,12 +11,13 @@
 //   npx tsx server/bills.ts <business> cancel <bill> <who>
 import { PrismaClient } from '@prisma/client'
 import { money, type BillView } from '../src/lib/plans/bill'
-import { billingSetup, cancelBill, giveBack, makeBill, readBills, readWant, settle, tidyReference, viewOf } from '../src/lib/plans/bills'
+import { billingSetup, cancelBill, giveBack, makeBill, noteRefused, readBills, readWant, settle, viewOf } from '../src/lib/plans/bills'
 import { reconcile } from '../src/lib/plans/reconcile'
 import { planDay } from '../src/lib/plans/service'
 import { websiteService } from '../src/lib/plans/stages'
 import { WebsiteError } from '../src/lib/website/error'
 import { readDirectory, type DirectoryEntry } from './directory'
+import { Claimed, claimPayment } from './payment-claims'
 
 const USE = 'Use: list, check, or <business> show|paid|returned|make|bigger|setup|cancel ... See the top of server/bills.ts.'
 async function withDb<T>(entry: DirectoryEntry, does: (db: PrismaClient) => Promise<T>): Promise<T> {
@@ -39,7 +40,10 @@ async function main() {
           return
         }
         const r = await reconcile(db), c = r.credits
-        for (const p of r.references) { const other = seen.get(p.reference); if (other) r.wrong.push(`Payment ${p.reference} paid ${p.number} and also ${other}.`); seen.set(p.reference, p.number) }
+        for (const p of r.references) {
+          for (const [key, other] of seen) { const [ref, account] = key.split('\n'); if (ref !== p.reference) continue; if (account === p.paidTo) r.wrong.push(`Payment ${p.reference} into ${p.paidTo} paid ${p.number} and also ${other}.`); else r.look.push(`payment number ${p.reference} paid ${p.number} (into ${p.paidTo}) and also ${other} (into ${account}). Two payments can have one number in two accounts: see both in the statements.`) }
+          seen.set(`${p.reference}\n${p.paidTo}`, p.number)
+        }
         sum.paid += r.paid; sum.returned += r.returned; sum.waiting += r.waiting
         console.log(`${b.id}: ${r.wrong.length ? 'DOES NOT ADD UP' : 'adds up'} | ${r.bills} bills, ${money(r.billed)} | paid ${money(r.paid)}, went back ${money(r.returned)}, waiting ${money(r.waiting)}\n    credits: ${c.bought} bought + ${c.byHand} by hand - ${c.used} used - ${c.back} back = ${c.available} left + ${c.held} set aside`)
         for (const w of r.wrong) console.log(`    WRONG: ${w}`)
@@ -59,13 +63,9 @@ async function main() {
   await withDb(entry, async (db) => {
     if (what === 'show' && !rest.length) { for (const b of await readBills(db)) { console.log(show(viewOf(b, today, false))); for (const e of b.entries) if (e.kind === 'REFUSED') console.log(`    refused: ${((e.cents ?? 0) / 100).toFixed(2)} ${e.currency}, ${e.reference}: ${e.note}`) } return }
     if (what === 'paid' && rest.length === 7) {
-      const [number, amount, currency, paidTo, paidOn, reference] = rest, cents = centsOf(amount), tidy = tidyReference(reference)
-      // One payment pays one bill, also across businesses. Each has its own database, so each is asked.
-      for (const b of businesses) if (b.id !== id) {
-        const used = await withDb(b, (d) => d.vyraBillEntry.findFirst({ where: { kind: 'PAID', reference: tidy }, select: { id: true } })).catch(() => { throw new Error(`${b.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`) })
-        if (used) throw new Error(`Payment ${tidy} already paid a bill of ${b.id}. Nothing was switched on.`)
-      }
-      const { repeated } = await settle(db, id, { number: number.toUpperCase(), cents, currency: currency.toUpperCase(), paidTo, paidOn, reference }, who)
+      const [number, amount, currency, paidTo, paidOn, reference] = rest, m = { number: number.toUpperCase(), cents: centsOf(amount), currency: currency.toUpperCase(), paidTo, paidOn, reference }
+      // One payment switches on one business. Each has its own database, so every one is locked and asked first: payment-claims.ts.
+      const { repeated } = await claimPayment(businesses, id, reference, paidTo, () => settle(db, id, m, who)).catch(async (e: unknown) => { if (e instanceof Claimed) await noteRefused(db, id, m, e.message, who).catch(() => null); throw e })
       if (repeated) console.log('Already written before; nothing changed.')
       return one(db, number.toUpperCase())
     }

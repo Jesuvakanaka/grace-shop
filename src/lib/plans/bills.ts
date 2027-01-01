@@ -302,6 +302,13 @@ export async function settle(db: PrismaClient, businessId: string, m: Money, act
   }
 }
 
+/** Money that was refused before it reached `settle` (it was counted at another business) is written on the bill too. */
+export async function noteRefused(db: PrismaClient, businessId: string, m: Money, why: string, actor: string): Promise<void> {
+  if (!m.number.startsWith(billPrefix(businessId))) return
+  const b = await db.vyraBill.findUnique({ where: { number: m.number }, select: { id: true } })
+  if (b) await db.vyraBillEntry.create({ data: { billId: b.id, kind: 'REFUSED', reference: tidyReference(m.reference), cents: m.cents, currency: m.currency.slice(0, 10), paidTo: m.paidTo.slice(0, 60), paidOn: isShopDay(m.paidOn) ? shopDayDate(m.paidOn) : null, note: why.slice(0, 300), actor } })
+}
+
 /**
  * The money went back, by Vyra or by the bank. What the bill gave goes back once: its days, its bigger plan, and the credits that
  * are still there. Credits already used stay used and are named, for a person to talk about. No product or photo is touched.

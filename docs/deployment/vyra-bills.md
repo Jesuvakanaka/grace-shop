@@ -55,3 +55,18 @@ payment numbers and amounts, never names. It ends with 1 when something is wrong
 Not here yet: paying inside the app (Paynow, EcoCash), tax invoices, sending bills by itself, ZiG, credits that expire (not decided).
 
 Undo: unset `VYRA_BILLING`; bills disappear from the screens and stay in the database.
+
+## One payment, one business (1 Jan 2027, `server/payment-claims.ts`)
+
+`bills.ts paid`, `plans.ts paid` and `studio-credits.ts fund` first lock the payment's number in every business's database
+(always in the same order), then ask every other business whether that payment was counted there, and only then write.
+Two people who claim one payment at the same moment go one after the other; the second is refused, and for a bill the
+refusal is written on that bill.
+
+- The same payment is: the same number (spaces and capital letters do not matter) into the same account.
+- A line written by hand names no account, so by hand the number alone decides.
+- Two payments with one number into two different accounts, at two businesses, both count; `bills.ts check` points at them
+  under "look" so that a person sees both in the statements.
+- Inside one business a number counts once whatever the account (`src/lib/plans/payment-once.ts`).
+- If any business cannot be read, nothing is switched on anywhere: it is not known whether the payment was used there.
+- A claim waits at most two minutes for another claim of the same number.
