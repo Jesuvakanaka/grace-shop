@@ -6,7 +6,7 @@ import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } 
 import { WebsiteError } from '@/lib/website/error'
 import { canKeep, KEPT_DAYS, NO_PLAN, planState, STUDIO, TRIAL_DAYS, TRIAL_KEPT_DAYS, websiteService, type Plan } from './stages'
 import { daysFrom } from './bill'
-import { billPaidBy, onePayment } from './payment-once'
+import { billPaidBy, byHand, onePayment, tidyReference } from './payment-once'
 import { paidPeriods } from './periods'
 import { isTier, rank, tierOf, tierOn, type Chosen, type Tier } from './tiers'
 
@@ -71,21 +71,28 @@ function needLater(until: string, now: StoredPlan, today: string) {
   if (until > addShopDays(today, 400)) throw new Error('That is more than 400 days from now. Look at the date again.')
 }
 
-/** A payment somebody has checked. The same reference counts once; with other details it is refused. Coming back is free. */
+/**
+ * A payment somebody has checked. Its number counts once for the whole business: the same again, for the same website, day and
+ * amount, is harmless however it is typed; anything else with that number is refused. Coming back is free.
+ */
 export const pay = (db: PrismaClient, service: string, until: string, reference: string, note: string, actor: string, today = planDay()) => {
   needWebsite(service)
-  if (!reference.trim() || !note.trim()) throw new Error('A payment needs its reference and the amount.')
-  // The same payment may not be counted for a bill and by hand, also by two people at the same moment: see payment-once.ts.
-  return db.$transaction(async (tx) => { await onePayment(tx, reference); return changeIn(tx, service, actor, async (now) => {
-    const bill = await billPaidBy(tx, reference)
+  const ref = tidyReference(reference) // tidied once, here; kept and compared only in this form
+  if (!ref || !note.trim()) throw new Error('A payment needs its reference and the amount.')
+  // One person at a time for one payment number, whatever it is for: see payment-once.ts.
+  return db.$transaction(async (tx) => { await onePayment(tx, ref); return changeIn(tx, service, actor, async (now) => {
+    const bill = await billPaidBy(tx, ref)
     if (bill) throw new Error(`This payment already paid bill ${bill}. Nothing was changed.`)
-    const before = await tx.servicePlanChange.findUnique({ where: { service_reference: { service, reference } } })
-    if (before) {
-      if (before.kind !== 'PAID' || key(before.paidUntil) !== until || before.note !== note) throw new Error('This reference was already used with other details. Nothing was changed.')
+    const used = await byHand(tx, ref)
+    if (used.fund) throw new Error('This payment number was already used for credits. Nothing was changed.')
+    if (used.plans.length) {
+      const [p] = used.plans
+      if (used.plans.length > 1 || p.service !== service) throw new Error('This payment number was already used for another website of this business. Nothing was changed.')
+      if (p.kind !== 'PAID' || key(p.paidUntil) !== until || p.note !== note) throw new Error('This reference was already used with other details. Nothing was changed.')
       return null
     }
     needLater(until, now, today)
-    return { kind: 'PAID', reference, note, plan: { ...now, paidUntil: until, trial: false, stoppedOn: null, noticeOn: null } }
+    return { kind: 'PAID', reference: ref, note, plan: { ...now, paidUntil: until, trial: false, stoppedOn: null, noticeOn: null } }
   }) })
 }
 

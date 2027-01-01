@@ -10,7 +10,7 @@ import { WebsiteError } from '@/lib/website/error'
 import { readWebsites } from '@/lib/websites/store'
 import { BIGGER_DAYS, biggerCents, CURRENCY, daysFrom, lineText, periodCents, periodEnd, SETUP, type Account, type BillLine, type Billing, type BillState, type BillTerms, type BillView, type Granted, type Seller, type SetupLevel } from './bill'
 import { dayText } from './day-text'
-import { onePayment, tidyReference } from './payment-once'
+import { byHand, onePayment, tidyReference } from './payment-once'
 import { paidPeriods } from './periods'
 import { changeIn, NEW_PLAN, planDay, readPlans, type StoredPlan } from './service'
 import { STUDIO_TERMS, WEBSITE_TERMS } from './agreement'
@@ -234,7 +234,8 @@ async function wrong(tx: Tx, b: Stored, m: Money, reference: string, today: stri
   if (m.paidOn < localDay(b.createdAt)) return 'The money arrived before the bill was made.'
   if (b.payBy && m.paidOn > storedShopDay(b.payBy)) return `The price was good until ${storedShopDay(b.payBy)}. Make a new bill.`
   if (await tx.vyraBillEntry.findFirst({ where: { kind: 'PAID', reference } })) return 'This payment already paid another bill.'
-  if ((await tx.servicePlanChange.findFirst({ where: { kind: 'PAID', reference: { equals: reference, mode: 'insensitive' } } })) || (await tx.studioEntry.findFirst({ where: { eventId: { equals: `fund-${reference}`, mode: 'insensitive' } } }))) return 'This payment was already written down by hand.'
+  const hand = await byHand(tx, reference) // any website of this business, or credits; old untidy references too
+  if (hand.plans.length || hand.fund) return 'This payment was already written down by hand.'
   return null
 }
 

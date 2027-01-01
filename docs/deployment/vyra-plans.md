@@ -65,7 +65,7 @@ money first, then write it down (`server/plans.ts` has every form):
     npx tsx server/plans.ts msasa style plan plus tendai
 
 - `list` shows every website of every business. Nobody is written to automatically: see the next part.
-- The same payment reference counts once. With another date or amount it is refused.
+- A payment's number counts once for the whole business: for any of its websites or for credits, by hand or on a bill, however it is typed ("MP 12" and "mp12" are one payment; spaces and capital letters do not matter, dots and dashes do). Exactly the same again, for the same website, day and amount, is harmless. Anything else with that number is refused. Old lines keep their reference as it was typed and still count.
 - `extend` gives days without a payment, for example while one is looked into. `hold` keeps everything whatever the date.
 - Every change is in `ServicePlanChange`, which the database lets nobody edit.
 

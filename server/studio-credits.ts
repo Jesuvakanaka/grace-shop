@@ -5,6 +5,7 @@
 import { PrismaClient } from '@prisma/client'
 import { post, readBalance, replay } from '../src/lib/studio/credits'
 import { answerRequest, openRequest } from '../src/lib/studio/requests'
+import { fundByHand } from '../src/lib/plans/payment-once'
 import { readDirectory } from './directory'
 
 const KIND = { fund: 'FUND', refund: 'REFUND', reversal: 'REVERSAL' } as const
@@ -27,7 +28,8 @@ async function main() {
   if (what === 'fund' && process.env.VYRA_BILLING) throw new Error('Payments are checked against a bill: use server/bills.ts.')
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try {
-    const { repeated } = await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())
+    // Money coming in goes through the rule "one payment number counts once for the whole business" (payment-once.ts).
+    const { repeated } = what === 'fund' ? await fundByHand(db, Number(credits), reference, who.trim()) : await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())
     const other = what === 'fund' && !repeated ? await answerRequest(db, Number(credits)) : null
     const b = await readBalance(db), r = await replay(db)
     if (r.available !== b.available || r.held !== b.held) throw new Error('The balance does not match its journal. Stop and look at it.')

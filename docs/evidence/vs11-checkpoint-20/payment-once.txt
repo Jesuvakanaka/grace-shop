@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: by hand, one after the other: the same payment typed another way is not counted again, for this website or the other one
+ok 1 - by hand, one after the other: the same payment typed another way is not counted again, for this website or the other one
+  ---
+  duration_ms: 4951.143042
+  type: 'test'
+  ...
+# Subtest: by hand: exactly the same again is harmless, however it is typed; other details are refused
+ok 2 - by hand: exactly the same again is harmless, however it is typed; other details are refused
+  ---
+  duration_ms: 164.811418
+  type: 'test'
+  ...
+# Subtest: by hand, at the same moment: one of many ways to type one payment is counted, for one website
+ok 3 - by hand, at the same moment: one of many ways to type one payment is counted, for one website
+  ---
+  duration_ms: 392.064958
+  type: 'test'
+  ...
+# Subtest: by hand first, then a bill paid with the same payment typed another way: refused and written down; the reverse too
+ok 4 - by hand first, then a bill paid with the same payment typed another way: refused and written down; the reverse too
+  ---
+  duration_ms: 244.396834
+  type: 'test'
+  ...
+# Subtest: a bill and a by-hand note for the same payment at the same moment, typed differently: one of them counts
+ok 5 - a bill and a by-hand note for the same payment at the same moment, typed differently: one of them counts
+  ---
+  duration_ms: 490.298828
+  type: 'test'
+  ...
+# Subtest: one bill for two websites is paid with one payment, both are switched on, and a repeat of it changes nothing
+ok 6 - one bill for two websites is paid with one payment, both are switched on, and a repeat of it changes nothing
+  ---
+  duration_ms: 212.034945
+  type: 'test'
+  ...
+# Subtest: references written down before this rule, with spaces and small letters, count as used
+ok 7 - references written down before this rule, with spaces and small letters, count as used
+  ---
+  duration_ms: 192.184954
+  type: 'test'
+  ...
+# Subtest: another business may have the same payment number: nothing of one is seen by the other
+ok 8 - another business may have the same payment number: nothing of one is seen by the other
+  ---
+  duration_ms: 259.268254
+  type: 'test'
+  ...
+# Subtest: credits bought by hand follow the same rule: once, harmless when repeated, and never with a payment used for a website or a bill
+ok 9 - credits bought by hand follow the same rule: once, harmless when repeated, and never with a payment used for a website or a bill
+  ---
+  duration_ms: 377.838762
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7871.499971
