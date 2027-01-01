@@ -1,0 +1,79 @@
+TAP version 13
+# Subtest: a making that was given up answers after the draft went on without it: paid photos are not wiped, a paid new look is not replaced by the old photo, a finished draft does not change
+not ok 1 - a making that was given up answers after the draft went on without it: paid photos are not wiped, a paid new look is not replaced by the old photo, a finished draft does not change
+  ---
+  duration_ms: 665.777889
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/studio-credits.test.ts:2:25881'
+  failureType: 'testCodeFailure'
+  error: |-
+    the three paid photos are still there
+    + actual - expected
+    
+      [
+    +   'products/9dbd79e26248b886e679610ebe37807d.webp',
+    +   '',
+    +   ''
+    -   'products/3d02da0907779d312ca6b1c05b17d45f.webp',
+    -   'products/401e10eef443f55466a5b84135fefee8.webp',
+    -   'products/6ce5aad8d556b77b4735a28797e9a637.webp'
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 'products/3d02da0907779d312ca6b1c05b17d45f.webp'
+    1: 'products/401e10eef443f55466a5b84135fefee8.webp'
+    2: 'products/6ce5aad8d556b77b4735a28797e9a637.webp'
+  actual:
+    0: 'products/9dbd79e26248b886e679610ebe37807d.webp'
+    1: ''
+    2: ''
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/studio-credits.test.ts:301:30)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# [capture] step failed for draft 2375 The image service is busy
+# [capture] step failed for draft 2375 The image service is busy
+# Subtest: a photo sent back as a mistake that could not be made again: finishing without it gives its 25 back, once; a photo sent back for another look does not
+not ok 2 - a photo sent back as a mistake that could not be made again: finishing without it gives its 25 back, once; a photo sent back for another look does not
+  ---
+  duration_ms: 406.795192
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/studio-credits.test.ts:2:28967'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    -   25,
+        0,
+    +   0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 25
+    1: 0
+  actual:
+    0: 0
+    1: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/studio-credits.test.ts:328:86)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2608.954192

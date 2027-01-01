@@ -1,0 +1,203 @@
+// Scratch review file (fresh23b). Setup copied from tests/studio-credits.test.ts. Observations are printed, not asserted,
+// so every scenario runs; lines starting with "FAULT" or "OK" are the findings.
+import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+
+process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-openai-key'
+process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-anthropic-key'
+
+import sharp from 'sharp'
+import prisma from '../src/lib/db'
+import { approveDraft } from '../src/lib/capture/approve'
+import { createDraft, rejectDraft, updateDraft } from '../src/lib/capture/drafts'
+import { regenerateSlot, runNextStep, type RunDeps } from '../src/lib/capture/run'
+import { LocalImageStorage } from '../src/lib/storage/local'
+import { post, readBalance, replay } from '../src/lib/studio/credits'
+
+const business = new AsyncLocalStorage<unknown>()
+const shop = <T>(work: () => Promise<T>): Promise<T> => business.run({ id: 'zp1666', brand: { name: 'Zp1666', tagline: '' } }, work)
+let storage: LocalImageStorage, dir = '', made = 0, broken = false
+const drafts: number[] = []
+const clear = async () => {
+  await prisma.$executeRawUnsafe('TRUNCATE "StudioEntry" RESTART IDENTITY')
+  await prisma.studioAccount.update({ where: { id: 1 }, data: { available: 0, held: 0, monthlyLimit: null } })
+}
+const pic = async () => { made++; return Buffer.from(await sharp(Buffer.from(Array.from({ length: 64 }, (_, i) => Math.imul(made * 64 + i + 1, 2654435761) >>> 24)), { raw: { width: 8, height: 8, channels: 1 } }).resize(80, 120, { kernel: 'nearest', fit: 'fill' }).png().toBuffer()) }
+const deps = (): RunDeps => ({
+  check: async () => ({ findings: [], model: 'zp1666-check' }),
+  storage,
+  writeListing: async () => ({ listing: { publicName: 'Zp1666 dress', description: 'Soft.', categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Dress', details: [] }, costCents: 1, writer: 'claude' }),
+  generateFashionPhoto: async () => { if (broken) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } },
+})
+const draft = async (imageMode: 'AI' | 'OWN' = 'AI') => {
+  const d = await shop(async () => createDraft(prisma, { imageMode, sellingPriceUsd: 20 }, { reference: [await pic()], own: imageMode === 'OWN' ? [await pic()] : [] }, storage))
+  drafts.push(d.id)
+  return d.id
+}
+const run = async (id: number, times: number) => { let d; for (let i = 0; i < times; i++) d = await shop(() => runNextStep(prisma, id, deps(), 'tendai')); return d! }
+const amounts = async () => { const { available, held } = await readBalance(prisma); assert.deepEqual(await replay(prisma), { available, held }, 'the journal adds up to the balance'); return [available, held] }
+const fund = (credits: number, ref = 'pay-1') => post(prisma, 'FUND', credits, ref, 'vyra')
+const row = (id: number) => prisma.captureDraft.findUniqueOrThrow({ where: { id } })
+const journal = async (id: number) => (await prisma.studioEntry.findMany({ where: { draftId: id }, orderBy: { id: 'asc' } })).map((e) => `${e.kind}${e.unit ? ':' + e.unit : ''}(${e.available}/${e.held})`).join(' ')
+const untilBusy = async (id: number) => { for (let i = 0; i < 200 && !(await row(id)).busySince; i++) await new Promise((r) => setTimeout(r, 10)) }
+const stale = (id: number) => prisma.captureDraft.update({ where: { id }, data: { busySince: new Date(Date.now() - 3600_000) } })
+/** A step whose AI answers only when `go` is called. */
+const gated = (id: number, fail = false, what: 'photo' | 'listing' = 'photo') => {
+  let go = () => {}; const gate = new Promise<void>((r) => { go = r })
+  const d = { ...deps() }
+  if (what === 'photo') d.generateFashionPhoto = async () => { await gate; if (fail) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } }
+  else { const w = d.writeListing; d.writeListing = (async (...a: Parameters<typeof w>) => { await gate; if (fail) throw new Error('The writer is busy'); return w(...a) }) as typeof w }
+  const step = shop(() => runNextStep(prisma, id, d, 'tendai'))
+  return { go, step }
+}
+const say = (s: string) => console.log(s)
+
+before(async () => {
+  process.env.GRACE_MULTI_BUSINESS = 'true'
+  ;(globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')] = business
+  dir = await mkdtemp(path.join(os.tmpdir(), 'fresh23b-')); storage = new LocalImageStorage(dir)
+})
+beforeEach(async () => { broken = false; await clear() })
+after(async () => {
+  const products = (await prisma.captureDraft.findMany({ where: { id: { in: drafts } }, select: { productId: true } })).flatMap((d) => d.productId ?? [])
+  await prisma.captureDraft.deleteMany({ where: { id: { in: drafts } } })
+  await prisma.stockMovement.deleteMany({ where: { productId: { in: products } } })
+  await prisma.product.deleteMany({ where: { id: { in: products } } })
+  await clear(); await rm(dir, { recursive: true, force: true }); await prisma.$disconnect()
+  delete process.env.GRACE_MULTI_BUSINESS; delete (globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')]
+})
+
+test('S1 a given-up making answers after a second step made all three photos', async () => {
+  await fund(100)
+  const id = await draft(); await run(id, 1)
+  const a = gated(id); await untilBusy(id); await stale(id)
+  const d = await run(id, 3)
+  say(`S1 before the late answer: ${d.status}, photos ${(await row(id)).generatedKeys.filter(Boolean).length}, balance ${await amounts()}`)
+  a.go(); await a.step
+  let r = await row(id)
+  say(`S1 after the late answer: ${r.status}, photos ${r.generatedKeys.filter(Boolean).length}, balance ${await amounts()}, journal ${await journal(id)}`)
+  if (r.generatedKeys.filter(Boolean).length < 3) say('FAULT S1: charged photos were wiped by the late answer')
+  broken = true; await run(id, 2); r = await row(id)
+  say(`S1 then the image service fails: ${r.status}`)
+  const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true }))
+  say(`S1 finished: product photos ${await prisma.productImage.count({ where: { productId } })}, balance ${await amounts()}, photo charges ${await prisma.studioEntry.count({ where: { draftId: id, kind: 'CHARGE', unit: { startsWith: 'photo' } } })}, journal ${await journal(id)}`)
+})
+
+test('S2 another look is paid, made and charged, then a given-up making of another photo answers late', async () => {
+  await fund(200)
+  const id = await draft(); await run(id, 3) // listing, photo-0, photo-1
+  const old0 = (await row(id)).generatedKeys[0]
+  const a = gated(id); await untilBusy(id); await stale(id) // photo-2 in the making, given up
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'A darker background', agreed: true }))
+  await run(id, 1) // the new look of photo-0
+  const new0 = (await row(id)).generatedKeys[0]
+  say(`S2 new look made: changed=${new0 !== old0 && !!new0}, balance ${await amounts()}`)
+  a.go(); await a.step
+  const r = await row(id)
+  say(`S2 after the late answer: ${r.status}, photo-0 is ${r.generatedKeys[0] === old0 ? 'THE OLD ONE' : r.generatedKeys[0] === new0 ? 'the new one' : 'other'}, balance ${await amounts()}, journal ${await journal(id)}`)
+  if (r.generatedKeys[0] === old0) say('FAULT S2: 25 credits charged for another look, and the old photo is back')
+})
+
+test('S3 a finished (approved) draft with a late photo: can the state be reached?', async () => {
+  for (const fail of [false, true]) {
+    await clear(); await fund(100, `s3-${fail}`)
+    const id = await draft(); await run(id, 2) // listing, photo-0
+    const a = gated(id, fail); await untilBusy(id); await stale(id) // photo-1 given up
+    broken = true; await run(id, 1); broken = false // a second step fails: FAILED
+    say(`S3 status before finishing: ${(await row(id)).status}`)
+    const res = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true })).then((x) => `approved, product ${x.productId ? 'made' : 'none'}`, (e) => `refused: ${e.message}`)
+    const bal = await amounts()
+    a.go(); await a.step
+    const r = await row(id)
+    say(`S3 (late ${fail ? 'failure' : 'photo'}): ${res}; balance before late ${bal}; after late: ${r.status}, photos ${r.generatedKeys.filter(Boolean).length}, product photos ${await prisma.productImage.count({ where: { productId: r.productId ?? -1 } })}, balance ${await amounts()}, journal ${await journal(id)}`)
+  }
+})
+
+test('S4 a free correction that then fails: what was charged and what is delivered', async () => {
+  await fund(80)
+  const id = await draft(); await run(id, 4)
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'The sleeves are too short' }))
+  broken = true; await run(id, 2)
+  const r = await row(id)
+  const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true }))
+  say(`S4 error redo then failure: ${r.status}; finished with ${await prisma.productImage.count({ where: { productId } })} photos; balance ${await amounts()}; journal ${await journal(id)}`)
+  // the same with a paid other look
+  await clear(); broken = false; await fund(105, 's4b')
+  const id2 = await draft(); await run(id2, 4)
+  await shop(() => regenerateSlot(prisma, id2, 1, { reason: 'change', words: 'A darker background', agreed: true }))
+  broken = true; await run(id2, 2)
+  const p2 = await shop(() => approveDraft(prisma, id2, { publish: false, username: 'tendai', looked: true }))
+  say(`S4b another look then failure: finished with ${await prisma.productImage.count({ where: { productId: p2.productId } })} photos; balance ${await amounts()}; journal ${await journal(id2)}`)
+})
+
+test('S5 a thrown-away draft is edited afterwards', async () => {
+  await fund(100)
+  const id = await draft(); await run(id, 2); await shop(() => rejectDraft(prisma, id))
+  const b = await row(id)
+  const res = await shop(() => updateDraft(prisma, id, { notes: 'changed after throwing away', sellingPriceUsd: 99, listing: { ...(b.listing as object), publicName: 'Changed after' } })).then(() => 'accepted', (e) => `refused: ${e.message}`)
+  const r = await row(id)
+  say(`S5 edit of a thrown-away draft: ${res}; status ${r.status}; notes ${JSON.stringify(r.notes)}; price ${r.sellingPriceUsd}; name ${(r.listing as { publicName: string }).publicName}`)
+  for (const [name, work] of [['run', () => runNextStep(prisma, id, deps())], ['regenerate', () => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'Darker please', agreed: true })], ['approve', () => approveDraft(prisma, id, { publish: false })], ['reject again', () => rejectDraft(prisma, id)]] as const) {
+    say(`S5 ${name} on thrown-away: ${await shop(work as () => Promise<unknown>).then(() => 'accepted', (e) => `refused: ${e.message}`)}; balance ${await amounts()}`)
+  }
+})
+
+test('S6 the description in a given-up making, draft thrown away, then it answers', async () => {
+  await fund(100)
+  const id = await draft()
+  const a = gated(id, false, 'listing'); await untilBusy(id)
+  for (let i = 0; i < 100 && !(await prisma.studioEntry.count({ where: { draftId: id } })); i++) await new Promise((r) => setTimeout(r, 10))
+  say(`S6 while fresh: ${await shop(() => rejectDraft(prisma, id)).then(() => 'thrown away', (e) => `refused: ${e.message}`)}; balance ${await amounts()}`)
+  await stale(id); await shop(() => rejectDraft(prisma, id)); const bal = await amounts()
+  a.go(); await a.step
+  const r = await row(id)
+  say(`S6 after late description: ${r.status}, listing ${r.listing ? 'SAVED' : 'none'}, balance ${bal} -> ${await amounts()}, journal ${await journal(id)}`)
+})
+
+test('S7 a late failure of a given-up making clears the claim of the making that is really running', async () => {
+  await fund(100)
+  const id = await draft(); await run(id, 1)
+  const a = gated(id, true); await untilBusy(id); await stale(id)
+  const b = gated(id); for (let i = 0; i < 200 && (await row(id)).busySince!.getTime() < Date.now() - 60_000; i++) await new Promise((r) => setTimeout(r, 10))
+  say(`S7 second making claimed freshly: busy ${(await row(id)).busySince !== null}; throw away now: ${await shop(() => rejectDraft(prisma, id)).then(() => 'ACCEPTED', (e) => `refused: ${e.message}`)}`)
+  a.go(); await a.step
+  const mid = await row(id)
+  say(`S7 after the late failure of the first: ${mid.status}, busySince ${mid.busySince}`)
+  const rej = await shop(() => rejectDraft(prisma, id)).then(() => 'ACCEPTED while the second is still being made', (e) => `refused: ${e.message}`)
+  b.go(); await b.step
+  const r = await row(id)
+  say(`S7 throw away during the second making: ${rej}; end: ${r.status}, photos ${r.generatedKeys.filter(Boolean).length}, balance ${await amounts()}, journal ${await journal(id)}`)
+})
+
+test('S8 single shop (no credits): thrown away during a making, late photo and late failure', async () => {
+  process.env.GRACE_MULTI_BUSINESS = 'false'
+  try {
+    for (const fail of [false, true]) {
+      const d0 = await createDraft(prisma, { imageMode: 'AI', sellingPriceUsd: 20 }, { reference: [await pic()], own: [] }, storage); drafts.push(d0.id)
+      const id = d0.id
+      await runNextStep(prisma, id, deps())
+      let go = () => {}; const gate = new Promise<void>((r) => { go = r })
+      const step = runNextStep(prisma, id, { ...deps(), generateFashionPhoto: async () => { await gate; if (fail) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } } })
+      await untilBusy(id)
+      const rej = await rejectDraft(prisma, id).then(() => 'accepted', (e) => `refused: ${e.message}`)
+      go(); await step
+      const r = await row(id)
+      say(`S8 single shop, late ${fail ? 'failure' : 'photo'}: throw away during making ${rej}; end ${r.status}, photos ${r.generatedKeys.filter(Boolean).length}`)
+    }
+  } finally { process.env.GRACE_MULTI_BUSINESS = 'true' }
+})
+
+test('S9 another look refused for the monthly limit or for too few credits: the paid photo stays', async () => {
+  const { setMonthlyLimit } = await import('../src/lib/studio/credits')
+  await fund(1000); await setMonthlyLimit(prisma, 100)
+  const id = await draft(); await run(id, 4); const k = (await row(id)).generatedKeys[1]
+  const look = () => shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed: true })).then(() => 'accepted', (e) => `refused (${e.status}): ${e.message}`)
+  say(`S9 limit 100, 80 used: ${await look()}; photo kept ${(await row(id)).generatedKeys[1] === k}; status ${(await row(id)).status}; balance ${await amounts()}`)
+  await setMonthlyLimit(prisma, null); await post(prisma, 'REFUND', 910, 'cash-s9', 'vyra')
+  say(`S9 10 credits left: ${await look()}; photo kept ${(await row(id)).generatedKeys[1] === k}; balance ${await amounts()}`)
+  for (const v of [0, -5]) { await setMonthlyLimit(prisma, v); const id2 = await draft(); const d = await run(id2, 1); say(`S9 limit ${v}: first step ${d.status} ${d.error ?? ''}; balance ${await amounts()}`) }
+})

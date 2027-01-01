@@ -1,0 +1,166 @@
+// Scratch review file (fresh23b). Random overlaps, with checks after every round. Setup copied from tests/studio-credits.test.ts.
+import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+
+process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-openai-key'
+process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-anthropic-key'
+
+import sharp from 'sharp'
+import prisma from '../src/lib/db'
+import { approveDraft } from '../src/lib/capture/approve'
+import { createDraft, rejectDraft, updateDraft } from '../src/lib/capture/drafts'
+import { regenerateSlot, runNextStep, type RunDeps } from '../src/lib/capture/run'
+import { LocalImageStorage } from '../src/lib/storage/local'
+import { post, readBalance, replay, reserve, setMonthlyLimit, takeCreditsBack } from '../src/lib/studio/credits'
+
+const business = new AsyncLocalStorage<unknown>()
+const shop = <T>(work: () => Promise<T>): Promise<T> => business.run({ id: 'zp1666', brand: { name: 'Zp1666', tagline: '' } }, work)
+let storage: LocalImageStorage, dir = '', made = 0
+const drafts: number[] = []
+const clear = async () => {
+  await prisma.$executeRawUnsafe('TRUNCATE "StudioEntry" RESTART IDENTITY')
+  await prisma.studioAccount.update({ where: { id: 1 }, data: { available: 0, held: 0, monthlyLimit: null } })
+}
+const pic = async () => { made++; return Buffer.from(await sharp(Buffer.from(Array.from({ length: 64 }, (_, i) => Math.imul(made * 64 + i + 1, 2654435761) >>> 24)), { raw: { width: 8, height: 8, channels: 1 } }).resize(80, 120, { kernel: 'nearest', fit: 'fill' }).png().toBuffer()) }
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const deps = (ms = 0, fail = false): RunDeps => ({
+  check: async () => ({ findings: [], model: 'zp1666-check' }),
+  storage,
+  writeListing: async () => { await wait(ms); if (fail) throw new Error('The writer is busy'); return { listing: { publicName: 'Zp1666 dress', description: 'Soft.', categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Dress', details: [] }, costCents: 1, writer: 'claude' } },
+  generateFashionPhoto: async () => { await wait(ms); if (fail) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } },
+})
+const draft = async () => {
+  const d = await shop(async () => createDraft(prisma, { imageMode: 'AI', sellingPriceUsd: 20 }, { reference: [await pic()], own: [] }, storage))
+  drafts.push(d.id)
+  return d.id
+}
+const row = (id: number) => prisma.captureDraft.findUniqueOrThrow({ where: { id } })
+let seed = Number(process.env.FRESH_SEED ?? 20270101)
+const rnd = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n }
+const faults: string[] = []
+
+before(async () => {
+  process.env.GRACE_MULTI_BUSINESS = 'true'
+  ;(globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')] = business
+  dir = await mkdtemp(path.join(os.tmpdir(), 'fresh23b-')); storage = new LocalImageStorage(dir)
+  const log = console.error; console.error = (...a: unknown[]) => { if (!String(a[0]).startsWith('[capture] step failed')) log(...a) }
+})
+beforeEach(clear)
+after(async () => {
+  const products = (await prisma.captureDraft.findMany({ where: { id: { in: drafts } }, select: { productId: true } })).flatMap((d) => d.productId ?? [])
+  await prisma.captureDraft.deleteMany({ where: { id: { in: drafts } } })
+  await prisma.stockMovement.deleteMany({ where: { productId: { in: products } } })
+  await prisma.product.deleteMany({ where: { id: { in: products } } })
+  await clear(); await rm(dir, { recursive: true, force: true }); await prisma.$disconnect()
+  delete process.env.GRACE_MULTI_BUSINESS; delete (globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')]
+})
+
+/** Everything that must hold for one draft and the balance when nothing is running. */
+async function check(id: number, where: string, funded: number, taken: number): Promise<string> {
+  const r = await row(id), entries = await prisma.studioEntry.findMany({ where: { draftId: id }, orderBy: { id: 'asc' } })
+  const kinds = entries.map((e) => `${e.kind}${e.unit ? ':' + e.unit : ''}`), bal = await readBalance(prisma), again = await replay(prisma)
+  const line = `${where}: ${r.status}, keys [${r.generatedKeys.map((k) => (k ? 'x' : '-')).join('')}], listing ${r.listing ? 'y' : 'n'}, busy ${r.busySince ? 'y' : 'n'}, balance ${bal.available}/${bal.held}, ${kinds.join(' ')}`
+  const bad = (what: string) => faults.push(`${what} | ${line}`)
+  if (again.available !== bal.available || again.held !== bal.held) bad('balance is not the journal')
+  if (bal.available < 0 || bal.held < 0) bad('below zero')
+  const heldHere = entries.reduce((n, e) => n + e.held, 0), closed = r.status === 'REJECTED' || r.status === 'APPROVED'
+  if (heldHere !== bal.held) bad(`set aside for the draft ${heldHere} is not the account's ${bal.held}`)
+  if (closed && heldHere !== 0) bad('closed draft with credits still set aside')
+  const rel = kinds.lastIndexOf('RELEASE'); if (rel >= 0 && rel !== kinds.length - 1) bad('something follows the giving back')
+  if (rel >= 0 && !closed) bad('credits went back and the draft is open')
+  const used = -entries.filter((e) => e.kind === 'CHARGE').reduce((n, e) => n + e.held, 0)
+  if (bal.available + bal.held + used !== funded - taken) bad(`credits do not add up: funded ${funded}, taken ${taken}, used ${used}`)
+  const n = (u: string) => kinds.filter((k) => k === `CHARGE:${u}`).length
+  if (r.listing && !n('listing')) bad('description delivered without a charge')
+  r.generatedKeys.forEach((k, i) => { if (k && !n(`photo-${i}`)) bad(`photo-${i} delivered without a charge`) })
+  if (r.status !== 'REJECTED') r.generatedKeys.forEach((k, i) => { if (!k && n(`photo-${i}`) && !kinds.includes(`FREE_REDO:photo-${i}`) && !kinds.includes(`HOLD:photo-${i}`)) bad(`photo-${i} charged and not there`) })
+  for (const u of ['photo-0', 'photo-1', 'photo-2']) if (n(u) > 1 + kinds.filter((k) => k === `HOLD:${u}`).length) bad(`${u} charged more often than agreed`)
+  return line
+}
+
+test('F1 random overlaps of making, throwing away, finishing, making again, editing, credits arriving and going back', async () => {
+  const ROUNDS = Number(process.env.FRESH_ROUNDS ?? 150), tally: Record<string, number> = {}, odd: Record<string, number> = {}
+  for (let round = 0; round < ROUNDS; round++) {
+    await clear(); let funded = 300, taken = 0
+    await post(prisma, 'FUND', 300, `f-${round}`, 'vyra')
+    if (rnd(4) === 0) await setMonthlyLimit(prisma, 105)
+    const id = await draft(), first = rnd(5)
+    for (let i = 0; i < first; i++) await shop(() => runNextStep(prisma, id, deps(), 'tendai'))
+    if (first && rnd(3) === 0) await shop(() => runNextStep(prisma, id, deps(0, true), 'tendai')) // FAILED
+    const names: string[] = []
+    const ops = Array.from({ length: 3 + rnd(4) }, (_, k) => {
+      const pick = process.env.FRESH_STALE && rnd(5) === 0 ? 9 : rnd(9), delay = rnd(8), ms = rnd(25)
+      const work: [string, () => Promise<unknown>] =
+        pick === 9 ? ['given-up', async () => { await wait(6); await prisma.captureDraft.updateMany({ where: { id, busySince: { not: null } }, data: { busySince: new Date(Date.now() - 3600_000) } }) }]
+        : pick <= 1 ? ['step', () => runNextStep(prisma, id, deps(ms), 'tendai')]
+        : pick === 2 ? ['step-fail', () => runNextStep(prisma, id, deps(ms, true), 'tendai')]
+        : pick === 3 ? ['reject', () => rejectDraft(prisma, id)]
+        : pick === 4 ? ['approve', () => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true })]
+        : pick === 5 ? ['again-change', () => regenerateSlot(prisma, id, rnd(3), { reason: 'change', words: 'A darker background', agreed: true })]
+        : pick === 6 ? ['again-error', () => regenerateSlot(prisma, id, rnd(3), { reason: 'error', words: 'The sleeves are too short' })]
+        : pick === 7 ? ['edit', () => updateDraft(prisma, id, { notes: `note ${round}-${k}` })]
+        : rnd(2) ? ['fund', async () => { const r = await post(prisma, 'FUND', 40, `f-${round}-${k}`, 'vyra'); if (!r.repeated) funded += 40 }]
+        : ['back', async () => { const t = await prisma.$transaction((tx) => takeCreditsBack(tx, 60, `b-${round}-${k}`, 'vyra')); taken += t }]
+      names.push(work[0])
+      return async () => { await wait(delay); return shop(work[1]) }
+    })
+    const done = await Promise.allSettled(ops.map((o) => o()))
+    done.forEach((d, i) => {
+      if (d.status === 'rejected') { const e = d.reason as { status?: number; message?: string; code?: string }; if (typeof e.status !== 'number') { const key = `${names[i]}: ${e.code ?? ''} ${String(e.message).replace(/\s+/g, ' ').slice(0, 260)}`; odd[key] = (odd[key] ?? 0) + 1 } }
+    })
+    const before = faults.length
+    const line = await check(id, `round ${round} [first ${first}; ${names.join(',')}]`, funded, taken)
+    const r = await row(id); tally[r.status] = (tally[r.status] ?? 0) + 1
+    // a closed draft does not change afterwards, whatever is tried
+    if (r.status === 'REJECTED' || r.status === 'APPROVED') {
+      await Promise.allSettled([() => runNextStep(prisma, id, deps(), 'tendai'), () => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'Darker please', agreed: true }), () => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'Wrong sleeves' }), () => rejectDraft(prisma, id), () => approveDraft(prisma, id, { publish: false, looked: true })].map((w) => shop(w as () => Promise<unknown>)))
+      const a = await row(id)
+      if (a.status !== r.status || a.generatedKeys.join() !== r.generatedKeys.join() || a.productId !== r.productId) faults.push(`closed draft changed afterwards | ${line}`)
+      await check(id, `round ${round} after more tries`, funded, taken)
+    } else {
+      // an open draft can always be brought to an end, and then nothing stays set aside
+      for (let i = 0; i < 6 && (await row(id)).status !== 'READY'; i++) await shop(() => runNextStep(prisma, id, deps(), 'tendai'))
+      const end = rnd(2) ? 'reject' : 'approve'
+      const res = await shop(() => (end === 'reject' ? rejectDraft(prisma, id) : approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true })) as Promise<unknown>).then(() => 'ok', (e) => String(e.message))
+      if (res !== 'ok') faults.push(`could not ${end} at the end: ${res} | ${line}`)
+      await check(id, `round ${round} after the end (${end})`, funded, taken)
+    }
+    if (faults.length > before && faults.length <= 12) console.log(`FAULT ${faults.slice(before).join('\n# FAULT ')}`)
+  }
+  console.log(`F1 ${ROUNDS} rounds: ends ${JSON.stringify(tally)}; faults ${faults.length}; errors that are not the program's own refusals: ${JSON.stringify(odd, null, 1)}`)
+})
+
+test('F2 thrown away first by a hair, then the step: the other order of the 24-round test', async () => {
+  const tally = { thrownFirst: 0, refused: 0, stepMade: 0 }; const start = faults.length
+  for (let round = 0; round < 60; round++) {
+    await clear(); await post(prisma, 'FUND', 100, `g-${round}`, 'vyra')
+    const id = await draft(); await shop(() => runNextStep(prisma, id, deps(), 'tendai'))
+    const [away, step] = await Promise.allSettled([shop(() => rejectDraft(prisma, id)), (async () => { if (round % 4) await wait(round % 4 - 1); return shop(() => runNextStep(prisma, id, deps(15), 'tendai')) })()])
+    const r = await row(id)
+    if (away.status === 'rejected') tally.refused++; else tally.thrownFirst++
+    if (r.generatedKeys.some(Boolean)) tally.stepMade++
+    if (step.status === 'rejected' && typeof (step.reason as { status?: number }).status !== 'number') faults.push(`step threw: ${step.reason}`)
+    await check(id, `F2 round ${round} (throw away ${away.status})`, 100, 0)
+  }
+  console.log(`F2 60 rounds: ${JSON.stringify(tally)}; faults ${faults.length - start}${faults.slice(start, start + 5).map((f) => '\n# FAULT ' + f).join('')}`)
+})
+
+test('F3 many at once: 40 drafts set aside at the same moment, then 40 first steps at the same moment', async () => {
+  await post(prisma, 'FUND', 10_000, 'h', 'vyra')
+  const ids: number[] = []; for (let i = 0; i < 40; i++) ids.push(await draft())
+  const errs: Record<string, number> = {}
+  const note = (r: PromiseSettledResult<unknown>[]) => r.forEach((x) => { if (x.status === 'rejected') { const k = `${(x.reason as { code?: string }).code ?? ''} ${String((x.reason as Error).message).replace(/\s+/g, ' ').slice(-160)}`; errs[k] = (errs[k] ?? 0) + 1 } })
+  note(await Promise.allSettled(ids.slice(0, 20).map((id) => reserve(prisma, { id, imageMode: 'AI' }, 'tendai'))))
+  const bal1 = await readBalance(prisma)
+  note(await Promise.allSettled(ids.map((id) => shop(() => runNextStep(prisma, id, deps(5), 'tendai')))))
+  const bal2 = await readBalance(prisma), failed = await prisma.captureDraft.findMany({ where: { id: { in: ids }, status: 'FAILED' }, select: { error: true } })
+  note(await Promise.allSettled(ids.map((id) => shop(() => rejectDraft(prisma, id)))))
+  const bal3 = await readBalance(prisma)
+  console.log(`F3 after 20 holds at once: ${bal1.available}/${bal1.held}; after 40 first steps at once: ${bal2.available}/${bal2.held}, failed drafts ${failed.length} ${JSON.stringify([...new Set(failed.map((f) => f.error))])}; after 40 throw-aways at once: ${bal3.available}/${bal3.held}; replay ${JSON.stringify(await replay(prisma))}; exceptions ${JSON.stringify(errs, null, 1)}`)
+})
+
+test('summary', () => { console.log(`ALL FAULTS (${faults.length}):${faults.slice(0, 40).map((f) => '\n# - ' + f).join('')}`); assert.ok(true) })

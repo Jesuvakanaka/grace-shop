@@ -1,0 +1,84 @@
+﹣ R receipts through the real command (4815.967504ms) # SKIP
+
+### moyo paid
+exit 0
+moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP12
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+
+### moyo returned
+exit 0
+moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | the money went back | 2027-01-01, EcoCash, MP12
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+
+### S-a control: 15 arrived, 7.50 went back
+exit 1
+WRONG: moyo bill V-MOYO-0001: written down as gone back (15.00 USD); the statement says 7.50 USD went back (line 3). 7.50 USD is not accounted for.
+2 statement line(s), 1 counted payment(s), 0 matched. STOP AND LOOK.
+
+### S-b reversal only, dated 2000-01-01, no arrival
+exit 0
+1 statement line(s), 1 counted payment(s), 0 matched. Every counted payment stands on the statement.
+
+### S-c 20 arrived, 15 went back
+exit 0
+look: line 2: 20.00 USD arrived in ecocash as payment MP12, and nobody has written it down.
+2 statement line(s), 1 counted payment(s), 0 matched. Every counted payment stands on the statement.
+
+### S-d a line dated tomorrow (2027-01-02)
+exit 1
+Line 2: 2027-01-02 has not come yet.
+
+### S-e today
+exit 0
+1 statement line(s), 1 counted payment(s), 0 matched. Every counted payment stands on the statement.
+
+### S-f comment lines: the short return is on line 6 of the file
+exit 1
+WRONG: moyo bill V-MOYO-0001: written down as gone back (15.00 USD); the statement says 1.00 USD went back (line 3). 14.00 USD is not accounted for.
+2 statement line(s), 1 counted payment(s), 0 matched. STOP AND LOOK.
+
+### S-g only bank named
+exit 0
+look: moyo bill V-MOYO-0001: counted into ecocash, which is not one of the accounts named for this statement. NOT JUDGED.
+look: line 2: 1.00 USD arrived in bank as payment ZZ9, and nobody has written it down.
+1 statement line(s), 1 counted payment(s), 0 matched, 1 NOT JUDGED (counted into accounts that were not named). Every counted payment into bank stands on the statement. The others were not looked at.
+
+### kuda distinct
+exit 0
+Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. If it went into the same account as theirs, it stays refused.
+
+### kuda by hand
+exit 0
+kuda s: online | paid until 2027-01-31 | NO PLAN CHOSEN
+
+### S-1 moyo 15 returned but only 7.50 went back; kuda 7.50 by hand arrived and went back wholly, still counted
+exit 0
+look: kuda a website, by hand: written down by hand, matched by its number only to line 4 (ecocash, 7.50 USD). See that the amount is right.
+4 statement line(s), 2 counted payment(s), 1 matched. Every counted payment stands on the statement.
+
+### S-1 control: without moyo's part return (kuda alone arrived and went back)
+exit 1
+WRONG: moyo bill V-MOYO-0001: written down as gone back (15.00 USD); the statement says 22.50 USD went back (line 3 and 5). 7.50 USD is not accounted for.
+look: kuda a website, by hand: written down by hand, matched by its number only to line 4 (ecocash, 7.50 USD). See that the amount is right.
+4 statement line(s), 2 counted payment(s), 1 matched. STOP AND LOOK.
+
+### check
+exit 0
+moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $15.00, waiting $0.00
+    credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+kuda: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+    credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+    look: Website days were written down by hand, without a bill (1 time).
+    look: payment number MP12 was counted for a website, by hand and also for V-MOYO-0001 of moyo. second person wrote down two different receipts.
+All: paid $15.00, went back $15.00, waiting $0.00. Everything adds up.
+✔ S statement through the real command (9986.314871ms)
+﹣ H by hand and gone back through the real commands (0.279852ms) # SKIP
+﹣ D days on the other money commands (0.158518ms) # SKIP
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 15440.791019

@@ -2,111 +2,135 @@ TAP version 13
 # Subtest: one payment number, however it is typed
 ok 1 - one payment number, however it is typed
   ---
-  duration_ms: 3.052875
+  duration_ms: 2.437275
   type: 'test'
   ...
 # Subtest: one account, however it is written: taken as the same
 ok 2 - one account, however it is written: taken as the same
   ---
-  duration_ms: 1.658866
+  duration_ms: 1.407103
   type: 'test'
   ...
 # Subtest: accounts that are two: not the same, so a claim is held (not refused) and a person decides
 ok 3 - accounts that are two: not the same, so a claim is held (not refused) and a person decides
   ---
-  duration_ms: 0.29929
+  duration_ms: 0.283909
   type: 'test'
   ...
 # Subtest: the known price of that: two accounts of which one number is inside the other look the same and are refused
 ok 4 - the known price of that: two accounts of which one number is inside the other look the same and are refused
   ---
-  duration_ms: 0.240198
+  duration_ms: 0.173307
+  type: 'test'
+  ...
+# Subtest: two receipt descriptions: the same however typed, different when an amount, a day or a word differs
+ok 5 - two receipt descriptions: the same however typed, different when an amount, a day or a word differs
+  ---
+  duration_ms: 1.952723
   type: 'test'
   ...
 # Subtest: a statement is read strictly: a line that is not clear stops everything
-ok 5 - a statement is read strictly: a line that is not clear stops everything
+ok 6 - a statement is read strictly: a line that is not clear stops everything
   ---
-  duration_ms: 4.202099
+  duration_ms: 5.688178
   type: 'test'
   ...
 # Subtest: every counted payment stands on a settled line of its own
-ok 6 - every counted payment stands on a settled line of its own
+ok 7 - every counted payment stands on a settled line of its own
   ---
-  duration_ms: 1.100326
+  duration_ms: 1.419938
   type: 'test'
   ...
 # Subtest: what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
-ok 7 - what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
+ok 8 - what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
   ---
-  duration_ms: 0.924664
+  duration_ms: 1.035328
   type: 'test'
   ...
 # Subtest: two really different payments with one number (two accounts, two lines): both stand, each on its own line
-ok 8 - two really different payments with one number (two accounts, two lines): both stand, each on its own line
+ok 9 - two really different payments with one number (two accounts, two lines): both stand, each on its own line
   ---
-  duration_ms: 0.181479
+  duration_ms: 0.136733
   type: 'test'
   ...
 # Subtest: what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
-ok 9 - what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
+ok 10 - what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
   ---
-  duration_ms: 0.525652
+  duration_ms: 0.437095
   type: 'test'
   ...
 # Subtest: money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
-ok 10 - money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
+ok 11 - money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
   ---
-  duration_ms: 0.344679
+  duration_ms: 0.390199
   type: 'test'
   ...
 # Subtest: a line that is in the export twice stands for one payment only
-ok 11 - a line that is in the export twice stands for one payment only
+ok 12 - a line that is in the export twice stands for one payment only
   ---
-  duration_ms: 0.147305
+  duration_ms: 0.137311
   type: 'test'
   ...
 # Subtest: a payment counted into an account that was not named is said to be NOT JUDGED, and counted
-ok 12 - a payment counted into an account that was not named is said to be NOT JUDGED, and counted
+ok 13 - a payment counted into an account that was not named is said to be NOT JUDGED, and counted
   ---
-  duration_ms: 0.177318
+  duration_ms: 0.143165
   type: 'test'
   ...
 # Subtest: numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
-ok 13 - numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
+ok 14 - numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
   ---
-  duration_ms: 0.239045
+  duration_ms: 0.23838
   type: 'test'
   ...
 # Subtest: a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line
-ok 14 - a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line
+ok 15 - a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line
   ---
-  duration_ms: 0.686794
+  duration_ms: 0.632747
   type: 'test'
   ...
 # Subtest: written down as wholly gone back, and less went back ($15 counted, $1 back): WRONG, with the difference; so is no money going back at all
-ok 15 - written down as wholly gone back, and less went back ($15 counted, $1 back): WRONG, with the difference; so is no money going back at all
+ok 16 - written down as wholly gone back, and less went back ($15 counted, $1 back): WRONG, with the difference; so is no money going back at all
   ---
-  duration_ms: 0.37736
+  duration_ms: 0.464474
   type: 'test'
   ...
 # Subtest: a day that does not exist, or a day that has not come, is no line
-ok 16 - a day that does not exist, or a day that has not come, is no line
+ok 17 - a day that does not exist, or a day that has not come, is no line
   ---
-  duration_ms: 0.330283
+  duration_ms: 0.289188
   type: 'test'
   ...
 # Subtest: written down by hand as gone back (no amount is known): less going back than arrived is WRONG; all of it is a thing to look at
-ok 17 - written down by hand as gone back (no amount is known): less going back than arrived is WRONG; all of it is a thing to look at
+ok 18 - written down by hand as gone back (no amount is known): less going back than arrived is WRONG; all of it is a thing to look at
   ---
-  duration_ms: 0.221006
+  duration_ms: 0.204054
   type: 'test'
   ...
-1..17
-# tests 17
+# Subtest: a return is not made whole by a line that takes another arrival back; nor by a line dated before the payment; nor when another amount arrived
+ok 19 - a return is not made whole by a line that takes another arrival back; nor by a line dated before the payment; nor when another amount arrived
+  ---
+  duration_ms: 0.641461
+  type: 'test'
+  ...
+# Subtest: by hand and gone back: everything that arrived under the number is the measure, in whatever order the lines stand
+ok 20 - by hand and gone back: everything that arrived under the number is the measure, in whatever order the lines stand
+  ---
+  duration_ms: 0.147463
+  type: 'test'
+  ...
+# Subtest: a message names the line as a person counts it in the file, and a day before 2000 is said to be that
+ok 21 - a message names the line as a person counts it in the file, and a day before 2000 is said to be that
+  ---
+  duration_ms: 0.202856
+  type: 'test'
+  ...
+1..21
+# tests 21
 # suites 0
-# pass 17
+# pass 21
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 309.892799
+# duration_ms 265.27536

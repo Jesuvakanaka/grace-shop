@@ -1,0 +1,48 @@
+import { matchStatement, readStatement, type Counted } from '/home/user/vs11-spike/src/lib/plans/statement'
+import { tidyReference } from '/home/user/vs11-spike/src/lib/plans/payment-once'
+const HEAD = 'day,account,amount,currency,reference,state\n'
+const bill = (business: string, reference: string, o: Partial<Counted> = {}): Counted => ({ business, what: `bill V-${business.toUpperCase()}-0001`, reference, account: 'ecocash', cents: 1500, currency: 'USD', day: '2027-01-01', ...o })
+const hand = (business: string, reference: string, o: Partial<Counted> = {}): Counted => ({ business, what: 'a website, by hand', reference, account: null, cents: null, currency: null, day: null, ...o })
+const show = (title: string, csv: string, counted: Counted[], accounts = ['ecocash', 'bank']) => { let r: unknown; try { r = matchStatement(readStatement(HEAD + csv, '2027-01-01'), counted, accounts) } catch (e) { r = `THROWS ${(e as Error).message}` } console.log(`\n## ${title}\n${csv}\n=> ${JSON.stringify(r, null, 1)}`) }
+
+show('S1 moyo bill 15 returned, only 7.50 really went back; kuda by hand same number, its 7.50 arrived and went back wholly',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,7.50,USD,MP 12,reversed\n2026-12-31,ecocash,7.50,USD,MP 12,settled\n2027-01-01,ecocash,7.50,USD,MP 12,reversed',
+  [bill('moyo', 'MP12', { returned: true }), hand('kuda', 'MP12')])
+show('S1b same but kuda money in bank (by hand, any account)',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,7.50,USD,MP 12,reversed\n2026-12-31,bank,7.50,USD,MP 12,settled\n2027-01-01,ecocash,7.50,USD,MP 12,reversed',
+  [bill('moyo', 'MP12', { returned: true }), hand('kuda', 'MP12')])
+show('S2 returned 15; reversal line dated years before the payment (2000-01-01), no arriving line',
+  '2000-01-01,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })])
+show('S3 returned 15; 20 arrived, 15 went back',
+  '2026-12-30,ecocash,20.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })])
+show('S4 returned 15; arrived twice, went back once',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })])
+show('S5 returned 15; two true returns 7.50 same day (documented limit)',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,7.50,USD,MP 12,reversed\n2026-12-31,ecocash,7.50,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })])
+show('S6 returned 15; the reversal is pending',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,pending', [bill('moyo', 'MP12', { returned: true })])
+show('S7 returned bill in account not named', '2026-12-30,ecocash,15.00,USD,MP 99,settled', [bill('moyo', 'MP12', { returned: true, account: 'bank' })], ['ecocash'])
+show('S8 two businesses same number, moyo ecocash returned, kuda bank not returned; bank reversed 15; ecocash nothing back',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-30,bank,15.00,USD,MP 12,settled\n2026-12-31,bank,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true }), bill('kuda', 'MP12', { account: 'bank' })])
+show('S9 moyo ecocash returned 15 (all back), kuda by hand not returned, only moyo lines on statement',
+  '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,reversed', [hand('kuda', 'MP12'), bill('moyo', 'MP12', { returned: true })])
+show('S10 both businesses returned, same account (legacy), each 15 arrived and went back on different days',
+  '2026-12-29,ecocash,15.00,USD,MP 12,settled\n2026-12-30,ecocash,15.00,USD,MP 12,reversed\n2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true }), bill('kuda', 'MP12', { returned: true })])
+show('S11 moyo bill 30 returned (15 really back); kuda bill 15 same account NOT returned whose money went back',
+  '2026-12-29,ecocash,30.00,USD,MP 12,settled\n2026-12-30,ecocash,15.00,USD,MP 12,reversed\n2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,15.00,USD,MP 12,reversed', [bill('kuda', 'MP12'), bill('moyo', 'MP12', { cents: 3000, returned: true })])
+show('S12 by hand returned (unreachable from command?), arriving line in another currency than back',
+  '2026-12-29,ecocash,15.00,USD,MP 12,settled\n2026-12-30,bank,15.00,USD,MP 12,reversed', [hand('moyo', 'MP12', { returned: true })])
+show('S13 by hand returned; two arrivals 15 + 15, one back 15', '2026-12-29,ecocash,15.00,USD,MP 12,settled\n2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-30,ecocash,15.00,USD,MP 12,reversed', [hand('moyo', 'MP12', { returned: true })])
+show('S14 by hand returned; arrival 15 + arrival 1; back 1 (first settled is 15?) reorder: arrival 1 first', '2026-12-29,ecocash,1.00,USD,MP 12,settled\n2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-30,ecocash,1.00,USD,MP 12,reversed', [hand('moyo', 'MP12', { returned: true })])
+show('S15 comment lines shift numbers', '# exported 1 Jan\n\n2026-12-30,ecocash,15.00,USD,MP 12,settled\n# note\n2026-12-31,ecocash,1.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })])
+
+console.log('\n## DAYS (today 2027-01-01)')
+for (const day of ['2027-02-31', '2027-02-29', '2024-02-29', '2100-02-29', '2000-02-29', '1900-02-29', '1999-12-31', '2000-01-01', '0000-01-01', '9999-12-31', '2027-01-01', '2027-01-02', '2026-12-32', '2026-00-00', ' 2026-12-31 ', '2026-12-31T00:00', '2026-1-1', '20261231', '31-12-2026', '2026/12/31', '２０２６-12-31', '٢٠٢٦-12-31', '2026-12-31\u200b', '+2026-12-31', '-2026-12-31', '2026-12-31Z'])
+  for (const today of ['2027-01-01', undefined]) { let r: string; try { r = 'ACCEPTED as ' + readStatement(`${HEAD}${day},ecocash,15.00,USD,MP 12,settled`, today)[0].day } catch (e) { r = (e as Error).message } console.log(JSON.stringify(day), 'today=' + today, '=>', r) }
+for (const today of ['', '2027-1-1', 'tomorrow', '2026-12-31 ']) { let r: string; try { r = 'ACCEPTED ' + readStatement(`${HEAD}2030-01-01,ecocash,15.00,USD,MP 12,settled`, today)[0].day } catch (e) { r = (e as Error).message } console.log('odd today', JSON.stringify(today), '=>', r) }
+console.log('\n## AMOUNTS')
+for (const a of ['0.00', '0.01', '-1.00', '+1.00', '1.0', '1', '1,00', '9999999.99', '10000000.00', '1e2.00', ' 1.00', '1.005', '0.29', '1.15', '٣.٠٠'])
+  { let r: string; try { r = 'cents ' + readStatement(`${HEAD}2026-12-31,ecocash,${a},USD,MP 12,settled`)[0].cents } catch (e) { r = (e as Error).message } console.log(JSON.stringify(a), '=>', r) }
+console.log('\n## tidy pairs')
+for (const [a, b] of [['Bank line 3 Jan $150 ref 77', 'Bank line 3 Jan $1.50 ref 77'], ['EcoCash 1/12/2026 $5.00', 'EcoCash 11/2/2026 $5.00'], ['EcoCash 1 Jan $15 MP 12', 'EcoCash 1 Jan $15 MP 12 x'], ['ECOCASH 1 Jan $15 MP 12', 'EC0CASH 1 Jan $15 MP 12'], ['Bank line 1 Jan $15 ref 77', 'Bank Iine 1 Jan $15 ref 77'], ['Bank line 1 Jan $15 ref 77', 'Bank \u04C0ine 1 Jan $15 ref 77'], ['Bank line 1 Jan $15 ref 77', 'Bank líne 1 Jan $15 ref 77'], ['Bank line 1 Jan $15 ref 77', 'Bank l\u200bine 1 Jan $15 ref 77'], ['Bank line 1 Jan $15 ref 77', 'Bank line 1 Jan $15 ref 77 \u{1F600}'], ['Bank line 1 Jan $15 ref 77', 'Bаnk linе 1 Jаn $15 rеf 77'], ['Bank line 1 Jan $15 ref 77', 'Bank line 1 Jan $15 ref 7７'], ['रसीद किताब 1 जनवरी 15', 'रसीद कीताब 1 जनवरी 15'], ['Bank line 1 Jan $15 ref 77', 'Bank line 1 Jan $15 ref 77x\u0301'.replace('x', '')], ['Bank line 1 Jan $15 ref 77', 'Bank line I Jan $15 ref 77'], ['Bank line 1 Jan $15 ref 77', 'Bank line Ⅰ Jan $15 ref 77'], ['Bank line 1 Jan $15 ref ½', 'Bank line 1 Jan $15 ref 12'], ['Straße 5 bank 1 Jan 15', 'Strasse 5 bank 1 Jan 15']] as const)
+  console.log(JSON.stringify(a), 'vs', JSON.stringify(b), '=>', tidyReference(a) === tidyReference(b) ? 'SAME (refused)' : 'DIFFERENT (accepted)')

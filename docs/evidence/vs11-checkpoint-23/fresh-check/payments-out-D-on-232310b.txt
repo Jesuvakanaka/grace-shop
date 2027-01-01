@@ -1,0 +1,107 @@
+﹣ R receipts through the real command (5387.161569ms) # SKIP
+﹣ S statement through the real command (11.37155ms) # SKIP
+﹣ H by hand and gone back through the real commands (0.146771ms) # SKIP
+
+### bills paid, day "2026-02-30"
+exit 1
+Write the amount as 54.00 and the day as 2027-01-31.
+
+### bills paid, day "2026-12-32"
+exit 1
+Write the amount as 54.00 and the day as 2027-01-31.
+
+### bills paid, day "0000-01-01"
+exit 1
+The money arrived before the bill was made. Nothing was switched on. This is written down.
+
+### bills paid, day "9999-12-31"
+exit 1
+The day the money arrived has not come yet. Nothing was switched on. This is written down.
+
+### bills paid, day " 2027-01-01 "
+exit 0
+moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP77
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+
+### bills paid, day "2027-01-01T00:00"
+exit 1
+Write the amount as 54.00 and the day as 2027-01-31.
+
+### bills paid, day "2027/01/01"
+exit 1
+Write the amount as 54.00 and the day as 2027-01-31.
+
+### bills paid, day "2027-1-1"
+exit 1
+Write the amount as 54.00 and the day as 2027-01-31.
+
+### bills paid, day "٢٠٢٧-01-01"
+exit 1
+Write the amount as 54.00 and the day as 2027-01-31.
+
+### bills paid, day "2026-12-31"
+exit 0
+Already written before; nothing changed.
+moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP77
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+
+### bills paid, day "2027-01-02"
+exit 0
+Already written before; nothing changed.
+moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP77
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+PAID entries: 1 REFUSED entries: [{"paidOn":"1900-01-01T00:00:00.000Z","note":"The money arrived before the bill was made."},{"paidOn":"9999-12-31T00:00:00.000Z","note":"The day the money arrived has not come yet."}]
+
+### plans paid until "2027-02-30"
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans paid until "2027-02-31"
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans paid until "2027-02-29"
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans paid until "2027-13-01"
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans paid until "2027-04-31"
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans paid until " 2027-02-28 "
+exit 0
+kuda s: online | paid until 2027-02-28 | NO PLAN CHOSEN
+
+### plans paid until "9999-12-31"
+exit 1
+That is more than 400 days from now. Look at the date again.
+
+### plans paid until "2027-2-28"
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans paid until "2028-02-29"
+exit 1
+That is more than 400 days from now. Look at the date again.
+
+### plans extend until 2027-06-31
+exit 1
+Write the last paid day as 2027-01-31.
+
+### plans extend until 2027-11-31
+exit 1
+Write the last paid day as 2027-01-31.
+[{"service":"website:s","paidUntil":"2027-02-28T00:00:00.000Z"}]
+✔ D days on the other money commands (16596.668394ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 22672.840491

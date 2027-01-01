@@ -1,0 +1,155 @@
+// Scratch probe of the independent reviewer (fresh23a). Own databases vs11_fresh23a_*. Prints, asserts little.
+import { execFileSync, spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+import { periodEnd } from '@/lib/plans/bill'
+import { makeBill, readBills, type Want } from '@/lib/plans/bills'
+import { planDay } from '@/lib/plans/service'
+import { reviewDistinct } from '../../server/payment-claims'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
+const IDS = ['moyo', 'kuda'] as const
+type Id = (typeof IDS)[number]
+const name = (id: Id) => `vs11_fresh23a_${id}`
+const seller = { name: 'Vyra (made up)', address: '1 Example Road, Harare' }
+const eco = { id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }, bank = { id: 'bank', name: 'Bank', to: '000111', holder: 'Vyra Example' }
+const OLD = JSON.stringify({ seller, accounts: [eco, bank], test: true })
+process.env.VYRA_BILLING = OLD
+const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+const hosts = (id: Id) => ({ s: `s.${id}.example`, t: `t.${id}.example` })
+const DIRECTORY = JSON.stringify(IDS.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), office: `office.${id}.example`, websites: hosts(id), photos: `p-${id}` })))
+const ENV = (billing: string | null) => { const e: NodeJS.ProcessEnv = { ...process.env, VYRA_DIRECTORY: DIRECTORY, GRACE_IMAGE_STORAGE: 'local' }; for (const id of IDS) e[`VYRA_DB_${id.toUpperCase()}`] = url(name(id)); if (billing) e.VYRA_BILLING = billing; else delete e.VYRA_BILLING; return e }
+const db = {} as Record<Id, PrismaClient>
+const S = 'website:s', today = planDay(), month = periodEnd(today, 1)
+const dayBefore = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+const one = (service: string): Want => ({ kind: 'period', months: 1, websites: [{ service, tier: 'essential' }] })
+const bill = async (id: Id) => makeBill(db[id], { id, name: id, hosts: hosts(id) }, one(S), 'owner')
+const cents = async (id: Id, number: string) => ((await readBills(db[id])).find((x) => x.number === number)!.cents / 100).toFixed(2)
+type End = { code: number; out: string }
+function run(program: 'bills' | 'plans' | 'studio-credits', args: string[], billing: string | null = OLD): Promise<End> {
+  return new Promise((done) => {
+    const p = spawn('npx', ['tsx', `server/${program}.ts`, ...args], { cwd: ROOT, env: ENV(billing) }); let out = ''
+    p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out }))
+  })
+}
+const paid = async (id: Id, number: string, reference: string, account: string, day = today) => run('bills', [id, 'paid', number, await cents(id, number), 'USD', account, day, reference, 'desk'])
+const distinct = (id: Id, reference: string, other: Id, mine: string, theirs: string, who = 'second person') => run('bills', [id, 'distinct', reference, other, mine, theirs, who])
+const say = (title: string, r: End) => console.log(`\n### ${title}\nexit ${r.code}\n${r.out.trim()}`)
+const file = '/tmp/fresh23a/statement.csv', HEAD = 'day,account,amount,currency,reference,state\n'
+const statement = (csv: string, ...accounts: string[]) => { writeFileSync(file, csv.startsWith('#') ? csv : HEAD + csv); return run('bills', ['statement', file, ...accounts]) }
+const directory = () => IDS.map((id) => ({ id, name: id, office: '', websites: hosts(id), photos: '', databaseUrl: url(name(id)) })) as never
+
+before(async () => {
+  for (const id of IDS) {
+    await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`); await admin(`CREATE DATABASE ${name(id)}`)
+    execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(name(id)), DIRECT_URL: url(name(id)) }, stdio: 'pipe' })
+    db[id] = new PrismaClient({ datasources: { db: { url: url(name(id)) } } })
+  }
+})
+after(async () => { for (const id of IDS) { await db[id]?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`) } })
+beforeEach(async () => {
+  for (const id of IDS) {
+    await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website" RESTART IDENTITY CASCADE')
+    await db[id].$executeRawUnsafe('TRUNCATE "PaymentReview" RESTART IDENTITY')
+    await db[id].studioAccount.upsert({ where: { id: 1 }, create: { id: 1 }, update: { available: 0, held: 0 } })
+    for (const [i, w] of ['s', 't'].entries()) await db[id].website.create({ data: { id: w, name: w === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
+  }
+})
+const only = process.env.FRESH_ONLY ?? ''
+const T = (n: string, f: () => Promise<void>) => test(n, { skip: !!only && !n.startsWith(only) }, f)
+
+T('R receipts through the real command', async () => {
+  const m = await bill('moyo'); say('setup paid', await paid('moyo', m, 'MP 12', 'ecocash'))
+  const rows = () => db.kuda.$queryRawUnsafe<{ ownReceipt: string; otherReceipt: string; reviewer: string }[]>('SELECT "ownReceipt", "otherReceipt", "reviewer" FROM "PaymentReview"')
+  const base = 'Bank statement line of 1 January 2027, fifteen dollars, '.repeat(6)
+  const E = '\u{1F600}'
+  const cases: [string, string, string][] = [
+    ['different amounts $150 and $1.50', 'Bank line 3 Jan $150 ref 77', 'Bank line 3 Jan $1.50 ref 77'],
+    ['different days 1/12/2026 and 11/2/2026', 'EcoCash 1/12/2026 $5.00 from 0771', 'EcoCash 11/2/2026 $5.00 from 0771'],
+    ['different amounts 15.00 and 1500', 'EcoCash 1 Jan USD 15.00 sender A', 'EcoCash 1 Jan USD 1500 sender A'],
+    ['same receipt, letter O against digit 0', 'ECOCASH 1 Jan $15 MP 12', 'EC0CASH 1 Jan $15 MP 12'],
+    ['same receipt, one accent', 'Bank line 1 Jan $15 ref 77', 'Bank líne 1 Jan $15 ref 77'],
+    ['same receipt, small L against capital i', 'Bank line 1 Jan $15 ref 77', 'Bank Iine 1 Jan $15 ref 77'],
+    ['same receipt, Cyrillic palochka for l', 'Bank line 1 Jan $15 ref 77', 'Bank \u04C0ine 1 Jan $15 ref 77'],
+    ['same receipt, one letter more', 'Bank line 1 Jan $15 ref 77', 'Bank line 1 Jan $15 ref 77 x'],
+    ['same receipt, words in another order', 'Bank line 1 Jan $15 ref 77', 'ref 77 Bank line 1 Jan $15'],
+    ['exactly 300 and 300', `${base.slice(0, 299)}A`, `${base.slice(0, 299)}B`],
+    ['301 and 300', `${base.slice(0, 300)}A`, `${base.slice(0, 299)}B`],
+    ['151 emoji after 8 letters: 159 characters as a person counts', `Receipt A ${E.repeat(146)}`, 'Bank line 1 Jan $15 ref 77'],
+    ['145 emoji after 10: 300 units', `Receipt A ${E.repeat(145)}`, 'Bank line 1 Jan $15 ref 77'],
+    ['raw 500 long with runs of spaces, 300 when tidied', `${'ab   '.repeat(100)}`.trim() + ' z', 'Bank line 1 Jan $15 ref 77'],
+    ['newline and tab inside, zero-width space at the end', 'Bank line\n1 Jan\t$15 ref 77\u200b', 'EcoCash message 1 Jan $15\u00a0'],
+    ['seven letters or digits only', '$$ 1234567 $$', 'Bank line 1 Jan $15 ref 77'],
+    ['terminal escape inside', 'Bank \u001b[2J\u001b[31mline 1 Jan $15 ref 77', 'EcoCash message 1 Jan $15'],
+  ]
+  for (const [title, a, b] of cases) {
+    await db.kuda.$executeRawUnsafe('TRUNCATE "PaymentReview" RESTART IDENTITY')
+    const r = await distinct('kuda', 'MP12', 'moyo', a, b), kept = await rows()
+    console.log(`\n### R: ${title}\n  mine   (${a.length} units, ${[...a].length} code points): ${JSON.stringify(a.length > 90 ? a.slice(0, 40) + '…' + a.slice(-20) : a)}\n  theirs (${b.length} units): ${JSON.stringify(b.length > 90 ? b.slice(0, 40) + '…' + b.slice(-20) : b)}\n  exit ${r.code}: ${r.out.trim().slice(0, 160)}\n  kept: ${kept.map((k) => JSON.stringify([k.ownReceipt.length, k.ownReceipt.length > 90 ? k.ownReceipt.slice(0, 30) + '…' + k.ownReceipt.slice(-12) : k.ownReceipt, k.otherReceipt.length > 90 ? k.otherReceipt.slice(-12) : k.otherReceipt])).join(' ') || 'nothing'}`)
+  }
+  // a second, different review for the same use
+  await db.kuda.$executeRawUnsafe('TRUNCATE "PaymentReview" RESTART IDENTITY')
+  say('first review', await distinct('kuda', 'MP12', 'moyo', 'EcoCash message 1 Jan $15 from 0771', 'Bank line 1 Jan $15 ref 77'))
+  say('second review with other words', await distinct('kuda', 'MP12', 'moyo', 'something else entirely 12345', 'and another thing 67890'))
+  console.log(JSON.stringify(await rows()))
+  // reviewer
+  await db.kuda.$executeRawUnsafe('TRUNCATE "PaymentReview" RESTART IDENTITY')
+  say('reviewer of 81', await distinct('kuda', 'MP12', 'moyo', 'EcoCash message 1 Jan $15 from 0771', 'Bank line 1 Jan $15 ref 77', 'x'.repeat(81)))
+  say('reviewer of 80', await distinct('kuda', 'MP12', 'moyo', 'EcoCash message 1 Jan $15 from 0771', 'Bank line 1 Jan $15 ref 77', 'x'.repeat(80)))
+  await db.kuda.$executeRawUnsafe('TRUNCATE "PaymentReview" RESTART IDENTITY')
+  say('reviewer with a newline', await distinct('kuda', 'MP12', 'moyo', 'EcoCash message 1 Jan $15 from 0771', 'Bank line 1 Jan $15 ref 77', 'desk\nmoyo: adds up | forged line'))
+  const k = await bill('kuda'); say('kuda paid after review', await paid('kuda', k, 'MP 12', 'bank')); say('check', await run('bills', ['check']))
+  // direct call: NUL and lone surrogate
+  for (const [t, a] of [['NUL', 'Bank line 1 Jan\u0000 $15 ref 77'], ['lone surrogate', 'Bank line 1 Jan \ud83d $15 ref 77']] as const) {
+    await db.kuda.$executeRawUnsafe('TRUNCATE "PaymentReview" RESTART IDENTITY')
+    try { const r = await reviewDistinct(directory(), 'kuda', 'MP12', 'moyo', a, 'EcoCash message 1 Jan $15', 'me'); console.log(`\n### direct ${t}: accepted ${JSON.stringify(r)} kept ${JSON.stringify(await rows())}`) } catch (e) { console.log(`\n### direct ${t}: ${(e as Error).name}: ${(e as Error).message.slice(0, 200).replace(/\n/g, ' ')}`) }
+  }
+})
+
+T('S statement through the real command', async () => {
+  const m = await bill('moyo'); say('moyo paid', await paid('moyo', m, 'MP 12', 'ecocash')); say('moyo returned', await run('bills', ['moyo', 'returned', m, 'the bank took it back', 'desk']))
+  say('S-a control: 15 arrived, 7.50 went back', await statement(`${dayBefore(1)},ecocash,15.00,USD,MP 12,settled\n${today},ecocash,7.50,USD,MP 12,reversed\n`, 'ecocash'))
+  say('S-b reversal only, dated 2000-01-01, no arrival', await statement('2000-01-01,ecocash,15.00,USD,MP 12,reversed\n', 'ecocash'))
+  say('S-c 20 arrived, 15 went back', await statement(`${dayBefore(1)},ecocash,20.00,USD,MP 12,settled\n${today},ecocash,15.00,USD,MP 12,reversed\n`, 'ecocash'))
+  const tomorrow = dayBefore(-1)
+  say(`S-d a line dated tomorrow (${tomorrow})`, await statement(`${tomorrow},ecocash,15.00,USD,MP 12,reversed\n`, 'ecocash'))
+  say('S-e today', await statement(`${today},ecocash,15.00,USD,MP 12,reversed\n`, 'ecocash'))
+  say('S-f comment lines: the short return is on line 6 of the file', await statement(`# exported\n${HEAD}# first\n${dayBefore(1)},ecocash,15.00,USD,MP 12,settled\n\n${today},ecocash,1.00,USD,MP 12,reversed\n`, 'ecocash'))
+  say('S-g only bank named', await statement(`${today},bank,1.00,USD,ZZ 9,settled\n`, 'bank'))
+  // kuda: the same number by hand, after a written review
+  say('kuda distinct', await distinct('kuda', 'MP12', 'moyo', 'EcoCash message 1 Jan $7.50 from 0771', 'Bank line 1 Jan $15 ref 77'))
+  say('kuda by hand', await run('plans', ['kuda', 's', 'paid', month, 'MP 12', 'USD 7.50', 'desk'], null))
+  say('S-1 moyo 15 returned but only 7.50 went back; kuda 7.50 by hand arrived and went back wholly, still counted', await statement(`${dayBefore(2)},ecocash,15.00,USD,MP 12,settled\n${dayBefore(1)},ecocash,7.50,USD,MP 12,reversed\n${dayBefore(1)},ecocash,7.50,USD,MP 12,settled\n${today},ecocash,7.50,USD,MP 12,reversed\n`, 'ecocash'))
+  say('S-1 control: without moyo\'s part return (kuda alone arrived and went back)', await statement(`${dayBefore(2)},ecocash,15.00,USD,MP 12,settled\n${dayBefore(1)},ecocash,15.00,USD,MP 12,reversed\n${dayBefore(1)},ecocash,7.50,USD,MP 12,settled\n${today},ecocash,7.50,USD,MP 12,reversed\n`, 'ecocash'))
+  say('check', await run('bills', ['check']))
+})
+
+T('H by hand and gone back through the real commands', async () => {
+  say('fund by hand', await run('studio-credits', ['moyo', 'fund', '50', 'MP 50', 'desk'], null))
+  say('reversal', await run('studio-credits', ['moyo', 'reversal', '50', 'MP 50', 'desk'], null))
+  say('H-a arrived and went back wholly', await statement(`${dayBefore(1)},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,5.00,USD,MP 50,reversed\n`, 'ecocash'))
+  say('H-b arrived, 1.00 went back', await statement(`${dayBefore(1)},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,1.00,USD,MP 50,reversed\n`, 'ecocash'))
+  say('H-c only a reversal', await statement(`${today},ecocash,5.00,USD,MP 50,reversed\n`, 'ecocash'))
+})
+
+T('D days on the other money commands', async () => {
+  const m = await bill('moyo'), amount = await cents('moyo', m)
+  for (const day of ['2026-02-30', '2026-12-32', '0000-01-01', '9999-12-31', ` ${today} `, `${today}T00:00`, today.replace(/-/g, '/'), '2027-1-1', '٢٠٢٧-01-01', dayBefore(1), dayBefore(-1)]) say(`bills paid, day ${JSON.stringify(day)}`, await run('bills', ['moyo', 'paid', m, amount, 'USD', 'ecocash', day, 'MP 77', 'desk']))
+  console.log('PAID entries:', await db.moyo.vyraBillEntry.count({ where: { kind: 'PAID' } }), 'REFUSED entries:', JSON.stringify(await db.moyo.vyraBillEntry.findMany({ where: { kind: 'REFUSED' }, select: { paidOn: true, note: true } })))
+  for (const day of ['2027-02-30', '2027-02-31', '2027-02-29', '2027-13-01', '2027-04-31', ' 2027-02-28 ', '9999-12-31', '2027-2-28', '2028-02-29']) say(`plans paid until ${JSON.stringify(day)}`, await run('plans', ['kuda', 's', 'paid', day, `MP ${day.trim().replace(/\D/g, '')}`, 'USD 15.00', 'desk'], null))
+  for (const day of ['2027-06-31', '2027-11-31']) say(`plans extend until ${day}`, await run('plans', ['kuda', 's', 'extend', day, 'a gift', 'desk'], null))
+  console.log(JSON.stringify(await db.kuda.servicePlan.findMany({ select: { service: true, paidUntil: true } })))
+})
+
+T('X extra: refund by hand, and a repeat of a paid bill with another day', async () => {
+  say('fund by hand', await run('studio-credits', ['moyo', 'fund', '50', 'MP 50', 'desk'], null))
+  say('refund', await run('studio-credits', ['moyo', 'refund', '50', 'MP 50', 'desk'], null))
+  say('X-a by hand, refunded; arrived and went back wholly', await statement(`${dayBefore(1)},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,5.00,USD,MP 50,reversed\n`, 'ecocash'))
+  const m = await bill('kuda'), amount = await cents('kuda', m)
+  say('paid today', await run('bills', ['kuda', 'paid', m, amount, 'USD', 'ecocash', today, 'MP 77', 'desk']))
+  for (const day of [dayBefore(-1), dayBefore(-30), '2027-02-31', dayBefore(5)]) say(`the same again, day ${day}`, await run('bills', ['kuda', 'paid', m, amount, 'USD', 'ecocash', day, 'MP 77', 'desk']))
+  console.log(JSON.stringify(await db.kuda.vyraBillEntry.findMany({ select: { kind: true, paidOn: true, note: true } })))
+})

@@ -1,0 +1,160 @@
+
+### setup paid
+exit 0
+moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP12
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+
+### R: different amounts $150 and $1.50
+  mine   (27 units, 27 code points): "Bank line 3 Jan $150 ref 77"
+  theirs (28 units): "Bank line 3 Jan $1.50 ref 77"
+  exit 1: These are the same receipt twice. Two different receipts are needed.
+  kept: nothing
+
+### R: different days 1/12/2026 and 11/2/2026
+  mine   (33 units, 33 code points): "EcoCash 1/12/2026 $5.00 from 0771"
+  theirs (33 units): "EcoCash 11/2/2026 $5.00 from 0771"
+  exit 1: These are the same receipt twice. Two different receipts are needed.
+  kept: nothing
+
+### R: different amounts 15.00 and 1500
+  mine   (32 units, 32 code points): "EcoCash 1 Jan USD 15.00 sender A"
+  theirs (31 units): "EcoCash 1 Jan USD 1500 sender A"
+  exit 1: These are the same receipt twice. Two different receipts are needed.
+  kept: nothing
+
+### R: same receipt, letter O against digit 0
+  mine   (23 units, 23 code points): "ECOCASH 1 Jan $15 MP 12"
+  theirs (23 units): "EC0CASH 1 Jan $15 MP 12"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [23,"ECOCASH 1 Jan $15 MP 12","EC0CASH 1 Jan $15 MP 12"]
+
+### R: same receipt, one accent
+  mine   (26 units, 26 code points): "Bank line 1 Jan $15 ref 77"
+  theirs (26 units): "Bank líne 1 Jan $15 ref 77"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [26,"Bank line 1 Jan $15 ref 77","Bank líne 1 Jan $15 ref 77"]
+
+### R: same receipt, small L against capital i
+  mine   (26 units, 26 code points): "Bank line 1 Jan $15 ref 77"
+  theirs (26 units): "Bank Iine 1 Jan $15 ref 77"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [26,"Bank line 1 Jan $15 ref 77","Bank Iine 1 Jan $15 ref 77"]
+
+### R: same receipt, Cyrillic palochka for l
+  mine   (26 units, 26 code points): "Bank line 1 Jan $15 ref 77"
+  theirs (26 units): "Bank Ӏine 1 Jan $15 ref 77"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [26,"Bank line 1 Jan $15 ref 77","Bank Ӏine 1 Jan $15 ref 77"]
+
+### R: same receipt, one letter more
+  mine   (26 units, 26 code points): "Bank line 1 Jan $15 ref 77"
+  theirs (28 units): "Bank line 1 Jan $15 ref 77 x"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [26,"Bank line 1 Jan $15 ref 77","Bank line 1 Jan $15 ref 77 x"]
+
+### R: same receipt, words in another order
+  mine   (26 units, 26 code points): "Bank line 1 Jan $15 ref 77"
+  theirs (26 units): "ref 77 Bank line 1 Jan $15"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [26,"Bank line 1 Jan $15 ref 77","ref 77 Bank line 1 Jan $15"]
+
+### R: exactly 300 and 300
+  mine   (300 units, 300 code points): "Bank statement line of 1 January 2027, f…Bank statement lineA"
+  theirs (300 units): "Bank statement line of 1 January 2027, f…Bank statement lineB"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [300,"Bank statement line of 1 Janua…tement lineA","tement lineB"]
+
+### R: 301 and 300
+  mine   (301 units, 301 code points): "Bank statement line of 1 January 2027, f…ank statement line A"
+  theirs (300 units): "Bank statement line of 1 January 2027, f…Bank statement lineB"
+  exit 1: Describe each receipt in at most 300 characters. Nothing was written.
+  kept: nothing
+
+### R: 151 emoji after 8 letters: 159 characters as a person counts
+  mine   (302 units, 156 code points): "Receipt A 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…😀😀😀😀😀😀😀😀😀😀"
+  theirs (26 units): "Bank line 1 Jan $15 ref 77"
+  exit 1: Describe each receipt in at most 300 characters. Nothing was written.
+  kept: nothing
+
+### R: 145 emoji after 10: 300 units
+  mine   (300 units, 155 code points): "Receipt A 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…😀😀😀😀😀😀😀😀😀😀"
+  theirs (26 units): "Bank line 1 Jan $15 ref 77"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [300,"Receipt A 😀😀😀😀😀😀😀😀😀😀…😀😀😀😀😀😀","Bank line 1 Jan $15 ref 77"]
+
+### R: raw 500 long with runs of spaces, 300 when tidied
+  mine   (499 units, 499 code points): "ab   ab   ab   ab   ab   ab   ab   ab   … ab   ab   ab   ab z"
+  theirs (26 units): "Bank line 1 Jan $15 ref 77"
+  exit 1: Describe each receipt in at most 300 characters. Nothing was written.
+  kept: nothing
+
+### R: newline and tab inside, zero-width space at the end
+  mine   (27 units, 27 code points): "Bank line\n1 Jan\t$15 ref 77​"
+  theirs (26 units): "EcoCash message 1 Jan $15 "
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [27,"Bank line 1 Jan $15 ref 77​","EcoCash message 1 Jan $15"]
+
+### R: seven letters or digits only
+  mine   (13 units, 13 code points): "$$ 1234567 $$"
+  theirs (26 units): "Bank line 1 Jan $15 ref 77"
+  exit 1: Describe each receipt: where it came from, its day and its amount.
+  kept: nothing
+
+### R: terminal escape inside
+  mine   (35 units, 35 code points): "Bank \u001b[2J\u001b[31mline 1 Jan $15 ref 77"
+  theirs (25 units): "EcoCash message 1 Jan $15"
+  exit 0: Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. I
+  kept: [35,"Bank \u001b[2J\u001b[31mline 1 Jan $15 ref 77","EcoCash message 1 Jan $15"]
+
+### first review
+exit 0
+Written down. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. If it went into the same account as theirs, it stays refused.
+
+### second review with other words
+exit 0
+Already written before; nothing changed. second person has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. If it went into the same account as theirs, it stays refused.
+[{"ownReceipt":"EcoCash message 1 Jan $15 from 0771","otherReceipt":"Bank line 1 Jan $15 ref 77","reviewer":"second person"}]
+
+### reviewer of 81
+exit 1
+Write the number of the payment and who looked (a name of at most 80 characters).
+
+### reviewer of 80
+exit 0
+Written down. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. If it went into the same account as theirs, it stays refused.
+
+### reviewer with a newline
+exit 0
+Written down. desk
+moyo: adds up | forged line has seen two different receipts for payment MP12: one for kuda, one for moyo (bill V-MOYO-0001). Now write the payment down again. If it went into the same account as theirs, it stays refused.
+
+### kuda paid after review
+exit 0
+kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank, MP12
+    Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+
+### check
+exit 0
+moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+    credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+kuda: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+    credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+    look: payment number MP12 was counted for V-KUDA-0001 and also for V-MOYO-0001 of moyo. desk
+moyo: adds up | forged line wrote down two different receipts.
+All: paid $30.00, went back $0.00, waiting $0.00. Everything adds up.
+
+### direct NUL: PrismaClientUnknownRequestError:  Invalid `ownDb.paymentReview.createMany()` invocation in /home/user/vs11-spike/server/payment-claims.ts:125:63    122 const uses = await theirDb.$transaction((tx) => usesOf(tx, ref)).catch(() => { th
+
+### direct lone surrogate: Error: unexpected end of hex escape at line 1 column 181
+✔ R receipts through the real command (21211.714689ms)
+﹣ S statement through the real command (0.320005ms) # SKIP
+﹣ H by hand and gone back through the real commands (0.18136ms) # SKIP
+﹣ D days on the other money commands (0.168102ms) # SKIP
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 21933.457373

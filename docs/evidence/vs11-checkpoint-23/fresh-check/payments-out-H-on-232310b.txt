@@ -1,0 +1,37 @@
+﹣ R receipts through the real command (5030.982293ms) # SKIP
+﹣ S statement through the real command (9.525212ms) # SKIP
+
+### fund by hand
+exit 0
+moyo: 50 credits, 0 set aside.
+
+### reversal
+exit 0
+moyo: 100 credits, 0 set aside.
+
+### H-a arrived and went back wholly
+exit 1
+WRONG: moyo credits, by hand: payment MP50 was counted; the statement says it arrived (line 2) and went back (line 3). Write it down as returned.
+2 statement line(s), 1 counted payment(s), 0 matched. STOP AND LOOK.
+
+### H-b arrived, 1.00 went back
+exit 1
+WRONG: moyo credits, by hand: payment MP50 is counted, and line 3 of the statement takes 1.00 USD back (ecocash). See how much of it is still there.
+look: moyo credits, by hand: written down by hand, matched by its number only to line 2 (ecocash, 5.00 USD). See that the amount is right.
+2 statement line(s), 1 counted payment(s), 1 matched. STOP AND LOOK.
+
+### H-c only a reversal
+exit 1
+WRONG: moyo credits, by hand: payment MP50 was counted, and the statement says it went back (line 2). Write it down as returned.
+WRONG: moyo credits, by hand: payment MP50 is counted, and line 2 of the statement takes 5.00 USD back (ecocash). See how much of it is still there.
+1 statement line(s), 1 counted payment(s), 0 matched. STOP AND LOOK.
+✔ H by hand and gone back through the real commands (3831.050299ms)
+﹣ D days on the other money commands (0.220407ms) # SKIP
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+ℹ duration_ms 9504.653706

@@ -1,0 +1,124 @@
+TAP version 13
+# S1 before the late answer: READY, photos 3, balance 20,0
+# S1 after the late answer: READY, photos 3, balance 20,0, journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) CHARGE:photo-1(0/-25) CHARGE:photo-2(0/-25)
+# S1 then the image service fails: READY
+# S1 finished: product photos 3, balance 20,0, photo charges 3, journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) CHARGE:photo-1(0/-25) CHARGE:photo-2(0/-25)
+# Subtest: S1 a given-up making answers after a second step made all three photos
+ok 1 - S1 a given-up making answers after a second step made all three photos
+  ---
+  duration_ms: 613.696766
+  type: 'test'
+  ...
+# S2 new look made: changed=true, balance 95,25
+# S2 after the late answer: GENERATING, photo-0 is the new one, balance 95,25, journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) CHARGE:photo-1(0/-25) HOLD:photo-0(-25/25) CHARGE:photo-0(0/-25)
+# Subtest: S2 another look is paid, made and charged, then a given-up making of another photo answers late
+ok 2 - S2 another look is paid, made and charged, then a given-up making of another photo answers late
+  ---
+  duration_ms: 370.24636
+  type: 'test'
+  ...
+# [capture] step failed for draft 2565 The image service is busy
+# S3 status before finishing: FAILED
+# S3 (late photo): approved, product made; balance before late 70,0; after late: APPROVED, photos 1, product photos 1, balance 70,0, journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) RELEASE(50/-50)
+# [capture] step failed for draft 2566 The image service is busy
+# S3 status before finishing: FAILED
+# [capture] step failed for draft 2566 The image service is busy
+# S3 (late failure): approved, product made; balance before late 70,0; after late: APPROVED, photos 1, product photos 1, balance 70,0, journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) RELEASE(50/-50)
+# Subtest: S3 a finished (approved) draft with a late photo: can the state be reached?
+ok 3 - S3 a finished (approved) draft with a late photo: can the state be reached?
+  ---
+  duration_ms: 511.126752
+  type: 'test'
+  ...
+# [capture] step failed for draft 2567 The image service is busy
+# [capture] step failed for draft 2567 The image service is busy
+# S4 error redo then failure: FAILED; finished with 2 photos; balance 25,0; journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) CHARGE:photo-1(0/-25) CHARGE:photo-2(0/-25) FREE_REDO:photo-1(0/0) REVERSAL:photo-1(25/0)
+# [capture] step failed for draft 2568 The image service is busy
+# [capture] step failed for draft 2568 The image service is busy
+# S4b another look then failure: finished with 2 photos; balance 25,0; journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25) CHARGE:photo-1(0/-25) CHARGE:photo-2(0/-25) HOLD:photo-1(-25/25) RELEASE(25/-25)
+# Subtest: S4 a free correction that then fails: what was charged and what is delivered
+ok 4 - S4 a free correction that then fails: what was charged and what is delivered
+  ---
+  duration_ms: 668.560225
+  type: 'test'
+  ...
+# S5 edit of a thrown-away draft: accepted; status REJECTED; notes "changed after throwing away"; price 99; name Changed after
+# S5 run on thrown-away: refused: This draft is rejected.; balance 70,0
+# S5 regenerate on thrown-away: refused: This draft is rejected.; balance 70,0
+# S5 approve on thrown-away: refused: This draft was rejected.; balance 70,0
+# S5 reject again on thrown-away: accepted; balance 70,0
+# Subtest: S5 a thrown-away draft is edited afterwards
+ok 5 - S5 a thrown-away draft is edited afterwards
+  ---
+  duration_ms: 214.986197
+  type: 'test'
+  ...
+# S6 while fresh: refused: A photo is being made right now. Try again in a moment.; balance 20,80
+# S6 after late description: REJECTED, listing none, balance 100,0 -> 100,0, journal HOLD(-80/80) RELEASE(80/-80)
+# Subtest: S6 the description in a given-up making, draft thrown away, then it answers
+ok 6 - S6 the description in a given-up making, draft thrown away, then it answers
+  ---
+  duration_ms: 116.072045
+  type: 'test'
+  ...
+# S7 second making claimed freshly: busy true; throw away now: refused: A photo is being made right now. Try again in a moment.
+# [capture] step failed for draft 2571 The image service is busy
+# S7 after the late failure of the first: GENERATING, busySince Fri Jan 01 2027 15:21:48 GMT+0000 (Coordinated Universal Time)
+# S7 throw away during the second making: refused: A photo is being made right now. Try again in a moment.; end: GENERATING, photos 1, balance 20,50, journal HOLD(-80/80) CHARGE:listing(0/-5) CHARGE:photo-0(0/-25)
+# Subtest: S7 a late failure of a given-up making clears the claim of the making that is really running
+ok 7 - S7 a late failure of a given-up making clears the claim of the making that is really running
+  ---
+  duration_ms: 155.547701
+  type: 'test'
+  ...
+# S8 single shop, late photo: throw away during making accepted; end GENERATING, photos 1
+# [capture] step failed for draft 2573 The image service is busy
+# S8 single shop, late failure: throw away during making accepted; end FAILED, photos 0
+# Subtest: S8 single shop (no credits): thrown away during a making, late photo and late failure
+ok 8 - S8 single shop (no credits): thrown away during a making, late photo and late failure
+  ---
+  duration_ms: 115.854995
+  type: 'test'
+  ...
+# S9 limit 100, 80 used: refused (402): This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.; photo kept true; status READY; balance 920,0
+# S9 10 credits left: refused (402): This needs 25 credits and you have 10. Your photos are kept. Add credits, then try again.; photo kept true; balance 10,0
+# [capture] step failed for draft 2575 This needs 80 credits and you have 10. Your photos are kept. Add credits, then try again.
+# S9 limit 0: first step FAILED This needs 80 credits and you have 10. Your photos are kept. Add credits, then try again.; balance 10,0
+# Subtest: S9 another look refused for the monthly limit or for too few credits: the paid photo stays
+not ok 9 - S9 another look refused for the monthly limit or for too few credits: the paid photo stays
+  ---
+  duration_ms: 370.934262
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/fresh23b-scenarios.test.ts:2:14338'
+  failureType: 'testCodeFailure'
+  error: |-
+    
+    Invalid `db.studioAccount.update()` invocation in
+    /home/user/vs11-spike/src/lib/studio/credits.ts:156:26
+    
+      153 }
+      154 
+      155 export async function setMonthlyLimit(db: PrismaClient, monthlyLimit: number | null): Promise<void> {
+    → 156   await db.studioAccount.update(
+    Error occurred during query execution:
+    ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(PostgresError { code: "23514", message: "new row for relation \"StudioAccount\" violates check constraint \"StudioAccount_monthlyLimit_check\"", severity: "ERROR", detail: Some("Failing row contains (1, 10, 0, -5, 2027-01-01 15:21:48.531, null)."), column: None, hint: None }), transient: false })
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    ei.handleRequestError (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/RequestHandler.ts:237:13)
+    ei.handleAndLogRequestError (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12)
+    ei.request (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12)
+    async a (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24)
+    async setMonthlyLimit (/home/user/vs11-spike/src/lib/studio/credits.ts:156:3)
+    async TestContext.<anonymous> (/home/user/vs11-spike/tests/fresh23b-scenarios.test.ts:202:30)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 8
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3775.619918
