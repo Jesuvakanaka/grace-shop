@@ -1,0 +1,12 @@
+tick taken back, price: reload 1, the owner is asked again and the box is empty
+tick taken back, price: reload 1, saving is not possible
+tick taken back, price: reload 1, a forced press is refused by the server and nothing is approved or written: {"live":true,"waiting":false,"price":80,"photos":"products/3c8d6e1f999741b6edd5fe324efefc03.webp","text":"tick taken back, price: typed after ticking.","stock":6,"approvals":9,"others":"[[\"tech\",true,false,33,\"Shirt on the second website\",\"products/20b1c4c32f9ed91b0b4669504ab5cab9.webp\"]]"}
+tick taken back, price: reload 2, the owner is asked again and the box is empty
+tick taken back, price: reload 2, saving is not possible
+tick taken back, price: reload 2, a forced press is refused by the server and nothing is approved or written: {"live":true,"waiting":false,"price":80,"photos":"products/3c8d6e1f999741b6edd5fe324efefc03.webp","text":"tick taken back, price: typed after ticking.","stock":6,"approvals":9,"others":"[[\"tech\",true,false,33,\"Shirt on the second website\",\"products/20b1c4c32f9ed91b0b4669504ab5cab9.webp\"]]"}
+tick taken back, photo: reload 1, the owner is asked again and the box is empty
+tick taken back, photo: reload 1, saving is not possible
+tick taken back, photo: reload 1, a forced press is refused by the server and nothing is approved or written: {"live":true,"waiting":false,"price":80,"photos":"products/20b1c4c32f9ed91b0b4669504ab5cab9.webp","text":"tick taken back, photo: typed after ticking.","stock":6,"approvals":10,"others":"[[\"tech\",true,false,33,\"Shirt on the second website\",\"products/20b1c4c32f9ed91b0b4669504ab5cab9.webp\"]]"}
+tick taken back, photo: reload 2, the owner is asked again and the box is empty
+tick taken back, photo: reload 2, saving is not possible
+tick taken back, photo: reload 2, a forced press is refused by the server and nothing is approved or written: {"live":true,"waiting":false,"price":80,"photos":"products/20b1c4c32f9ed91b0b4669504ab5cab9.webp","text":"tick taken back, photo: typed after ticking.","stock":6,"approvals":10,"others":"[[\"tech\",true,false,33,\"Shirt on the second website\",\"products/20b1c4c32f9ed91b0b4669504ab5cab9.webp\"]]"}

@@ -78,6 +78,9 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   // What the kept typing says the owner has seen of the websites: today's state only once they said they looked.
   const lookedRef = useRef(false);
   const seenNow = () => seenToKeep(draft?.offersWas, product?.offersWas, sitesMoved, lookedRef.current);
+  // The tick and taking it back are written down at once, not at the next keystroke: a reload right after taking it
+  // back must ask again (review of 1 Jan 2027, 06:52).
+  const sayLooked = (yes: boolean) => { lookedRef.current = yes; setLooked(yes); keepDraft(draftKey, { ...form, stockWas, variantsWas, offersWas: seenNow() }); };
   const change = (next: (f: Form) => Form, ...fields: string[]) => {
     setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas, variantsWas, offersWas: seenNow() }); return n; });
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !fields.includes(k))));
@@ -168,7 +171,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
               While you were away, something changed for this product on {new Intl.ListFormat('en').format(websites.filter((w) => kept!.moved.includes(w.id)).map((w) => w.name))}. What you typed is still here. Further down, where you choose your websites, {kept!.moved.length === 1 ? 'that website shows' : 'those websites show'} how it is today, not how you left it.
             </p>
             <label className="mt-2 flex min-h-11 items-center gap-3 font-medium">
-              <input type="checkbox" className="h-5 w-5" checked={looked} onChange={(e) => { lookedRef.current = e.target.checked; setLooked(e.target.checked); }} data-testid="add-sites-looked" />
+              <input type="checkbox" className="h-5 w-5" checked={looked} onChange={(e) => sayLooked(e.target.checked)} data-testid="add-sites-looked" />
               <span>I have looked at my websites below</span>
             </label>
           </div>

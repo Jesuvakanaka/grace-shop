@@ -45,4 +45,10 @@ describe('what a draft writes down as seen, when it is kept again', () => {
     const later = { a1: 'waiting-70', a2: 'two' }
     assert.deepEqual(sitesOnRestore({ websiteIds: ['a1'], offersWas: seenToKeep(first, now, true, true) }, { websiteIds: ['a1'], offersWas: later }).moved, ['a1'])
   })
+  it('ticked, typed, tick taken back, reloaded: asked again, about the revision seen at first', () => {
+    const one = sitesOnRestore({ websiteIds: ['a1', 'a2'], offersWas: first }, { websiteIds: ['a1', 'a2'], offersWas: now })
+    const whileTicked = seenToKeep(first, now, one.moved.length > 0, true), afterTakingBack = seenToKeep(first, now, one.moved.length > 0, false)
+    assert.deepEqual(whileTicked, now); assert.deepEqual(afterTakingBack, first)
+    assert.deepEqual(sitesOnRestore({ websiteIds: one.websiteIds, offersWas: afterTakingBack }, { websiteIds: ['a1', 'a2'], offersWas: now }).moved, ['a1'])
+  })
 })

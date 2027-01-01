@@ -429,7 +429,7 @@ async function main() {
   await step('G', 'Typing kept by the form never puts a withdrawn product back or approves an unseen price or photo: after a reload and after a refused save the websites show as they are, the owner confirms they looked, and ticking again on purpose works', async () => {
     const offer = { websiteId_productId: { websiteId: 'style', productId: shirtId } }, was = await dm.websiteOffer.findUniqueOrThrow({ where: offer }), wasText = (await dm.product.findUniqueOrThrow({ where: { id: shirtId } })).publicDescription
     const otherPhoto = (await dm.productImage.findFirstOrThrow({ where: { productId: { not: shirtId } } })).imageKey
-    const state = async () => { const [a, p, yes, others] = await Promise.all([dm.websiteOffer.findUniqueOrThrow({ where: offer }), dm.product.findUniqueOrThrow({ where: { id: shirtId } }), dm.websiteOfferEvent.count({ where: { productId: shirtId, kind: 'APPROVED' } }), dm.websiteOffer.findMany({ where: { productId: shirtId, websiteId: { not: 'style' } }, orderBy: { websiteId: 'asc' } })]); return { live: a.live, waiting: a.needsApproval, price: Number(a.priceUsd), photos: a.imageKeys.join(), text: p.publicDescription, stock: p.currentQuantity, approvals: yes, others: JSON.stringify(others.map((x) => [x.websiteId, x.live, x.needsApproval, Number(x.priceUsd)])) } }
+    const state = async () => { const [a, p, yes, others] = await Promise.all([dm.websiteOffer.findUniqueOrThrow({ where: offer }), dm.product.findUniqueOrThrow({ where: { id: shirtId } }), dm.websiteOfferEvent.count({ where: { productId: shirtId, kind: 'APPROVED' } }), dm.websiteOffer.findMany({ where: { productId: shirtId, websiteId: { not: 'style' } }, orderBy: { websiteId: 'asc' } })]); return { live: a.live, waiting: a.needsApproval, price: Number(a.priceUsd), photos: a.imageKeys.join(), text: p.publicDescription, stock: p.currentQuantity, approvals: yes, others: JSON.stringify(others.map((x) => [x.websiteId, x.live, x.needsApproval, Number(x.priceUsd), x.title, x.imageKeys.join()])) } }
     const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
     const more = async () => { await o.getByTestId('add-form').waitFor(); if (!(await o.locator('#add-description').isVisible())) await o.getByTestId('add-more-toggle').click() }
     const openAndType = async (text: string) => { await o.evaluate(() => sessionStorage.clear()); await o.goto(`${MO}/website/products/${shirtId}`); await more(); await o.locator('#add-description').fill(text); await o.waitForTimeout(300) }
@@ -507,7 +507,7 @@ async function main() {
     }
     // The shirt is also on the second website of this business, with its own price and photo: that offer must never move.
     await dm.websiteOffer.create({ data: { websiteId: 'tech', productId: shirtId, title: 'Shirt on the second website', priceUsd: 33, imageKeys: [otherPhoto], live: true } })
-    check(/"tech",true,false,33/.test((await state()).others), `the shirt is on the second website too, at its own $33: ${(await state()).others}`)
+    check(/"tech",true,false,33,"Shirt on the second website"/.test((await state()).others), `the shirt is on the second website too, at its own $33: ${(await state()).others}`)
     const price = await twice('waiting price', () => dm.websiteOffer.update({ where: offer, data: { priceUsd: 70, live: false, needsApproval: true } }), false)
     check(price.after.live && !price.after.waiting && price.after.price === 70 && price.after.approvals === price.before.approvals + 1 && price.after.stock === price.before.stock && price.after.others === price.before.others, `waiting price: after the explicit yes, exactly one approval, $70 on show, stock and the other website unchanged: ${JSON.stringify(price.after)}`)
     const photo = await twice('waiting photo', () => dm.websiteOffer.update({ where: offer, data: { imageKeys: was.imageKeys, live: false, needsApproval: true } }), false)
@@ -517,7 +517,30 @@ async function main() {
     const taken = await twice('taken off', () => dm.websiteOffer.update({ where: offer, data: { live: false } }), false)
     check(!taken.after.live && taken.after.approvals === taken.before.approvals && taken.after.stock === taken.before.stock && taken.after.others === taken.before.others, `taken off: it stays off, no approval: ${JSON.stringify(taken.after)}`)
 
-    check(/"tech",true,false,33/.test((await state()).others), `after all four cases the second website still has its own offer, untouched: ${(await state()).others}`)
+    // 6. Review of 1 Jan 06:52: the owner ticks "I have looked", types, then takes the tick back and reloads at once.
+    // Taking it back must count straight away: after the reload the question is there again and nothing can be saved.
+    const tookBack = async (name: string, change: () => Promise<unknown>) => {
+      await openAndType(`${name}: first words.`); await change(); const before = await state()
+      await o.reload(); await more(); check((await notice()) === 1, `${name}: after the reload the owner is asked to look`)
+      await o.getByTestId('add-sites-looked').check(); await o.locator('#add-description').fill(`${name}: typed after ticking.`); await o.waitForTimeout(300)
+      await o.getByTestId('add-sites-looked').uncheck(); check(await o.getByTestId('add-save').isDisabled(), `${name}: tick taken back, saving is not possible`)
+      for (const n of [1, 2]) {
+        await o.reload(); await more()
+        check(await typed() === `${name}: typed after ticking.`, `${name}: reload ${n} after taking the tick back, the typing is kept`)
+        check((await notice()) === 1 && !(await o.getByTestId('add-sites-looked').isChecked().catch(() => true)), `${name}: reload ${n}, the owner is asked again and the box is empty`)
+        check(await o.getByTestId('add-save').isDisabled(), `${name}: reload ${n}, saving is not possible`)
+        await o.getByTestId('add-save').evaluate((b: HTMLButtonElement) => { b.disabled = false; b.click() }); const refusedByServer = await o.getByTestId('add-open-again').waitFor({ timeout: 8000 }).then(() => true, () => false)
+        check(refusedByServer && same(await state(), before), `${name}: reload ${n}, a forced press is refused by the server and nothing is approved or written: ${JSON.stringify(await state())}`)
+      }
+      await shot(o, `took-back-${name.replace(/\s+/g, '-')}-asked-again`)
+      await o.reload(); await more(); if (await notice()) await o.getByTestId('add-sites-looked').check()
+      await saveNow(); return { before, after: await state() }
+    }
+    const tb1 = await tookBack('tick taken back, price', () => dm.websiteOffer.update({ where: offer, data: { priceUsd: 80, live: false, needsApproval: true } }))
+    check(tb1.after.live && !tb1.after.waiting && tb1.after.price === 80 && tb1.after.approvals === tb1.before.approvals + 1 && tb1.after.stock === tb1.before.stock && tb1.after.others === tb1.before.others, `tick taken back, price: ticked again on purpose, exactly one approval; stock and the second website (price, title, photos) unchanged: ${JSON.stringify(tb1.after)}`)
+    const tb2 = await tookBack('tick taken back, photo', () => dm.websiteOffer.update({ where: offer, data: { imageKeys: [otherPhoto], live: false, needsApproval: true } }))
+    check(tb2.after.live && !tb2.after.waiting && tb2.after.photos === otherPhoto && tb2.after.approvals === tb2.before.approvals + 1 && tb2.after.stock === tb2.before.stock && tb2.after.others === tb2.before.others, `tick taken back, photo: ticked again on purpose, exactly one approval; stock and the second website unchanged: ${JSON.stringify(tb2.after)}`)
+    check(/"tech",true,false,33,"Shirt on the second website"/.test((await state()).others), `after all four cases the second website still has its own offer, untouched: ${(await state()).others}`)
     await dm.websiteOffer.delete({ where: { websiteId_productId: { websiteId: 'tech', productId: shirtId } } })
     // Put back as it was, so the next steps find the shop as before.
     // (As an approver, in one transaction: a change of the description by anybody else would itself take the shirt off its website.)
