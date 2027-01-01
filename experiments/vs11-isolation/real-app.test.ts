@@ -1449,7 +1449,8 @@ test('approval: six separate sign-ins (owner and manager) say yes at the same mo
     // The changes inside the program: kept as waiting under their own name at their own price, or already the same, or
     // refused with nothing written. Never a yes.
     for (const [r, name, usd] of [[in1, 'inside-1', 70], [in2, 'inside-2', 75]] as const) {
-      if (r.error) { tally.insideRefused++; assert.strictEqual(by(name).length, 0, `${round}: ${name} failed (${String(r.error)}) and something of theirs is written`) }
+      // An error here would be the database ending it (a ring of waiting): that is a fault, not a refusal.
+      if (r.error) assert.fail(`${round}: ${name} ended with an error: ${String(r.error)}`)
       else { tally.insideKept++; assert.deepStrictEqual(r.kept, { live: false, needsApproval: true }, `${round}: ${name}`); assert.deepStrictEqual(by(name).map((e) => [e.kind, price(e)]), [['NEEDS_APPROVAL', usd]], `${round}: ${name} was told it is kept`) }
     }
     // The manager's save at $65 from another sign-in: it is that manager's own yes for $65 (200), or it is refused (409)
