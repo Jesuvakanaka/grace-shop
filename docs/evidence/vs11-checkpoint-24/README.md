@@ -126,4 +126,6 @@ one connection open at each other business and two at its own" (before: `payment
 
 Still open, written in `docs/architecture/vyra-start-hosting-and-data.md`: the room count keeps 10 connections spare,
 and one payment command needs N + 1 (12 at 11 businesses, 24 at 23). Not changed: it is a capacity decision. Not
-tried: a payment command with no room left on the server. No separate check was run on this small change.
+tried: a whole server with no room left. Tried: one other business whose login allows one connection only: the
+payment is not counted and says so; with two it is counted (`payment-held`, "no room left", 27 tests in the file now).
+No separate check was run on these small changes.

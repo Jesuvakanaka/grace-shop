@@ -431,3 +431,17 @@ test('a payment command keeps one connection open at each other business and two
   assert.strictEqual(r.code, 0, r.out)
   assert.deepStrictEqual(more, { moyo: 2, kuda: 1, zuva: 1, nora: 1 })
 })
+
+test('no room left at another business (its login allows one connection): the payment is not counted, and says that business could not be read; with room for two it is counted', async () => {
+  // A login of this test's own that may hold only so many connections: the nearest thing here to a full database server.
+  await db.kuda.$executeRawUnsafe('DROP OWNED BY vs11_room').catch(() => {}); await admin(`DROP ROLE IF EXISTS vs11_room`); await admin(`CREATE ROLE vs11_room LOGIN PASSWORD 'vs11_room_only' CONNECTION LIMIT 1`)
+  await db.kuda.$executeRawUnsafe('GRANT USAGE ON SCHEMA public TO vs11_room'); await db.kuda.$executeRawUnsafe('GRANT SELECT ON ALL TABLES IN SCHEMA public TO vs11_room')
+  try {
+    const narrow = (() => { const u = new URL(url(name('kuda'))); u.username = 'vs11_room'; u.password = 'vs11_room_only'; return u.toString() })()
+    const m = await bill('moyo'), was = await journal('moyo')
+    const r = await paid('moyo', m, 'ROOM 2', 'ecocash', { VYRA_DB_KUDA: narrow })
+    assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /kuda could not be read/); assert.strictEqual(await journal('moyo'), was)
+    await admin(`ALTER ROLE vs11_room CONNECTION LIMIT 2`)
+    const again = await paid('moyo', m, 'ROOM 2', 'ecocash', { VYRA_DB_KUDA: narrow }); assert.strictEqual(again.code, 0, again.out); assert.strictEqual(await until('moyo'), month)
+  } finally { await sleep(300); await db.kuda.$executeRawUnsafe('DROP OWNED BY vs11_room').catch(() => {}); await admin(`DROP ROLE IF EXISTS vs11_room`) }
+})

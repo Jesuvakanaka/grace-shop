@@ -44,9 +44,9 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
   at a time. **The count above leaves 10 spare for everything else. One payment command alone needs 12 with 11
   businesses and 24 with 23, so the spare 10 is too small for it when the websites are busy.** Not changed here (it
   changes how many businesses fit, which is a capacity decision): either the spare grows with the number of
-  businesses, or payment commands read the other businesses a few at a time. Not tried: a payment command when the
-  database server has no room left (by reading the program it stops with "could not be read, nothing was switched
-  on").
+  businesses, or payment commands read the other businesses a few at a time. Tried with a login that allows one
+  connection at one other business: the payment is not counted and says that business could not be read; with two it
+  is counted (`payment-held`, "no room left"). A whole server that is full was not tried.
 - Load, 30 December (`experiments/vs11-isolation/load/`): 20 shops, 40 websites, 250 products each, one core, small drawn photos. A
   visit is 3 pages and 6 photos. Before: 3 visits a second and 999 MB, of the 1 GB the server has on Google. After three changes:
   about 10 to 12 visits a second and 560 MB. The changes: one small read decides if a photo may be shown, a page unpacks the kept

@@ -24,6 +24,7 @@ ok 23 - through a real pooler that hands connections on after every statement, w
 ok 24 - credits paid by hand whose money went back on the statement: the check stops while the books do not say so, or say only part
 ok 25 - credits by hand, all paid back: passes with all of the money going back, stops with less
 ok 26 - a payment command keeps one connection open at each other business and two at its own, not more, while it works
-# tests 26
-# pass 26
+ok 27 - no room left at another business (its login allows one connection): the payment is not counted, and says that business could not be read; with room for two it is counted
+# tests 27
+# pass 27
 # fail 0
