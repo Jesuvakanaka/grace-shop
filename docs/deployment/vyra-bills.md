@@ -74,7 +74,10 @@ Michael's rules of 1 Jan 2027:
 - Counted at another business into **another destination**, or written down **by hand** on either side: **held**. Nothing
   is switched on. A person who has seen two different receipts writes that down:
   `npx tsx server/bills.ts <business> distinct <payment number> <other business> "<this receipt>" "<their receipt>" <who>`
-  and then writes the payment down again. The review is for exactly what the other business had counted then; a later,
+  and then writes the payment down again. Each description is kept whole, at most 300 characters (a longer one is
+  refused, never cut), and the two must differ in their letters and digits. Describe a receipt by the bank's own line
+  number, its day and its amount, without a payer's name or phone number
+  (`docs/architecture/vyra-start-payment-boundaries.md`). The review is for exactly what the other business had counted then; a later,
   third use is held again. Reviews are never changed or removed (`PaymentReview`). `bills.ts check` says STOP for one
   number counted at two businesses without a review, and shows reviewed ones under "look" with who reviewed.
 - Inside one business a number counts once whatever the account (`src/lib/plans/payment-once.ts`). No review lifts that.
@@ -91,5 +94,7 @@ statement a person exported or typed (`day,account,amount,currency,reference,sta
 `reversed`). It changes nothing. WRONG (stop): a counted payment with no settled line of its own, one that has not
 arrived or went back, another amount or currency, one line standing for two counted payments. "look": money nobody wrote
 down, another day, by-hand lines (matched by number only), an export with a line twice (the copy stands for nothing). A payment into an account that was not named is not judged,
-and the last line says how many. Made-up statements only so far;
+and the last line says how many. A payment written down as gone back must have all of it going back on the statement:
+less, more, another currency or nothing going back is WRONG. A day the calendar does not have (31 February) or a day
+still to come makes the whole file unusable. Made-up statements only so far;
 no bank's real export format has been tried.

@@ -15,12 +15,12 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 `isolation.test.ts` (19), `walk` = `journeys.ts` (40 steps, 518 checks), `scale` = `catalogue-scale.test.ts` (17), `notices` =
 `notice-delivery.test.ts` (22); others are files in `tests/`.
 
-| Count (of 63 points) | |
+| Count (of 67 points) | |
 |---|---|
-| Implemented | 46 |
-| Partial | 6 |
+| Implemented | 47 |
+| Partial | 8 |
 | Missing | 1 |
-| Blocked | 8 |
+| Blocked | 9 |
 | Deferred | 2 |
 
 ## Catalogue and media (ZP-981, ZP-984)
@@ -80,7 +80,8 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Wrong shop, bill, amount, currency, account or day switches on nothing | Implemented | `tests/vyra-bills` |
 | One payment counts once: inside a business, and across businesses (same account refused; another account or by hand held until a written review of two receipts: Michael, 1 Jan) | Partial | `payment-once` (9), `payment-across` (11), `payment-held` (17), `payment-rules` (4). Reported as "Implemented" twice on 1 Jan while faults were still found (checkpoints 20, 21, and and more by the two separate checks of checkpoint 22). What is tried and what is not: `docs/evidence/vs11-checkpoint-22/README.md`. Partial because the program cannot see a receipt and judges "the same account" by its digits |
 | Late money found later without a second charge | Implemented | `tests/vyra-bills` (check and reconcile) |
-| Counted payments against an account statement | Partial | `statement` (10), made-up statements only; no real export tried |
+| Counted payments against an account statement | Partial | `statement` (13), part returns and impossible days stop the check (checkpoint 23); made-up statements only; no real export tried |
+| Payment checking across countries | Blocked | works for one country; choices and questions for Michael in `vyra-start-payment-boundaries.md` |
 | One free trial for each business, 20 products, private and kept 60 days after | Implemented | `real-app`, `tests/service-plans` |
 | Bigger plan by the day, only when paid; smaller plan waits for its period | Implemented | `tests/vyra-bills` |
 | The words and the owner's yes on each bill | Implemented | `tests/vyra-bills` (this checkpoint) |

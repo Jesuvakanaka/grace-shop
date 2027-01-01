@@ -1,0 +1,130 @@
+TAP version 13
+# Subtest: one bank account under two names (renamed between an old bill and a new one): the second business is refused, and no written review lifts it
+ok 1 - one bank account under two names (renamed between an old bill and a new one): the second business is refused, and no written review lifts it
+  ---
+  duration_ms: 17947.287415
+  type: 'test'
+  ...
+# Subtest: Vyra's set-up cannot name one destination twice
+ok 2 - Vyra's set-up cannot name one destination twice
+  ---
+  duration_ms: 723.902063
+  type: 'test'
+  ...
+# Subtest: the same number into two truly different accounts: held, then freed only by a written review of two different receipts, and only for what was reviewed
+ok 3 - the same number into two truly different accounts: held, then freed only by a written review of two different receipts, and only for what was reviewed
+  ---
+  duration_ms: 12534.362739
+  type: 'test'
+  ...
+# Subtest: two different accounts, two businesses, the same moment, nobody has reviewed: one is switched on and the other is held (three rounds)
+ok 4 - two different accounts, two businesses, the same moment, nobody has reviewed: one is switched on and the other is held (three rounds)
+  ---
+  duration_ms: 3495.004651
+  type: 'test'
+  ...
+# Subtest: by hand, every pair across two businesses (website, credits, bill; both orders): held, unchanged, and freed by the written review
+ok 5 - by hand, every pair across two businesses (website, credits, bill; both orders): held, unchanged, and freed by the written review
+  ---
+  duration_ms: 39151.930974
+  type: 'test'
+  ...
+# Subtest: by hand at two businesses at the same moment, nobody has reviewed: one counts
+ok 6 - by hand at two businesses at the same moment, nobody has reviewed: one counts
+  ---
+  duration_ms: 2758.973419
+  type: 'test'
+  ...
+# Subtest: the check says STOP when one number is counted at two businesses and nobody has written a review (as from before this rule)
+ok 7 - the check says STOP when one number is counted at two businesses and nobody has written a review (as from before this rule)
+  ---
+  duration_ms: 4056.35223
+  type: 'test'
+  ...
+# Subtest: four businesses claim one payment at the same moment, into four different-looking accounts: one wins
+ok 8 - four businesses claim one payment at the same moment, into four different-looking accounts: one wins
+  ---
+  duration_ms: 2942.58994
+  type: 'test'
+  ...
+# Subtest: a claim that waits longer than its time: it stops before anything is switched on, and a later try goes through
+ok 9 - a claim that waits longer than its time: it stops before anything is switched on, and a later try goes through
+  ---
+  duration_ms: 21767.042801
+  type: 'test'
+  ...
+# Subtest: the work of a claim is stuck (somebody has the bill open) while another business claims the same payment: never two, and afterwards exactly one
+ok 10 - the work of a claim is stuck (somebody has the bill open) while another business claims the same payment: never two, and afterwards exactly one
+  ---
+  duration_ms: 37659.395916
+  type: 'test'
+  ...
+# Subtest: the statement check, as a person at Vyra runs it: two businesses, one number in two accounts after a review, then money that has not arrived
+ok 11 - the statement check, as a person at Vyra runs it: two businesses, one number in two accounts after a review, then money that has not arrived
+  ---
+  duration_ms: 6665.502543
+  type: 'test'
+  ...
+# Subtest: one bank account written a little differently (holder with "(Pvt) Ltd", the bank's name before the number, a country code): the same account, refused, and no review lifts it
+ok 12 - one bank account written a little differently (holder with "(Pvt) Ltd", the bank's name before the number, a country code): the same account, refused, and no review lifts it
+  ---
+  duration_ms: 25706.905101
+  type: 'test'
+  ...
+# Subtest: a payment number typed with a dash, a dot, a slash or spaces is the same number: across businesses, inside one business, by hand and on a bill
+ok 13 - a payment number typed with a dash, a dot, a slash or spaces is the same number: across businesses, inside one business, by hand and on a bill
+  ---
+  duration_ms: 12664.838984
+  type: 'test'
+  ...
+# Subtest: a short number written by hand can be reviewed like any other
+ok 14 - a short number written by hand can be reviewed like any other
+  ---
+  duration_ms: 3728.013039
+  type: 'test'
+  ...
+# Subtest: the holds are lost while the work is stuck (the database ends idle work after 3 seconds; then somebody ends the connections): never two businesses, and no payment counted that the program called refused
+ok 15 - the holds are lost while the work is stuck (the database ends idle work after 3 seconds; then somebody ends the connections): never two businesses, and no payment counted that the program called refused
+  ---
+  duration_ms: 26105.351124
+  type: 'test'
+  ...
+# Subtest: something keeps the reviews busy: the claim still ends within its time, with nothing switched on
+ok 16 - something keeps the reviews busy: the claim still ends within its time, with nothing switched on
+  ---
+  duration_ms: 4586.448607
+  type: 'test'
+  ...
+# Subtest: quiet connections are ended after 3 seconds, and the work takes 9: the holds say a word every second and the payment is counted; without that it is undone, never half done
+ok 17 - quiet connections are ended after 3 seconds, and the work takes 9: the holds say a word every second and the payment is counted; without that it is undone, never half done
+  ---
+  duration_ms: 18467.91436
+  type: 'test'
+  ...
+# Subtest: two receipt descriptions must differ as they are kept: too long, or the same but for signs and spaces, is refused in plain words and nothing is written
+ok 18 - two receipt descriptions must differ as they are kept: too long, or the same but for signs and spaces, is refused in plain words and nothing is written
+  ---
+  duration_ms: 3808.548204
+  type: 'test'
+  ...
+# Subtest: a payment day that the calendar does not have, or that has not come, is refused on the bill itself and nothing is switched on
+ok 19 - a payment day that the calendar does not have, or that has not come, is refused on the bill itself and nothing is switched on
+  ---
+  duration_ms: 3819.694305
+  type: 'test'
+  ...
+# Subtest: the statement check as a person runs it: $15 written down as gone back and $1 going back stops the check; all of it going back passes; 31 February is no statement
+ok 20 - the statement check as a person runs it: $15 written down as gone back and $1 going back stops the check; all of it going back passes; 31 February is no statement
+  ---
+  duration_ms: 4809.42452
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 254400.588687
