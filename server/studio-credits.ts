@@ -32,8 +32,9 @@ async function main() {
     // Money coming in goes through the rule "one payment number counts once for the whole business" (payment-once.ts).
     const { repeated } = what === 'fund' ? await claimPayment(readDirectory(process.env), id, reference, null, (stillHeld) => fundByHand(db, Number(credits), reference, who.trim(), stillHeld)) : await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())
     const other = what === 'fund' && !repeated ? await answerRequest(db, Number(credits)) : null
-    const b = await readBalance(db), r = await replay(db)
-    if (r.available !== b.available || r.held !== b.held) throw new Error('The balance does not match its journal. Stop and look at it.')
+    // Balance and journal are read at one and the same moment: another payment written between two readings is no fault.
+    const [now, r] = await db.$transaction(async (tx) => [await tx.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), await replay(tx)] as const, { isolationLevel: 'RepeatableRead' }), b = await readBalance(db)
+    if (r.available !== now.available || r.held !== now.held) throw new Error('The balance does not match its journal. Stop and look at it.')
     console.log(`${repeated ? 'Already written before; nothing changed. ' : ''}${id}: ${b.available} credits, ${b.held} set aside.`)
     if (other) console.log(`LOOK AT THIS: the owner asked for ${other} credits, not ${credits}. Their request stays open.`)
   } finally { await db.$disconnect() }

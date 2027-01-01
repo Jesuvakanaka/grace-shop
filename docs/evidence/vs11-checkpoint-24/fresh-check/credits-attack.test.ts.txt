@@ -1,0 +1,225 @@
+// Scratch attack tests of the independent review (checkpoint 24). Setup copied from tests/studio-credits.test.ts.
+import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { mkdtemp, rm, readdir } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, beforeEach, mock, test } from 'node:test'
+
+process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-openai-key'
+process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-anthropic-key'
+
+import sharp from 'sharp'
+import prisma from '../src/lib/db'
+import { approveDraft } from '../src/lib/capture/approve'
+import { createDraft, rejectDraft, updateDraft } from '../src/lib/capture/drafts'
+import { regenerateSlot, runNextStep, type RunDeps } from '../src/lib/capture/run'
+import { LocalImageStorage } from '../src/lib/storage/local'
+import { post, readBalance, replay, setMonthlyLimit } from '../src/lib/studio/credits'
+
+const business = new AsyncLocalStorage<unknown>()
+const shop = <T>(work: () => Promise<T>): Promise<T> => business.run({ id: 'zp1666', brand: { name: 'Zp1666', tagline: '' } }, work)
+let storage: LocalImageStorage, dir = '', made = 1000, broken = false
+const drafts: number[] = []
+const clear = async () => {
+  await prisma.$executeRawUnsafe('TRUNCATE "StudioEntry" RESTART IDENTITY')
+  await prisma.studioAccount.update({ where: { id: 1 }, data: { available: 0, held: 0, monthlyLimit: null } })
+}
+const pic = async () => { made++; return Buffer.from(await sharp(Buffer.from(Array.from({ length: 64 }, (_, i) => Math.imul(made * 64 + i + 1, 2654435761) >>> 24)), { raw: { width: 8, height: 8, channels: 1 } }).resize(80, 120, { kernel: 'nearest', fit: 'fill' }).png().toBuffer()) }
+const deps = (): RunDeps => ({
+  check: async () => ({ findings: [], model: 'zp1666-check' }),
+  storage,
+  writeListing: async () => ({ listing: { publicName: 'Zp1666 dress', description: 'Soft.', categoryId: null, colours: null, sizes: null, fabric: null, care: null, altText: 'Dress', details: [] }, costCents: 1, writer: 'claude' }),
+  generateFashionPhoto: async () => { if (broken) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } },
+})
+const draft = async (imageMode: 'AI' | 'OWN' = 'AI') => {
+  const d = await shop(async () => createDraft(prisma, { imageMode, sellingPriceUsd: 20, notes: `fresh24a ${made}` }, { reference: [await pic()], own: imageMode === 'OWN' ? [await pic()] : [] }, storage))
+  drafts.push(d.id)
+  return d.id
+}
+const run = async (id: number, times: number) => { let d; for (let i = 0; i < times; i++) d = await shop(() => runNextStep(prisma, id, deps(), 'tendai')); return d! }
+const amounts = async () => { const { available, held } = await readBalance(prisma); assert.deepEqual(await replay(prisma), { available, held }, 'the journal adds up to the balance'); assert.ok(available >= 0 && held >= 0); return [available, held] }
+const fund = (credits: number, ref = 'pay-1') => post(prisma, 'FUND', credits, ref, 'vyra')
+const keys = async (id: number) => (await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).generatedKeys
+const row = (id: number) => prisma.captureDraft.findUniqueOrThrow({ where: { id } })
+const journal = async (id: number) => (await prisma.studioEntry.findMany({ where: { draftId: id }, orderBy: { id: 'asc' } })).map((e) => `${e.kind}${e.unit ? `:${e.unit}` : ''}`).join(' ')
+const files = async () => (await readdir(dir, { recursive: true })).filter((f) => /\.(webp|png|jpe?g)$/.test(String(f))).length
+const say = (s: string) => console.log(`# OBSERVED ${s}`)
+const wrong = (id: number, slot: number, words = 'One button is missing') => shop(() => regenerateSlot(prisma, id, slot, { reason: 'error', words, actor: 'tendai' }))
+const look = (id: number, slot: number) => shop(() => regenerateSlot(prisma, id, slot, { reason: 'change', words: 'A darker background', agreed: true, actor: 'tendai' }))
+
+/**
+ * A making that is really given up: its claim is simply older than 6 minutes, and NOTHING has changed busySince
+ * (the existing `givenUp` helper overwrites busySince by hand, which is what a second making would do, not what time does).
+ * The clock is put 7 minutes back only while the making takes its claim.
+ */
+const reallyGivenUp = async (id: number, fail = false) => {
+  let go = () => {}; const gate = new Promise<void>((r) => { go = r })
+  const d = { ...deps(), generateFashionPhoto: async () => { await gate; if (fail) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } } }
+  mock.timers.enable({ apis: ['Date'], now: Date.now() - 7 * 60_000 })
+  let step: Promise<unknown>
+  try {
+    step = shop(() => runNextStep(prisma, id, d, 'tendai'))
+    for (let i = 0; i < 300 && !(await row(id)).busySince; i++) await new Promise((r) => setTimeout(r, 10))
+  } finally { mock.timers.reset() }
+  const claimed = (await row(id)).busySince
+  assert.ok(claimed && Date.now() - claimed.getTime() > 6 * 60_000, 'the claim is older than six minutes and untouched')
+  return { claimed, late: async () => { go(); await step } }
+}
+
+before(async () => {
+  process.env.GRACE_MULTI_BUSINESS = 'true'
+  ;(globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')] = business
+  dir = await mkdtemp(path.join(os.tmpdir(), 'fresh24a-')); storage = new LocalImageStorage(dir)
+})
+beforeEach(async () => { broken = false; await clear() })
+after(async () => {
+  const products = (await prisma.captureDraft.findMany({ where: { id: { in: drafts } }, select: { productId: true } })).flatMap((d) => d.productId ?? [])
+  await prisma.captureDraft.deleteMany({ where: { id: { in: drafts } } })
+  await prisma.stockMovement.deleteMany({ where: { productId: { in: products } } })
+  await prisma.product.deleteMany({ where: { id: { in: products } } })
+  await clear(); await rm(dir, { recursive: true, force: true }); await prisma.$disconnect()
+  delete process.env.GRACE_MULTI_BUSINESS; delete (globalThis as Record<symbol, unknown>)[Symbol.for('vyra.business')]
+})
+
+test('A1 given up by time alone, a photo is sent back as a mistake, the late answer comes', async () => {
+  await fund(100); const id = await draft(); await run(id, 3); const old0 = (await keys(id))[0]
+  const m = await reallyGivenUp(id) // making photo 2
+  await wrong(id, 0); assert.equal((await keys(id))[0], '', 'photo 0 was sent back'); say(`A1 after sending back: keys0='${(await keys(id))[0]}' journal: ${await journal(id)}`)
+  await m.late()
+  const r = await row(id)
+  say(`A1 after the late answer: status=${r.status} photo0 is the OLD wrong photo again=${r.generatedKeys[0] === old0} slots filled=${r.generatedKeys.filter(Boolean).length} journal: ${await journal(id)} balance=${await amounts()}`)
+  await shop(() => rejectDraft(prisma, id))
+  say(`A1 thrown away: journal: ${await journal(id)} balance=${await amounts()} REVERSAL=${await prisma.studioEntry.count({ where: { draftId: id, kind: 'REVERSAL' } })}`)
+})
+
+test('A2 given up by time alone, another look is agreed for another photo, the late answer comes', async () => {
+  await fund(200); const id = await draft(); await run(id, 3); const old0 = (await keys(id))[0]
+  const m = await reallyGivenUp(id)
+  await look(id, 0); say(`A2 look agreed: balance=${await amounts()} notes=${JSON.stringify((await row(id)).photoWords)}`)
+  await m.late()
+  let r = await row(id)
+  say(`A2 after the late answer: status=${r.status} photo0 is the old photo=${r.generatedKeys[0] === old0} notes=${JSON.stringify(r.photoWords)} journal: ${await journal(id)} balance=${await amounts()}`)
+  const d = await run(id, 2); r = await row(id)
+  say(`A2 after two more runs: status=${d.status} photo0 still old=${r.generatedKeys[0] === old0} balance=${await amounts()} (the look was never made; its 25 stay set aside)`)
+})
+
+test('A3 given up by time alone while a LOOK is being made; another look on another photo; the late look answers', async () => {
+  await fund(200); const id = await draft(); await run(id, 4); const [old0, old1] = await keys(id)
+  await look(id, 1)
+  const m = await reallyGivenUp(id) // making the look of photo 1
+  await look(id, 0); say(`A3 both looks agreed: balance=${await amounts()} notes=${JSON.stringify((await row(id)).photoWords)}`)
+  await m.late()
+  const r = await row(id)
+  say(`A3 after late: status=${r.status} photo0 old=${r.generatedKeys[0] === old0} photo1 new=${Boolean(r.generatedKeys[1]) && r.generatedKeys[1] !== old1} notes=${JSON.stringify(r.photoWords)} journal: ${await journal(id)} balance=${await amounts()}`)
+})
+
+test('A4 given up by time alone while a LOOK is being made; it fails late after another photo was sent back', async () => {
+  await fund(200); const id = await draft(); await run(id, 4); const [, old1] = await keys(id)
+  await look(id, 1)
+  const m = await reallyGivenUp(id, true)
+  await wrong(id, 0)
+  await m.late()
+  const r = await row(id)
+  say(`A4 after late failure: status=${r.status} keys filled=${r.generatedKeys.map((k) => (k ? 1 : 0))} photo1 back=${r.generatedKeys[1] === old1} error=${r.error} journal: ${await journal(id)} balance=${await amounts()}`)
+})
+
+test('B monthly limit: a REVERSAL this month for a photo charged last month', async () => {
+  await fund(1000); await setMonthlyLimit(prisma, 100)
+  const old = await draft(); await run(old, 4)
+  // The same draft, as if made 40 days ago: its journal is written again with last month's date (as the month-turn test does).
+  await clear(); await fund(1000, 'b'); await setMonthlyLimit(prisma, 100)
+  const last = new Date(Date.now() - 40 * 86_400_000)
+  const lines: [string, string, number, number, string | null][] = [[`draft-${old}-hold`, 'HOLD', -80, 80, null], [`draft-${old}-listing-1`, 'CHARGE', 0, -5, 'listing'], [`draft-${old}-photo-0-1`, 'CHARGE', 0, -25, 'photo-0'], [`draft-${old}-photo-1-1`, 'CHARGE', 0, -25, 'photo-1'], [`draft-${old}-photo-2-1`, 'CHARGE', 0, -25, 'photo-2']]
+  for (const [eventId, kind, available, held, unit] of lines) await prisma.$executeRaw`INSERT INTO "StudioEntry" ("eventId", kind, available, held, "draftId", unit, actor, "createdAt") VALUES (${eventId}, ${kind}::"StudioEntryKind", ${available}, ${held}, ${old}, ${unit}, 'tendai', ${last})`
+  await prisma.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: 80 } } })
+  assert.equal((await readBalance(prisma)).usedThisMonth, 0); assert.deepEqual(await amounts(), [920, 0])
+  const now = await draft(); assert.equal((await run(now, 4)).status, 'READY'); assert.equal((await readBalance(prisma)).usedThisMonth, 80)
+  await assert.rejects(look(now, 1), /limit of 100 credits a month/); say('B with 80 used this month, a look for 25 is refused by the limit of 100')
+  await wrong(old, 1); await shop(() => rejectDraft(prisma, old))
+  say(`B last month's draft thrown away with a mistake: journal ${await journal(old)}; usedThisMonth=${(await readBalance(prisma)).usedThisMonth}`)
+  const r = await Promise.allSettled([look(now, 1)])
+  say(`B the same look now: ${r[0].status}; balance=${await amounts()}`)
+  if (r[0].status === 'fulfilled') { await run(now, 1); const b = await readBalance(prisma); const charged = await prisma.studioEntry.aggregate({ where: { kind: 'CHARGE', createdAt: { gte: new Date(Date.now() - 86_400_000) } }, _sum: { held: true } }); say(`B credits really charged this month=${-(charged._sum.held ?? 0)} with a limit of ${b.monthlyLimit}; usedThisMonth shown=${b.usedThisMonth}`) }
+})
+
+test('C three corrections and it is still wrong ("a person needs to look"): thrown away', async () => {
+  await fund(80); const id = await draft(); await run(id, 4)
+  for (let n = 0; n < 3; n++) { await wrong(id, 1); await run(id, 1) }
+  await assert.rejects(wrong(id, 1), /still not right/)
+  await shop(() => rejectDraft(prisma, id))
+  say(`C journal: ${await journal(id)} balance=${await amounts()} REVERSAL=${await prisma.studioEntry.count({ where: { kind: 'REVERSAL' } })}`)
+})
+
+test('D a paid look is made, then sent back as a mistake, the correction fails, thrown away', async () => {
+  await fund(130); const id = await draft(); await run(id, 4); await look(id, 1); await run(id, 1); assert.deepEqual(await amounts(), [25, 0])
+  await wrong(id, 1); broken = true; await run(id, 2); broken = false
+  await shop(() => rejectDraft(prisma, id))
+  const paid = await prisma.studioEntry.count({ where: { draftId: id, unit: 'photo-1', kind: 'CHARGE' } })
+  say(`D photo-1 charged ${paid} times (${paid * 25} credits), photo there=${Boolean((await keys(id))[1])}; journal: ${await journal(id)} balance=${await amounts()}`)
+})
+
+test('E a draft is thrown away between the check and the write of an edit', async () => {
+  await fund(80); const id = await draft(); await run(id, 1)
+  let once = false
+  const between = new Proxy(prisma, { get: (t, p, r) => p !== 'captureDraft' ? Reflect.get(t, p, r) : new Proxy(t.captureDraft, { get: (c, q, rr) => q !== 'findUnique' || once ? Reflect.get(c, q, rr) : async (a: never) => { once = true; const found = await c.findUnique(a); await shop(() => rejectDraft(prisma, id)); return found } }) })
+  const res = await Promise.allSettled([shop(() => updateDraft(between as typeof prisma, id, { notes: 'changed after throwing away' }))])
+  const r = await row(id)
+  say(`E edit ${res[0].status}; status=${r.status} notes='${r.notes}'`)
+})
+
+test('F finish and throw away at the same moment with two uncorrected mistakes, 8 rounds; and two drafts', async () => {
+  for (let round = 0; round < 8; round++) {
+    await clear(); await fund(80, `f-${round}`); const id = await draft(); await run(id, 4)
+    await wrong(id, 1); await wrong(id, 2); broken = true; await run(id, 1); broken = false
+    assert.equal((await row(id)).status, 'FAILED')
+    await Promise.allSettled([shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })), shop(() => rejectDraft(prisma, id)), shop(() => rejectDraft(prisma, id)), shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' }))])
+    await Promise.allSettled([shop(() => rejectDraft(prisma, id)), shop(() => approveDraft(prisma, id, { publish: false }))])
+    assert.deepEqual(await amounts(), [50, 0], `round ${round}: ${await journal(id)}`); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'REVERSAL' } }), 2)
+  }
+  say('F 8 rounds: always exactly 50 back for two photos')
+})
+
+test('G looks and mistakes mixed, then finished or thrown away: sums', async () => {
+  for (const end of ['finish', 'throw'] as const) {
+    // A look waits on photo 1, photo 0 is sent back as a mistake and cannot be corrected.
+    await clear(); await fund(130, `g-${end}`); const id = await draft(); await run(id, 4); const [, k1] = await keys(id)
+    await look(id, 1); await wrong(id, 0); broken = true; const d = await run(id, 1); broken = false
+    say(`G ${end}: after the failure status=${d.status} keys=${(await keys(id)).map((k) => (k ? 1 : 0))} balance=${await amounts()} error=${d.error}`)
+    if (end === 'finish') { const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })); const imgs = (await prisma.productImage.findMany({ where: { productId } })).map((i) => i.imageKey); say(`G finish: product photos=${imgs.length} has first photo 1=${imgs.includes(k1)}`) } else await shop(() => rejectDraft(prisma, id))
+    say(`G ${end}: journal ${await journal(id)} balance=${await amounts()}`)
+  }
+  // The look fails, then the same photo is sent back as a mistake and cannot be corrected, thrown away.
+  await clear(); await fund(130, 'g3'); const id = await draft(); await run(id, 4); const before = await files()
+  await look(id, 1); broken = true; await run(id, 1); assert.deepEqual(await amounts(), [50, 0]); await wrong(id, 1); await run(id, 1); broken = false
+  await shop(() => rejectDraft(prisma, id)); await shop(() => rejectDraft(prisma, id))
+  say(`G look failed then mistake: journal ${await journal(id)} balance=${await amounts()} files ${before}->${await files()}`)
+  // The look fails twice in a row, then is made; then a failing look again.
+  await clear(); await fund(130, 'g4'); const id2 = await draft(); await run(id2, 4); const f1 = (await keys(id2))[1]
+  for (let i = 0; i < 2; i++) { await look(id2, 1); broken = true; await run(id2, 1); broken = false; assert.equal((await keys(id2))[1], f1); assert.deepEqual(await amounts(), [50, 0]) }
+  await look(id2, 1); await run(id2, 1); assert.deepEqual(await amounts(), [25, 0]); const f2 = (await keys(id2))[1]; assert.notEqual(f2, f1)
+  await look(id2, 1); broken = true; await run(id2, 1); broken = false; assert.equal((await keys(id2))[1], f2, 'the second photo is the one put back'); assert.deepEqual(await amounts(), [25, 0])
+  await run(id2, 2); assert.deepEqual(await amounts(), [25, 0])
+  say(`G repeated looks: journal ${await journal(id2)}`)
+})
+
+test('H files: a look that is made leaves the replaced photo in storage; so does a corrected mistake', async () => {
+  await fund(200); const id = await draft(); await run(id, 4); const before = await files()
+  await look(id, 1); await run(id, 1); const afterLook = await files()
+  await wrong(id, 2); await run(id, 1); const afterFix = await files()
+  say(`H files: 3 photos shown all the time; files ${before} -> ${afterLook} after a look -> ${afterFix} after a correction`)
+})
+
+test('I a look waits, the given-up making of it answers late after finish / throw away / a second making that failed', async () => {
+  for (const end of ['finish', 'throw', 'second fails', 'second fails, late fails'] as const) {
+    await clear(); await fund(130, `i-${end}`); const id = await draft(); await run(id, 4); const k1 = (await keys(id))[1]; const before = await files()
+    await look(id, 1); const m = await reallyGivenUp(id, end === 'second fails, late fails')
+    let productId = 0
+    if (end === 'finish') productId = (await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' }))).productId
+    else if (end === 'throw') await shop(() => rejectDraft(prisma, id))
+    else { broken = true; const d = await run(id, 1); broken = false; assert.equal(d.status, 'FAILED'); assert.equal((await keys(id))[1], k1) }
+    await m.late()
+    const r = await row(id)
+    say(`I ${end}: status=${r.status} photo1 first=${r.generatedKeys[1] === k1} empty=${!r.generatedKeys[1]} first file readable=${Boolean(await storage.get(k1))} files ${before}->${await files()} journal ${await journal(id)} balance=${await amounts()}${productId ? ` product has first=${(await prisma.productImage.count({ where: { productId, imageKey: k1 } })) === 1}` : ''}`)
+  }
+})

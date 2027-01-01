@@ -274,7 +274,8 @@ export async function updateDraft(db: PrismaClient, id: number, patch: unknown):
     if (!listing.publicName) throw bad('The listing needs a name.', 'listing')
     data.listing = listing as unknown as Prisma.InputJsonValue
   }
-  const { count } = await db.captureDraft.updateMany({ where: { id, status: { not: 'APPROVED' } }, data })
+  // Where credits pay, a draft thrown away in this very moment is not written to either.
+  const { count } = await db.captureDraft.updateMany({ where: { id, status: creditsOn() ? { notIn: ['APPROVED', 'REJECTED'] } : { not: 'APPROVED' } }, data })
   if (count === 0) throw bad('This draft is already approved. Edit the product instead.')
   return (await getDraft(db, id))!
 }

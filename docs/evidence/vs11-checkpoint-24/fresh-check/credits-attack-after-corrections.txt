@@ -1,0 +1,133 @@
+TAP version 13
+# (node:21828) ExperimentalWarning: The MockTimers API is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# \# OBSERVED A1 after sending back: keys0='' journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 FREE_REDO:photo-0
+# \# OBSERVED A1 after the late answer: status=GENERATING photo0 is the OLD wrong photo again=false slots filled=2 journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 FREE_REDO:photo-0 CHARGE:photo-2 balance=20,0
+# \# OBSERVED A1 thrown away: journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 FREE_REDO:photo-0 CHARGE:photo-2 REVERSAL:photo-0 balance=45,0 REVERSAL=1
+# Subtest: A1 given up by time alone, a photo is sent back as a mistake, the late answer comes
+ok 1 - A1 given up by time alone, a photo is sent back as a mistake, the late answer comes
+  ---
+  duration_ms: 550.629631
+  type: 'test'
+  ...
+# \# OBSERVED A2 look agreed: balance=95,50 notes={"0":{"was":"products/2ae59a2130c933b2223dd113b71828cd.webp","words":"A darker background","reason":"change"}}
+# \# OBSERVED A2 after the late answer: status=GENERATING photo0 is the old photo=false notes={"0":{"was":"products/2ae59a2130c933b2223dd113b71828cd.webp","words":"A darker background","reason":"change"}} journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 HOLD:photo-0 CHARGE:photo-2 balance=95,25
+# \# OBSERVED A2 after two more runs: status=READY photo0 still old=false balance=95,0 (the look was never made; its 25 stay set aside)
+# Subtest: A2 given up by time alone, another look is agreed for another photo, the late answer comes
+ok 2 - A2 given up by time alone, another look is agreed for another photo, the late answer comes
+  ---
+  duration_ms: 390.772604
+  type: 'test'
+  ...
+# \# OBSERVED A3 both looks agreed: balance=70,50 notes={"0":{"was":"products/c47255e9b22bbccc65e5dd39a88a9c5f.webp","words":"A darker background","reason":"change"},"1":{"was":"products/cc8395ae7c976a48e01930829f6141f3.webp","words":"A darker background","reason":"change"}}
+# \# OBSERVED A3 after late: status=GENERATING photo0 old=false photo1 new=true notes={"0":{"was":"products/c47255e9b22bbccc65e5dd39a88a9c5f.webp","words":"A darker background","reason":"change"},"1":{"words":"A darker background","reason":"change"}} journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 HOLD:photo-0 CHARGE:photo-1 balance=70,25
+# Subtest: A3 given up by time alone while a LOOK is being made; another look on another photo; the late look answers
+ok 3 - A3 given up by time alone while a LOOK is being made; another look on another photo; the late look answers
+  ---
+  duration_ms: 368.841688
+  type: 'test'
+  ...
+# [capture] step failed for draft 3418 The image service is busy
+# \# OBSERVED A4 after late failure: status=FAILED keys filled=0,1,1 photo1 back=true error=The new look could not be made. Your first photo is kept, and the 25 credits for the new look are back. You can ask again. journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 FREE_REDO:photo-0 RELEASE:photo-1 balance=120,0
+# Subtest: A4 given up by time alone while a LOOK is being made; it fails late after another photo was sent back
+ok 4 - A4 given up by time alone while a LOOK is being made; it fails late after another photo was sent back
+  ---
+  duration_ms: 367.090278
+  type: 'test'
+  ...
+# \# OBSERVED B with 80 used this month, a look for 25 is refused by the limit of 100
+# \# OBSERVED B last month's draft thrown away with a mistake: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 FREE_REDO:photo-1 REVERSAL:photo-1; usedThisMonth=80
+# \# OBSERVED B the same look now: rejected; balance=865,0
+# Subtest: B monthly limit: a REVERSAL this month for a photo charged last month
+ok 5 - B monthly limit: a REVERSAL this month for a photo charged last month
+  ---
+  duration_ms: 615.674061
+  type: 'test'
+  ...
+# \# OBSERVED C journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 FREE_REDO:photo-1 FREE_REDO:photo-1 FREE_REDO:photo-1 balance=0,0 REVERSAL=0
+# Subtest: C three corrections and it is still wrong ("a person needs to look"): thrown away
+ok 6 - C three corrections and it is still wrong ("a person needs to look"): thrown away
+  ---
+  duration_ms: 527.598476
+  type: 'test'
+  ...
+# [capture] step failed for draft 3422 The image service is busy
+# [capture] step failed for draft 3422 The image service is busy
+# \# OBSERVED D photo-1 charged 2 times (50 credits), photo there=false; journal: HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 CHARGE:photo-1 FREE_REDO:photo-1 REVERSAL:photo-1 balance=50,0
+# Subtest: D a paid look is made, then sent back as a mistake, the correction fails, thrown away
+ok 7 - D a paid look is made, then sent back as a mistake, the correction fails, thrown away
+  ---
+  duration_ms: 427.069174
+  type: 'test'
+  ...
+# \# OBSERVED E edit rejected; status=REJECTED notes='fresh24a 1038'
+# Subtest: E a draft is thrown away between the check and the write of an edit
+ok 8 - E a draft is thrown away between the check and the write of an edit
+  ---
+  duration_ms: 113.282187
+  type: 'test'
+  ...
+# [capture] step failed for draft 3424 The image service is busy
+# [capture] step failed for draft 3425 The image service is busy
+# [capture] step failed for draft 3426 The image service is busy
+# [capture] step failed for draft 3427 The image service is busy
+# [capture] step failed for draft 3428 The image service is busy
+# [capture] step failed for draft 3429 The image service is busy
+# [capture] step failed for draft 3430 The image service is busy
+# [capture] step failed for draft 3431 The image service is busy
+# \# OBSERVED F 8 rounds: always exactly 50 back for two photos
+# Subtest: F finish and throw away at the same moment with two uncorrected mistakes, 8 rounds; and two drafts
+ok 9 - F finish and throw away at the same moment with two uncorrected mistakes, 8 rounds; and two drafts
+  ---
+  duration_ms: 3309.001184
+  type: 'test'
+  ...
+# [capture] step failed for draft 3432 The image service is busy
+# \# OBSERVED G finish: after the failure status=FAILED keys=0,0,1 balance=25,25 error=The image service is busy
+# \# OBSERVED G finish: product photos=2 has first photo 1=true
+# \# OBSERVED G finish: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 FREE_REDO:photo-0 RELEASE REVERSAL:photo-0 balance=75,0
+# [capture] step failed for draft 3433 The image service is busy
+# \# OBSERVED G throw: after the failure status=FAILED keys=0,0,1 balance=25,25 error=The image service is busy
+# \# OBSERVED G throw: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 FREE_REDO:photo-0 RELEASE REVERSAL:photo-0 balance=75,0
+# [capture] step failed for draft 3434 The image service is busy
+# [capture] step failed for draft 3434 The image service is busy
+# \# OBSERVED G look failed then mistake: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1 FREE_REDO:photo-1 REVERSAL:photo-1 balance=75,0 files 83->83
+# [capture] step failed for draft 3435 The image service is busy
+# [capture] step failed for draft 3435 The image service is busy
+# [capture] step failed for draft 3435 The image service is busy
+# \# OBSERVED G repeated looks: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1 HOLD:photo-1 RELEASE:photo-1 HOLD:photo-1 CHARGE:photo-1 HOLD:photo-1 RELEASE:photo-1
+# Subtest: G looks and mistakes mixed, then finished or thrown away: sums
+ok 10 - G looks and mistakes mixed, then finished or thrown away: sums
+  ---
+  duration_ms: 1775.6518
+  type: 'test'
+  ...
+# \# OBSERVED H files: 3 photos shown all the time; files 92 -> 93 after a look -> 94 after a correction
+# Subtest: H files: a look that is made leaves the replaced photo in storage; so does a corrected mistake
+ok 11 - H files: a look that is made leaves the replaced photo in storage; so does a corrected mistake
+  ---
+  duration_ms: 454.618931
+  type: 'test'
+  ...
+# \# OBSERVED I finish: status=APPROVED photo1 first=false empty=true first file readable=true files 98->98 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE balance=50,0 product has first=true
+# \# OBSERVED I throw: status=REJECTED photo1 first=false empty=true first file readable=true files 102->102 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE balance=50,0
+# [capture] step failed for draft 3439 The image service is busy
+# \# OBSERVED I second fails: status=FAILED photo1 first=true empty=false first file readable=true files 106->106 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1 balance=50,0
+# [capture] step failed for draft 3440 The image service is busy
+# [capture] step failed for draft 3440 The image service is busy
+# \# OBSERVED I second fails, late fails: status=FAILED photo1 first=true empty=false first file readable=true files 110->110 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1 balance=50,0
+# Subtest: I a look waits, the given-up making of it answers late after finish / throw away / a second making that failed
+ok 12 - I a look waits, the given-up making of it answers late after finish / throw away / a second making that failed
+  ---
+  duration_ms: 1454.443527
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11374.449635

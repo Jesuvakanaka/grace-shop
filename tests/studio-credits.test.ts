@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { after, before, beforeEach, test } from 'node:test'
+import { after, before, beforeEach, mock, test } from 'node:test'
 
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-openai-key'
 process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || 'test-anthropic-key'
@@ -402,4 +402,52 @@ test('the monthly limit at the turn of a month: last month\u2019s use does not c
   await clear(); await fund(1000, 'turn'); await setMonthlyLimit(prisma, 100)
   await prisma.$executeRaw`INSERT INTO "StudioEntry" ("eventId", kind, available, held, actor, "createdAt") VALUES ('wait-hold', 'HOLD'::"StudioEntryKind", -80, 80, 'tendai', ${last})`; await prisma.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: 80 }, held: { increment: 80 } } })
   const third = await draft(); assert.match((await run(third, 1)).error!, /limit of 100 credits a month/, 'what waits from last month still counts against this month')
+})
+
+// From the separate check of checkpoint 24: a making given up BY TIME ALONE (its turn is simply older than six minutes and
+// nobody took a new one) answers after the draft was changed. The clock is put back only while the turn is taken.
+const oldTurn = async (id: number) => {
+  const g = gated(); mock.timers.enable({ apis: ['Date'], now: Date.now() - 7 * 60_000 })
+  let step: Promise<unknown>
+  try { step = shop(() => runNextStep(prisma, id, g.deps, 'tendai')); for (let i = 0; i < 300 && !(await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).busySince; i++) await new Promise((r) => setTimeout(r, 10)) } finally { mock.timers.reset() }
+  return { late: async () => { g.go(); await step } }
+}
+test('a making given up by time alone answers after the draft was changed: a photo sent back stays sent back, an agreed look is still made, and another photo\u2019s notes are not wiped', async () => {
+  // Photo 0 is sent back as a mistake while the old making of photo 2 is out.
+  await fund(100); let id = await draft(); await run(id, 3)
+  let old = await oldTurn(id); const wrong = (await keys(id))[0]
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'error', words: 'One button is missing' })); await old.late()
+  let now = await keys(id); assert.equal(now[0], '', 'the photo sent back is not shown again'); assert.ok(now[2], 'the late photo itself is kept, in its own place'); assert.notEqual(now[2], wrong)
+  assert.equal((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).status, 'GENERATING'); assert.equal((await run(id, 1)).status, 'READY'); assert.ok((await keys(id))[0] !== wrong); assert.deepEqual(await amounts(), [20, 0])
+  // The same, and the correction fails and the draft is thrown away: decision 1 applies.
+  await clear(); await fund(100, 'b'); id = await draft(); await run(id, 3); old = await oldTurn(id)
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'error', words: 'One button is missing' })); await old.late(); broken = true; await run(id, 1); broken = false
+  await shop(() => rejectDraft(prisma, id)); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'REVERSAL' } }), 1); assert.deepEqual(await amounts(), [45, 0])
+  // An agreed look at photo 0 while the old making of photo 2 is out: the look is still made, and charged once.
+  await clear(); await fund(200, 'c'); id = await draft(); await run(id, 3); old = await oldTurn(id); const first = (await keys(id))[0]
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'A darker background', agreed: true })); await old.late()
+  now = await keys(id); assert.equal(now[0], '', 'the look is still to be made'); assert.ok(now[2]); assert.equal((await run(id, 1)).status, 'READY'); assert.ok((await keys(id))[0] && (await keys(id))[0] !== first); assert.deepEqual(await amounts(), [95, 0])
+  // The old making is itself a look at photo 1; meanwhile a look at photo 0 is agreed: both are made, both notes are right.
+  await clear(); await fund(300, 'd'); id = await draft(); await run(id, 4)
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'Warmer light', agreed: true })); old = await oldTurn(id)
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'A darker background', agreed: true })); await old.late()
+  const notes = (await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).photoWords as Record<string, { words: string; was?: string }>
+  assert.equal(notes['0']?.words, 'A darker background'); assert.ok(notes['0']?.was, 'the first photo of place 0 is still kept for its look'); assert.equal(notes['1']?.was, undefined)
+  assert.equal((await run(id, 1)).status, 'READY'); assert.deepEqual(await amounts(), [170, 0]); assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 HOLD:photo-0 CHARGE:photo-1 CHARGE:photo-0')
+})
+
+test('the monthly limit is not made wider by giving back for a photo of last month', async () => {
+  await fund(1000); await setMonthlyLimit(prisma, 100)
+  const last = new Date(Date.now() - 40 * 86_400_000), old = await draft(); await run(old, 4)
+  await prisma.$executeRaw`ALTER TABLE "StudioEntry" DISABLE TRIGGER USER`; try { await prisma.studioEntry.updateMany({ where: { draftId: old }, data: { createdAt: last } }) } finally { await prisma.$executeRaw`ALTER TABLE "StudioEntry" ENABLE TRIGGER USER` }
+  assert.equal((await readBalance(prisma)).usedThisMonth, 0)
+  const now = await draft(); assert.equal((await run(now, 4)).status, 'READY'); assert.equal((await readBalance(prisma)).usedThisMonth, 80)
+  const look = () => shop(() => regenerateSlot(prisma, now, 0, { reason: 'change', words: 'A darker background', agreed: true }))
+  await assert.rejects(look(), /limit of 100 credits a month/)
+  // Last month's draft: a mistake sent back, then thrown away. 25 come back, and this month's use stays 80.
+  await shop(() => regenerateSlot(prisma, old, 1, { reason: 'error', words: 'One button is missing' })); await shop(() => rejectDraft(prisma, old))
+  assert.equal(await prisma.studioEntry.count({ where: { draftId: old, kind: 'REVERSAL' } }), 1); assert.equal((await readBalance(prisma)).usedThisMonth, 80); await assert.rejects(look(), /limit of 100 credits a month/)
+  // Given back for a photo of THIS month does make room again.
+  await shop(() => regenerateSlot(prisma, now, 2, { reason: 'error', words: 'The colour is wrong' })); broken = true; await run(now, 1); broken = false
+  assert.equal((await readBalance(prisma)).usedThisMonth, 80)
 })

@@ -1,0 +1,17 @@
+// the same steps as keepsHolds/holdIsOurs, but saying what each step answered (class 7977, random key)
+const { PrismaClient } = require('/home/user/vs11-spike/node_modules/@prisma/client')
+async function main() {
+  const url = process.argv[2], rounds = Number(process.argv[3] ?? 1)
+  const u = new URL(url); u.searchParams.set('connection_limit', '1')
+  for (let i = 0; i < rounds; i++) {
+    const holder = new PrismaClient({ datasources: { db: { url: u.toString() } }, log: [] }), probe = new PrismaClient({ datasources: { db: { url: u.toString() } }, log: [] })
+    const key = Math.floor(Math.random() * 2e9); let s = ''
+    try {
+      const [h] = await holder.$queryRaw`SELECT pg_backend_pid() AS pid, pg_advisory_lock(7977::int, ${key}::int)::text AS l`; s += `holder pid ${h.pid}; probe:`
+      for (let j = 0; j < 3; j++) { const [r] = await probe.$queryRaw`SELECT pg_backend_pid() AS pid, pg_try_advisory_lock(7977::int, ${key}::int) AS got`; s += ` pid ${r.pid} got=${r.got}` }
+    } catch (e: any) { s += ` ERR ${String(e.message).split('\n').pop()?.slice(0, 200)}` }
+    console.log(`round ${i}: ${s}`)
+    await holder.$disconnect(); await probe.$disconnect()
+  }
+}
+main().then(() => process.exit(0))

@@ -215,7 +215,18 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       // ended, a photo was asked again): what this one read at its start is old, and saving it would wipe paid photos.
       const [still] = await tx.$queryRaw<{ status: string; busySince: Date | null }[]>`SELECT status::text AS status, "busySince" FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
       if (still?.status === 'REJECTED' || still?.status === 'APPROVED' || still?.busySince?.getTime() !== claimedAt.getTime()) throw new Closed()
-      await tx.captureDraft.update(saved)
+      // Only this making's own part is written, onto the draft as it is NOW. A making that was given up by time alone
+      // (nobody took a new turn) still holds what it read at its start; meanwhile a photo may have been sent back or
+      // another look asked, and saving the old picture of the draft would undo that.
+      const final: Prisma.CaptureDraftUpdateArgs = { where: { id }, data: { ...saved.data } }
+      if (step.kind === 'photo') {
+        const cur = await tx.captureDraft.findUniqueOrThrow({ where: { id }, select: { generatedKeys: true, imageMode: true, photoWords: true, listing: true } }), keys = slotsOf(cur)
+        // The place is taken, or this photo was asked again in other words since: this answer is for a question nobody has any more.
+        if (keys[step.slot] || JSON.stringify(againFor(cur.photoWords, step.slot)) !== JSON.stringify(againFor(row.photoWords, step.slot))) throw new Closed()
+        keys[step.slot] = savedKey
+        final.data = { ...saved.data, generatedKeys: keys, status: !cur.listing || keys.some((k) => !k) ? 'GENERATING' : 'READY', photoWords: keptFor(cur.photoWords, step.slot) ? (withoutKept(cur.photoWords, step.slot) as unknown as Prisma.InputJsonValue) : undefined }
+      }
+      await tx.captureDraft.update(final)
       await charge(tx, id, unit, actor)
       await meterOf?.delivered(tx)
       if (checked) await writeCheck(tx, checked)

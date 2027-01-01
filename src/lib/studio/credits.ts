@@ -37,8 +37,17 @@ function monthStart(now = new Date()): Date {
   return new Date(Date.UTC(there.getUTCFullYear(), there.getUTCMonth(), 1) - 2 * 3600_000)
 }
 async function usedThisMonth(tx: Tx): Promise<number> {
-  const rows = await tx.studioEntry.groupBy({ by: ['kind'], where: { createdAt: { gte: monthStart() }, kind: { in: ['CHARGE', 'REVERSAL'] } }, _sum: { available: true, held: true } })
-  return Math.max(0, rows.reduce((n, r) => n - (r._sum.held ?? 0) - (r._sum.available ?? 0), 0))
+  const from = monthStart()
+  const charged = await tx.studioEntry.aggregate({ where: { createdAt: { gte: from }, kind: 'CHARGE' }, _sum: { held: true } })
+  // A charge undone counts against the month its charge was in: giving back for a photo of LAST month must not make
+  // room under THIS month's limit (found by the separate check of checkpoint 24).
+  const undone = await tx.studioEntry.findMany({ where: { createdAt: { gte: from }, kind: 'REVERSAL' }, select: { available: true, draftId: true, unit: true } })
+  let back = 0
+  for (const r of undone) {
+    if (r.draftId === null || r.unit === null) { back += r.available; continue } // undone by a person at Vyra, for this month's books
+    if (await tx.studioEntry.count({ where: { draftId: r.draftId, unit: r.unit, kind: 'CHARGE', createdAt: { gte: from } } })) back += r.available
+  }
+  return Math.max(0, 0 - (charged._sum.held ?? 0) - back)
 }
 
 type Posting = 'FUND' | 'REVERSAL' | 'REFUND'

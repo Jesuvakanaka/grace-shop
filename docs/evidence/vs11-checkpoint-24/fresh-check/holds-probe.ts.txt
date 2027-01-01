@@ -1,0 +1,17 @@
+// usage: tsx probe.ts <url> [rounds]  -- calls keepsHolds the way nightly does, and reports the raw steps too
+const { PrismaClient } = require('/home/user/vs11-spike/node_modules/@prisma/client')
+const { keepsHolds, holdIsOurs } = require('/home/user/vs11-spike/src/lib/session-hold')
+async function main() {
+  const url = process.argv[2], rounds = Number(process.argv[3] ?? 1)
+  const u = new URL(url); u.searchParams.set('connection_limit', '1')
+  for (let i = 0; i < rounds; i++) {
+    const holder = new PrismaClient({ datasources: { db: { url: u.toString() } }, log: [] })
+    const t = Date.now()
+    let raw = ''
+    try { await holder.$executeRaw`SELECT pg_advisory_lock(7978::int, 5::int)`; raw = 'lock ok'; const ours = await holdIsOurs(url, 7978, { id: 5 }); raw += `, holdIsOurs=${ours}`; await holder.$executeRaw`SELECT pg_advisory_unlock(7978::int, 5::int)` } catch (e: any) { raw += ` ERR ${String(e.message).split('\n').pop()?.slice(0, 160)}` }
+    const k = await keepsHolds(url, holder)
+    console.log(`round ${i}: ${raw}; keepsHolds=${k} (${Date.now() - t} ms)`)
+    await holder.$disconnect()
+  }
+}
+main().then(() => process.exit(0))

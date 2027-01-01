@@ -1,0 +1,26 @@
+cd /home/user/vs11-spike; source /tmp/env.sh; export GRACE_ENV=test
+A=postgresql://grace:grace_ci_only@localhost:5432
+P=postgresql://grace:grace_ci_only@127.0.0.1
+q() { psql "$A/$1" -Atc "$2"; }
+# pooler <port> <mode> <poolsize> [extra ini lines]  -> writes pid to /tmp/fresh24b/p<port>/pid
+pooler() {
+  local port=$1 mode=$2 size=$3 extra=$4 dir=/tmp/fresh24b/p$1
+  rm -rf $dir; mkdir -p $dir; chmod 777 $dir
+  echo '"grace" "grace_ci_only"' > $dir/users.txt
+  printf "[databases]\n* = host=127.0.0.1 port=5432\n[pgbouncer]\nlisten_addr = 127.0.0.1\nlisten_port = $port\nauth_type = plain\nauth_file = $dir/users.txt\npool_mode = $mode\ndefault_pool_size = $size\nmax_client_conn = 200\nignore_startup_parameters = extra_float_digits,search_path,options\nlogfile = $dir/log.txt\npidfile = $dir/pid\nunix_socket_dir =\n$extra\n" > $dir/pgbouncer.ini
+  chmod 644 $dir/users.txt $dir/pgbouncer.ini
+  runuser -u postgres -- /usr/sbin/pgbouncer -d $dir/pgbouncer.ini
+  for i in $(seq 50); do pg_isready -q -h 127.0.0.1 -p $port && break; sleep 0.1; done
+  echo "pooler $port $mode size=$size pid=$(cat $dir/pid)"
+}
+stop_pooler() { local f=/tmp/fresh24b/p$1/pid; [ -f $f ] && kill -INT $(cat $f) 2>/dev/null; sleep 0.5; [ -f $f ] && kill -0 $(cat $f) 2>/dev/null && kill -KILL $(cat $f); echo "stopped pooler $1"; }
+DIR1='[{"id":"moyo","name":"Moyo","office":"office.moyo.example","websites":{"style":"style.moyo.example","tech":"tech.moyo.example"},"photos":"/tmp/fresh24b/photos"}]'
+# night <db url> [VAR=val ...]
+night() { local u=$1; shift; env GRACE_MULTI_BUSINESS=true GRACE_IMAGE_STORAGE=local VYRA_DIRECTORY="$DIR1" VYRA_DB_MOYO="$u" "$@" timeout 300 npx tsx server/nightly.ts; echo "exit=$?"; }
+locks() { q postgres "select d.datname, l.classid, l.objid, l.pid, l.granted, a.application_name, a.state from pg_locks l join pg_database d on d.oid=l.database left join pg_stat_activity a on a.pid=l.pid where l.locktype='advisory' and d.datname like 'vs11_fresh24b%'"; }
+DIR4='[{"id":"moyo","name":"Moyo","office":"office.moyo.example","websites":{"s":"s.moyo.example","t":"t.moyo.example"},"photos":"p-moyo"},{"id":"kuda","name":"Kuda","office":"office.kuda.example","websites":{"s":"s.kuda.example","t":"t.kuda.example"},"photos":"p-kuda"},{"id":"zuva","name":"Zuva","office":"office.zuva.example","websites":{"s":"s.zuva.example","t":"t.zuva.example"},"photos":"p-zuva"},{"id":"nora","name":"Nora","office":"office.nora.example","websites":{"s":"s.nora.example","t":"t.nora.example"},"photos":"p-nora"}]'
+# credits <args...>; override db urls with MOYO= KUDA= ZUVA= NORA= env
+credits() { env -u VYRA_BILLING VYRA_DIRECTORY="$DIR4" GRACE_IMAGE_STORAGE=local VYRA_DB_MOYO="${MOYO:-$A/vs11_fresh24b_moyo}" VYRA_DB_KUDA="${KUDA:-$A/vs11_fresh24b_kuda}" VYRA_DB_ZUVA="${ZUVA:-$A/vs11_fresh24b_zuva}" VYRA_DB_NORA="${NORA:-$A/vs11_fresh24b_nora}" timeout 300 npx tsx server/studio-credits.ts "$@"; echo "exit=$?"; }
+BILLING='{"seller":{"name":"Vyra (made up)","address":"1 Example Road, Harare"},"accounts":[{"id":"ecocash","name":"EcoCash","to":"077 000 0000","holder":"Vyra Example"},{"id":"bank","name":"Bank","to":"000111","holder":"Vyra Example"}],"test":true}'
+bills() { env VYRA_BILLING="$BILLING" VYRA_DIRECTORY="$DIR4" GRACE_IMAGE_STORAGE=local VYRA_DB_MOYO="${MOYO:-$A/vs11_fresh24b_moyo}" VYRA_DB_KUDA="${KUDA:-$A/vs11_fresh24b_kuda}" VYRA_DB_ZUVA="${ZUVA:-$A/vs11_fresh24b_zuva}" VYRA_DB_NORA="${NORA:-$A/vs11_fresh24b_nora}" timeout 300 npx tsx server/bills.ts "$@"; echo "exit=$?"; }
+reset4() { for d in moyo kuda zuva nora; do psql -q "$A/vs11_fresh24b_$d" -c 'TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website", "PaymentReview" RESTART IDENTITY CASCADE' -c 'INSERT INTO "StudioAccount"(id) VALUES (1) ON CONFLICT (id) DO UPDATE SET available=0, held=0' >/dev/null 2>&1 || echo "reset $d failed"; done; }

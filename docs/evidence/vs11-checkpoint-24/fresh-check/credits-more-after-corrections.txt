@@ -1,0 +1,93 @@
+TAP version 13
+# \# OBSERVED J1 another draft: the shared file is still readable=true files 5->5 late draft keys=0
+# \# OBSERVED J1 a product only: the shared file is still readable=true files 10->10 late draft keys=0
+# \# OBSERVED J1 a first photo kept during a look: the shared file is still readable=true files 15->15 late draft keys=0
+# Subtest: J1 cleanup: the late photo is the very file that another draft, a product, or a kept first photo shows
+ok 1 - J1 cleanup: the late photo is the very file that another draft, a product, or a kept first photo shows
+  ---
+  duration_ms: 1457.686522
+  type: 'test'
+  ...
+# \# OBSERVED J2 tried=false: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE REVERSAL:photo-1 balance=75,0
+# [capture] step failed for draft 3448 The image service is busy
+# [capture] step failed for draft 3448 The image service is busy
+# \# OBSERVED J2 tried=true: journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE REVERSAL:photo-1 balance=75,0
+# Subtest: J2 a look under the old rule (no first photo kept) that is thrown away, before and after a failed try
+ok 2 - J2 a look under the old rule (no first photo kept) that is thrown away, before and after a failed try
+  ---
+  duration_ms: 673.867628
+  type: 'test'
+  ...
+# \# OBSERVED J3 during the look: shown photos=[1,0,1] status=GENERATING
+# [capture] step failed for draft 3449 The image service is busy
+# \# OBSERVED J3 failed: status=FAILED error=The new look could not be made. Your first photo is kept, and the 25 credits for the new look are back. You can ask again. | next step: status=READY error=null balance=50,0
+# Subtest: J3 what the owner sees: an empty place during a look, and the message of a failed look is gone at the next step
+ok 3 - J3 what the owner sees: an empty place during a look, and the message of a failed look is gone at the next step
+  ---
+  duration_ms: 331.273045
+  type: 'test'
+  ...
+# \# OBSERVED J4 month start (UTC)=2026-12-31T22:00:00.000Z: charged 7 one second before and 11 at the first moment; usedThisMonth=11 balance=982,0
+# Subtest: J4 the first moment of the month in Zimbabwe
+ok 4 - J4 the first moment of the month in Zimbabwe
+  ---
+  duration_ms: 50.373285
+  type: 'test'
+  ...
+# \# OBSERVED J5 money for 80 went back, 0 credits could be taken; after the mistake refund balance=25,0 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 FREE_REDO:photo-1 REVERSAL:photo-1
+# Subtest: J5 the money for the credits went back, then a mistake refund
+ok 5 - J5 the money for the credits went back, then a mistake refund
+  ---
+  duration_ms: 293.221849
+  type: 'test'
+  ...
+# \# OBSERVED J6 refused once: status=GENERATING photo1 empty=true balance=25,25
+# \# OBSERVED J6 refused twice: status=FAILED first back=true error=The new look could not be made. Your first photo is kept, and the 25 credits for the new look are back. You can ask again. balance=50,0 files 35->35 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1
+# Subtest: J6 a look that the second check refuses twice
+ok 6 - J6 a look that the second check refuses twice
+  ---
+  duration_ms: 422.014864
+  type: 'test'
+  ...
+# [capture] step failed for draft 3452 The image service is busy
+# [capture] step failed for draft 3453 The image service is busy
+# [capture] step failed for draft 3454 The image service is busy
+# [capture] step failed for draft 3455 The image service is busy
+# [capture] step failed for draft 3456 The image service is busy
+# [capture] step failed for draft 3457 The image service is busy
+# [capture] step failed for draft 3459 The image service is busy
+# [capture] step failed for draft 3460 The image service is busy
+# [capture] step failed for draft 3461 The image service is busy
+# [capture] step failed for draft 3462 The image service is busy
+# [capture] step failed for draft 3463 The image service is busy
+# [capture] step failed for draft 3464 The image service is busy
+# [capture] step failed for draft 3465 The image service is busy
+# [capture] step failed for draft 3466 The image service is busy
+# [capture] step failed for draft 3467 The image service is busy
+# \# OBSERVED J7 failing look against an end, 16 rounds, always 50/0 and the first photo there. Orders seen: FAILED/rejected, APPROVED/fulfilled
+# \# OBSERVED J7b first round: frrrr journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 CHARGE:photo-1
+# \# OBSERVED J7b five requests at once on one draft, 8 rounds: each photo asked at most once, sums right
+# Subtest: J7 the same moment: a failing look against throw away / finish; two looks and a mistake on one photo
+ok 7 - J7 the same moment: a failing look against throw away / finish; two looks and a mistake on one photo
+  ---
+  duration_ms: 9150.439717
+  type: 'test'
+  ...
+# [capture] step failed for draft 3476 The image service is busy
+# \# OBSERVED J8 shown photos=3 status=FAILED
+# \# OBSERVED J8 finished: product photos=3 balance=50,0 journal HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1
+# Subtest: J8 shown draft after a failed look: getDraft
+ok 8 - J8 shown draft after a failed look: getDraft
+  ---
+  duration_ms: 347.317921
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13418.769947
