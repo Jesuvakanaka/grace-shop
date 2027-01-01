@@ -78,7 +78,7 @@ async function main() {
   }
   if (id === 'statement' && what && rest.length && rest.every((a) => /^[a-z0-9-]+$/.test(a))) {
     // ZP-1676: what was counted as paid, against an account statement (src/lib/plans/statement.ts). Reads only.
-    const lines = readStatement(readFileSync(what, 'utf8')), counted: Counted[] = []
+    const lines = readStatement(readFileSync(what, 'utf8'), today), counted: Counted[] = []
     let unread = false
     for (const b of businesses) await withDb(b, async (db) => { for (const p of (await reconcile(db)).references) counted.push({ business: b.id, what: p.destination === null ? p.number : `bill ${p.number}`, reference: p.reference, account: p.destination === null ? null : p.paidTo, cents: p.cents ?? null, currency: p.currency ?? null, day: p.day ?? null, returned: p.returned }) }).catch(() => { unread = true; console.log(`${b.id}: COULD NOT BE READ`) })
     // The accounts this statement covers are named by the person, so that an account with no line at all is not skipped.

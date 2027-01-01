@@ -318,3 +318,35 @@ test('quiet connections are ended after 3 seconds, and the work takes 9: the hol
     else { assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /was lost in the middle, so this was undone|database refused/); assert.strictEqual(await journal('moyo'), was) }
   }
 })
+
+// Review of checkpoint 22 (1 Jan 2027, 14:38): two receipts that differ only after what is kept of them.
+test('two receipt descriptions must differ as they are kept: too long, or the same but for signs and spaces, is refused in plain words and nothing is written', async () => {
+  const m = await bill('moyo'); assert.strictEqual((await paid('moyo', m, 'MP 12', 'ecocash')).code, 0)
+  const long = 'Bank statement line of 1 January 2027, fifteen dollars, '.repeat(6), count = () => db.kuda.$queryRawUnsafe<{ n: number }[]>('SELECT count(*)::int AS n FROM "PaymentReview"').then((r) => r[0].n)
+  assert.ok(long.length > 300)
+  for (const [mine, theirs, why] of [[`${long} from A`, `${long} from B`, /at most 300/], [`${long.slice(0, 299)}A`, `${long.slice(0, 299)}B and more`, /at most 300/], ['Bank line 1 Jan $15.00 ref 77', 'bank-line 1 jan: $15,00 (ref 77)', /same receipt twice/], ['EcoCash 1 Jan $15 MP 12', 'ＥcoCash 1 Jan $15 MP ١٢', /same receipt twice/]] as const) {
+    const r = await distinct('kuda', 'MP12', 'moyo', mine, theirs); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, why, r.out); assert.strictEqual(await count(), 0)
+  }
+  // Exactly 300 characters each, differing in the last one: kept whole, and different.
+  const a = `${long.slice(0, 299)}A`, b = `${long.slice(0, 299)}B`, ok = await distinct('kuda', 'MP12', 'moyo', a, b); assert.strictEqual(ok.code, 0, ok.out)
+  const kept = await db.kuda.$queryRawUnsafe<{ ownReceipt: string; otherReceipt: string }[]>('SELECT "ownReceipt", "otherReceipt" FROM "PaymentReview"'); assert.deepStrictEqual([kept[0].ownReceipt, kept[0].otherReceipt], [a, b])
+})
+
+test('a payment day that the calendar does not have, or that has not come, is refused on the bill itself and nothing is switched on', async () => {
+  const m = await bill('moyo'), amount = await cents('moyo', m), later = new Date(Date.parse(`${today}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10)
+  for (const day of ['2027-02-31', '2027-13-01', '27-01-01', later]) {
+    const r = await run('bills', ['moyo', 'paid', m, amount, 'USD', 'ecocash', day, 'MP 77', 'desk'], NEW); assert.strictEqual(r.code, 1, `${day}: ${r.out}`); assert.match(r.out, /day as 2027-01-31|has not come yet/, r.out)
+  }
+  assert.strictEqual((await db.moyo.vyraBillEntry.count({ where: { kind: 'PAID' } })), 0)
+})
+
+test('the statement check as a person runs it: $15 written down as gone back and $1 going back stops the check; all of it going back passes; 31 February is no statement', async () => {
+  const m = await bill('moyo'), file = path.join(os.tmpdir(), `vs11-statement-back-${process.pid}.csv`), HEAD = 'day,account,amount,currency,reference,state\n'
+  assert.strictEqual((await paid('moyo', m, 'MP 12', 'ecocash')).code, 0); const back = await run('bills', ['moyo', 'returned', m, 'the bank took it back', 'desk']); assert.strictEqual(back.code, 0, back.out)
+  const check = (csv: string) => { writeFileSync(file, HEAD + csv); return run('bills', ['statement', file, 'ecocash']) }
+  const part = await check(`${today},ecocash,15.00,USD,MP 12,settled\n${today},ecocash,1.00,USD,MP 12,reversed\n`)
+  assert.strictEqual(part.code, 1, part.out); assert.match(part.out, /WRONG: moyo bill [\s\S]*1\.00 USD went back \(line 3\)\. 14\.00 USD is not accounted for[\s\S]*STOP AND LOOK/)
+  const none = await check(`${today},ecocash,15.00,USD,MP 12,settled\n`); assert.strictEqual(none.code, 1, none.out); assert.match(none.out, /shows the money still there/)
+  const all = await check(`${today},ecocash,15.00,USD,MP 12,settled\n${today},ecocash,15.00,USD,MP 12,reversed\n`); assert.strictEqual(all.code, 0, all.out)
+  const day = await check('2027-02-31,ecocash,15.00,USD,MP 12,settled\n'); assert.strictEqual(day.code, 1, day.out); assert.match(day.out, /Line 2: 2027-02-31 is not a day/)
+})

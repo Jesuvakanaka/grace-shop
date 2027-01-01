@@ -24,6 +24,7 @@ export const pingMs = () => { const n = Number(process.env.VYRA_TURN_PING_SECOND
 const holdMs = () => { const n = Number(process.env.VYRA_CLAIM_SECONDS ?? 120); return (n > 0 ? n : 120) * 1000 }
 
 export class Claimed extends Error {}
+const RECEIPT_MOST = 300
 
 const open = (url: string) => new PrismaClient({ datasources: { db: { url } }, log: [] })
 /** One connection and no other: a hold taken on it stays on it, and is gone when it is. */
@@ -108,17 +109,20 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
  */
 export async function reviewDistinct(businesses: DirectoryEntry[], own: string, reference: string, other: string, ownReceipt: string, otherReceipt: string, reviewer: string): Promise<{ uses: string[]; repeated: boolean }> {
   const ref = tidyReference(reference), mine = businesses.find((b) => b.id === own), theirs = businesses.find((b) => b.id === other)
-  const tidy = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+  // What is compared is what will be kept: each description whole (never cut), and the two must differ in their letters
+  // and digits, not only in signs, spaces, capitals or the script of a digit.
+  const kept = (s: string) => s.trim().replace(/\s+/g, ' '), mineKept = kept(ownReceipt), theirsKept = kept(otherReceipt)
   if (!mine || !theirs || own === other) throw new Claimed('Name this business and the other business.')
-  if (!ref || !reviewer.trim()) throw new Claimed('Write the number of the payment and who looked.')
-  if (tidy(ownReceipt).length < 8 || tidy(otherReceipt).length < 8) throw new Claimed('Describe each receipt: where it came from, its day and its amount.')
-  if (tidy(ownReceipt) === tidy(otherReceipt)) throw new Claimed('These are the same receipt twice. Two different receipts are needed.')
+  if (!ref || !reviewer.trim() || reviewer.trim().length > 80) throw new Claimed('Write the number of the payment and who looked (a name of at most 80 characters).')
+  if (mineKept.length > RECEIPT_MOST || theirsKept.length > RECEIPT_MOST) throw new Claimed(`Describe each receipt in at most ${RECEIPT_MOST} characters. Nothing was written.`)
+  if (tidyReference(mineKept).length < 8 || tidyReference(theirsKept).length < 8) throw new Claimed('Describe each receipt: where it came from, its day and its amount.')
+  if (tidyReference(mineKept) === tidyReference(theirsKept)) throw new Claimed('These are the same receipt twice. Two different receipts are needed.')
   const theirDb = open(theirs.databaseUrl), ownDb = open(mine.databaseUrl)
   try {
     const uses = await theirDb.$transaction((tx) => usesOf(tx, ref)).catch(() => { throw new Claimed(`${other} could not be read.`) })
     if (!uses.length) throw new Claimed(`${other} has not counted payment ${ref}. There is nothing to review.`)
     let added = 0
-    for (const u of uses) added += (await ownDb.paymentReview.createMany({ data: [{ reference: ref, business: other, use: u.key, ownReceipt: ownReceipt.trim().slice(0, 300), otherReceipt: otherReceipt.trim().slice(0, 300), reviewer: reviewer.trim().slice(0, 80) }], skipDuplicates: true })).count
+    for (const u of uses) added += (await ownDb.paymentReview.createMany({ data: [{ reference: ref, business: other, use: u.key, ownReceipt: mineKept, otherReceipt: theirsKept, reviewer: reviewer.trim() }], skipDuplicates: true })).count
     return { uses: uses.map((u) => u.words), repeated: added === 0 }
   } finally { await theirDb.$disconnect(); await ownDb.$disconnect() }
 }

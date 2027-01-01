@@ -1,0 +1,33 @@
+TAP version 13
+# Subtest: two receipt descriptions must differ as they are kept: too long, or the same but for signs and spaces, is refused in plain words and nothing is written
+not ok 1 - two receipt descriptions must differ as they are kept: too long, or the same but for signs and spaces, is refused in plain words and nothing is written
+  ---
+  duration_ms: 11321.311856
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-held.test.ts:22:2922'
+  failureType: 'testCodeFailure'
+  error: |-
+    The database refused.
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    The database refused.
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-held.test.ts:328:114)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12313.376647
