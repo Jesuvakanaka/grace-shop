@@ -1,0 +1,133 @@
+{
+  "first page": {
+    "rowsShown": 50,
+    "total": 1000,
+    "databaseQuestions": 10,
+    "offerRowsRead": 50,
+    "offerRowsReadWithPhotos": 50,
+    "medianMs": 14.8,
+    "slowestMs": 19.2
+  },
+  "middle page (10 of 20)": {
+    "rowsShown": 50,
+    "total": 1000,
+    "databaseQuestions": 10,
+    "offerRowsRead": 50,
+    "offerRowsReadWithPhotos": 50,
+    "medianMs": 14.3,
+    "slowestMs": 16
+  },
+  "last page (20 of 20)": {
+    "rowsShown": 50,
+    "total": 1000,
+    "databaseQuestions": 10,
+    "offerRowsRead": 50,
+    "offerRowsReadWithPhotos": 50,
+    "medianMs": 14,
+    "slowestMs": 15.7
+  },
+  "past the end (page 21)": {
+    "rowsShown": 0,
+    "total": 1000,
+    "databaseQuestions": 4,
+    "offerRowsRead": 0,
+    "offerRowsReadWithPhotos": 0,
+    "medianMs": 4.9,
+    "slowestMs": 7.9
+  },
+  "search by the website’s own title (\"linen special\")": {
+    "rowsShown": 50,
+    "total": 100,
+    "databaseQuestions": 10,
+    "offerRowsRead": 50,
+    "offerRowsReadWithPhotos": 50,
+    "medianMs": 20,
+    "slowestMs": 23.7
+  },
+  "search, second page of the title matches": {
+    "rowsShown": 50,
+    "total": 100,
+    "databaseQuestions": 10,
+    "offerRowsRead": 50,
+    "offerRowsReadWithPhotos": 50,
+    "medianMs": 19.2,
+    "slowestMs": 20.1
+  },
+  "search by item number": {
+    "rowsShown": 1,
+    "total": 1,
+    "databaseQuestions": 8,
+    "offerRowsRead": 1,
+    "offerRowsReadWithPhotos": 1,
+    "medianMs": 11.5,
+    "slowestMs": 12.7
+  },
+  "search by the product’s name (\"piece 77\")": {
+    "rowsShown": 11,
+    "total": 11,
+    "databaseQuestions": 10,
+    "offerRowsRead": 11,
+    "offerRowsReadWithPhotos": 11,
+    "medianMs": 14.8,
+    "slowestMs": 16.3
+  },
+  "only what is on show, first page": {
+    "rowsShown": 50,
+    "total": 720,
+    "databaseQuestions": 8,
+    "offerRowsRead": 50,
+    "offerRowsReadWithPhotos": 50,
+    "medianMs": 14.5,
+    "slowestMs": 15.5
+  },
+  "only what is on show, last page": {
+    "rowsShown": 20,
+    "total": 720,
+    "databaseQuestions": 8,
+    "offerRowsRead": 20,
+    "offerRowsReadWithPhotos": 20,
+    "medianMs": 11.1,
+    "slowestMs": 12
+  },
+  "only what waits for a yes": {
+    "rowsShown": 40,
+    "total": 40,
+    "databaseQuestions": 10,
+    "offerRowsRead": 40,
+    "offerRowsReadWithPhotos": 40,
+    "medianMs": 15.8,
+    "slowestMs": 16.2
+  },
+  "search and on show together": {
+    "rowsShown": 40,
+    "total": 40,
+    "databaseQuestions": 8,
+    "offerRowsRead": 40,
+    "offerRowsReadWithPhotos": 40,
+    "medianMs": 19.9,
+    "slowestMs": 20.9
+  },
+  "search that finds nothing": {
+    "rowsShown": 0,
+    "total": 0,
+    "databaseQuestions": 4,
+    "offerRowsRead": 0,
+    "offerRowsReadWithPhotos": 0,
+    "medianMs": 9.3,
+    "slowestMs": 11
+  },
+  "photo check (3,000 keys on the website)": {
+    "foundMs": 1.62,
+    "worstCaseNotFoundMs": 1.49,
+    "plan": [
+      "Buffers: shared hit=31",
+      "->  Seq Scan on \"WebsiteOffer\"  (cost=0.00..49.00 rows=1 width=4) (actual time=0.207..0.208 rows=0 loops=1)",
+      "Buffers: shared hit=31",
+      "Execution Time: 0.216 ms"
+    ]
+  },
+  "concurrent changes": {
+    "listsRead": 48,
+    "changesMeanwhile": 120
+  }
+}

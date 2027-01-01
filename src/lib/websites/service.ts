@@ -54,8 +54,8 @@ const withNumber = async (db: PrismaClient, w: Website): Promise<Website> =>
 export async function listWebsites(db: PrismaClient): Promise<(Website & { showing: number })[]> {
   return Promise.all(
     (await myWebsites(db)).map(async (w) => {
-      const ids = w.wholeCatalogue ? null : (await readOffers(db, w.id, { live: true })).map((o) => o.productId)
-      return { ...(await withNumber(db, w)), showing: await db.product.count({ where: { ...PUBLISHED, ...(ids ? { id: { in: ids } } : {}) } }) }
+      // ZP-981: counted in the database; the offers themselves are not read for a number.
+      return { ...(await withNumber(db, w)), showing: await db.product.count({ where: { ...PUBLISHED, ...(w.wholeCatalogue ? {} : { websiteOffers: { some: { websiteId: w.id, live: true } } }) } }) }
     }),
   )
 }
@@ -149,26 +149,28 @@ export async function listWebsiteProducts(root: PrismaClient, siteId: string, o:
   if (site.wholeCatalogue) return { site, products: [], total: 0, pageSize: PAGE_SIZE, waiting: 0 }
   // ZP-1331: everything a row shows, and the value a yes to it carries, is read at one moment. A change made while this
   // list loads is either in all of it or in none of it, so nobody can say yes to a price they did not see.
-  return root.$transaction((db) => listAt(db, site, siteId, o), { isolationLevel: 'RepeatableRead' })
+  return root.$transaction((db) => listProductsAt(db, site, siteId, o), { isolationLevel: 'RepeatableRead' })
 }
-async function listAt(db: Prisma.TransactionClient, site: Website, siteId: string, o: { q: string; page: number; showing: boolean; waiting?: boolean }) {
-  const offers = new Map((await readOffers(db, siteId)).map((x) => [x.productId, x]))
+export async function listProductsAt(db: Prisma.TransactionClient, site: Website, siteId: string, o: { q: string; page: number; showing: boolean; waiting?: boolean }) {
+  // ZP-981: the database does the searching, filtering and counting, and only the offers of the products on this page are
+  // read (with their photos). Before, every offer of the website was read for every page.
   const text = { contains: o.q, mode: 'insensitive' as const }
-  const waitingIds = [...offers.values()].filter((x) => x.needsApproval).map((x) => x.productId)
-  const titled = [...offers.values()].filter((x) => x.title.toLowerCase().includes(o.q.toLowerCase())).map((x) => x.productId)
+  const onSite = (offer: Prisma.WebsiteOfferWhereInput): Prisma.ProductWhereInput => ({ websiteOffers: { some: { websiteId: siteId, ...offer } } })
   const where: Prisma.ProductWhereInput = {
     AND: [
-      o.q ? { OR: [{ productName: text }, { publicName: text }, { itemNumber: text }, { id: { in: titled } }] } : {},
-      o.showing ? { ...PUBLISHED, id: { in: [...offers.values()].filter((x) => x.live).map((x) => x.productId) } } : {},
-      o.waiting ? { id: { in: waitingIds } } : {},
+      o.q ? { OR: [{ productName: text }, { publicName: text }, { itemNumber: text }, onSite({ title: text })] } : {},
+      o.showing ? { ...PUBLISHED, ...onSite({ live: true }) } : {},
+      o.waiting ? onSite({ needsApproval: true }) : {},
     ],
   }
-  const [total, rows] = await Promise.all([
+  const [total, rows, waitingCount] = await Promise.all([
     db.product.count({ where }),
     db.product.findMany({ where, select: SELECT, orderBy: { id: 'desc' }, skip: (o.page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    db.websiteOffer.count({ where: { websiteId: siteId, needsApproval: true } }),
   ])
+  const offers = new Map((await readOffers(db, siteId, { productId: { in: rows.map((p) => p.id) } })).map((x) => [x.productId, x]))
   const [why, seen] = await Promise.all([waitingReasons(db, siteId, rows.map((p) => p.id).filter((id) => offers.get(id)?.needsApproval)), revisions(db, siteId, rows.map((p) => p.id), offers)])
-  return { site, products: rows.map((p) => ({ ...toWebsiteProduct(p, offers.get(p.id) ?? null), seen: seen.get(p.id), ...(why.has(p.id) ? { waiting: why.get(p.id) } : {}) })), total, pageSize: PAGE_SIZE, waiting: waitingIds.length }
+  return { site, products: rows.map((p) => ({ ...toWebsiteProduct(p, offers.get(p.id) ?? null), seen: seen.get(p.id), ...(why.has(p.id) ? { waiting: why.get(p.id) } : {}) })), total, pageSize: PAGE_SIZE, waiting: waitingCount }
 }
 
 /** Set what one website shows for one product. The product itself, its stock and the other websites do not change. */
@@ -189,7 +191,7 @@ export async function saveOffer(db: PrismaClient, siteId: string, given: SiteOff
     if (free) { const m = `With this price ${variantLabel(free)} would cost nothing or less, because it costs $${Math.abs(free.priceDiffUsd!)} less than the product. Give this website a higher price.`; throw new WebsiteError(400, m, { fieldErrors: { priceUsd: m } }) }
   }
   // Photos already in use are not checked again, so a product can always be taken off.
-  const used = (await readOffers(db, siteId)).find((o) => o.productId === offer.productId)?.imageKeys ?? []
+  const used = (await readOffers(db, siteId, { productId: offer.productId }))[0]?.imageKeys ?? []
   await needPictures(offer.imageKeys.filter((k) => !used.includes(k)), 'imageKeys')
   const now = await db.$transaction(async (tx) => {
     if (offer.live && approver) {
@@ -209,7 +211,7 @@ export async function saveOffer(db: PrismaClient, siteId: string, given: SiteOff
   revalidateStorefront()
   // ZP-1331: what goes back to the screen is read at one moment too: the offer as it is stored now, the product, and the value a later yes carries.
   return db.$transaction(async (tx) => {
-    const id = offer.productId, stored = (await readOffers(tx, siteId)).find((x) => x.productId === id) ?? { ...offer, ...now }
+    const id = offer.productId, stored = (await readOffers(tx, siteId, { productId: id }))[0] ?? { ...offer, ...now }
     const why = stored.needsApproval ? (await waitingReasons(tx, siteId, [id])).get(id) : undefined
     return { ...toWebsiteProduct((await tx.product.findUnique({ where: { id }, select: SELECT })) ?? product, stored), seen: (await revisions(tx, siteId, [id], new Map([[id, stored]]))).get(id), ...(why ? { waiting: why } : {}) }
   }, { isolationLevel: 'RepeatableRead' })
@@ -220,7 +222,7 @@ export type ApprovalResult = { id: number; name: string; ok: true } | { id: numb
 /** Puts back on show each waiting product that can be shown, and says for each of the others why it cannot. One at a time, so one that is blocked stops no other. */
 export async function approveWaiting(db: PrismaClient, siteId: string, items: { id: number; seen: string }[], username: string): Promise<ApprovalResult[]> {
   await websiteById(db, siteId)
-  const offers = new Map((await readOffers(db, siteId)).map((o) => [o.productId, o])), out: ApprovalResult[] = []
+  const offers = new Map((await readOffers(db, siteId, { productId: { in: items.map((i) => i.id) } })).map((o) => [o.productId, o])), out: ApprovalResult[] = []
   for (const { id, seen } of [...new Map(items.map((i) => [i.id, i])).values()]) {
     const offer = offers.get(id), product = await db.product.findUnique({ where: { id }, select: SELECT })
     const name = offer?.title ?? product?.publicName ?? product?.productName ?? `Product ${id}`

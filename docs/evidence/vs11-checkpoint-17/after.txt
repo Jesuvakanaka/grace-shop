@@ -1,0 +1,113 @@
+TAP version 13
+# Subtest: 1,000 products, first page: exactly the right rows, total and details
+ok 1 - 1,000 products, first page: exactly the right rows, total and details
+  ---
+  duration_ms: 4308.546558
+  type: 'test'
+  ...
+# Subtest: 1,000 products, middle page (10 of 20): exactly the right rows, total and details
+ok 2 - 1,000 products, middle page (10 of 20): exactly the right rows, total and details
+  ---
+  duration_ms: 236.342486
+  type: 'test'
+  ...
+# Subtest: 1,000 products, last page (20 of 20): exactly the right rows, total and details
+ok 3 - 1,000 products, last page (20 of 20): exactly the right rows, total and details
+  ---
+  duration_ms: 226.343464
+  type: 'test'
+  ...
+# Subtest: 1,000 products, past the end (page 21): exactly the right rows, total and details
+ok 4 - 1,000 products, past the end (page 21): exactly the right rows, total and details
+  ---
+  duration_ms: 86.715933
+  type: 'test'
+  ...
+# Subtest: 1,000 products, search by the website’s own title ("linen special"): exactly the right rows, total and details
+ok 5 - 1,000 products, search by the website’s own title ("linen special"): exactly the right rows, total and details
+  ---
+  duration_ms: 328.277177
+  type: 'test'
+  ...
+# Subtest: 1,000 products, search, second page of the title matches: exactly the right rows, total and details
+ok 6 - 1,000 products, search, second page of the title matches: exactly the right rows, total and details
+  ---
+  duration_ms: 309.340152
+  type: 'test'
+  ...
+# Subtest: 1,000 products, search by item number: exactly the right rows, total and details
+ok 7 - 1,000 products, search by item number: exactly the right rows, total and details
+  ---
+  duration_ms: 190.305558
+  type: 'test'
+  ...
+# Subtest: 1,000 products, search by the product’s name ("piece 77"): exactly the right rows, total and details
+ok 8 - 1,000 products, search by the product’s name ("piece 77"): exactly the right rows, total and details
+  ---
+  duration_ms: 241.622314
+  type: 'test'
+  ...
+# Subtest: 1,000 products, only what is on show, first page: exactly the right rows, total and details
+ok 9 - 1,000 products, only what is on show, first page: exactly the right rows, total and details
+  ---
+  duration_ms: 239.511748
+  type: 'test'
+  ...
+# Subtest: 1,000 products, only what is on show, last page: exactly the right rows, total and details
+ok 10 - 1,000 products, only what is on show, last page: exactly the right rows, total and details
+  ---
+  duration_ms: 179.234873
+  type: 'test'
+  ...
+# Subtest: 1,000 products, only what waits for a yes: exactly the right rows, total and details
+ok 11 - 1,000 products, only what waits for a yes: exactly the right rows, total and details
+  ---
+  duration_ms: 249.267045
+  type: 'test'
+  ...
+# Subtest: 1,000 products, search and on show together: exactly the right rows, total and details
+ok 12 - 1,000 products, search and on show together: exactly the right rows, total and details
+  ---
+  duration_ms: 323.881929
+  type: 'test'
+  ...
+# Subtest: 1,000 products, search that finds nothing: exactly the right rows, total and details
+ok 13 - 1,000 products, search that finds nothing: exactly the right rows, total and details
+  ---
+  duration_ms: 153.517486
+  type: 'test'
+  ...
+# Subtest: 1,000 products with three photos each: the check made for every photo request stays small
+ok 14 - 1,000 products with three photos each: the check made for every photo request stays small
+  ---
+  duration_ms: 104.531057
+  type: 'test'
+  ...
+# Subtest: the other website of the same business, and the other business, each see only their own
+ok 15 - the other website of the same business, and the other business, each see only their own
+  ---
+  duration_ms: 58.845221
+  type: 'test'
+  ...
+# Subtest: a yes that went stale: the value from the list no longer fits after another session changed the price or the photo
+ok 16 - a yes that went stale: the value from the list no longer fits after another session changed the price or the photo
+  ---
+  duration_ms: 40.278869
+  type: 'test'
+  ...
+# Subtest: changes by another session while lists load: every list is one moment (rows, totals and the count of waiting agree)
+ok 17 - changes by another session while lists load: every list is one moment (rows, totals and the count of waiting agree)
+  ---
+  duration_ms: 538.577295
+  type: 'test'
+  ...
+# {"first page":{"rowsShown":50,"total":1000,"databaseQuestions":10,"offerRowsRead":50,"offerRowsReadWithPhotos":50,"medianMs":14.8,"slowestMs":19.2},"middle page (10 of 20)":{"rowsShown":50,"total":1000,"databaseQuestions":10,"offerRowsRead":50,"offerRowsReadWithPhotos":50,"medianMs":14.3,"slowestMs":16},"last page (20 of 20)":{"rowsShown":50,"total":1000,"databaseQuestions":10,"offerRowsRead":50,"offerRowsReadWithPhotos":50,"medianMs":14,"slowestMs":15.7},"past the end (page 21)":{"rowsShown":0,"total":1000,"databaseQuestions":4,"offerRowsRead":0,"offerRowsReadWithPhotos":0,"medianMs":4.9,"slowestMs":7.9},"search by the website’s own title (\\"linen special\\")":{"rowsShown":50,"total":100,"databaseQuestions":10,"offerRowsRead":50,"offerRowsReadWithPhotos":50,"medianMs":20,"slowestMs":23.7},"search, second page of the title matches":{"rowsShown":50,"total":100,"databaseQuestions":10,"offerRowsRead":50,"offerRowsReadWithPhotos":50,"medianMs":19.2,"slowestMs":20.1},"search by item number":{"rowsShown":1,"total":1,"databaseQuestions":8,"offerRowsRead":1,"offerRowsReadWithPhotos":1,"medianMs":11.5,"slowestMs":12.7},"search by the product’s name (\\"piece 77\\")":{"rowsShown":11,"total":11,"databaseQuestions":10,"offerRowsRead":11,"offerRowsReadWithPhotos":11,"medianMs":14.8,"slowestMs":16.3},"only what is on show, first page":{"rowsShown":50,"total":720,"databaseQuestions":8,"offerRowsRead":50,"offerRowsReadWithPhotos":50,"medianMs":14.5,"slowestMs":15.5},"only what is on show, last page":{"rowsShown":20,"total":720,"databaseQuestions":8,"offerRowsRead":20,"offerRowsReadWithPhotos":20,"medianMs":11.1,"slowestMs":12},"only what waits for a yes":{"rowsShown":40,"total":40,"databaseQuestions":10,"offerRowsRead":40,"offerRowsReadWithPhotos":40,"medianMs":15.8,"slowestMs":16.2},"search and on show together":{"rowsShown":40,"total":40,"databaseQuestions":8,"offerRowsRead":40,"offerRowsReadWithPhotos":40,"medianMs":19.9,"slowestMs":20.9},"search that finds nothing":{"rowsShown":0,"total":0,"databaseQuestions":4,"offerRowsRead":0,"offerRowsReadWithPhotos":0,"medianMs":9.3,"slowestMs":11},"photo check (3,000 keys on the website)":{"foundMs":1.62,"worstCaseNotFoundMs":1.49,"plan":["Buffers: shared hit=31","->  Seq Scan on \\"WebsiteOffer\\"  (cost=0.00..49.00 rows=1 width=4) (actual time=0.207..0.208 rows=0 loops=1)","Buffers: shared hit=31","Execution Time: 0.216 ms"]},"concurrent changes":{"listsRead":48,"changesMeanwhile":120}}
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8437.453958

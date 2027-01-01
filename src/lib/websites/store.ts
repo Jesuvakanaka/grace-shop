@@ -27,7 +27,7 @@ export async function writeWebsite(db: Db, id: string, { sells, design, backgrou
   await db.website.update({ where: { id }, data: { ...rest, ...(sells ? { sells: sells === 'other' ? 'OTHER' : 'FASHION' } : {}), ...(design ? { design: design.toUpperCase() as WebsiteDesign } : {}), ...(background ? { background: background.toUpperCase() as WebsiteBackground } : {}), updatedBy } })
 }
 
-export async function readOffers(db: Db, websiteId: string, where: { live?: boolean } = {}): Promise<SiteOffer[]> {
+export async function readOffers(db: Db, websiteId: string, where: { live?: boolean; productId?: number | { in: number[] } } = {}): Promise<SiteOffer[]> {
   const rows = await db.websiteOffer.findMany({ where: { websiteId, ...where }, select: { productId: true, title: true, priceUsd: true, imageKeys: true, live: true, needsApproval: true, approvedAt: true, approvedBy: true } })
   return rows.map((o) => ({ ...o, priceUsd: o.priceUsd === null ? null : Number(o.priceUsd), approvedAt: o.approvedAt?.toISOString() ?? null }))
 }

@@ -1,0 +1,263 @@
+TAP version 13
+# Subtest: 1,000 products, first page: exactly the right rows, total and details
+not ok 1 - 1,000 products, first page: exactly the right rows, total and details
+  ---
+  duration_ms: 4723.508195
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 50 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: 1,000 products, middle page (10 of 20): exactly the right rows, total and details
+not ok 2 - 1,000 products, middle page (10 of 20): exactly the right rows, total and details
+  ---
+  duration_ms: 391.213381
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 50 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, last page (20 of 20): exactly the right rows, total and details
+not ok 3 - 1,000 products, last page (20 of 20): exactly the right rows, total and details
+  ---
+  duration_ms: 379.584001
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 50 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, past the end (page 21): exactly the right rows, total and details
+not ok 4 - 1,000 products, past the end (page 21): exactly the right rows, total and details
+  ---
+  duration_ms: 256.056074
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 0 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, search by the website’s own title ("linen special"): exactly the right rows, total and details
+not ok 5 - 1,000 products, search by the website’s own title ("linen special"): exactly the right rows, total and details
+  ---
+  duration_ms: 457.951747
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 50 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, search, second page of the title matches: exactly the right rows, total and details
+not ok 6 - 1,000 products, search, second page of the title matches: exactly the right rows, total and details
+  ---
+  duration_ms: 475.234267
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 50 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, search by item number: exactly the right rows, total and details
+not ok 7 - 1,000 products, search by item number: exactly the right rows, total and details
+  ---
+  duration_ms: 329.067303
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 1 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, search by the product’s name ("piece 77"): exactly the right rows, total and details
+not ok 8 - 1,000 products, search by the product’s name ("piece 77"): exactly the right rows, total and details
+  ---
+  duration_ms: 379.155689
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 11 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, only what is on show, first page: exactly the right rows, total and details
+not ok 9 - 1,000 products, only what is on show, first page: exactly the right rows, total and details
+  ---
+  duration_ms: 454.850498
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 50 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, only what is on show, last page: exactly the right rows, total and details
+not ok 10 - 1,000 products, only what is on show, last page: exactly the right rows, total and details
+  ---
+  duration_ms: 410.633857
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 20 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, only what waits for a yes: exactly the right rows, total and details
+not ok 11 - 1,000 products, only what waits for a yes: exactly the right rows, total and details
+  ---
+  duration_ms: 398.248216
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 40 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, search and on show together: exactly the right rows, total and details
+not ok 12 - 1,000 products, search and on show together: exactly the right rows, total and details
+  ---
+  duration_ms: 469.402414
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 40 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 1,000 products, search that finds nothing: exactly the right rows, total and details
+not ok 13 - 1,000 products, search that finds nothing: exactly the right rows, total and details
+  ---
+  duration_ms: 300.171213
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:2:6419'
+  failureType: 'testCodeFailure'
+  error: 'offers read with photos: 1000 for 0 rows shown'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/catalogue-scale.test.ts:110:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the other website of the same business, and the other business, each see only their own
+ok 14 - the other website of the same business, and the other business, each see only their own
+  ---
+  duration_ms: 59.083769
+  type: 'test'
+  ...
+# Subtest: a yes that went stale: the value from the list no longer fits after another session changed the price or the photo
+ok 15 - a yes that went stale: the value from the list no longer fits after another session changed the price or the photo
+  ---
+  duration_ms: 53.316468
+  type: 'test'
+  ...
+# Subtest: changes by another session while lists load: every list is one moment (rows, totals and the count of waiting agree)
+ok 16 - changes by another session while lists load: every list is one moment (rows, totals and the count of waiting agree)
+  ---
+  duration_ms: 685.370984
+  type: 'test'
+  ...
+# {"first page":{"rowsShown":50,"total":1000,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":25.7,"slowestMs":32},"middle page (10 of 20)":{"rowsShown":50,"total":1000,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":23.6,"slowestMs":28.5},"last page (20 of 20)":{"rowsShown":50,"total":1000,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":23.2,"slowestMs":25.4},"past the end (page 21)":{"rowsShown":0,"total":1000,"databaseQuestions":3,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":15.9,"slowestMs":17.4},"search by the website’s own title (\\"linen special\\")":{"rowsShown":50,"total":100,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":28.5,"slowestMs":31.1},"search, second page of the title matches":{"rowsShown":50,"total":100,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":29.1,"slowestMs":32.8},"search by item number":{"rowsShown":1,"total":1,"databaseQuestions":7,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":20.4,"slowestMs":21.9},"search by the product’s name (\\"piece 77\\")":{"rowsShown":11,"total":11,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":22.7,"slowestMs":32.2},"only what is on show, first page":{"rowsShown":50,"total":720,"databaseQuestions":7,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":27.8,"slowestMs":32.5},"only what is on show, last page":{"rowsShown":20,"total":720,"databaseQuestions":7,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":25,"slowestMs":27.8},"only what waits for a yes":{"rowsShown":40,"total":40,"databaseQuestions":9,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":24.4,"slowestMs":27.2},"search and on show together":{"rowsShown":40,"total":40,"databaseQuestions":7,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":28.7,"slowestMs":31},"search that finds nothing":{"rowsShown":0,"total":0,"databaseQuestions":3,"offerRowsRead":1000,"offerRowsReadWithPhotos":1000,"medianMs":18.2,"slowestMs":23.1},"concurrent changes":{"listsRead":48,"changesMeanwhile":124}}
+1..16
+# tests 16
+# suites 0
+# pass 3
+# fail 13
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10804.760734

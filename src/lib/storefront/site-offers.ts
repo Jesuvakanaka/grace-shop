@@ -7,10 +7,11 @@ import { readOffers } from '@/lib/websites/store'
 import type { PublicProductRow } from './dto'
 
 /** The live offers of the website being served, by product id; null when it shows the catalogue as it is. */
-export async function liveSiteOffers(): Promise<Map<number, SiteOffer> | null> {
+/** `only`: one product's offer is wanted (ZP-981: then only that one is read, not the website's whole list). */
+export async function liveSiteOffers(only?: number): Promise<Map<number, SiteOffer> | null> {
   const site = currentSite()
   if (!site) return null
-  return new Map((await readOffers(prisma, site.id, { live: true })).map((o) => [o.productId, o]))
+  return new Map((await readOffers(prisma, site.id, { live: true, ...(only === undefined ? {} : { productId: only }) })).map((o) => [o.productId, o]))
 }
 
 /** `where`, limited to the products this website offers. */

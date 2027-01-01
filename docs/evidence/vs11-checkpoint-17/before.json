@@ -1,0 +1,123 @@
+{
+  "first page": {
+    "rowsShown": 50,
+    "total": 1000,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 25.7,
+    "slowestMs": 32
+  },
+  "middle page (10 of 20)": {
+    "rowsShown": 50,
+    "total": 1000,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 23.6,
+    "slowestMs": 28.5
+  },
+  "last page (20 of 20)": {
+    "rowsShown": 50,
+    "total": 1000,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 23.2,
+    "slowestMs": 25.4
+  },
+  "past the end (page 21)": {
+    "rowsShown": 0,
+    "total": 1000,
+    "databaseQuestions": 3,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 15.9,
+    "slowestMs": 17.4
+  },
+  "search by the website’s own title (\"linen special\")": {
+    "rowsShown": 50,
+    "total": 100,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 28.5,
+    "slowestMs": 31.1
+  },
+  "search, second page of the title matches": {
+    "rowsShown": 50,
+    "total": 100,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 29.1,
+    "slowestMs": 32.8
+  },
+  "search by item number": {
+    "rowsShown": 1,
+    "total": 1,
+    "databaseQuestions": 7,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 20.4,
+    "slowestMs": 21.9
+  },
+  "search by the product’s name (\"piece 77\")": {
+    "rowsShown": 11,
+    "total": 11,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 22.7,
+    "slowestMs": 32.2
+  },
+  "only what is on show, first page": {
+    "rowsShown": 50,
+    "total": 720,
+    "databaseQuestions": 7,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 27.8,
+    "slowestMs": 32.5
+  },
+  "only what is on show, last page": {
+    "rowsShown": 20,
+    "total": 720,
+    "databaseQuestions": 7,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 25,
+    "slowestMs": 27.8
+  },
+  "only what waits for a yes": {
+    "rowsShown": 40,
+    "total": 40,
+    "databaseQuestions": 9,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 24.4,
+    "slowestMs": 27.2
+  },
+  "search and on show together": {
+    "rowsShown": 40,
+    "total": 40,
+    "databaseQuestions": 7,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 28.7,
+    "slowestMs": 31
+  },
+  "search that finds nothing": {
+    "rowsShown": 0,
+    "total": 0,
+    "databaseQuestions": 3,
+    "offerRowsRead": 1000,
+    "offerRowsReadWithPhotos": 1000,
+    "medianMs": 18.2,
+    "slowestMs": 23.1
+  },
+  "concurrent changes": {
+    "listsRead": 48,
+    "changesMeanwhile": 124
+  }
+}

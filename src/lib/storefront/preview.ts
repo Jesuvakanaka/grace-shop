@@ -59,7 +59,7 @@ export async function loadPreviewCandidate(
     readFewLeftThreshold(db),
   ])
   if (!row) return null
-  const offers = await liveSiteOffers()
+  const offers = await liveSiteOffers(row.id)
   const product = toPublicProduct(withOffer(row, offers?.get(row.id)), {
     now: options.now ?? new Date(),
     fewLeftThreshold,
