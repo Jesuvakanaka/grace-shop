@@ -4,17 +4,21 @@ For Michael's functional completion programme of 1 January. Each row is one acce
 against the program and its tests on that day, not against earlier reports. Everything ran on one machine with made-up
 businesses, a pretend AI and a pretend sender. Nothing here is accepted, merged or released.
 
+Corrected on 1 January after the checkpoint 18 review: four rows under "Messages to owners" said more than was true that
+morning; they are rewritten below with what was wrong. "Implemented" means the focused tests pass, not that nothing can be
+found: the independent review has found faults in rows marked so before.
+
 **Implemented** = built, with a focused test that passes. **Partial** = works, with a named part missing. **Missing** = not
 built. **Blocked** = cannot go on without something outside this work. **Deferred** = put off by Michael.
 
 Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server` = `vyra-server.test.ts` (15), `isolation` =
 `isolation.test.ts` (19), `walk` = `journeys.ts` (40 steps, 518 checks), `scale` = `catalogue-scale.test.ts` (17), `notices` =
-`notice-delivery.test.ts` (11); others are files in `tests/`.
+`notice-delivery.test.ts` (22); others are files in `tests/`.
 
 | Count (of 63 points) | |
 |---|---|
-| Implemented | 47 |
-| Partial | 5 |
+| Implemented | 46 |
+| Partial | 6 |
 | Missing | 1 |
 | Blocked | 8 |
 | Deferred | 2 |
@@ -56,12 +60,13 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Point | State | Where |
 |---|---|---|
 | Each message once, in the app | Implemented | `tests/owner-messages`, `real-app` |
-| Sending by itself: once, also with two runs at once | Implemented | `notices`, `ef76bca` (pretend sender) |
-| Failure, trying again later, hand-over to a person after three | Implemented | `notices` |
-| No answer is never sent twice | Implemented | `notices` |
-| Wrong business refused; address read from the business's own data | Implemented | `notices` |
-| Only what the owner must know (opt-out of the rest) | Implemented | `notices`, `real-app` |
-| The owner is told when Vyra comes in | Implemented | `server` |
+| Sending by itself: once, also with eight runs at once | Partial | The round is built and proven (`notices`, pretend sender). **Nothing starts it on a timer**: a person runs `server/messages.ts deliver`, or the lasting server's scheduler would (hosting on hold). Was "Implemented" on 1 Jan morning: too much |
+| Failure, trying again later, hand-over to a person after three; no second try inside the wait, also with runs at once | Implemented | `notices` (checkpoint 19 closed a second try inside the wait) |
+| Never sent twice: a try is written down before the sender is asked; sent-but-not-written, a stopped program, a lost or late answer are asked about, not re-sent | Implemented | `notices`. Checkpoint 18 sent twice after a failed write (review finding 2); corrected in checkpoint 19 |
+| Wrong business refused; address read from the business's own data; a doubt is asked about for this business only | Implemented | `notices` |
+| Only what the owner must know (opt-out of the rest), as they say it now, for the program **and** the by-hand list | Implemented | `notices`, `real-app`. Checkpoint 18 left the by-hand list out (finding 1); corrected |
+| No address or number in what is kept or shown about a failure | Implemented | `notices`; the database refuses free words. Checkpoint 18 kept the sender's error text (finding 3); corrected |
+| The owner is told when Vyra comes in, once, also when the message could not be written at that moment | Implemented | `notices`, `server`. Checkpoint 18 could lose it silently (finding 4); corrected |
 | A real sender (email) | Blocked | an account, its cost and Michael's yes |
 | Checking that an email address is the owner's | Blocked | needs the real sender (a code by email) |
 | SMS and automatic WhatsApp | Deferred | separate decisions, as the issue says |

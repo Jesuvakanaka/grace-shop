@@ -1,0 +1,35 @@
+TAP version 13
+# Subtest: 1. an owner who said no to helpful messages is not on the list a person sends from
+ok 1 - 1. an owner who said no to helpful messages is not on the list a person sends from
+  ---
+  duration_ms: 2485.756988
+  type: 'test'
+  ...
+# Subtest: 2. sent, but writing it down failed: the next round does not send it again
+ok 2 - 2. sent, but writing it down failed: the next round does not send it again
+  ---
+  duration_ms: 114.495713
+  type: 'test'
+  ...
+# Subtest: 3. a sender error that carries the address: the address is kept nowhere
+ok 3 - 3. a sender error that carries the address: the address is kept nowhere
+  ---
+  duration_ms: 38.665536
+  type: 'test'
+  ...
+# A visit could not be told to the owner yet. It is written at the next look.
+# Subtest: 4. a visit whose message could not be written: the owner is still told, once
+ok 4 - 4. a visit whose message could not be written: the owner is still told, once
+  ---
+  duration_ms: 80.441127
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3138.320724

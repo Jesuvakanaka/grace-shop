@@ -5,38 +5,29 @@
 //   VYRA_NOTICE_OUTBOX=/tmp/outbox.jsonl npx tsx server/messages.ts deliver   a pretend sender: tries, waits and hand-overs as the real one would, into a file
 // It prints owners' phone numbers: run it where only you can see it, and do not copy the list into Linear or a chat.
 import { PrismaClient } from '@prisma/client'
-import { letter } from '../src/lib/plans/messages'
-import { appendFileSync } from 'node:fs'
+import { handList } from '../src/lib/plans/hand-list'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { deliverDue, maskAddress, type Sender } from '../src/lib/plans/delivery'
-import { CALL_AFTER, noteTold, syncMessages } from '../src/lib/plans/message-store'
+import { noteTold } from '../src/lib/plans/message-store'
 import { readDirectory, type DirectoryEntry } from './directory'
 
 async function withDb<T>(entry: DirectoryEntry, work: (db: PrismaClient) => Promise<T>): Promise<T> {
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try { return await work(db) } finally { await db.$disconnect() }
 }
-/** Writes each message once into a file, by its key. No address is written whole. */
+/** Writes each message once into a file, by its key, also after this program was started again. No address is written whole. */
 function pretendSender(file: string): Sender {
-  const seen = new Set<string>()
-  return { channel: 'email', async send(n) { if (!seen.has(n.key)) { seen.add(n.key); appendFileSync(file, `${JSON.stringify({ at: new Date().toISOString(), business: n.business, key: n.key, to: maskAddress(n.to), subject: n.subject })}\n`) } return { ok: true } } }
+  const has = (key: string) => existsSync(file) && readFileSync(file, 'utf8').split('\n').some((l) => { try { return (JSON.parse(l) as { key?: string }).key === key } catch { return false } })
+  return {
+    channel: 'email',
+    async send(n) { if (!has(n.key)) appendFileSync(file, `${JSON.stringify({ at: new Date().toISOString(), business: n.business, key: n.key, to: maskAddress(n.to), subject: n.subject })}\n`); return { ok: true } },
+    async check(n) { return has(n.key) ? 'delivered' : 'not-delivered' },
+  }
 }
 async function show(b: DirectoryEntry, db: PrismaClient): Promise<number> {
-  const due = await syncMessages(db, b.websites)
-  // What the owner does not want outside the app is not for a person to send either.
-  const open = await db.ownerMessage.findMany({ where: { OR: [{ key: { in: due.map((m) => m.key) } }, { kind: 'support' }], sentAt: null, skippedAt: null }, orderBy: { id: 'asc' } })
-  if (!open.length) return 0
-  const owner = await db.user.findFirst({ where: { role: 'OWNER', active: true }, orderBy: { id: 'asc' }, select: { fullName: true, phone: true } })
-  for (const m of open) {
-    const text = letter(owner?.fullName.split(' ')[0] || 'there', m), phone = owner?.phone?.replace(/\D/g, '')
-    console.log(`\n${b.id}-${m.id} | ${b.name} | ${owner?.fullName ?? 'NO OWNER'} | ${m.seenAt ? 'seen in the app' : 'not seen in the app'}`)
-    if (m.escalatedAt) console.log(`  A PERSON MUST TAKE OVER: ${m.escalatedWhy}`)
-    else if (m.nextTryAt && m.nextTryAt > new Date()) console.log(`  The program tries again by itself after ${m.nextTryAt.toISOString().slice(0, 16).replace('T', ' ')} UTC.`)
-    if (m.tries) console.log(`  ${m.tries >= CALL_AFTER ? 'CALL THE OWNER' : 'TRY AGAIN'}: failed ${m.tries} time(s), last: ${m.lastProblem}`)
-    console.log(text.split('\n').filter(Boolean).map((l) => `  ${l}`).join('\n'))
-    if (m.kind === 'review') console.log(`  After sending, also write it down with: server/plans.ts ${b.id} <website> notice`)
-    console.log(phone ? `  https://wa.me/${phone}?text=${encodeURIComponent(text)}` : '  NO NUMBER: the owner has given none. Use the contact in your own records.')
-  }
-  return open.length
+  const { count, lines } = await handList(db, b)
+  for (const l of lines) console.log(l)
+  return count
 }
 async function main() {
   const [what, how, ...rest] = process.argv.slice(2), businesses = readDirectory(process.env)

@@ -2123,8 +2123,9 @@ model OwnerMessageAttempt {
   channel   String // email
   /// Never the whole address: "m***@example.com".
   recipient String
-  /// SENT | FAILED | UNKNOWN (no answer: it may have arrived)
+  /// STARTED (written before the sender is asked) | SENT | FAILED | UNKNOWN (no answer: it may have arrived)
   outcome   String
+  /// One word from PROBLEMS in delivery.ts, never the sender's own text.
   problem   String?
   by        String
   at        DateTime @default(now())

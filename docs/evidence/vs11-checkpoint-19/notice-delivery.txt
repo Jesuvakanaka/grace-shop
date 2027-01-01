@@ -1,0 +1,143 @@
+TAP version 13
+# Subtest: a message goes out once: a second round, and two rounds at the same moment, send nothing more
+ok 1 - a message goes out once: a second round, and two rounds at the same moment, send nothing more
+  ---
+  duration_ms: 3835.388379
+  type: 'test'
+  ...
+# Subtest: the same event written down many times is one message and one delivery
+ok 2 - the same event written down many times is one message and one delivery
+  ---
+  duration_ms: 119.675538
+  type: 'test'
+  ...
+# Subtest: sending fails: tried again after 15 minutes, 1 hour and not before; after the third failure a person must call
+ok 3 - sending fails: tried again after 15 minutes, 1 hour and not before; after the third failure a person must call
+  ---
+  duration_ms: 149.711278
+  type: 'test'
+  ...
+# Subtest: sending fails once and then works: delivered once, and both tries are written down
+ok 4 - sending fails once and then works: delivered once, and both tries are written down
+  ---
+  duration_ms: 83.720373
+  type: 'test'
+  ...
+# Subtest: no answer from the sender: it may have arrived, so it is never sent again by itself; a person checks
+ok 5 - no answer from the sender: it may have arrived, so it is never sent again by itself; a person checks
+  ---
+  duration_ms: 126.896632
+  type: 'test'
+  ...
+# Subtest: the owner says no to what is only helpful: that stays in the app; what they must know still goes
+ok 6 - the owner says no to what is only helpful: that stays in the app; what they must know still goes
+  ---
+  duration_ms: 130.351592
+  type: 'test'
+  ...
+# Subtest: the wrong business: each owner gets only their own, and an address that is not of the business named is refused
+ok 7 - the wrong business: each owner gets only their own, and an address that is not of the business named is refused
+  ---
+  duration_ms: 89.404899
+  type: 'test'
+  ...
+# Subtest: no address, or no owner: nothing is tried, and a person is told why
+ok 8 - no address, or no owner: nothing is tried, and a person is told why
+  ---
+  duration_ms: 87.49525
+  type: 'test'
+  ...
+# Subtest: what stopped being true is not sent: paid before the reminder went out
+ok 9 - what stopped being true is not sent: paid before the reminder went out
+  ---
+  duration_ms: 75.864839
+  type: 'test'
+  ...
+# Subtest: somebody from Vyra came in: the owner is told, also one who wants only what they must know
+ok 10 - somebody from Vyra came in: the owner is told, also one who wants only what they must know
+  ---
+  duration_ms: 58.909436
+  type: 'test'
+  ...
+# Subtest: a try is never changed or removed, a message has one delivery at most, and no whole address is kept
+ok 11 - a try is never changed or removed, a message has one delivery at most, and no whole address is kept
+  ---
+  duration_ms: 82.777145
+  type: 'test'
+  ...
+# Subtest: the owner said no: the list a person sends from leaves it out too, before and after a sending round; yes again brings it back
+ok 12 - the owner said no: the list a person sends from leaves it out too, before and after a sending round; yes again brings it back
+  ---
+  duration_ms: 198.851598
+  type: 'test'
+  ...
+# Subtest: sent, but writing it down failed: the next round asks the sender and sends nothing again
+ok 13 - sent, but writing it down failed: the next round asks the sender and sends nothing again
+  ---
+  duration_ms: 96.895059
+  type: 'test'
+  ...
+# Subtest: the same, with a sender that cannot be asked: never sent again by itself; a person checks and ends it
+ok 14 - the same, with a sender that cannot be asked: never sent again by itself; a person checks and ends it
+  ---
+  duration_ms: 110.602563
+  type: 'test'
+  ...
+# Subtest: the writing fails before the sender is asked: nothing is sent at all
+ok 15 - the writing fails before the sender is asked: nothing is sent at all
+  ---
+  duration_ms: 76.428113
+  type: 'test'
+  ...
+# Subtest: the program stopped in the middle of a try: the hold runs out, then the sender is asked; arrived is confirmed, not arrived is tried again once
+ok 16 - the program stopped in the middle of a try: the hold runs out, then the sender is asked; arrived is confirmed, not arrived is tried again once
+  ---
+  duration_ms: 190.648596
+  type: 'test'
+  ...
+# Subtest: the answer was lost, or came too late: asked at the next round, confirmed, not sent again; a sender that cannot say leaves it to a person
+ok 17 - the answer was lost, or came too late: asked at the next round, confirmed, not sent again; a sender that cannot say leaves it to a person
+  ---
+  duration_ms: 847.587464
+  type: 'test'
+  ...
+# Subtest: eight rounds at the same moment: one asks a failing sender, and none of the others tries inside the wait
+ok 18 - eight rounds at the same moment: one asks a failing sender, and none of the others tries inside the wait
+  ---
+  duration_ms: 132.639511
+  type: 'test'
+  ...
+# Subtest: a doubt at one business is never cleared by a delivery at another
+ok 19 - a doubt at one business is never cleared by a delivery at another
+  ---
+  duration_ms: 107.276792
+  type: 'test'
+  ...
+# Subtest: no address and no number in what is kept or shown about a failure, whatever the sender or a person wrote
+ok 20 - no address and no number in what is kept or shown about a failure, whatever the sender or a person wrote
+  ---
+  duration_ms: 116.461937
+  type: 'test'
+  ...
+# A visit could not be told to the owner yet. It is written at the next look.
+# Subtest: a visit whose message could not be written when they came in: the owner is told at the next look, once, and only at this business
+ok 21 - a visit whose message could not be written when they came in: the owner is told at the next look, once, and only at this business
+  ---
+  duration_ms: 140.206025
+  type: 'test'
+  ...
+# Subtest: paid while a try was in doubt: it is still asked about and written down, and never sent again
+ok 22 - paid while a try was in doubt: it is still asked about and written down, and never sent again
+  ---
+  duration_ms: 180.233045
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7660.701467

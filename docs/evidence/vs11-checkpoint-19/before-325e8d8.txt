@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: 1. an owner who said no to helpful messages is not on the list a person sends from
+not ok 1 - 1. an owner who said no to helpful messages is not on the list a person sends from
+  ---
+  duration_ms: 2526.986026
+  type: 'test'
+  location: '/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:2:3032'
+  failureType: 'testCodeFailure'
+  error: 'the list offers a WhatsApp link for a message the owner refused'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    
+    moyo-1 | Moyo | Tendai Moyo | not seen in the app
+      Hello Tendai, this is Vyra.
+      *Moyo Style: still private*
+      Moyo Style has been private for 30 days, so customers cannot see it. Is something stopping you? We can help you get it ready.
+      You can answer here if you have a question.
+      https://wa.me/263771234567?text=Hello%20Tendai%2C%20this%20is%20Vyra.%0A%0A*Moyo%20Style%3A%20still%20private*%0AMoyo%20Style%20has%20been%20private%20for%2030%20days%2C%20so%20customers%20cannot%20see%20it.%20Is%20something%20stopping%20you%3F%20We%20can%20help%20you%20get%20it%20ready.%0A%0AYou%20can%20answer%20here%20if%20you%20have%20a%20question.
+    
+    1 message(s) to send.
+    
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:40:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: 2. sent, but writing it down failed: the next round does not send it again
+not ok 2 - 2. sent, but writing it down failed: the next round does not send it again
+  ---
+  duration_ms: 100.127725
+  type: 'test'
+  location: '/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:2:4108'
+  failureType: 'testCodeFailure'
+  error: |-
+    the sender was asked 2 times for one message
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:51:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 3. a sender error that carries the address: the address is kept nowhere
+not ok 3 - 3. a sender error that carries the address: the address is kept nowhere
+  ---
+  duration_ms: 37.904339
+  type: 'test'
+  location: '/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:2:5063'
+  failureType: 'testCodeFailure'
+  error: 'the whole address is in the stored record'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: '{"id":1,"key":"website:style:late:2026-12-30","kind":"late","title":"Moyo Style: payment is late","text":"It was paid until 30 December 2026. Customers can open it until the end of 6 January 2027. After that it goes offline until it is paid.","createdAt":"2027-01-01T08:18:11.832Z","seenAt":null,"sentAt":null,"sentBy":null,"tries":0,"lastProblem":"550 mailbox tendai@moyo.example unavailable (automatic)","nextTryAt":null,"claimedUntil":null,"escalatedAt":"2027-01-01T08:18:11.829Z","escalatedWhy":"No answer from the sender: it may have arrived. Check before anything is sent again.","skippedAt":null,"attempts":[{"id":1,"messageId":1,"channel":"email","recipient":"t***@moyo.example","outcome":"UNKNOWN","problem":"550 mailbox tendai@moyo.example unavailable","by":"automatic","at":"2027-01-01T08:18:11.829Z"}]}'
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:59:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: 4. a visit whose message could not be written: the owner is still told, once
+not ok 4 - 4. a visit whose message could not be written: the owner is still told, once
+  ---
+  duration_ms: 78.525011
+  type: 'test'
+  location: '/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:2:5557'
+  failureType: 'testCodeFailure'
+  error: |-
+    the owner was never told of this visit
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/before19/experiments/vs11-isolation/notice-faults-before.test.ts:73:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 0
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3293.098942

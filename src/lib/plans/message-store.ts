@@ -4,8 +4,10 @@ import type { PrismaClient } from '@prisma/client'
 import { HARARE_OFFSET_MS, storedShopDay } from '@/lib/shop-day'
 import { normalizePhone } from '@/lib/marketing/consent'
 import { WebsiteError } from '@/lib/website/error'
+import { tellOfVisits } from '@/lib/support/visit-notice'
 import { readWebsites } from '@/lib/websites/store'
 import { lineText, money, type BillLine, type Granted } from './bill'
+import { safeWords } from './safe-words'
 import { messagesDue, type Facts, type Message } from './messages'
 import { planDay, readPlans } from './service'
 import { NO_PLAN, websiteService, type OwnerMessageRow } from './stages'
@@ -31,6 +33,7 @@ export async function syncMessages(db: PrismaClient, hosts: Record<string, strin
     payments: paid.map((p) => ({ id: p.id, service: p.service, day: localDay(p.createdAt), paidUntil: storedShopDay(p.paidUntil!), amount: /^USD \d+(\.\d\d)?$/.test(p.note ?? '') ? p.note : null })),
   })
   if (due.length) await db.ownerMessage.createMany({ data: due, skipDuplicates: true })
+  await tellOfVisits(db)
   return due
 }
 
@@ -58,5 +61,5 @@ export async function noteTold(db: PrismaClient, id: number, what: Told, who: st
   if (!m) throw new Error('This business has no such message.')
   if (m.sentAt) { if (what === 'failed') throw new Error('It is written down as sent.'); return }
   if (what === 'failed' && !why.trim()) throw new Error('Say what went wrong.')
-  await db.ownerMessage.updateMany({ where: { id, sentAt: null }, data: what === 'sent' ? { sentAt: new Date(), sentBy: who } : { tries: { increment: 1 }, lastProblem: `${why} (${who})` } })
+  await db.ownerMessage.updateMany({ where: { id, sentAt: null }, data: what === 'sent' ? { sentAt: new Date(), sentBy: safeWords(who) } : { tries: { increment: 1 }, lastProblem: `${safeWords(why)} (${safeWords(who)})` } })
 }

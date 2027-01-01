@@ -1,0 +1,74 @@
+// Checkpoint 19: the four faults of the checkpoint 18 review, shown on the program as it was at 325e8d8. Each test says what
+// SHOULD be true, so each fails there. Made-up owners, pretend sender, throwaway databases.
+import assert from 'node:assert'
+import { execFileSync, spawnSync } from 'node:child_process'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+import { hashSync } from 'bcryptjs'
+import { deliverDue, saveNoticeChoices, type Notice, type Sender } from '@/lib/plans/delivery'
+import { planDay } from '@/lib/plans/service'
+import { comeIn } from '@/lib/support/service'
+import { codeAt, newSecret, stepAt } from '@/lib/one-time-code'
+import { addShopDays, shopDayDate } from '@/lib/shop-day'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
+const DB = 'vs11_notice_before', ADDRESS = 'tendai@moyo.example'
+const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+let a: PrismaClient
+const biz = { id: 'a', websites: { style: 'style.example' } }
+const clean = () => a.$executeRawUnsafe('TRUNCATE "OwnerMessageAttempt", "OwnerMessage", "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE')
+const late = () => a.servicePlan.create({ data: { service: 'website:style', paidUntil: shopDayDate(addShopDays(planDay(), -2)) } })
+
+before(async () => {
+  await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`); await admin(`CREATE DATABASE ${DB}`)
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(DB), DIRECT_URL: url(DB) }, stdio: 'pipe' })
+  a = new PrismaClient({ datasources: { db: { url: url(DB) } } })
+  await a.website.create({ data: { id: 'style', name: 'Moyo Style', openedAt: new Date(), openedBy: 'owner' } })
+  await a.user.create({ data: { username: 'owner', password: 'x', fullName: 'Tendai Moyo', role: 'OWNER', email: ADDRESS, phone: '+263771234567' } })
+})
+after(async () => { await a?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`) })
+
+test('1. an owner who said no to helpful messages is not on the list a person sends from', async () => {
+  await clean(); const owner = await a.user.findFirstOrThrow({ where: { role: 'OWNER' } })
+  await saveNoticeChoices(a, owner.id, { optionalOff: true })
+  await a.website.updateMany({ data: { openedAt: null, openedBy: null, createdAt: new Date(Date.now() - 31 * 86_400_000) } })
+  const run = spawnSync('npx', ['tsx', 'server/messages.ts', 'list'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: biz.websites, photos: 'p-a' }]), VYRA_DB_MOYO: url(DB) } }), out = run.stdout
+  assert.strictEqual(run.status, 0, run.stderr)
+  await a.website.updateMany({ data: { openedAt: new Date(), openedBy: 'owner' } }); await saveNoticeChoices(a, owner.id, { optionalOff: false })
+  assert.doesNotMatch(out, /wa\.me/, 'the list offers a WhatsApp link for a message the owner refused'); assert.match(out, /\n0 message\(s\) to send/)
+})
+
+test('2. sent, but writing it down failed: the next round does not send it again', async () => {
+  await clean(); await late(); const asked: Notice[] = []
+  const sender: Sender = { channel: 'email', async send(n) { asked.push(n); return { ok: true } } }
+  await a.$executeRawUnsafe(`CREATE FUNCTION "t_refuse"() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'disk full'; END; $$ LANGUAGE plpgsql`)
+  await a.$executeRawUnsafe(`CREATE TRIGGER "t_refuse" BEFORE INSERT ON "OwnerMessageAttempt" FOR EACH ROW WHEN (NEW."outcome" = 'SENT') EXECUTE FUNCTION "t_refuse"()`)
+  await assert.rejects(deliverDue(a, biz, sender))
+  await a.$executeRawUnsafe('DROP TRIGGER "t_refuse" ON "OwnerMessageAttempt"'); await a.$executeRawUnsafe('DROP FUNCTION "t_refuse"()')
+  await deliverDue(a, biz, sender, new Date(Date.now() + 10 * 60_000))
+  assert.strictEqual(asked.length, 1, `the sender was asked ${asked.length} times for one message`)
+})
+
+test('3. a sender error that carries the address: the address is kept nowhere', async () => {
+  await clean(); await late()
+  const sender: Sender = { channel: 'email', async send() { throw new Error(`550 mailbox ${ADDRESS} unavailable`) } }
+  await deliverDue(a, biz, sender)
+  const m = await a.ownerMessage.findFirstOrThrow({ where: { kind: 'late' }, include: { attempts: true } })
+  assert.doesNotMatch(JSON.stringify(m), /tendai@/, 'the whole address is in the stored record')
+})
+
+test('4. a visit whose message could not be written: the owner is still told, once', async () => {
+  await clean(); const secret = newSecret()
+  process.env.VYRA_STAFF = JSON.stringify([{ name: 'rudo', fullName: 'Rudo Example', password: hashSync('q'.repeat(20), 4), code: secret }])
+  await a.supportAccess.create({ data: { reason: 'Help with prices', openedBy: 'owner', endsAt: new Date(Date.now() + 3_600_000) } })
+  await a.$executeRawUnsafe(`CREATE FUNCTION "t_refuse"() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'disk full'; END; $$ LANGUAGE plpgsql`)
+  await a.$executeRawUnsafe(`CREATE TRIGGER "t_refuse" BEFORE INSERT ON "OwnerMessage" FOR EACH ROW EXECUTE FUNCTION "t_refuse"()`)
+  const visit = await comeIn(a, { name: 'rudo', password: 'q'.repeat(20), code: codeAt(secret, stepAt(Date.now())), reason: 'Looking at the price' }).catch((e: unknown) => e)
+  await a.$executeRawUnsafe('DROP TRIGGER "t_refuse" ON "OwnerMessage"'); await a.$executeRawUnsafe('DROP FUNCTION "t_refuse"()')
+  assert.strictEqual(await a.supportVisit.count(), 1, `the visit itself: ${String(visit)}`)
+  const asked: Notice[] = [], sender: Sender = { channel: 'email', async send(n) { asked.push(n); return { ok: true } } }
+  await deliverDue(a, biz, sender); await deliverDue(a, biz, sender)
+  assert.strictEqual(await a.ownerMessage.count({ where: { kind: 'support' } }), 1, 'the owner was never told of this visit'); assert.strictEqual(asked.length, 1)
+})

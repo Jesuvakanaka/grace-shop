@@ -98,7 +98,11 @@ one needs an account, its price and Michael's yes, and then a few lines in `serv
   visits and storage stay in the app; payments, going offline and a visit from Vyra still go.
 - A message goes out once, also when two runs start together (the row is held for 5 minutes; the database allows one delivery).
 - Failed: tried again after 15 minutes, then 1 hour; after the third failure it is handed to a person ("Call the owner").
-- No answer from the sender is not a failure: it may have arrived. It is never sent again by itself; a person checks.
+- Every try is written down before the sender is asked. A try without an end (the program stopped, or the result could not be written) and a try without an answer may have arrived: at its next round the program asks the sender whether it did. Arrived: written down, nothing sent. Not arrived: tried again after the wait. A sender that cannot say: a person checks. It is never sent again on a guess. Until then the by-hand list says DO NOT SEND THIS BY HAND YET.
+- What went wrong is kept as one word of the program's own list (`PROBLEMS`), never the sender's text. What a person types with `failed` has addresses and long numbers hidden before it is kept.
+- The by-hand list and the program ask the same question (`outsideNow`): what an owner refused is on neither; what they must know is on both. Their choice as it is now counts.
+- A visit by somebody of Vyra whose message could not be written at that moment is written at the next look (`src/lib/support/visit-notice.ts`), once.
+- Not done: nothing starts `deliver` on a timer yet. A message that stopped being true while a try was in doubt is still asked about and written down, and never sent again.
 - No address or no owner: nothing is tried; `list` says why a person must take over.
 - The address is read from the business's own database at that moment, and the sender is told which business it is for.
 - Every try is in `OwnerMessageAttempt` with a shortened address ("t***@moyo.example"); the database lets nobody change one.

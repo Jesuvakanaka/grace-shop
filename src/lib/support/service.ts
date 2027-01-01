@@ -5,6 +5,7 @@ import { Prisma, type PrismaClient } from '@prisma/client'
 import type { HelpRole } from '@/lib/access'
 import { verifyPassword } from '@/lib/auth'
 import { stepOf } from '@/lib/one-time-code'
+import { tellOfVisits } from './visit-notice'
 import { WebsiteError } from '@/lib/website/error'
 import { HOURS, type HelpState } from './words'
 import { staffList } from './staff'
@@ -71,8 +72,9 @@ export async function comeIn(db: PrismaClient, d: { name?: unknown; password?: u
   const endsAt = new Date(Math.min(access.endsAt.getTime(), now.getTime() + VISIT_MINUTES * 60_000))
   try {
     const visit = await db.supportVisit.create({ data: { accessId: access.id, staff: person.name, fullName: person.fullName, reason, codeStep: step, createdAt: now, endsAt }, select: { id: true, staff: true, endsAt: true } })
-    // ZP-1557/ZP-1668: the owner is told that somebody came in, once for each visit. Telling must never stop the help itself.
-    await db.ownerMessage.createMany({ data: [{ key: `support:visit:${visit.id}`, kind: 'support', title: 'Somebody from Vyra came in to help', text: `${person.fullName} from Vyra opened your shop to help, because you allowed it. The reason they gave: "${reason.slice(0, 300)}". ${access.mayChange ? 'They may change products and websites; every change is written down.' : 'They can look and cannot change anything.'} They never see your customers, sales or money. You can end this at any time: More, "Help from Vyra".` }], skipDuplicates: true }).catch(() => null)
+    // ZP-1557/ZP-1668: the owner is told that somebody came in, once for each visit. Telling must never stop the help itself,
+    // and is never lost: if it cannot be written now, it is written the next time anybody looks (visit-notice.ts).
+    await tellOfVisits(db).catch(() => console.error('A visit could not be told to the owner yet. It is written at the next look.'))
     return visit
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new WebsiteError(401, REFUSED)
