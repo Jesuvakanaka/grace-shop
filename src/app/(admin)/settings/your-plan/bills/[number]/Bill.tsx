@@ -73,6 +73,11 @@ export function Bill({ number }: { number: string }) {
                 </div>
                 <ul className="m-0 flex list-none flex-col gap-2 border-t border-slate-200 p-0 pt-3 text-sm text-slate-800">{b.lines.map((l) => <li key={l.text} className="flex justify-between gap-3"><span className="min-w-0">{l.text}</span><span className="shrink-0">{money(l.cents)}</span></li>)}</ul>
                 <p className="m-0 flex justify-between gap-3 border-t border-slate-200 pt-3 text-lg font-bold text-slate-900"><span>{receipt ? 'Paid' : 'To pay'}</span><span data-testid="bill-total">US{money(b.cents)}</span></p>
+                {b.terms.length > 0 && (
+                  <ul className="m-0 flex list-none flex-col gap-1 border-t border-slate-200 p-0 pt-3 text-xs text-slate-700" data-testid="bill-terms">
+                    {b.terms.map((t) => <li key={t.about}>{t.about === 'studio' ? 'AI photos' : 'Website'}: under the words you were shown (version {t.version}){t.agreed ? `, agreed by ${t.agreed.by} on ${dayText(t.agreed.on)}.` : '. You agree to them when the website opens.'}</li>)}
+                  </ul>
+                )}
                 {b.paid && <p className="m-0 text-sm text-slate-800" data-testid="bill-paid">Received on {dayText(b.paid.day)}, {b.paid.to}. Payment number {b.paid.reference}.</p>}
                 {b.returnedOn && <p className="m-0 text-sm text-slate-800">The money went back on {dayText(b.returnedOn)}, so this no longer counts.</p>}
                 {b.state === 'late' && <p className="m-0 text-sm text-slate-800">This price counted days and was good until {dayText(b.payBy!)}. Please get a new bill. If you paid in time, speak to Vyra.</p>}

@@ -58,6 +58,12 @@ export function lineText(l: BillLine, got?: Granted): string {
 
 export interface Account { id: string; name: string; to: string; holder: string }
 export interface Seller { name: string; address: string }
+/**
+ * ZP-1556: the words a bill is made under, written on the bill itself. `version`: the words in force that day. `agreed`: the
+ * owner's own yes to exactly those words for that website or for AI photos, when there is one already; a website that is
+ * not open yet is agreed to when it opens.
+ */
+export interface BillTerms { about: string; version: string; agreed: { by: string; on: string } | null }
 export type BillState = 'open' | 'said' | 'late' | 'paid' | 'returned' | 'cancelled'
 /** What the owner's screens get. */
 export interface BillView {
@@ -66,6 +72,8 @@ export interface BillView {
   day: string
   buyer: string
   seller: Seller
+  /** Empty for a bill made before 1 Jan 2027. */
+  terms: BillTerms[]
   payTo: Account[]
   lines: { text: string; cents: number }[]
   cents: number

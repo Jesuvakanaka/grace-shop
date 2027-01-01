@@ -8,11 +8,12 @@ import { postIn, takeCreditsBack } from '@/lib/studio/credits'
 import { answerRequest, openRequest } from '@/lib/studio/requests'
 import { WebsiteError } from '@/lib/website/error'
 import { readWebsites } from '@/lib/websites/store'
-import { BIGGER_DAYS, biggerCents, CURRENCY, daysFrom, lineText, periodCents, periodEnd, SETUP, type Account, type BillLine, type Billing, type BillState, type BillView, type Granted, type Seller, type SetupLevel } from './bill'
+import { BIGGER_DAYS, biggerCents, CURRENCY, daysFrom, lineText, periodCents, periodEnd, SETUP, type Account, type BillLine, type Billing, type BillState, type BillTerms, type BillView, type Granted, type Seller, type SetupLevel } from './bill'
 import { dayText } from './day-text'
 import { paidPeriods } from './periods'
 import { changeIn, NEW_PLAN, planDay, readPlans, type StoredPlan } from './service'
-import { planState, websiteService } from './stages'
+import { STUDIO_TERMS, WEBSITE_TERMS } from './agreement'
+import { planState, STUDIO, websiteService } from './stages'
 import { isTier, MONTHS, rank, tierOf, tierOn, type Months, type Tier } from './tiers'
 
 type Tx = Prisma.TransactionClient
@@ -65,7 +66,7 @@ export const readBills = (db: Db): Promise<Stored[]> => db.vyraBill.findMany({ o
 export function viewOf(b: Stored, today: string, test: boolean): BillView {
   const paid = entry(b, 'PAID'), returned = entry(b, 'RETURNED'), granted = (paid?.granted ?? []) as unknown as Granted[], accounts = b.payTo as unknown as Account[]
   return {
-    number: b.number, state: stateOf(b, today), day: localDay(b.createdAt), buyer: b.buyer, seller: b.seller as unknown as Seller, payTo: accounts, cents: b.cents, test,
+    number: b.number, state: stateOf(b, today), day: localDay(b.createdAt), buyer: b.buyer, seller: { name: (b.seller as unknown as Seller).name, address: (b.seller as unknown as Seller).address }, terms: ((b.seller as { terms?: BillTerms[] } | null)?.terms ?? []), payTo: accounts, cents: b.cents, test,
     lines: linesOf(b).map((l, i) => ({ text: lineText(l, granted[i]), cents: l.cents })), payBy: b.payBy && storedShopDay(b.payBy),
     paid: paid ? { day: storedShopDay(paid.paidOn!), reference: paid.reference!, to: accounts.find((a) => a.id === paid.paidTo)?.name ?? '' } : null,
     returnedOn: returned ? localDay(returned.createdAt) : null,
@@ -170,7 +171,15 @@ export async function makeBill(db: PrismaClient, buyer: Buyer, want: Want, actor
     const other = (await readBills(tx)).find((b) => waits(b, today) && linesOf(b).some((l) => about(l) !== null && mine.includes(about(l))))
     if (other) throw new WebsiteError(409, `Bill ${other.number} is still waiting. Pay it, or cancel it first.`, { number: other.number })
     const id = ((await tx.vyraBill.aggregate({ _max: { id: true } }))._max.id ?? 0) + 1, number = `${billPrefix(buyer.id)}${String(id).padStart(4, '0')}`
-    await tx.vyraBill.create({ data: { id, number, buyer: buyer.name, seller: { ...setup.seller }, payTo: setup.accounts.map((a) => ({ ...a })), lines: lines as unknown as Prisma.InputJsonValue, cents, currency: CURRENCY, payBy: payBy ? shopDayDate(payBy) : null, creditRequestId, askedBy: actor } })
+    // ZP-1556: which words this bill is made under, and the owner's yes to them where there is one, kept with the bill for good.
+    const terms: BillTerms[] = []
+    for (const l of lines) {
+      const service = l.kind === 'credits' ? STUDIO : l.service, version = l.kind === 'credits' ? STUDIO_TERMS.version : WEBSITE_TERMS.version
+      if (terms.some((t) => t.about === service)) continue
+      const yes = await tx.serviceAgreement.findFirst({ where: { service, version }, orderBy: { id: 'desc' } })
+      terms.push({ about: service, version, agreed: yes ? { by: yes.agreedBy, on: localDay(yes.createdAt) } : null })
+    }
+    await tx.vyraBill.create({ data: { id, number, buyer: buyer.name, seller: { ...setup.seller, terms } as unknown as Prisma.InputJsonValue, payTo: setup.accounts.map((a) => ({ ...a })), lines: lines as unknown as Prisma.InputJsonValue, cents, currency: CURRENCY, payBy: payBy ? shopDayDate(payBy) : null, creditRequestId, askedBy: actor } })
     return number
   })
 }

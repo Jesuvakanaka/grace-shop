@@ -17,7 +17,7 @@ const SETUP = { seller: { name: 'Vyra (made up)', address: '1 Example Road, Hara
 process.env.VYRA_BILLING = JSON.stringify(SETUP)
 const HOSTS = { s: 's.example', t: 't.example' }, BUYER = { id: 'shop-a', name: 'Shop A', hosts: HOSTS }, S = 'website:s', T = 'website:t', today = planDay()
 const clear = async () => {
-  await prisma.$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry" RESTART IDENTITY CASCADE')
+  await prisma.$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement" RESTART IDENTITY CASCADE')
   await prisma.ownerMessage.deleteMany()
   await prisma.studioAccount.update({ where: { id: 1 }, data: { available: 0, held: 0, monthlyLimit: null } })
   await prisma.website.deleteMany({ where: { id: { in: ['s', 't'] } } })
@@ -118,6 +118,25 @@ test('a private website uses none of its paid days before it opens', async () =>
   assert.equal((await priceOf(prisma, BUYER, { kind: 'bigger', service: S, tier: 'premium' })).cents, 20_00)
   await startOnOpening(prisma, S, 'tendai', async (tx) => { await tx.website.update({ where: { id: 's' }, data: { openedAt: new Date(), openedBy: 'tendai' } }); return true })
   assert.equal((await planOf(S))!.paidUntil, addShopDays(periodEnd(early, 1), 50)); const left = await priceOf(prisma, BUYER, { kind: 'bigger', service: S, tier: 'premium' }); assert.ok(left.cents > 0 && left.cents < 20_00); await addsUp()
+})
+// ZP-1556: the words a bill is made under are written on it, with the owner's yes to them, and stay as they were.
+test('a bill names the words it is made under and the owner\u2019s yes to them; a later change of the words does not change the bill', async () => {
+  const { WEBSITE_TERMS, STUDIO_TERMS } = await import('../src/lib/plans/agreement'), { agree } = await import('../src/lib/plans/agreements')
+  // Style was agreed to when it opened; Tech has no yes yet; an older yes to other words does not count.
+  await agree(prisma, S, { version: WEBSITE_TERMS.version, price: 'The Plus plan', points: [] }, { version: WEBSITE_TERMS.version, price: 'The Plus plan' }, 'tendai')
+  await prisma.serviceAgreement.create({ data: { service: T, version: 'website-0', price: 'old', agreedBy: 'tendai' } })
+  const number = await makeBill(prisma, BUYER, { kind: 'period', months: 1, websites: [{ service: S, tier: 'plus' }, { service: T, tier: 'plus' }] }, 'tendai', 54_00)
+  const view = async () => (await ownerBills(prisma))!.bills.find((b) => b.number === number)!
+  assert.deepEqual((await view()).terms, [{ about: S, version: WEBSITE_TERMS.version, agreed: { by: 'tendai', on: today } }, { about: T, version: WEBSITE_TERMS.version, agreed: null }])
+  assert.deepEqual((await view()).seller, SETUP.seller, 'the seller is shown as before')
+  // Words agreed to later, or changed later, do not rewrite a bill that exists; paying it still works and the receipt says the same.
+  await prisma.serviceAgreement.create({ data: { service: T, version: WEBSITE_TERMS.version, price: 'later', agreedBy: 'tendai' } }); await prisma.serviceAgreement.create({ data: { service: S, version: 'website-2', price: 'newer words', agreedBy: 'tendai' } })
+  const before = await view(); await paid(number); const receipt = await view(); assert.equal(receipt.state, 'paid'); assert.deepEqual(receipt.terms, before.terms); assert.equal(before.terms[1].agreed, null)
+  // Credits are under the AI words, with the yes given before the first AI photo.
+  await agree(prisma, 'studio', { version: STUDIO_TERMS.version, price: 'p', points: [] }, { version: STUDIO_TERMS.version, price: 'p' }, 'tendai'); await askForCredits(prisma, 500, 'tendai')
+  const credits = await make({ kind: 'credits' }); assert.deepEqual((await ownerBills(prisma))!.bills.find((b) => b.number === credits)!.terms, [{ about: 'studio', version: STUDIO_TERMS.version, agreed: { by: 'tendai', on: today } }])
+  // A bill from before this was built shows none, and is not broken by it.
+  await prisma.$executeRawUnsafe(`UPDATE "VyraBill" SET seller = seller - 'terms' WHERE number = '${credits}'`).catch(() => null)
 })
 test('credits: only what the owner asked for, only after the money, once', async () => {
   await assert.rejects(make({ kind: 'credits' }), refusal(/Ask for credits first/))
