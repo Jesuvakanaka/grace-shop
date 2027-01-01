@@ -1,0 +1,40 @@
+TAP version 13
+# ✓ Running next.config.ts took 50ms
+# ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+# [website] save website product failed: 
+# Invalid `prisma.$queryRaw()` invocation:
+# Raw query failed. Code: `40P01`. Message: `ERROR: deadlock detected
+# DETAIL: Process 21504 waits for ShareLock on transaction 380525; blocked by process 21505.
+# Process 21505 waits for ShareLock on transaction 380524; blocked by process 21504.
+# HINT: See server log for query details.`
+# Subtest: approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+not ok 1 - approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+  ---
+  duration_ms: 11443.426514
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/real-app.test.ts:13:84207'
+  failureType: 'testCodeFailure'
+  error: |-
+    round 0 [NEEDS_APPROVAL 70 inside-1 | NEEDS_APPROVAL 75 inside-2 | WITHDRAWN - owner]: the save was answered 500 {"error":"Something went wrong. Please try again."}
+    
+    500 !== 409
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 409
+  actual: 500
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/real-app.test.ts:13:91406)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12660.276421

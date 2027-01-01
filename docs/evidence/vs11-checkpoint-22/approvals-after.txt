@@ -1,0 +1,20 @@
+TAP version 13
+# ✓ Running next.config.ts took 47ms
+# ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+# \# approvals, what happened in sixteen rounds: {"managerSaved":5,"managerRefused":11,"insideKept":32,"insideRefused":0,"tookOff":16,"yesWritten":7}; ended with APPROVED, NEEDS_APPROVAL, WITHDRAWN
+# \# approvals, eight rounds ended with: APPROVED, NEEDS_APPROVAL, WITHDRAWN
+# Subtest: approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+ok 1 - approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+  ---
+  duration_ms: 15506.112268
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16375.328055

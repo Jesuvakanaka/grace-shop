@@ -194,8 +194,11 @@ export async function saveOffer(db: PrismaClient, siteId: string, given: SiteOff
   const used = (await readOffers(db, siteId, { productId: offer.productId }))[0]?.imageKeys ?? []
   await needPictures(offer.imageKeys.filter((k) => !used.includes(k)), 'imageKeys')
   const now = await db.$transaction(async (tx) => {
+    // Every save holds the product and then this website's offer, in that order, before it writes: taking off as well.
+    // A save that wrote the offer first and needed the product afterwards could wait in a ring with somebody's yes, and
+    // the database then ended one of the two with an error nobody could read (found with separate sign-ins, 1 Jan 2027).
+    const held = await heldRevision(tx, siteId, offer.productId)
     if (offer.live && approver) {
-      const held = await heldRevision(tx, siteId, offer.productId)
       if (o.seen === undefined ? held.needsApproval : held.rev !== o.seen) throw new WebsiteError(409, STALE)
       if (o.stored && held.stored) offer = { ...offer, ...held.stored }
       await needPlaceOn(tx, siteId, offer.productId)
