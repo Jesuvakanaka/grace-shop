@@ -1381,6 +1381,47 @@ test('approval: a price that changes while the list is loading is never approved
   for (const id of [during, afterId, race]) assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 7, 'stock is as it was')
 })
 
+// Checkpoint 21: more than two sessions. Several yeses, a helper's changes and a taking-off at the very same moment.
+test('approval: six sessions at the same moment: a yes is written down once, both websites apart, and what is on show is always exactly what a yes was for', async () => {
+  const STALE = 'This changed after you looked at it. Look at it again, then say yes.', photo = await upload(A, '#406080')
+  const make = async (name: string) => { const { id } = added(await asOwner(A, ADD, 'POST', fresh([photo], { name, priceUsd: 40, quantity: 7, websiteIds: ['a1', 'a2'], description: 'Cotton.' }))); await db.a.product.update({ where: { id }, data: { publicDescription: 'Linen.', updatedBy: 'a helper' } }); return id }
+  const row = (site: string, id: number) => db.a.websiteOffer.findUniqueOrThrow({ where: { websiteId_productId: { websiteId: site, productId: id } } })
+  const events = (site: string, id: number) => db.a.websiteOfferEvent.findMany({ where: { productId: id, websiteId: site }, orderBy: { id: 'asc' } })
+  const yes = (site: string, id: number, seen: string) => asOwner(A, `${SITES}/${site}/approve`, 'POST', { items: [{ id, seen }] })
+  const told = (r: Reply) => (JSON.parse(r.text).results as { ok: boolean; reason?: string }[])[0]
+
+  // 1. Six yeses for one product on one website.
+  const many = await make('Many yeses'), seen = await looked('a1', many), n = (await events('a1', many)).length
+  const six = await Promise.all(Array.from({ length: 6 }, () => yes('a1', many, seen)))
+  assert.deepStrictEqual(six.map((r) => r.status), Array(6).fill(200), six.map((r) => r.text).join('\n'))
+  // Everybody who said yes to exactly this gets a yes back; it is written down once.
+  assert.ok(six.filter((r) => told(r).ok).length >= 1, 'a yes counts'); for (const r of six) if (!told(r).ok) assert.ok(['It is on show already.', STALE].includes(told(r).reason!), told(r).reason)
+  assert.deepStrictEqual((await events('a1', many)).slice(n).map((e) => e.kind), ['APPROVED']); assert.deepStrictEqual([(await row('a1', many)).live, Number((await row('a1', many)).priceUsd ?? 40)], [true, 40])
+  assert.deepStrictEqual([(await row('a2', many)).live, (await row('a2', many)).needsApproval], [false, true], 'the other website still waits for its own yes')
+
+  // 2. Both websites at the same moment, three yeses each.
+  const two = await make('Two websites at once'), s1 = await looked('a1', two), s2 = await looked('a2', two), n1 = (await events('a1', two)).length, n2 = (await events('a2', two)).length
+  const both = await Promise.all([...Array.from({ length: 3 }, () => yes('a1', two, s1)), ...Array.from({ length: 3 }, () => yes('a2', two, s2))])
+  assert.deepStrictEqual(both.map((r) => r.status), Array(6).fill(200)); assert.ok(both.slice(0, 3).some((r) => told(r).ok) && both.slice(3).some((r) => told(r).ok))
+  assert.deepStrictEqual([(await events('a1', two)).slice(n1).map((e) => e.kind), (await events('a2', two)).slice(n2).map((e) => e.kind)], [['APPROVED'], ['APPROVED']]); assert.deepStrictEqual([(await row('a1', two)).live, (await row('a2', two)).live], [true, true])
+
+  // 3. Eight times: three yeses for $40, a helper who makes it $65, another who makes it $70, and the owner taking it off, all at once.
+  for (let i = 0; i < 8; i++) {
+    const id = await make(`Crowd ${i}`), looked40 = await looked('a1', id), before = (await events('a1', id)).length, is = await row('a1', id)
+    const change = (priceUsd: number) => asBusinessA(() => recordOffer(db.a, 'a1', { productId: id, title: is.title, priceUsd, imageKeys: is.imageKeys, live: true }, 'a helper', false)).then(() => null, (e: unknown) => e)
+    const off = asOwner(A, `${SITES}/a1/products/${id}`, 'PUT', { title: is.title, priceUsd: null, imageKeys: is.imageKeys, live: false })
+    const [a, b, c, , , took] = await Promise.all([yes('a1', id, looked40), yes('a1', id, looked40), yes('a1', id, looked40), change(65), change(70), off])
+    for (const r of [a, b, c, took]) assert.ok(r.status < 500, `round ${i}: ${r.status} ${r.text.slice(0, 200)}`)
+    const now = await row('a1', id), since = (await events('a1', id)).slice(before), last = since.at(-1), approved = since.filter((e) => e.kind === 'APPROVED')
+    assert.ok(approved.length <= 1, `round ${i}: ${approved.length} yeses counted`)
+    for (const e of approved) assert.strictEqual((e.shown as { priceUsd: number | null }).priceUsd ?? 40, 40, `round ${i}: a yes was written down for a price nobody looked at`)
+    if (now.live) { assert.strictEqual(last?.kind, 'APPROVED', `round ${i}: on show, but the last thing written is ${last?.kind}`); assert.strictEqual(Number(now.priceUsd ?? 40), 40, `round ${i}: on show at $${now.priceUsd}, and the yes was for $40`) }
+    else assert.notStrictEqual(last?.kind, 'APPROVED', `round ${i}: a yes is the last thing written, and it is not on show`)
+    assert.deepStrictEqual([(await row('a2', id)).live, (await row('a2', id)).needsApproval], [false, true], `round ${i}: the other website is as it was`)
+    assert.strictEqual((await db.a.product.findUniqueOrThrow({ where: { id } })).currentQuantity, 7)
+  }
+})
+
 // ZP-981, review of 31 Dec 12:08: a form that was opened earlier never writes its old counts over newer ones.
 test('stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written', async () => {
   const photo = await upload(A, '#557799')

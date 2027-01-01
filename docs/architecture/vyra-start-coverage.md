@@ -41,7 +41,7 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Business from the address; a forwarded or invented address changes nothing | Implemented | `isolation`, `real-app` |
 | A sign-in of one business opens nothing in another | Implemented | `real-app`, `server` |
 | Same record numbers in two businesses; search, export, photos, saved pages | Implemented | `isolation`, `real-app`, `scale` |
-| Work waiting in a queue reads only its own business | Implemented | `isolation`, `server` (nightly work) |
+| Work waiting in a queue reads only its own business; two copies of the nightly work at once go one after the other | Implemented | `isolation`, `server` (nightly work), `nightly-overlap` (5) |
 | A restored copy holds only that business | Implemented | `server` |
 | Every important change written down and not editable | Implemented | database triggers; `real-app`, `tests/vyra-bills`, `notices` |
 | Independent security test by somebody else | Blocked | an outside tester (ZP-1629, ZP-1643) |
@@ -77,7 +77,8 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Essential $15, Plus $30, Premium $50; all 24 prices; two Plus $54 and $558 | Implemented | `tests/plan-tiers`, `tests/vyra-bills` |
 | Limits checked on the server; a full plan refuses one more and hides nothing | Implemented | `real-app` |
 | Late 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review; nothing erased by itself | Implemented | `tests/service-plans`, `real-app`, `server` |
-| Wrong shop, bill, amount, currency, account or day switches on nothing; the same payment twice counts once | Implemented | `tests/vyra-bills` |
+| Wrong shop, bill, amount, currency, account or day switches on nothing | Implemented | `tests/vyra-bills` |
+| One payment counts once: inside a business (any website, credits, by hand or on a bill, however typed) and across businesses (two people at the same moment) | Implemented | `payment-once` (9), `payment-across` (12, real operator processes). Was "Implemented" on 1 Jan morning while a payment could count twice across websites, by hand, and across businesses: too much. The pairs tried and not tried are listed in `docs/evidence/vs11-checkpoint-21/README.md` |
 | Late money found later without a second charge | Implemented | `tests/vyra-bills` (check and reconcile) |
 | One free trial for each business, 20 products, private and kept 60 days after | Implemented | `real-app`, `tests/service-plans` |
 | Bigger plan by the day, only when paid; smaller plan waits for its period | Implemented | `tests/vyra-bills` |
