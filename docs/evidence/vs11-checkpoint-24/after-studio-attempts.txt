@@ -1,0 +1,11 @@
+ok 1 - a whole piece: four tries with their real cost, matching the four parts the shop paid for
+ok 2 - the provider is busy: it is asked again, and each time is written down at no cost
+ok 3 - no answer: never asked again by itself, booked at an estimate, and the shop is not charged
+ok 4 - an answer without a picture, and the same picture twice, are paid for and not used
+ok 5 - Claude is away: OpenAI writes, and both are written down
+ok 6 - the server stopped in the middle: the try is closed at an estimate before a new one starts
+ok 7 - a part that keeps failing at Vyra's cost stops, in words the owner understands
+ok 8 - the stop: nothing is asked or set aside, and the work goes on afterwards
+# tests 8
+# pass 8
+# fail 0

@@ -1,0 +1,87 @@
+ok 1 - sign-in: a password works only at its own business
+ok 2 - sign-in: a session from A is refused at B
+ok 3 - back office lists show their own products
+ok 4 - contacts export holds only its own customers
+ok 5 - shop product list, straight after the other shop was opened
+ok 6 - shop page /
+ok 7 - shop page /shop
+ok 8 - shop page /collections
+ok 9 - shop page /new
+ok 10 - shop page /about
+ok 11 - shop page /visit
+ok 12 - product page: own product, own WhatsApp number
+ok 13 - product page: the link in the enquiry is the shop's own address
+ok 14 - preview link from A does not open an unpublished product at B
+ok 15 - photos: signed in at B, a photo only A has is not found
+ok 16 - visitor reports: today's numbers are the shop's own
+ok 17 - hearts are counted at the shop that was open
+ok 18 - saving website settings at B changes B only, at once
+ok 19 - deleting product 4 at B deletes B's product 4, not A's
+ok 20 - 150 mixed requests at the same time never cross
+ok 21 - an address nobody registered shows no shop
+ok 22 - every shop page carries the shop's own name and never VYRA or another shop's
+ok 23 - the back office carries the business's name, before and after sign-in
+ok 24 - logos and icons: each shop its own, and no other shop's logo
+ok 25 - two websites, one business: own choice of products, titles, prices and photos
+ok 26 - two websites: a product or collection only one has is not found on the other
+ok 27 - two websites: enquiries go to that website's number, greet its name and link to it
+ok 28 - two websites: one stock count, and taking a product off one leaves the other
+ok 29 - 150 mixed requests to the three websites at the same time never cross
+ok 30 - websites screen: each owner sees only their own websites, and staff none
+ok 31 - websites screen: the pages open for the owner
+ok 32 - websites screen: a new name, logo and number show at once on that website only
+ok 33 - websites screen: price, name and photo for one website; the other website, the product and the stock stay
+ok 34 - websites screen: a product new to a website appears there
+ok 35 - websites screen: wrong details are refused and nothing changes
+ok 36 - add a product: it is on the chosen website at once, with its stock, price and photos, and nowhere else
+ok 37 - add a product: sent twice on a bad connection, even at the same moment, it is saved once
+ok 38 - add a product: kept off every website, with a new category, then switched on from the website
+ok 39 - add a product: refused with a reason, and nothing half-saved
+ok 40 - add a product: a business with one website shows it straight from its catalogue
+ok 41 - change a product: websites follow it, except where they have their own name, price or photos
+ok 42 - change a product: opening and saving with no change changes nothing but the time and the name of who saved
+ok 43 - change a product: only its owner, and a business with one website can hide and show it
+ok 44 - delete a product: one never sold goes for good; a sold one keeps its sales and leaves the websites
+ok 45 - an electronics website speaks of products, a fashion website of looks and pieces
+ok 46 - each website has its own colours, and only the owner of that business sets them
+ok 47 - Studio credits: each business has its own, and work at one never touches the other
+ok 48 - electronics: two versions of one phone, found by their details on their own website only
+ok 49 - each website has its own design: pages to search on one, the feed on the other, and the owner can change it
+ok 50 - the owner tries a design on the real website: only they see it, on that website only, and nothing is saved
+ok 51 - a customer's list is answered only from the website it is on, and nothing about stock or cost is told
+ok 52 - websites screen: a business with one website sets its name and number, and keeps its catalogue
+ok 53 - the owner downloads everything about the business: complete, only theirs, and no password in it
+ok 54 - a website that is not paid goes offline on day 8 and comes back when paid; the other website, the shop and the products do not change
+ok 55 - bills: only the owner, only their own, and the price on the screen is the price of the bill
+ok 56 - the owner gets each message from Vyra once; staff and the other business see none of it
+ok 57 - the owner stops one website and takes it back; staff and other businesses cannot
+ok 58 - AI photos off: nothing new is made and no credit is used; websites, credits and finished work stay
+ok 59 - an invitation: for one phone number, once, for three days, and only at its own business
+ok 60 - a removed person is out at once, a new role counts at once, and the owner stays
+ok 61 - wrong passwords are slowed down at one business only, and nothing tells which names exist
+ok 62 - second step: the password alone is not enough, a code works once, and a new link is the way back
+ok 63 - who only adds products cannot reach a website, credits or money; a manager can, but not the plan or the team
+ok 64 - a plan that is full refuses one more and hides nothing; the other website and business do not change
+ok 65 - a private website: only its owner sees it, it opens when nothing is missing, and the free trial starts that day
+ok 66 - a website has its own address, hours and story; the other website keeps the shop’s
+ok 67 - visits count for the website they were on, and for no other
+ok 68 - people by plan: the websites’ places together; one more is refused, and nobody is put out
+ok 69 - websites screen: 1,000 products come in pages, and search finds one
+ok 70 - saved shop pages still belong to the right shop after they refresh themselves (62 s)
+ok 71 - approval: a change nobody approved takes the product off both websites, out of lists, search, links and photos; stock stays
+ok 72 - category checks: the owner says what a category must have; a product without it is not shown, on that website only, and is told why
+ok 73 - stock by size: the owner counts each size and colour, the product is their sum, customers learn only what is finished
+ok 74 - price by size: a size may cost more or less, on the own price of each website; it is part of what is approved
+ok 75 - finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none
+# failed to forward action response TypeError: fetch failed
+ok 76 - colours: the owner types them on the product form; an older phone that does not send them changes nothing
+ok 77 - approval: a yes counts only for exactly what was looked at; what changed since is told, the rest goes on
+ok 78 - approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes
+ok 79 - approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+ok 80 - stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written
+ok 81 - price by size: a website with its own lower price can never make a size cost nothing or less
+ok 82 - approval: an old open product form never approves a price, photo or taking-off its owner did not see
+ok 83 - AI credits, the owner signed in on two phones and a manager on a third: "another look" tapped on all three at the same moment is set aside once; thrown away on one while another makes a photo never leaves credits set aside or a photo unpaid
+# tests 83
+# pass 83
+# fail 0

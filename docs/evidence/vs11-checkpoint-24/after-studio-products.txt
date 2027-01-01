@@ -1,0 +1,9 @@
+ok 1 - how a draft is photographed: a child is never shown
+ok 2 - a product: nothing about clothes or models, the camera layout is kept, facts are not made up
+ok 3 - children's clothes: the garment alone. Adults: the master prompt without the name of another shop
+ok 4 - the same picture is seen again after resizing and saving as JPEG; another view is not
+ok 5 - a phone from photo to finished: its own words, no guessed facts, and one picture made twice is refused and not charged
+ok 6 - a single shop: nothing changes, whatever is sent
+# tests 6
+# pass 6
+# fail 0

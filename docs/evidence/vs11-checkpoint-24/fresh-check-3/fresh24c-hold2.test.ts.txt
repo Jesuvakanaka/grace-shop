@@ -1,0 +1,4 @@
+import { takeHold } from '../src/lib/session-hold'
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+async function main() { const h = await takeHold(process.argv[2], 979, { id: 1 }, { keepMs: 3600_000 }); console.log('HELD'); await sleep(Number(process.argv[3] ?? 600000)); await h.release(); process.exit(0) }
+main().catch((e) => { console.error('ERR', String(e.message).slice(0, 300)); process.exit(2) })

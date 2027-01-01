@@ -1,0 +1,12 @@
+ok 1 - by hand, one after the other: the same payment typed another way is not counted again, for this website or the other one
+ok 2 - by hand: exactly the same again is harmless, however it is typed; other details are refused
+ok 3 - by hand, at the same moment: one of many ways to type one payment is counted, for one website
+ok 4 - by hand first, then a bill paid with the same payment typed another way: refused and written down; the reverse too
+ok 5 - a bill and a by-hand note for the same payment at the same moment, typed differently: one of them counts
+ok 6 - one bill for two websites is paid with one payment, both are switched on, and a repeat of it changes nothing
+ok 7 - references written down before this rule, with spaces and small letters, count as used
+ok 8 - another business may have the same payment number: nothing of one is seen by the other
+ok 9 - credits bought by hand follow the same rule: once, harmless when repeated, and never with a payment used for a website or a bill
+# tests 9
+# pass 9
+# fail 0

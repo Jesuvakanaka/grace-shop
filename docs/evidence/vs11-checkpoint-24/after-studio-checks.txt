@@ -1,0 +1,16 @@
+ok 1 - wording rules: the same answer every time, without AI
+ok 2 - ugly or unclear is for the owner; a wrong product is refused only when it is certain
+ok 3 - each part is looked at by the AI that did not make it, and what was looked at is written down
+ok 4 - a changed product is not kept and not charged; the next try is told why; twice is told to the owner
+ok 5 - not certain: kept, marked, and the owner has to look before using it
+ok 6 - nobody could look, or the answer makes no sense: the picture is kept and the owner is asked
+ok 7 - with one provider the same AI has to look, and the record says so
+ok 8 - children’s clothes: the one who looks refuses any person; for adults a model is right
+ok 9 - an invented promise is refused without paying for a second look, and the writer is told
+ok 10 - the same picture twice is seen without AI, also when it comes back after "make again"
+ok 11 - the owner’s word stands next to the check: missed mistakes and false alarms are counted for each version
+ok 12 - the record cannot be edited or removed, and a kept part always has its name
+ok 13 - a single shop: no check, no mark, no record
+# tests 13
+# pass 13
+# fail 0

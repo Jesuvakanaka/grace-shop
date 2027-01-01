@@ -1,0 +1,40 @@
+// usage: probe1.ts <url> <mode>
+import { takeHold, NoHold } from '/home/user/vs11-spike/src/lib/session-hold'
+import { PrismaClient } from '@prisma/client'
+const url = process.argv[2], mode = process.argv[3]
+const direct = 'postgresql://grace:grace_ci_only@localhost:5432/vs11_fresh24c_h'
+const adm = new PrismaClient({ datasources: { db: { url: direct } }, log: [] })
+const t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(2)
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const lockPids = async () => (await adm.$queryRaw<{ pid: number; state: string; xid: string | null; xmin: string | null }[]>`select l.pid, a.state, a.backend_xid::text xid, a.backend_xmin::text xmin from pg_locks l join pg_stat_activity a on a.pid=l.pid where l.locktype='advisory' and l.classid=979 and l.granted and l.database=(select oid from pg_database where datname=current_database())`)
+async function main() {
+  if (mode === 'basic') {
+    const h = await takeHold(url, 979, { id: 1 }, { waitMs: 3000, keepMs: 60000 }); console.log(T(), 'A took', await lockPids())
+    try { await takeHold(url, 979, { id: 1 }, { waitMs: 1500, keepMs: 60000 }); console.log(T(), 'FAULT: B took too') } catch (e) { console.log(T(), 'B refused busy=', (e as NoHold).busy, String((e as Error).message).slice(0, 150)) }
+    await sleep(5000); console.log(T(), 'still', await h.still(), await lockPids()); await h.release(); console.log(T(), 'after release', await lockPids())
+  }
+  if (mode === 'kill') {
+    // A holds, backend is killed; how long until A knows, and can B take it meanwhile?
+    const a = await takeHold(url, 979, { id: 1 }, { keepMs: 60000 }); let lostAt = 0; a.onLost(() => { lostAt = Date.now(); console.log(T(), 'A told lost') })
+    const [{ pid }] = await lockPids(); await sleep(300)
+    const killedAt = Date.now(); await adm.$queryRawUnsafe(`select pg_terminate_backend(${pid})`); console.log(T(), 'killed')
+    const b = await takeHold(url, 979, { id: 1 }, { waitMs: 5000, keepMs: 60000 }); const bAt = Date.now(); console.log(T(), 'B took after', bAt - killedAt, 'ms; A lost known?', lostAt > 0)
+    while (!lostAt && Date.now() - killedAt < 15000) await sleep(20)
+    console.log(T(), 'A learned after', lostAt - killedAt, 'ms; window where both believed =', lostAt - bAt, 'ms')
+    await b.release(); await a.release()
+  }
+  if (mode === 'keep') {
+    const a = await takeHold(url, 979, { id: 1 }, { waitMs: 1000, keepMs: 4000 }); let lostAt = 0; a.onLost(() => { lostAt = Date.now(); console.log(T(), 'A told lost') })
+    const s = Date.now(); let freeAt = 0
+    while (Date.now() - s < 12000 && !(freeAt && lostAt)) { if (!freeAt && (await lockPids()).length === 0) { freeAt = Date.now(); console.log(T(), 'lock free in db') } await sleep(50) }
+    console.log('lock freed at', freeAt - s, 'ms; A learned at', lostAt - s, 'ms'); await a.release()
+  }
+  if (mode === 'never') {
+    const a = await takeHold(direct, 979, { id: 1 }, { keepMs: 600000 }); console.log(T(), 'A holds (direct)')
+    const p = takeHold(url, 979, { id: 1 }, { keepMs: 6000 }).then(() => 'took', (e) => 'refused: ' + String(e.message).slice(0, 200))
+    console.log(T(), 'B result:', await Promise.race([p, sleep(25000).then(() => 'STILL WAITING after 25s')])); console.log(await adm.$queryRaw`select pid, state, wait_event_type, now()-xact_start as age from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() and state<>'idle'`)
+    await a.release(); console.log(T(), 'A released; B:', await Promise.race([p, sleep(5000).then(() => 'still waiting')]))
+  }
+  await adm.$disconnect(); process.exit(0)
+}
+main().catch((e) => { console.error('ERR', e); process.exit(2) })

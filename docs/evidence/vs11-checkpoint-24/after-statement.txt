@@ -1,0 +1,19 @@
+ok 1 - a statement is read strictly: a line that is not clear stops everything
+ok 2 - every counted payment stands on a settled line of its own
+ok 3 - what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
+ok 4 - two really different payments with one number (two accounts, two lines): both stand, each on its own line
+ok 5 - what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
+ok 6 - money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
+ok 7 - a line that is in the export twice stands for one payment only
+ok 8 - a payment counted into an account that was not named is said to be NOT JUDGED, and counted
+ok 9 - numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
+ok 10 - a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line
+ok 11 - written down as wholly gone back, and less went back ($15 counted, $1 back): WRONG, with the difference; so is no money going back at all
+ok 12 - a day that does not exist, or a day that has not come, is no line
+ok 13 - written down by hand as gone back (no amount is known): less going back than arrived is WRONG; all of it is a thing to look at
+ok 14 - a return is not made whole by a line that takes another arrival back; nor by a line dated before the payment; nor when another amount arrived
+ok 15 - by hand and gone back: everything that arrived under the number is the measure, in whatever order the lines stand
+ok 16 - a message names the line as a person counts it in the file, and a day before 2000 is said to be that
+# tests 16
+# pass 16
+# fail 0

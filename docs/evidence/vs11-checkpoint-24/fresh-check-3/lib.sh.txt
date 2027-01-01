@@ -1,0 +1,16 @@
+cd /home/user/vs11-spike; source /tmp/env.sh; export GRACE_ENV=test
+A=postgresql://grace:grace_ci_only@localhost:5432
+P=postgresql://grace:grace_ci_only@127.0.0.1
+q() { psql "$A/$1" -Atc "$2"; }
+pooler() {
+  local port=$1 mode=$2 size=$3 extra=$4 dir=/tmp/fresh24c/p$1
+  rm -rf $dir; mkdir -p $dir; chmod 777 $dir
+  echo '"grace" "grace_ci_only"' > $dir/users.txt
+  printf "[databases]\n* = host=127.0.0.1 port=5432\n[pgbouncer]\nlisten_addr = 127.0.0.1\nlisten_port = $port\nauth_type = plain\nauth_file = $dir/users.txt\npool_mode = $mode\ndefault_pool_size = $size\nmax_client_conn = 200\nignore_startup_parameters = extra_float_digits,search_path,options\nlogfile = $dir/log.txt\npidfile = $dir/pid\nunix_socket_dir =\n$extra\n" > $dir/pgbouncer.ini
+  chmod 644 $dir/users.txt $dir/pgbouncer.ini
+  runuser -u postgres -- /usr/sbin/pgbouncer -d $dir/pgbouncer.ini
+  for i in $(seq 50); do pg_isready -q -h 127.0.0.1 -p $port && break; sleep 0.1; done
+  echo "pooler $port $mode size=$size pid=$(cat $dir/pid)"
+}
+stop_pooler() { local f=/tmp/fresh24c/p$1/pid; [ -f $f ] && kill -INT $(cat $f) 2>/dev/null; sleep 0.5; [ -f $f ] && kill -0 $(cat $f) 2>/dev/null && kill -KILL $(cat $f); echo "stopped pooler $1"; }
+locks() { q postgres "select d.datname, l.classid, l.objid, l.pid, l.granted, a.state, a.backend_xid, a.backend_xmin, now()-a.xact_start from pg_locks l join pg_database d on d.oid=l.database left join pg_stat_activity a on a.pid=l.pid where l.locktype='advisory' and d.datname like 'vs11_fresh24c%'"; }

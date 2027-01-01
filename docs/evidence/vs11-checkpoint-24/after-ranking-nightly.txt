@@ -1,0 +1,4 @@
+ok 1 - nightly job steps
+# tests 4
+# pass 4
+# fail 0

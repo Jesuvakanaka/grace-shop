@@ -1,0 +1,29 @@
+ok 1 - 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+ok 2 - three photos and a description use 80, and asking again costs nothing more
+ok 3 - two photos and a description: 55 used and 25 given back when the owner finishes with those
+ok 4 - nothing made and thrown away: all 100 come back
+ok 5 - not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+ok 6 - own photos: only the description is paid
+ok 7 - a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+ok 8 - another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+ok 9 - the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+ok 10 - two answers for one photo are charged once
+ok 11 - a payment counts once, and giving back, undoing and paying back are different things
+ok 12 - the owner’s own monthly limit
+ok 13 - AI that no credits pay for is off where businesses share a server, and a single shop is as before
+ok 14 - a trial, a plan, a payment and a change of plan never touch the credits
+ok 15 - thrown away at the very moment a photo is being made, many times over: a draft that gave its credits back stays thrown away, and nothing is delivered that was not paid
+ok 16 - a making that took so long that it was given up: the draft is thrown away meanwhile, and the late photo is not kept, not charged and does not bring the draft back
+ok 17 - the same moment, pair by pair: two "another look" taps, finish and throw away, throw away twice, two requests under a monthly limit, and money going back while credits are being set aside
+ok 18 - a making that was given up answers after the draft went on without it: paid photos are not wiped, a paid new look is not replaced by the old photo, a finished draft does not change
+ok 19 - a photo sent back as a mistake that could not be made again: finishing without it gives its 25 back, once; a photo sent back for another look does not
+ok 20 - decision 1: a mistake that could not be corrected is not paid, also when the draft is thrown away, and never twice
+ok 21 - decision 2: another look that fails leaves the first photo, gives the 25 for the look back at once, charges nothing more; asked again it is charged once
+ok 22 - decision 2: another look asked and not made when the owner finishes or throws away: finishing uses the first photo; nothing is given back for a photo that is there
+ok 23 - a photo that the draft does not keep is not left in storage: thrown away meanwhile, or overtaken by a second making
+ok 24 - the monthly limit at the turn of a month: last month’s use does not count, what is set aside does, and use is counted in the month it is charged
+ok 25 - a making given up by time alone answers after the draft was changed: a photo sent back stays sent back, an agreed look is still made, and another photo’s notes are not wiped
+ok 26 - the monthly limit is not made wider by giving back for a photo of last month
+# tests 26
+# pass 26
+# fail 0

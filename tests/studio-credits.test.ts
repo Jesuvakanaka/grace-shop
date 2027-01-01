@@ -449,5 +449,6 @@ test('the monthly limit is not made wider by giving back for a photo of last mon
   assert.equal(await prisma.studioEntry.count({ where: { draftId: old, kind: 'REVERSAL' } }), 1); assert.equal((await readBalance(prisma)).usedThisMonth, 80); await assert.rejects(look(), /limit of 100 credits a month/)
   // Given back for a photo of THIS month does make room again.
   await shop(() => regenerateSlot(prisma, now, 2, { reason: 'error', words: 'The colour is wrong' })); broken = true; await run(now, 1); broken = false
-  assert.equal((await readBalance(prisma)).usedThisMonth, 80)
+  assert.equal((await readBalance(prisma)).usedThisMonth, 80); await shop(() => rejectDraft(prisma, now))
+  assert.equal((await readBalance(prisma)).usedThisMonth, 55)
 })
