@@ -3,8 +3,8 @@
 // browser calls this again and again until the draft is READY.
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { studioStatus } from '@/lib/ai/config'
-import { charge, creditsOn, redo, reserve } from '@/lib/studio/credits'
-import { againFor, readAgain, withAgain } from '@/lib/studio/again'
+import { charge, creditsOn, redo, releaseLook, reserve } from '@/lib/studio/credits'
+import { againFor, keptFor, readAgain, withAgain, withoutKept } from '@/lib/studio/again'
 import { needStudioOn } from '@/lib/plans/service'
 import { meter, needNotPaused, needTriesLeft, type ProviderClients } from '@/lib/studio/attempts'
 import { sampleAi, sampleDeps } from '@/lib/studio/sample'
@@ -66,6 +66,15 @@ async function readBytes(storage: ImageStorage, key: string): Promise<Buffer> {
 }
 
 
+/** A photo this making wrote to storage and the draft did not keep: removed, unless something else shows the same file. */
+async function dropUnkept(db: PrismaClient, storage: RunDeps['storage'], id: number, key: string): Promise<void> {
+  try {
+    const used = (await db.captureDraft.count({ where: { OR: [{ generatedKeys: { has: key } }, { ownKeys: { has: key } }, { referenceKeys: { has: key } }] } })) + (await db.productImage.count({ where: { imageKey: key } }))
+      + Number((await db.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM "CaptureDraft" WHERE strpos("photoWords"::text, ${key}) > 0`)[0].n) // a first photo kept during another look
+    if (!used) await storage.delete(key)
+  } catch (e) { console.error('[capture] a photo that was not kept could not be removed for draft', id, e instanceof Error ? e.message : e) }
+}
+
 /** The draft was thrown away or finished while a part was being made. */
 class Closed extends Error {}
 
@@ -98,6 +107,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
 
   let cost = 0
   let again = false
+  let savedKey = '' // a photo written to storage by this making; removed again if the draft does not keep it
   const unit = step.kind === 'listing' ? 'listing' : (`photo-${step.slot}` as const)
   const meterOf = creditsOn() ? meter(db, id, unit, deps.clients) : null
   const checkMeter = creditsOn() ? meter(db, id, checkOf(unit), deps.clients) : null
@@ -184,7 +194,10 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       const saved = await saveProductImage(result.png, deps.storage)
       generatedKeys = [...generatedKeys]
       generatedKeys[step.slot] = saved.key
+      savedKey = saved.key
       data.generatedKeys = generatedKeys
+      // The new look is there: the photo kept in case it failed is not needed any more.
+      if (credits && keptFor(row.photoWords, step.slot)) data.photoWords = withoutKept(row.photoWords, step.slot) as unknown as Prisma.InputJsonValue
       if (checked) (checked as CheckRow).savedAs = saved.key
       cost = result.costCents
     }
@@ -208,6 +221,7 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       if (checked) await writeCheck(tx, checked)
     })
   } catch (error) {
+    if (creditsOn() && savedKey) await dropUnkept(db, deps.storage, id, savedKey)
     if (error instanceof Closed) return (await getDraft(db, id))!
     if (!(error instanceof Refused) && (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message))) {
       console.error('[capture] step failed for draft', id, error instanceof Error ? error.message : error)
@@ -215,7 +229,20 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     cost = Math.max(cost, Math.ceil(spent() / 10_000)) // an answer that could not be used is paid for too
     const failed = { status: again ? ('GENERATING' as const) : ('FAILED' as const), error: again ? null : error instanceof Refused ? error.message : ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) }
     // With credits: only while this making is still the draft's own (not thrown away, finished or overtaken). A single shop: as before.
-    if (creditsOn()) await db.captureDraft.updateMany({ where: { id, busySince: claimedAt, status: { notIn: ['REJECTED', 'APPROVED'] } }, data: failed })
+    // Another look that could not be made (Michael, 1 Jan 2027): the photo that was there is put back, what was set aside
+    // for the look goes back at once, and nothing more is charged. The owner is told in plain words.
+    const kept = creditsOn() && !again && step.kind === 'photo' ? keptFor(row.photoWords, step.slot) : null
+    if (kept) {
+      const slot = step.kind === 'photo' ? step.slot : 0
+      await db.$transaction(async (tx) => {
+        const [now] = await tx.$queryRaw<{ status: string; busySince: Date | null }[]>`SELECT status::text AS status, "busySince" FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
+        if (!now || now.status === 'REJECTED' || now.status === 'APPROVED' || now.busySince?.getTime() !== claimedAt.getTime()) return
+        const cur = await tx.captureDraft.findUniqueOrThrow({ where: { id }, select: { generatedKeys: true, imageMode: true, photoWords: true } }), keys = slotsOf(cur)
+        if (!keys[slot]) keys[slot] = kept
+        const back = await releaseLook(tx, id, `photo-${slot}`, actor)
+        await tx.captureDraft.update({ where: { id }, data: { ...failed, generatedKeys: keys, photoWords: withoutKept(cur.photoWords, slot) as unknown as Prisma.InputJsonValue, error: `The new look could not be made. Your first photo is kept${back ? `, and the ${back} credits for the new look are back` : ''}. You can ask again.` } })
+      })
+    } else if (creditsOn()) await db.captureDraft.updateMany({ where: { id, busySince: claimedAt, status: { notIn: ['REJECTED', 'APPROVED'] } }, data: failed })
     else await db.captureDraft.update({ where: { id }, data: failed })
   }
   return (await getDraft(db, id))!
@@ -234,11 +261,14 @@ export async function regenerateSlot(db: PrismaClient, id: number, slot: unknown
   if (isBusy(row)) throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
   const generatedKeys = slotsOf(row)
   if (again && !generatedKeys[slot]) return toDraftDto(row) // asked for already, and not made yet: never paid twice
+  const was = generatedKeys[slot]
   generatedKeys[slot] = ''
+  // Another look keeps the photo that is there until the new one is made; a mistake is not kept.
+  const note = again ? (again.reason === 'change' && was ? { ...again, was } : again) : null
   await db.$transaction(async (tx) => {
     const { count } = await tx.captureDraft.updateMany({
       where: { id, updatedAt: row.updatedAt },
-      data: { generatedKeys, status: 'GENERATING', error: null, ...(again ? { photoWords: withAgain(row.photoWords, slot, again) as unknown as Prisma.InputJsonValue } : {}) },
+      data: { generatedKeys, status: 'GENERATING', error: null, ...(note ? { photoWords: withAgain(row.photoWords, slot, note) as unknown as Prisma.InputJsonValue } : {}) },
     })
     if (count === 0) throw new WebsiteError(409, 'Someone else just changed this – try again')
     if (again?.reason === 'error') await ownerSaid(tx, row, `photo-${slot}`)

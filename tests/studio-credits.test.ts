@@ -14,7 +14,7 @@ import prisma from '../src/lib/db'
 import { addShopDays } from '../src/lib/shop-day'
 import { aiStatus, studioStatus } from '../src/lib/ai/config'
 import { approveDraft } from '../src/lib/capture/approve'
-import { createDraft, rejectDraft } from '../src/lib/capture/drafts'
+import { createDraft, rejectDraft, updateDraft } from '../src/lib/capture/drafts'
 import { regenerateSlot, runNextStep, type RunDeps } from '../src/lib/capture/run'
 import { hasAiKey } from '../src/lib/marketing/ai/call'
 import { aiAvailable } from '../src/lib/marketing/ai/recommend'
@@ -330,8 +330,76 @@ test('a photo sent back as a mistake that could not be made again: finishing wit
   // Corrected in the end: nothing comes back, the photo is there.
   await clear(); await fund(80, 'ok'); id = await draft(); await run(id, 4)
   await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'One button is missing' })); await run(id, 1); await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true })); assert.deepEqual(await amounts(), [0, 0])
-  // Another look (the owner's own choice) that fails: the 25 for the new look come back, the first 25 stay charged. (A question for Michael.)
-  await clear(); await fund(105, 'look2'); id = await draft(); await run(id, 4)
-  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed: true })); broken = true; await run(id, 2); broken = false
-  await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })); assert.deepEqual(await amounts(), [25, 0])
+})
+
+// Michael's decisions of 1 Jan 2027, 16:01 (checkpoint 24).
+const files = async () => (await (await import('node:fs/promises')).readdir(dir, { recursive: true })).filter((f) => /\.(webp|png|jpe?g)$/.test(String(f))).length
+test('decision 1: a mistake that could not be corrected is not paid, also when the draft is thrown away, and never twice', async () => {
+  await fund(80); const id = await draft(); await run(id, 4); assert.deepEqual(await amounts(), [0, 0])
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'One button is missing' })); broken = true; assert.equal((await run(id, 2)).status, 'FAILED'); broken = false
+  await Promise.allSettled([shop(() => rejectDraft(prisma, id)), shop(() => rejectDraft(prisma, id))]); await shop(() => rejectDraft(prisma, id))
+  assert.deepEqual(await amounts(), [25, 0]); assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 FREE_REDO:photo-1 REVERSAL:photo-1')
+  await assert.rejects(shop(() => approveDraft(prisma, id, { publish: false }))); assert.deepEqual(await amounts(), [25, 0])
+  // Thrown away with nothing wrong: what was made stays paid (nothing comes back but what was not made).
+  await clear(); await fund(80, 'plain'); const plain = await draft(); await run(plain, 3); await shop(() => rejectDraft(prisma, plain)); assert.deepEqual(await amounts(), [25, 0]); assert.equal(await prisma.studioEntry.count({ where: { kind: 'REVERSAL' } }), 0)
+  // Sent back as a mistake and thrown away before the correction was tried: 25 back, once.
+  await clear(); await fund(80, 'early'); const early = await draft(); await run(early, 4)
+  await shop(() => regenerateSlot(prisma, early, 2, { reason: 'error', words: 'The colour is wrong' })); await shop(() => rejectDraft(prisma, early)); await shop(() => rejectDraft(prisma, early)); assert.deepEqual(await amounts(), [25, 0])
+  // A thrown-away draft is closed: it cannot be edited any more.
+  await assert.rejects(shop(() => updateDraft(prisma, early, { notes: 'changed after throwing away' })), /thrown away/)
+})
+
+test('decision 2: another look that fails leaves the first photo, gives the 25 for the look back at once, charges nothing more; asked again it is charged once', async () => {
+  await fund(130); const id = await draft(); await run(id, 4); assert.deepEqual(await amounts(), [50, 0]); const first = (await keys(id))[1], before = await files()
+  const look = () => shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed: true }))
+  await look(); assert.deepEqual(await amounts(), [25, 25]); broken = true
+  const failed = await run(id, 1); broken = false
+  assert.equal(failed.status, 'FAILED'); assert.match(failed.error!, /could not be made\. Your first photo is kept, and the 25 credits for the new look are back/)
+  assert.equal((await keys(id))[1], first, 'the first photo is back in its place'); assert.deepEqual(await amounts(), [50, 0]); assert.equal(await files(), before, 'the first photo\u2019s file was never removed')
+  assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE:photo-1')
+  // Asked again and made this time: charged once; a second answer for it is not charged.
+  await look(); assert.deepEqual(await amounts(), [25, 25]); assert.equal((await run(id, 1)).status, 'READY'); const second = (await keys(id))[1]; assert.ok(second && second !== first); assert.deepEqual(await amounts(), [25, 0])
+  await run(id, 2); assert.deepEqual(await amounts(), [25, 0]); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, unit: 'photo-1', kind: 'CHARGE' } }), 2)
+  const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true })); assert.equal(await prisma.productImage.count({ where: { productId } }), 3); assert.deepEqual(await amounts(), [25, 0]); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'REVERSAL' } }), 0)
+})
+
+test('decision 2: another look asked and not made when the owner finishes or throws away: finishing uses the first photo; nothing is given back for a photo that is there', async () => {
+  // Photo 2 fails for good while a look at photo 0 waits: finish. The product has photo 0 (the first one) and photo 1.
+  await fund(130); let id = await draft(); await run(id, 3); const first = (await keys(id))[0]
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'A darker background', agreed: true })); assert.deepEqual(await amounts(), [25, 50])
+  await prisma.captureDraft.update({ where: { id }, data: { status: 'FAILED', error: 'The image service is busy' } }) // as after a failure of another part
+  const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' }))
+  assert.deepEqual((await prisma.productImage.findMany({ where: { productId }, orderBy: { id: 'asc' } })).map((i) => i.imageKey).includes(first), true); assert.equal(await prisma.productImage.count({ where: { productId } }), 2); assert.deepEqual(await amounts(), [75, 0]); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'REVERSAL' } }), 0)
+  // Thrown away while a look waits: the first photo was usable, so only what was set aside comes back.
+  await clear(); await fund(130, 'away'); id = await draft(); await run(id, 4)
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'A darker background', agreed: true })); await shop(() => rejectDraft(prisma, id)); assert.deepEqual(await amounts(), [50, 0]); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'REVERSAL' } }), 0)
+  // No first photo to put back (a draft from before this rule: the look was asked and the old photo was dropped): the look fails, the owner finishes, and the 25 paid for that photo come back once.
+  await clear(); await fund(130, 'old'); id = await draft(); await run(id, 4)
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed: true }))
+  await prisma.captureDraft.update({ where: { id }, data: { photoWords: { 1: { reason: 'change', words: 'A darker background' } } } }) // as it was stored before: no kept photo
+  broken = true; assert.equal((await run(id, 2)).status, 'FAILED'); broken = false; assert.deepEqual(await amounts(), [25, 25])
+  await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })); assert.deepEqual(await amounts(), [75, 0]); assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 HOLD:photo-1 RELEASE REVERSAL:photo-1')
+})
+
+test('a photo that the draft does not keep is not left in storage: thrown away meanwhile, or overtaken by a second making', async () => {
+  await fund(100); let id = await draft(); await run(id, 1); let before = await files()
+  let first = await givenUp(id); await shop(() => rejectDraft(prisma, id)); await first.late(); assert.equal(await files(), before, 'thrown away meanwhile: the late photo is not left behind')
+  await clear(); await fund(100, 'over'); id = await draft(); await run(id, 1)
+  first = await givenUp(id); assert.equal((await run(id, 5)).status, 'READY'); before = await files(); const made = await keys(id)
+  await first.late(); assert.equal(await files(), before, 'overtaken: the late photo is not left behind'); assert.deepEqual(await keys(id), made)
+  for (const k of made) assert.ok(await storage.get(k), 'the three kept photos are still readable')
+})
+
+test('the monthly limit at the turn of a month: last month\u2019s use does not count, what is set aside does, and use is counted in the month it is charged', async () => {
+  await fund(1000); await setMonthlyLimit(prisma, 100)
+  const last = new Date(Date.now() - 40 * 86_400_000)
+  for (const [eventId, kind, available, held] of [['old-hold', 'HOLD', -80, 80], ['old-charge', 'CHARGE', 0, -80]] as const) await prisma.$executeRaw`INSERT INTO "StudioEntry" ("eventId", kind, available, held, actor, "createdAt") VALUES (${eventId}, ${kind}::"StudioEntryKind", ${available}, ${held}, 'tendai', ${last})`
+  await prisma.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: 80 } } })
+  assert.equal((await readBalance(prisma)).usedThisMonth, 0); assert.deepEqual(await amounts(), [920, 0])
+  const id = await draft(); assert.equal((await run(id, 4)).status, 'READY'); assert.equal((await readBalance(prisma)).usedThisMonth, 80)
+  const second = await draft(); assert.match((await run(second, 1)).error!, /limit of 100 credits a month/)
+  // Set aside last month and delivered this month: it counts for this month (where it is charged), and while it waits it counts as set aside.
+  await clear(); await fund(1000, 'turn'); await setMonthlyLimit(prisma, 100)
+  await prisma.$executeRaw`INSERT INTO "StudioEntry" ("eventId", kind, available, held, actor, "createdAt") VALUES ('wait-hold', 'HOLD'::"StudioEntryKind", -80, 80, 'tendai', ${last})`; await prisma.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: 80 }, held: { increment: 80 } } })
+  const third = await draft(); assert.match((await run(third, 1)).error!, /limit of 100 credits a month/, 'what waits from last month still counts against this month')
 })

@@ -6,6 +6,7 @@ import { imageUrlForKey } from '@/lib/storage/keys'
 import { GALLERY_MAX_IMAGES } from '@/lib/website/labels'
 import { WebsiteError } from '@/lib/website/http'
 import { creditsOn, release, undoUncorrected } from '@/lib/studio/credits'
+import { keptFor } from '@/lib/studio/again'
 import { ownerSaid, shownChecks } from '@/lib/studio/checks'
 import { isBusy, SLOT_COUNT } from './drafts'
 
@@ -38,6 +39,9 @@ export async function approveDraft(
 
     const credits = creditsOn()
     let generated = draft.generatedKeys.slice(0, SLOT_COUNT)
+    // Another look that was asked and not made: the photo that was there is the photo (ZP-1666).
+    if (credits) generated = generated.map((k, i) => k || keptFor(draft.photoWords, i) || '')
+    const gone = [0, 1, 2].filter((i) => !generated[i])
     // ZP-1666: with credits the owner may finish with the photos there are; the rest is not charged.
     if (credits && draft.status === 'FAILED') generated = generated.filter(Boolean)
     if (credits && draft.imageMode === 'AI' && !generated.length) throw new WebsiteError(400, 'There is no finished photo yet.')
@@ -124,7 +128,7 @@ export async function approveDraft(
     await tx.captureDraft.update({ where: { id }, data: { status: 'APPROVED', productId: product.id, error: null } })
     if (credits) await ownerSaid(tx, draft)
     if (credits) await release(tx, id, opts.username ?? 'owner')
-    if (credits && draft.imageMode === 'AI') await undoUncorrected(tx, id, [0, 1, 2].filter((i) => !draft.generatedKeys[i]), opts.username ?? 'owner')
+    if (credits && draft.imageMode === 'AI') await undoUncorrected(tx, id, gone, opts.username ?? 'owner')
     return product.id
   })
 

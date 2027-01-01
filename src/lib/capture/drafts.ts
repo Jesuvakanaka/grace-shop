@@ -3,7 +3,8 @@
 import type { CaptureDraft, Prisma, PrismaClient } from '@prisma/client'
 import { parseListingDraft, type ListingDraft } from '@/lib/ai/listing'
 import { photoStyle, type PhotoStyle } from '@/lib/studio/photo-style'
-import { creditsOn, release } from '@/lib/studio/credits'
+import { creditsOn, release, undoUncorrected } from '@/lib/studio/credits'
+import { keptFor } from '@/lib/studio/again'
 import type { CheckShown } from '@/lib/studio/check'
 import { shownChecks } from '@/lib/studio/checks'
 import { WebsiteError } from '@/lib/website/http'
@@ -262,6 +263,7 @@ export async function updateDraft(db: PrismaClient, id: number, patch: unknown):
   const current = await db.captureDraft.findUnique({ where: { id } })
   if (!current) throw new WebsiteError(404, 'Draft not found')
   if (current.status === 'APPROVED') throw bad('This draft is already approved. Edit the product instead.')
+  if (creditsOn() && current.status === 'REJECTED') throw bad('This draft was thrown away. Start a new one.')
 
   const fields = parseScalars(raw)
   checkShipWindow(fields.shipFrom ?? current.shipFrom, fields.shipTo ?? current.shipTo)
@@ -282,17 +284,24 @@ export async function rejectDraft(db: PrismaClient, id: number, actor = 'owner')
   if (credits && isBusy({ busySince: (await db.captureDraft.findUnique({ where: { id }, select: { busySince: true } }))?.busySince ?? null })) {
     throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
   }
+  let first = false
   const count = await db.$transaction(async (tx) => {
     // Looked at again with the draft held: a photo whose making began a moment ago must not find its credits given back.
     if (credits) {
-      const [held] = await tx.$queryRaw<{ busySince: Date | null }[]>`SELECT "busySince" FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
+      const [held] = await tx.$queryRaw<{ busySince: Date | null; status: string }[]>`SELECT "busySince", status::text AS status FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
       if (held && isBusy(held)) throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
+      first = held !== undefined && held.status !== 'REJECTED' && held.status !== 'APPROVED'
     }
     const r = await tx.captureDraft.updateMany({
       where: { id, status: { not: 'APPROVED' } },
       data: { status: 'REJECTED' },
     })
     if (credits && r.count) await release(tx, id, actor) // ZP-1666: what was not made is not charged
+    if (credits && r.count && first) {
+      // A paid photo that is not there (sent back as a mistake and never made again) is not paid either, once.
+      const d = await tx.captureDraft.findUniqueOrThrow({ where: { id }, select: { imageMode: true, generatedKeys: true, photoWords: true } })
+      if (d.imageMode === 'AI') await undoUncorrected(tx, id, [0, 1, 2].filter((i) => !d.generatedKeys[i] && !keptFor(d.photoWords, i)), actor)
+    }
     return r.count
   })
   const draft = await getDraft(db, id)

@@ -3,7 +3,8 @@
 //   error   the photo is not true to the product: free, every time
 //   change  the photo is right, and the owner wants another look: a new quote, agreed first
 export type Reason = 'error' | 'change'
-export interface Again { reason: Reason; words: string }
+/** `was`: the photo that was there when another look was asked, kept until the new one is made (Michael, 1 Jan 2027). */
+export interface Again { reason: Reason; words: string; was?: string }
 export const WORDS_MAX = 200
 /** A photo that is still wrong after this many corrections needs a person at Vyra, not another try. Never a charge. */
 export const FREE_BEFORE_REVIEW = 3
@@ -17,6 +18,10 @@ export function readAgain(reason: unknown, words: unknown): Again | string {
 }
 const saved = (all: unknown): Record<string, Again> => (all && typeof all === 'object' && !Array.isArray(all) ? (all as Record<string, Again>) : {})
 export const againFor = (all: unknown, slot: number): Again | null => saved(all)[String(slot)] ?? null
+/** The photo to put back when another look could not be made; null when there is none. */
+export const keptFor = (all: unknown, slot: number): string | null => saved(all)[String(slot)]?.was || null
+/** The same notes without the kept photo of one slot (the new one was made, or the old one was put back). */
+export const withoutKept = (all: unknown, slot: number): Record<string, Again> => { const a = { ...saved(all) }, one = a[String(slot)]; if (one) { const { was: _was, ...rest } = one; a[String(slot)] = rest }; return a }
 export const withAgain = (all: unknown, slot: number, again: Again): Record<string, Again> => ({ ...saved(all), [String(slot)]: again })
 
 /** The last part of the photo's instructions. The product stays as it is in both cases. */

@@ -1,0 +1,128 @@
+TAP version 13
+# [capture] step failed for draft 2826 The image service is busy
+# [capture] step failed for draft 2826 The image service is busy
+# Subtest: decision 1: a mistake that could not be corrected is not paid, also when the draft is thrown away, and never twice
+not ok 1 - decision 1: a mistake that could not be corrected is not paid, also when the draft is thrown away, and never twice
+  ---
+  duration_ms: 822.456285
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/studio-credits.test.ts:2:30692'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    -   25,
+        0,
+    +   0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 25
+    1: 0
+  actual:
+    0: 0
+    1: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/studio-credits.test.ts:341:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# [capture] step failed for draft 2827 The image service is busy
+# [capture] step failed for draft 2827 The image service is busy
+# Subtest: decision 2: another look that fails leaves the first photo, gives the 25 for the look back at once, charges nothing more; asked again it is charged once
+not ok 2 - decision 2: another look that fails leaves the first photo, gives the 25 for the look back at once, charges nothing more; asked again it is charged once
+  ---
+  duration_ms: 340.176629
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/studio-credits.test.ts:2:32620'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /could not be made\. Your first photo is kept, and the 25 credits for the new look are back/. Input:
+    
+    'The image service is busy'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'The image service is busy'
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/studio-credits.test.ts:357:49)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: decision 2: another look asked and not made when the owner finishes or throws away: finishing uses the first photo; nothing is given back for a photo that is there
+not ok 3 - decision 2: another look asked and not made when the owner finishes or throws away: finishing uses the first photo; nothing is given back for a photo that is there
+  ---
+  duration_ms: 199.10932
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/studio-credits.test.ts:2:34694'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      [
+    +   25,
+        50,
+    -   50
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 50
+    1: 50
+  actual:
+    0: 25
+    1: 50
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/studio-credits.test.ts:369:125)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a photo that the draft does not keep is not left in storage: thrown away meanwhile, or overtaken by a second making
+not ok 4 - a photo that the draft does not keep is not left in storage: thrown away meanwhile, or overtaken by a second making
+  ---
+  duration_ms: 140.626696
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/studio-credits.test.ts:2:37040'
+  failureType: 'testCodeFailure'
+  error: |-
+    thrown away meanwhile: the late photo is not left behind
+    
+    13 !== 12
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 12
+  actual: 13
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/studio-credits.test.ts:386:104)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# [capture] step failed for draft 2831 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# [capture] step failed for draft 2832 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# Subtest: the monthly limit at the turn of a month: last month’s use does not count, what is set aside does, and use is counted in the month it is charged
+ok 5 - the monthly limit at the turn of a month: last month’s use does not count, what is set aside does, and use is counted in the month it is charged
+  ---
+  duration_ms: 355.2621
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 1
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3228.407443

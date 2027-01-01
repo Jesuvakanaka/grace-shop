@@ -90,7 +90,8 @@ const count = (tx: Tx, draftId: number, unit: Unit, kind: StudioEntryKind): Prom
 export async function charge(tx: Tx, draftId: number, unit: Unit, actor: string): Promise<void> {
   await lock(tx)
   const charged = await count(tx, draftId, unit, 'CHARGE')
-  const paidFor = 1 + (await count(tx, draftId, unit, 'HOLD'))
+  // The first making, and one more for each look that was set aside and not given back.
+  const paidFor = 1 + (await count(tx, draftId, unit, 'HOLD')) - (await count(tx, draftId, unit, 'RELEASE'))
   const price = unitPrice(unit)
   if (charged >= paidFor || (await heldFor(tx, draftId)) < price) return
   await write(tx, { eventId: `draft-${draftId}-${unit}-${charged + 1}`, kind: 'CHARGE', available: 0, held: -price, draftId, unit, actor })
@@ -104,18 +105,32 @@ export async function release(tx: Tx, draftId: number, actor: string): Promise<n
   return left
 }
 
+/** Credits set aside for "another look" at one photo that were not used: HOLDs for it, less those given back, less the looks delivered. */
+async function looksWaiting(tx: Tx, draftId: number, unit: Unit): Promise<number> {
+  const [holds, back, charged] = await Promise.all([count(tx, draftId, unit, 'HOLD'), count(tx, draftId, unit, 'RELEASE'), count(tx, draftId, unit, 'CHARGE')])
+  return holds - back - Math.max(0, charged - 1)
+}
+/** Another look could not be made: what was set aside for it goes back at once. The first photo stays, at no further charge. */
+export async function releaseLook(tx: Tx, draftId: number, unit: Unit, actor: string): Promise<number> {
+  await lock(tx)
+  if ((await looksWaiting(tx, draftId, unit)) <= 0 || (await heldFor(tx, draftId)) < PHOTO_CREDITS) return 0
+  await write(tx, { eventId: `draft-${draftId}-${unit}-look-back-${(await count(tx, draftId, unit, 'RELEASE')) + 1}`, kind: 'RELEASE', available: PHOTO_CREDITS, held: -PHOTO_CREDITS, draftId, unit, actor })
+  return PHOTO_CREDITS
+}
+
 /**
- * A photo the owner sent back as Vyra's mistake, which was never made again (the making failed) and is not there when
- * the owner finishes: its charge is undone. Vyra's mistake is corrected free, and a mistake never corrected is not paid.
+ * Called once, when a draft is finished or thrown away (Michael, 1 Jan 2027): a photo that was paid and is not there
+ * any more (sent back as Vyra's mistake and never made again, or replaced by a look that failed with no first photo to
+ * put back) is not paid: 25 credits come back for each such photo, once. `gone` are the slots with no usable photo.
  */
-export async function undoUncorrected(tx: Tx, draftId: number, emptySlots: number[], actor: string): Promise<number> {
+export async function undoUncorrected(tx: Tx, draftId: number, gone: number[], actor: string): Promise<number> {
   await lock(tx)
   let back = 0
-  for (const slot of emptySlots) {
+  for (const slot of gone) {
     const unit = `photo-${slot}` as Unit
-    const last = await tx.studioEntry.findFirst({ where: { draftId, unit, kind: { in: ['HOLD', 'FREE_REDO', 'REVERSAL', 'CHARGE'] } }, orderBy: { id: 'desc' }, select: { kind: true } })
-    if (last?.kind !== 'FREE_REDO') continue // never charged, charged again since, another look (the owner's choice), or undone already
-    await write(tx, { eventId: `draft-${draftId}-${unit}-uncorrected-${await count(tx, draftId, unit, 'REVERSAL') + 1}`, kind: 'REVERSAL', available: PHOTO_CREDITS, held: 0, draftId, unit, actor })
+    const [charged, undone] = await Promise.all([count(tx, draftId, unit, 'CHARGE'), count(tx, draftId, unit, 'REVERSAL')])
+    if (charged < 1 || undone > 0) continue // never paid, or given back already: never twice for one photo
+    await write(tx, { eventId: `draft-${draftId}-${unit}-not-there`, kind: 'REVERSAL', available: PHOTO_CREDITS, held: 0, draftId, unit, actor })
     back += PHOTO_CREDITS
   }
   return back
