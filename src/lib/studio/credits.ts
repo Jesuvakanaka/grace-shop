@@ -105,6 +105,23 @@ export async function release(tx: Tx, draftId: number, actor: string): Promise<n
 }
 
 /**
+ * A photo the owner sent back as Vyra's mistake, which was never made again (the making failed) and is not there when
+ * the owner finishes: its charge is undone. Vyra's mistake is corrected free, and a mistake never corrected is not paid.
+ */
+export async function undoUncorrected(tx: Tx, draftId: number, emptySlots: number[], actor: string): Promise<number> {
+  await lock(tx)
+  let back = 0
+  for (const slot of emptySlots) {
+    const unit = `photo-${slot}` as Unit
+    const last = await tx.studioEntry.findFirst({ where: { draftId, unit, kind: { in: ['HOLD', 'FREE_REDO', 'REVERSAL', 'CHARGE'] } }, orderBy: { id: 'desc' }, select: { kind: true } })
+    if (last?.kind !== 'FREE_REDO') continue // never charged, charged again since, another look (the owner's choice), or undone already
+    await write(tx, { eventId: `draft-${draftId}-${unit}-uncorrected-${await count(tx, draftId, unit, 'REVERSAL') + 1}`, kind: 'REVERSAL', available: PHOTO_CREDITS, held: 0, draftId, unit, actor })
+    back += PHOTO_CREDITS
+  }
+  return back
+}
+
+/**
  * Making a delivered photo again. Vyra's own mistake is corrected free, each time; another look is a new quote the owner agrees to.
  * The journal keeps them apart: FREE_REDO for a correction, a HOLD with the photo's name for another look.
  */

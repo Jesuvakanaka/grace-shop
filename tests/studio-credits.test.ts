@@ -282,3 +282,56 @@ test('the same moment, pair by pair: two "another look" taps, finish and throw a
     if (hold.status === 'fulfilled') { assert.deepEqual([available, heldNow, took], [0, 80, 20], `set aside first, round ${round}`) } else { assert.deepEqual([available, heldNow, took], [0, 0, 100], `money back first, round ${round}`); assert.match(String(hold.reason.message), /needs 80 credits and you have 0/) }
   }
 })
+
+// From the separate check of checkpoint 23: a making given up as too slow that answers after the draft went on.
+const gated = (fail = false) => { let go = () => {}; const gate = new Promise<void>((r) => { go = r }); return { go, deps: { ...deps(), generateFashionPhoto: async () => { await gate; if (fail) throw new Error('The image service is busy'); return { png: await pic(), costCents: 16 } } } } }
+const givenUp = async (id: number, fail = false) => {
+  const g = gated(fail), step = shop(() => runNextStep(prisma, id, g.deps, 'tendai'))
+  for (let i = 0; i < 200 && !(await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).busySince; i++) await new Promise((r) => setTimeout(r, 10))
+  await prisma.captureDraft.update({ where: { id }, data: { busySince: new Date(Date.now() - 3600_000) } })
+  return { late: async () => { g.go(); await step } }
+}
+const keys = async (id: number) => (await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).generatedKeys
+const journal = async (id: number) => (await prisma.studioEntry.findMany({ where: { draftId: id }, orderBy: { id: 'asc' } })).map((e) => `${e.kind}${e.unit ? `:${e.unit}` : ''}`).join(' ')
+
+test('a making that was given up answers after the draft went on without it: paid photos are not wiped, a paid new look is not replaced by the old photo, a finished draft does not change', async () => {
+  // All three photos made by a second try; then the first answers.
+  await fund(100); let id = await draft(); await run(id, 1)
+  let first = await givenUp(id); assert.equal((await run(id, 5)).status, 'READY'); const made = await keys(id)
+  await first.late(); assert.deepEqual(await keys(id), made, 'the three paid photos are still there'); assert.equal((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).status, 'READY'); assert.deepEqual(await amounts(), [20, 0])
+  // A paid "another look" for photo 0 is made while a given-up making of photo 2 is still out.
+  await clear(); await fund(200, 'look'); id = await draft(); await run(id, 3)
+  first = await givenUp(id); const old0 = (await keys(id))[0]
+  await shop(() => regenerateSlot(prisma, id, 0, { reason: 'change', words: 'A darker background', agreed: true })); await run(id, 1); const new0 = (await keys(id))[0]; assert.ok(new0 && new0 !== old0)
+  await first.late(); assert.equal((await keys(id))[0], new0, 'the new look that was paid is the one kept'); assert.equal((await run(id, 3)).status, 'READY'); assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 HOLD:photo-0 CHARGE:photo-0 CHARGE:photo-2'); assert.deepEqual(await amounts(), [95, 0])
+  // Finished with one photo after a failure, while a given-up making is still out: it answers, or fails, and nothing changes.
+  for (const fail of [false, true]) {
+    await clear(); await fund(100, `fin-${fail}`); id = await draft(); await run(id, 2)
+    first = await givenUp(id, fail); broken = true; assert.equal((await run(id, 1)).status, 'FAILED'); broken = false
+    const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })); assert.deepEqual(await amounts(), [70, 0])
+    await first.late(); const row = await prisma.captureDraft.findUniqueOrThrow({ where: { id } })
+    assert.equal(row.status, 'APPROVED'); assert.equal(row.generatedKeys.filter(Boolean).length, 1); assert.equal(await prisma.productImage.count({ where: { productId } }), 1); assert.deepEqual(await amounts(), [70, 0]); assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 RELEASE')
+  }
+  // A given-up making fails late while a second making is really running: the second keeps its turn, so the draft cannot be thrown away under it.
+  await clear(); await fund(100, 'turn'); id = await draft(); await run(id, 1)
+  first = await givenUp(id, true); const second = gated(), running = shop(() => runNextStep(prisma, id, second.deps, 'tendai'))
+  for (let i = 0; i < 200 && Date.now() - ((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).busySince?.getTime() ?? 0) > 60_000; i++) await new Promise((r) => setTimeout(r, 10))
+  await first.late(); assert.ok((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).busySince, 'the second making still has its turn')
+  await assert.rejects(shop(() => rejectDraft(prisma, id)), /being made right now/); second.go(); await running
+  assert.equal((await keys(id)).filter(Boolean).length, 1); assert.deepEqual(await amounts(), [20, 50])
+})
+
+test('a photo sent back as a mistake that could not be made again: finishing without it gives its 25 back, once; a photo sent back for another look does not', async () => {
+  await fund(80); let id = await draft(); await run(id, 4); assert.deepEqual(await amounts(), [0, 0])
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'One button is missing' })); broken = true; assert.equal((await run(id, 2)).status, 'FAILED'); broken = false
+  const { productId } = await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' }))
+  assert.equal(await prisma.productImage.count({ where: { productId } }), 2); assert.deepEqual(await amounts(), [25, 0]); assert.equal(await journal(id), 'HOLD CHARGE:listing CHARGE:photo-0 CHARGE:photo-1 CHARGE:photo-2 FREE_REDO:photo-1 REVERSAL:photo-1')
+  await assert.rejects(shop(() => approveDraft(prisma, id, { publish: false }))); assert.deepEqual(await amounts(), [25, 0])
+  // Corrected in the end: nothing comes back, the photo is there.
+  await clear(); await fund(80, 'ok'); id = await draft(); await run(id, 4)
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'error', words: 'One button is missing' })); await run(id, 1); await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai', looked: true })); assert.deepEqual(await amounts(), [0, 0])
+  // Another look (the owner's own choice) that fails: the 25 for the new look come back, the first 25 stay charged. (A question for Michael.)
+  await clear(); await fund(105, 'look2'); id = await draft(); await run(id, 4)
+  await shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed: true })); broken = true; await run(id, 2); broken = false
+  await shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })); assert.deepEqual(await amounts(), [25, 0])
+})

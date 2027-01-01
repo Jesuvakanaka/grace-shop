@@ -5,7 +5,7 @@ import { publishProduct } from '@/lib/storefront-model/db'
 import { imageUrlForKey } from '@/lib/storage/keys'
 import { GALLERY_MAX_IMAGES } from '@/lib/website/labels'
 import { WebsiteError } from '@/lib/website/http'
-import { creditsOn, release } from '@/lib/studio/credits'
+import { creditsOn, release, undoUncorrected } from '@/lib/studio/credits'
 import { ownerSaid, shownChecks } from '@/lib/studio/checks'
 import { isBusy, SLOT_COUNT } from './drafts'
 
@@ -124,6 +124,7 @@ export async function approveDraft(
     await tx.captureDraft.update({ where: { id }, data: { status: 'APPROVED', productId: product.id, error: null } })
     if (credits) await ownerSaid(tx, draft)
     if (credits) await release(tx, id, opts.username ?? 'owner')
+    if (credits && draft.imageMode === 'AI') await undoUncorrected(tx, id, [0, 1, 2].filter((i) => !draft.generatedKeys[i]), opts.username ?? 'owner')
     return product.id
   })
 

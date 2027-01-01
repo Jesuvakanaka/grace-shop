@@ -89,9 +89,10 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
   }
   if (isBusy(row)) return toDraftDto(row)
 
+  const claimedAt = new Date()
   const claim = await db.captureDraft.updateMany({
     where: { id, updatedAt: row.updatedAt },
-    data: { status: 'GENERATING', error: null, busySince: new Date() },
+    data: { status: 'GENERATING', error: null, busySince: claimedAt },
   })
   if (claim.count === 0) return (await getDraft(db, id))!
 
@@ -197,8 +198,10 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     else await db.$transaction(async (tx) => {
       // A draft that was thrown away or finished while this part was being made (a making that took very long) keeps
       // nothing of it: its credits have gone back, so nothing more is saved, charged or shown.
-      const [still] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
-      if (still?.status === 'REJECTED' || still?.status === 'APPROVED') throw new Closed()
+      // The same when this making was given up as too slow and the draft went on without it (another making began or
+      // ended, a photo was asked again): what this one read at its start is old, and saving it would wipe paid photos.
+      const [still] = await tx.$queryRaw<{ status: string; busySince: Date | null }[]>`SELECT status::text AS status, "busySince" FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
+      if (still?.status === 'REJECTED' || still?.status === 'APPROVED' || still?.busySince?.getTime() !== claimedAt.getTime()) throw new Closed()
       await tx.captureDraft.update(saved)
       await charge(tx, id, unit, actor)
       await meterOf?.delivered(tx)
@@ -210,7 +213,10 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
       console.error('[capture] step failed for draft', id, error instanceof Error ? error.message : error)
     }
     cost = Math.max(cost, Math.ceil(spent() / 10_000)) // an answer that could not be used is paid for too
-    await db.captureDraft.updateMany({ where: { id, status: { notIn: ['REJECTED', 'APPROVED'] } }, data: { status: again ? 'GENERATING' : 'FAILED', error: again ? null : error instanceof Refused ? error.message : ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
+    const failed = { status: again ? ('GENERATING' as const) : ('FAILED' as const), error: again ? null : error instanceof Refused ? error.message : ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) }
+    // With credits: only while this making is still the draft's own (not thrown away, finished or overtaken). A single shop: as before.
+    if (creditsOn()) await db.captureDraft.updateMany({ where: { id, busySince: claimedAt, status: { notIn: ['REJECTED', 'APPROVED'] } }, data: failed })
+    else await db.captureDraft.update({ where: { id }, data: failed })
   }
   return (await getDraft(db, id))!
 }
