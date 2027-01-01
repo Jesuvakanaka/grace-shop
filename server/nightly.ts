@@ -21,6 +21,9 @@ const LONGEST = 600
 /** The lock that lets one copy of this job work on a business at a time (its number is the issue's). */
 const ONE_AT_A_TIME = 979
 
+/** The turn lives on one connection and no other. */
+const oneConnection = (url: string) => { try { const u = new URL(url); u.searchParams.set('connection_limit', '1'); return u.toString() } catch { return url } }
+
 async function main(): Promise<number> {
   const env = process.env, args = process.argv.slice(2), all = readDirectory(env)
   if (env.GRACE_MULTI_BUSINESS !== 'true') throw new Error('GRACE_MULTI_BUSINESS must be true.')
@@ -41,35 +44,35 @@ async function main(): Promise<number> {
       id: b.id, databaseUrl: b.databaseUrl, brand: { name: b.name, tagline: '' }, websites: b.websites, storefrontHosts: Object.values(b.websites), adminHosts: [b.office],
       ...(gcs ? { imageBucket: b.photos } : { imageDir: path.resolve(b.photos) }),
     }
-    const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] }), guard = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
+    const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] }), guard = new PrismaClient({ datasources: { db: { url: oneConnection(b.databaseUrl) } }, log: [] })
     let late = false, timer: NodeJS.Timeout | undefined
     const out = {
       log: (line: string) => { if (!late) console.log(`${b.id} ${line}`) },
       // The database's own words can hold a row of the shop's data, so only the step and the error's number are shown.
-      logError: (line: string) => { if (!late) console.error(`${b.id} ${line.split(':')[0]} (${/\bP\d{4}\b/.exec(line)?.[0] ?? /Code: `(\w{5})`/.exec(line)?.[1] ?? 'no number'})`) },
+      logError: (line: string) => { const head = line.split(':')[0], more = head.includes('not run') ? '' : /not run, [^:(]*/.exec(line)?.[0].trim() ?? ''; if (!late) console.error(`${b.id} ${head}${more ? `, ${more}` : ''} (${/\bP\d{4}\b/.exec(line)?.[0] ?? /Code: `(\w{5})`/.exec(line)?.[1] ?? 'no number'})`) },
     }
     try {
       // One copy at a time for one business. Two copies of this job can run together while a release swaps servers, or when
       // last night's is still going: their counting then collides in the database and the loser reports a failure that is
       // none (the counts stay right). The second copy waits here for the first and then does its own, harmless, round.
       // The hold is on a connection of its own and ends with it, so a copy that is stopped keeps nobody out.
-      // The turn is taken first. If it cannot be taken, for whatever reason (the database cannot be reached, it refuses,
-      // it answers too slowly), NOTHING is run: running without the turn is exactly the overlap this prevents. Each step is
-      // then reported as failed and not run, and the next night's run, or a run by hand, does the work.
-      let began = false
-      const all = nightlySteps(db, plan, rank)
-      const work = store.run(business, () => guard.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONE_AT_A_TIME}::int, 1)`
+      // The turn is taken first, on a connection of its own that does nothing else: the turn is that connection's for as
+      // long as it lives (not a transaction left open, which a database set to end idle transactions would end in the
+      // middle). If it cannot be taken, for whatever reason (the database cannot be reached, it refuses, it answers too
+      // slowly), NOTHING is run: running without the turn is exactly the overlap this prevents. Each step is then
+      // reported as failed and not run, and the next night's run, or a run by hand, does the work.
+      // Before every step the turn is looked at again: if the connection was lost meanwhile, the steps left are not run.
+      const mine = async () => { const n = await guard.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND classid = ${ONE_AT_A_TIME}::oid AND granted`.then((r) => r[0]?.n ?? 0, () => 0); if (n < 1) throw new Error('not run, the turn was lost in the middle') }
+      const all = nightlySteps(db, plan, rank), guarded = all.map((step) => ({ ...step, run: async () => { await mine(); return step.run() } }))
+      const work = store.run(business, async () => {
+        try { await guard.$executeRaw`SELECT pg_advisory_lock(${ONE_AT_A_TIME}::int, 1)`; await mine() } catch (e) {
+          for (const step of all) out.logError(`${step.name} failed, not run, the turn could not be taken: ${e instanceof Error ? e.message : String(e)}`)
+          return 1
+        }
         // The turn came only after this business was given up on: it is not begun now.
         if (late) return 1
-        began = true
-        return runNightlySteps(all, out)
-        // Kept for as long as this program lives, so that work that is slow never loses its turn to a second copy.
-      }, { timeout: 86_400_000, maxWait: 30_000 }).catch((e: unknown) => {
-        if (began) throw e
-        for (const step of all) out.logError(`${step.name} failed, not run, the turn could not be taken: ${e instanceof Error ? e.message : String(e)}`)
-        return 1
-      }))
+        return runNightlySteps(guarded, out)
+      })
       const limit = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), longest * 1000) })
       const result = await Promise.race([work, limit])
       if (result !== 'late') return result === 0

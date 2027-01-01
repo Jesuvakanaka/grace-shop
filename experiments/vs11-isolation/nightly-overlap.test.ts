@@ -107,8 +107,37 @@ test('the turn cannot be taken (another copy has it and the database cuts the wa
   try {
     const r = await night()
     assert.strictEqual(await counted(a), empty, `the work ran without its turn:\n${r.out}`)
-    assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /moyo analytics-rollup failed, not run, the turn could not be taken/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./); assert.doesNotMatch(r.out, /"job":/)
+    assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /moyo analytics-rollup failed, not run, the turn could not be taken/); assert.match(r.out, /moyo ranking failed, not run, the turn could not be taken/); assert.match(r.out, /moyo reviews-cleanup failed, not run, the turn could not be taken/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./); assert.doesNotMatch(r.out, /"job":/)
     const again = await night(); assert.strictEqual(again.code, 1, again.out); assert.strictEqual(await counted(a), empty)
   } finally { await admin(`ALTER DATABASE ${DB} RESET statement_timeout`); free(); await other }
   const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"analytics-rollup"/); assert.notStrictEqual(await counted(a), empty)
+})
+
+// Found by the separate fresh check of 1 Jan 2027: the turn was a transaction left open, and a database set to end idle
+// transactions ended it while the steps ran; a second copy then ran beside the first.
+const turnHolders = () => a.$queryRaw<{ pid: number }[]>`SELECT l.pid FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.classid = 979 AND l.granted`
+const stepsWaiting = () => a.$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%Analytics%' AND pid <> pg_backend_pid()`
+test('the database ends idle work after 3 seconds while the counting is made to wait: the turn stays, and a second copy waits for it', async () => {
+  const first0 = await night(); assert.strictEqual(first0.code, 0, first0.out); const alone = await counted(a)
+  await admin(`ALTER DATABASE ${DB} SET idle_in_transaction_session_timeout = '3s'`)
+  try {
+    let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+    const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('SET LOCAL idle_in_transaction_session_timeout = 0'); await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+    const first = night(); await new Promise((r) => setTimeout(r, 9_000))
+    assert.strictEqual((await turnHolders()).length, 1, 'after 9 seconds the first copy no longer has the turn')
+    const second = night(); await new Promise((r) => setTimeout(r, 6_000))
+    assert.strictEqual((await turnHolders()).length, 1); assert.strictEqual((await stepsWaiting()).length, 1, 'two copies are in the counting at the same time')
+    free(); await release
+    const ends = await Promise.all([first, second]); assert.deepStrictEqual(ends.map((e) => e.code), [0, 0], ends.map((e) => e.out.trim()).join('\n---\n')); assert.strictEqual(await counted(a), alone)
+  } finally { await admin(`ALTER DATABASE ${DB} RESET idle_in_transaction_session_timeout`) }
+})
+
+test('the turn\'s connection is ended in the middle: the step that runs may finish, the steps after it are not run, it is reported as failed, and a later run works', async () => {
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  const run = night(); await new Promise((r) => setTimeout(r, 7_000))
+  const held = await turnHolders(); assert.strictEqual(held.length, 1); await a.$executeRaw`SELECT pg_terminate_backend(${held[0].pid}::int)`
+  free(); await release; const r = await run
+  assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /moyo ranking failed, not run, the turn was lost in the middle/); assert.match(r.out, /moyo reviews-cleanup failed, not run, the turn was lost in the middle/); assert.doesNotMatch(r.out, /"job":"(ranking|reviews-cleanup)"/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./)
+  const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"ranking"/)
 })
