@@ -13,7 +13,7 @@
 //    exactly what was counted there; then the claim goes through. A later, third use is held again.
 // A business that cannot be read stops everything: it is not known whether the payment was used there.
 import { PrismaClient } from '@prisma/client'
-import { billUses, byHand, sameDestination, tidyReference, type StillHeld } from '../src/lib/plans/payment-once'
+import { billUses, byHand, sameDestination, tidyReference, type StillHeld, receiptKey } from '../src/lib/plans/payment-once'
 import type { DirectoryEntry } from './directory'
 
 /** Another class of lock than the one each business uses inside (1677), so the two never wait for each other. */
@@ -113,10 +113,12 @@ export async function reviewDistinct(businesses: DirectoryEntry[], own: string, 
   // and digits, not only in signs, spaces, capitals or the script of a digit.
   const kept = (s: string) => s.trim().replace(/\s+/g, ' '), mineKept = kept(ownReceipt), theirsKept = kept(otherReceipt)
   if (!mine || !theirs || own === other) throw new Claimed('Name this business and the other business.')
+  // Nothing that is kept and printed later may hold a line break or another sign that cannot be seen.
+  if (/[\p{Cc}\p{Cf}]/u.test(reviewer.trim()) || /[\p{Cc}\p{Cf}]/u.test(mineKept) || /[\p{Cc}\p{Cf}]/u.test(theirsKept)) throw new Claimed('Write the receipts and the name on one line each, in letters, digits and ordinary signs. Nothing was written.')
   if (!ref || !reviewer.trim() || reviewer.trim().length > 80) throw new Claimed('Write the number of the payment and who looked (a name of at most 80 characters).')
   if (mineKept.length > RECEIPT_MOST || theirsKept.length > RECEIPT_MOST) throw new Claimed(`Describe each receipt in at most ${RECEIPT_MOST} characters. Nothing was written.`)
   if (tidyReference(mineKept).length < 8 || tidyReference(theirsKept).length < 8) throw new Claimed('Describe each receipt: where it came from, its day and its amount.')
-  if (tidyReference(mineKept) === tidyReference(theirsKept)) throw new Claimed('These are the same receipt twice. Two different receipts are needed.')
+  if (receiptKey(mineKept) === receiptKey(theirsKept)) throw new Claimed('These are the same receipt twice. Two different receipts are needed.')
   const theirDb = open(theirs.databaseUrl), ownDb = open(mine.databaseUrl)
   try {
     const uses = await theirDb.$transaction((tx) => usesOf(tx, ref)).catch(() => { throw new Claimed(`${other} could not be read.`) })

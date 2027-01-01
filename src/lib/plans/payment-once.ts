@@ -15,6 +15,15 @@ const plain = (text: string): string => text.normalize('NFKC').toUpperCase().rep
  * another script and letters that only look Latin are read as what they look like. NOT the same: "MP0012" and "MP12"
  * (another number), "Ref MP12" and "MP12" (a word more).
  */
+/**
+ * A receipt description as it is compared with another (payment-claims.ts). Two texts are one receipt when they differ
+ * only in how they were typed: capitals, spaces, signs, accents, the script of a digit, and letters that look like
+ * another letter or digit (O and 0; I, l and 1). A dot, comma, slash, colon or dash BETWEEN two digits is kept (a comma
+ * as a dot), so 150 and 1.50, or 1/12 and 11/2, are different. It cannot know that two different texts are two receipts.
+ */
+export const receiptKey = (text: string): string => plain(text.normalize('NFKD').replace(/\p{M}/gu, '')).replace(/[\u04C0\u04CF|]/g, 'I')
+  .replace(/(?<=\d)\s*([.,/:-])\s*(?=\d)/g, (_, sign: string) => (sign === ',' ? '\u0001.' : `\u0001${sign}`)).replace(/[^\p{L}\p{N}\u0001./:-]/gu, '').replace(/(?<!\u0001)[./:-]/g, '').replace(/\u0001/g, '')
+  .replace(/O/g, '0').replace(/[IL]/g, '1')
 export const tidyReference = (r: string): string => plain(r).replace(/[^\p{L}\p{N}]/gu, '')
 /** Before the money is counted, as the last thing in the same step: is every hold on this payment still there? */
 export type StillHeld = () => Promise<void>

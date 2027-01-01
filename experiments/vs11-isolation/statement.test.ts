@@ -107,7 +107,7 @@ test('written down as wholly gone back, and less went back ($15 counted, $1 back
 })
 
 test('a day that does not exist, or a day that has not come, is no line', () => {
-  for (const day of ['2027-02-31', '2027-02-29', '2027-13-01', '2027-00-10', '2027-04-31', '0000-01-01']) assert.throws(() => readStatement(`${HEAD}${day},ecocash,15.00,USD,MP 12,settled`), /Line 2: .*is not a day/, day)
+  for (const day of ['2027-02-31', '2027-02-29', '2027-13-01', '2027-00-10', '2027-04-31', '2100-02-29']) assert.throws(() => readStatement(`${HEAD}${day},ecocash,15.00,USD,MP 12,settled`), /Line 2: .*is not a day/, day)
   assert.strictEqual(readStatement(`${HEAD}2028-02-29,ecocash,15.00,USD,MP 12,settled`)[0].day, '2028-02-29')
   assert.throws(() => readStatement(`${HEAD}2027-03-01,ecocash,15.00,USD,MP 12,settled`, '2027-02-28'), /Line 2: 2027-03-01 has not come yet/)
 })
@@ -117,4 +117,30 @@ test('written down by hand as gone back (no amount is known): less going back th
   const part = match('2027-01-31,ecocash,15.00,USD,MP 12,settled\n2027-02-01,ecocash,1.00,USD,MP 12,reversed', [hand()]); assert.strictEqual(part.wrong.length, 1, JSON.stringify(part)); assert.match(part.wrong[0], /15\.00 USD arrived \(line 2\) and 1\.00 USD went back \(line 3\)\. Not all of it went back/)
   const all = match('2027-01-31,ecocash,15.00,USD,MP 12,settled\n2027-02-01,ecocash,15.00,USD,MP 12,reversed', [hand()]); assert.deepStrictEqual(all.wrong, []); assert.strictEqual(all.look.length, 1)
   assert.strictEqual(match('2027-01-31,ecocash,15.00,USD,MP 12,settled', [hand()]).wrong.length, 1)
+})
+
+// Found by the separate check of checkpoint 23.
+test('a return is not made whole by a line that takes another arrival back; nor by a line dated before the payment; nor when another amount arrived', () => {
+  const lines = '2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,7.50,USD,MP 12,reversed\n2026-12-31,ecocash,7.50,USD,MP 12,settled\n2027-01-01,ecocash,7.50,USD,MP 12,reversed'
+  const moyo = bill('moyo', 'MP12', { cents: 1500, day: '2026-12-30', returned: true }), kuda: Counted = { business: 'kuda', what: 'a website, by hand', reference: 'MP12', account: null, cents: null, currency: null, day: null }
+  const both = match(lines, [moyo, kuda]); assert.ok(both.wrong.some((w) => /moyo bill[\s\S]*7\.50 USD went back[\s\S]*7\.50 USD is not accounted for/.test(w)), JSON.stringify(both)); assert.ok(both.wrong.some((w) => /kuda[\s\S]*arrived \(line 4\) and went back/.test(w)), JSON.stringify(both))
+  assert.strictEqual(match(lines, [moyo]).wrong.length, 1)
+  // kuda's money arrived in the bank instead and stayed: then EcoCash shows 15 in and 15 out, and that is whole.
+  assert.deepStrictEqual(match('2026-12-30,ecocash,15.00,USD,MP 12,settled\n2026-12-31,ecocash,7.50,USD,MP 12,reversed\n2026-12-31,bank,7.50,USD,MP 12,settled\n2027-01-01,ecocash,7.50,USD,MP 12,reversed', [moyo, kuda]).wrong, [])
+  const old = match('2000-01-01,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { cents: 1500, day: '2027-01-01', returned: true })]); assert.strictEqual(old.wrong.length, 1, JSON.stringify(old)); assert.match(old.wrong[0], /line 2 takes money back on 2000-01-01, before the payment came \(2027-01-01\)/)
+  const before = match('2027-01-05,ecocash,15.00,USD,MP 12,settled\n2027-01-04,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { cents: 1500, day: '2027-01-05', returned: true })]); assert.strictEqual(before.wrong.length, 1)
+  const twenty = match('2027-01-01,ecocash,20.00,USD,MP 12,settled\n2027-01-02,ecocash,15.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { cents: 1500, day: '2027-01-01', returned: true })]); assert.strictEqual(twenty.wrong.length, 1, JSON.stringify(twenty)); assert.match(twenty.wrong[0], /20\.00 USD arrived \(line 2\)/)
+})
+
+test('by hand and gone back: everything that arrived under the number is the measure, in whatever order the lines stand', () => {
+  const hand: Counted = { business: 'moyo', what: 'by hand', reference: 'MP12', account: null, cents: null, currency: null, day: null, returned: true }
+  for (const lines of ['2027-01-01,ecocash,1.00,USD,MP 12,settled\n2027-01-01,ecocash,15.00,USD,MP 12,settled\n2027-01-02,ecocash,1.00,USD,MP 12,reversed', '2027-01-01,ecocash,15.00,USD,MP 12,settled\n2027-01-01,ecocash,1.00,USD,MP 12,settled\n2027-01-02,ecocash,1.00,USD,MP 12,reversed']) { const r = match(lines, [hand]); assert.strictEqual(r.wrong.length, 1, JSON.stringify(r)); assert.match(r.wrong[0], /Not all of it went back/) }
+})
+
+test('a message names the line as a person counts it in the file, and a day before 2000 is said to be that', () => {
+  const file = `# exported by hand\n${HEAD}# first\n2027-01-31,ecocash,15.00,USD,MP 12,settled\n\n2027-02-01,ecocash,1.00,USD,MP 12,reversed\n`
+  const r = matchStatement(readStatement(file), [bill('moyo', 'MP12', { cents: 1500, returned: true })], ['ecocash']); assert.match(r.wrong[0], /1\.00 USD went back \(line 6\)/)
+  assert.throws(() => readStatement(`# a\n${HEAD}\n2027-02-31,ecocash,15.00,USD,MP 12,settled`), /Line 4: 2027-02-31 is not a day/)
+  for (const day of ['1999-12-31', '0000-01-01', '0001-01-01']) assert.throws(() => readStatement(`${HEAD}${day},ecocash,15.00,USD,MP 12,settled`), /is before the year 2000/, day)
+  assert.strictEqual(readStatement(`${HEAD}2000-01-01,ecocash,15.00,USD,MP 12,settled`).length, 1)
 })

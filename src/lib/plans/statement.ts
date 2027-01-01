@@ -12,16 +12,18 @@ export interface Matched { wrong: string[]; look: string[]; matched: number }
 
 /** `today` (2027-01-31): a line dated later has not happened and is refused. Left out, no line is too late. */
 export function readStatement(text: string, today?: string): StatementLine[] {
-  const rows = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
-  if (!rows.length || rows[0].toLowerCase().replace(/\s/g, '') !== 'day,account,amount,currency,reference,state') throw new Error('The first line must be: day,account,amount,currency,reference,state')
-  return rows.slice(1).map((l, i) => {
-    const c = l.split(',').map((x) => x.trim()), row = i + 2
+  // `row` is the line's number in the file as a person sees it (empty lines and # lines are counted, not read).
+  const rows = text.split(/\r?\n/).map((l, i) => ({ l: l.trim(), row: i + 1 })).filter((x) => x.l && !x.l.startsWith('#'))
+  if (!rows.length || rows[0].l.toLowerCase().replace(/\s/g, '') !== 'day,account,amount,currency,reference,state') throw new Error('The first line must be: day,account,amount,currency,reference,state')
+  return rows.slice(1).map(({ l, row }) => {
+    const c = l.split(',').map((x) => x.trim())
     if (c.length !== 6) throw new Error(`Line ${row}: six values are needed.`)
     const [day, account, amount, currency, reference, state] = c
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^[a-z0-9-]+$/.test(account) || !/^\d{1,7}\.\d\d$/.test(amount) || !/^[A-Za-z]{3}$/.test(currency) || tidyReference(reference).length < 1 || !['settled', 'pending', 'reversed'].includes(state)) throw new Error(`Line ${row}: write it as 2027-01-31,ecocash,54.00,USD,MP 12,settled`)
     // A day that the calendar has (31 February is written like a day and is none), and not a day still to come.
     const real = new Date(`${day}T00:00:00.000Z`)
-    if (Number.isNaN(real.getTime()) || real.toISOString().slice(0, 10) !== day || day < '2000-01-01') throw new Error(`Line ${row}: ${day} is not a day.`)
+    if (Number.isNaN(real.getTime()) || real.toISOString().slice(0, 10) !== day) throw new Error(`Line ${row}: ${day} is not a day.`)
+    if (day < '2000-01-01') throw new Error(`Line ${row}: ${day} is before the year 2000.`)
     if (today && day > today) throw new Error(`Line ${row}: ${day} has not come yet.`)
     if (Number(amount) <= 0) throw new Error(`Line ${row}: an amount of nothing is no payment.`)
     return { row, day, account, cents: Math.round(Number(amount) * 100), currency: currency.toUpperCase(), reference: tidyReference(reference), state: state as StatementLine['state'] }
@@ -58,24 +60,31 @@ export function matchStatement(lines: StatementLine[], counted: Counted[], accou
     // The line that takes this very money back again, if the statement has one.
     const backOf = (l: StatementLine) => lines.find((x) => !used.has(x.row) && x.state === 'reversed' && x.reference === l.reference && x.account === l.account && x.cents === l.cents && x.currency === l.currency)
     if (c.returned) {
-      // Money that came and went back: its lines are this payment's and can stand for no other. ALL of it must have gone
-      // back: every line that takes money back under this number (in this account) is added up.
-      const backs = free.filter((l) => l.state === 'reversed')
+      // Money that came and went back. ALL of it must have gone back, after it came.
+      const revs = free.filter((l) => l.state === 'reversed'), arrived = free.filter((l) => l.state === 'settled')
+      if (c.cents === null) {
+        // Written down by hand, so without an amount: everything that arrived under this number is the measure.
+        for (const l of [...arrived, ...revs]) used.add(l.row)
+        const came = arrived.reduce((n, l) => n + l.cents, 0), went = revs.reduce((n, l) => n + l.cents, 0), rows = revs.map((b) => b.row).join(' and ')
+        if (!revs.length) wrong.push(arrived.length ? `${name}: written down as gone back, and the statement shows the money still there (line ${arrived[0].row}) and nothing going back.` : `${name}: written down as gone back, and the statement shows no payment ${c.reference} going back.`)
+        else if (arrived.length && (came !== went || new Set([...arrived, ...revs].map((l) => l.currency)).size > 1)) wrong.push(`${name}: written down by hand as gone back; the statement says ${arrived.map(usd2).join(' and ')} arrived (line ${arrived.map((l) => l.row).join(' and ')}) and ${revs.map(usd2).join(' and ')} went back (line ${rows}). Not all of it went back.`)
+        else look.push(`${name}: written down by hand as gone back; the statement says ${revs.map(usd2).join(' and ')} went back (line ${rows}). See that it is all of it.`)
+        continue
+      }
+      // Another arrival under the same number (another business's, or one nobody wrote down) keeps the line that takes
+      // exactly its own amount back: that line cannot make this payment's return look whole.
+      const others = arrived.filter((l) => l !== line), theirs = new Set<number>()
+      for (const o of others) { const r = revs.find((x) => !theirs.has(x.row) && x.cents === o.cents && x.currency === o.currency); if (r) theirs.add(r.row) }
+      const backs = revs.filter((r) => !theirs.has(r.row)), rows = backs.map((b) => b.row).join(' and ')
       if (line) used.add(line.row)
       for (const b of backs) used.add(b.row)
-      const rows = backs.map((b) => b.row).join(' and ')
+      const since = line?.day ?? c.day, early = since ? backs.find((b) => b.day < since) : undefined
+      const sum = backs.reduce((n, b) => n + b.cents, 0), odd = backs.find((b) => b.currency !== c.currency), stray = !line ? others.find((o) => !revs.some((r) => theirs.has(r.row) && r.cents === o.cents && r.currency === o.currency)) : undefined
       if (!backs.length) wrong.push(line ? `${name}: written down as gone back, and the statement shows the money still there (line ${line.row}) and nothing going back.` : `${name}: written down as gone back, and the statement shows no payment ${c.reference} going back.`)
-      else if (c.cents !== null) {
-        const sum = backs.reduce((n, b) => n + b.cents, 0), odd = backs.find((b) => b.currency !== c.currency)
-        if (odd) wrong.push(`${name}: written down as gone back (${usd(c.cents)} ${c.currency}); the statement says ${usd2(odd)} went back (line ${odd.row}), in another currency.`)
-        else if (sum !== c.cents) wrong.push(`${name}: written down as gone back (${usd(c.cents)} ${c.currency}); the statement says ${usd(sum)} ${c.currency} went back (line ${rows}). ${usd(Math.abs(c.cents - sum))} ${c.currency} is not accounted for.`)
-      } else {
-        // Written down by hand, so without an amount: what arrived (if the statement shows it) is the measure.
-        const sum = backs.reduce((n, b) => n + b.cents, 0), came = line ?? free.find((l) => l.state === 'settled')
-        if (came) used.add(came.row)
-        if (came && (sum !== came.cents || backs.some((b) => b.currency !== came.currency))) wrong.push(`${name}: written down by hand as gone back; the statement says ${usd2(came)} arrived (line ${came.row}) and ${backs.map(usd2).join(' and ')} went back (line ${rows}). Not all of it went back.`)
-        else look.push(`${name}: written down by hand as gone back; the statement says ${backs.map(usd2).join(' and ')} went back (line ${rows}). See that it is all of it.`)
-      }
+      else if (odd) wrong.push(`${name}: written down as gone back (${usd(c.cents)} ${c.currency}); the statement says ${usd2(odd)} went back (line ${odd.row}), in another currency.`)
+      else if (sum !== c.cents) wrong.push(`${name}: written down as gone back (${usd(c.cents)} ${c.currency}); the statement says ${usd(sum)} ${c.currency} went back (line ${rows}). ${usd(Math.abs(c.cents - sum))} ${c.currency} is not accounted for.`)
+      else if (early) wrong.push(`${name}: written down as gone back; line ${early.row} takes money back on ${early.day}, before the payment came (${since}). That is not this payment.`)
+      else if (stray) wrong.push(`${name}: counted as ${usd(c.cents)} ${c.currency} and written down as gone back; the statement says ${usd2(stray)} arrived (line ${stray.row}).`)
       continue
     }
     if (line) {

@@ -350,3 +350,26 @@ test('the statement check as a person runs it: $15 written down as gone back and
   const all = await check(`${today},ecocash,15.00,USD,MP 12,settled\n${today},ecocash,15.00,USD,MP 12,reversed\n`); assert.strictEqual(all.code, 0, all.out)
   const day = await check('2027-02-31,ecocash,15.00,USD,MP 12,settled\n'); assert.strictEqual(day.code, 1, day.out); assert.match(day.out, /Line 2: 2027-02-31 is not a day/)
 })
+
+// From the separate check of checkpoint 23, with the real commands.
+test('two businesses, one number: moyo\u2019s $15 written down as gone back with only $7.50 back, and kuda\u2019s $7.50 that came and went: the statement check stops', async () => {
+  const m = await bill('moyo'), file = path.join(os.tmpdir(), `vs11-statement-two-${process.pid}.csv`), HEAD = 'day,account,amount,currency,reference,state\n'
+  assert.strictEqual((await paid('moyo', m, 'MP 12', 'ecocash')).code, 0); assert.strictEqual((await run('bills', ['moyo', 'returned', m, 'the bank took it back', 'desk'])).code, 0)
+  assert.strictEqual((await distinct('kuda', 'MP12', 'moyo')).code, 0); const hand = await byHandSite('kuda', 'MP 12'); assert.strictEqual(hand.code, 0, hand.out)
+  writeFileSync(file, `${HEAD}${today},ecocash,15.00,USD,MP 12,settled\n${today},ecocash,7.50,USD,MP 12,reversed\n${today},ecocash,7.50,USD,MP 12,settled\n${today},ecocash,7.50,USD,MP 12,reversed\n`)
+  const r = await run('bills', ['statement', file, 'ecocash']); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /WRONG: moyo bill[\s\S]*written down as gone back/); assert.match(r.out, /WRONG: kuda[\s\S]*went back/) // (all four lines carry today, so the two 7.50 lines going back read as one line and its copy; with different days: statement.test.ts)
+  // A statement line dated tomorrow is refused by the command itself.
+  const later = new Date(Date.parse(`${today}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10)
+  writeFileSync(file, `${HEAD}${later},ecocash,15.00,USD,MP 12,settled\n`); const t = await run('bills', ['statement', file, 'ecocash']); assert.strictEqual(t.code, 1, t.out); assert.match(t.out, /has not come yet/)
+})
+
+test('a reviewer\u2019s name or a receipt with a line break is refused; a bill paid again with another day is not "already written"; a day that is no day is refused before today is looked at', async () => {
+  const m = await bill('moyo'); assert.strictEqual((await paid('moyo', m, 'MP 12', 'ecocash')).code, 0)
+  const forged = await run('bills', ['kuda', 'distinct', 'MP12', 'moyo', 'EcoCash message of 1 Jan, $15.00', 'Bank statement line 44 of 1 Jan, $15.00', 'desk\nmoyo: adds up | forged line']); assert.strictEqual(forged.code, 1, forged.out); assert.match(forged.out, /one line each/)
+  const esc = await run('bills', ['kuda', 'distinct', 'MP12', 'moyo', 'EcoCash message \u001b[2J of 1 Jan, $15.00', 'Bank statement line 44 of 1 Jan, $15.00', 'desk']); assert.strictEqual(esc.code, 1, esc.out)
+  assert.strictEqual((await db.kuda.$queryRawUnsafe<{ n: number }[]>('SELECT count(*)::int AS n FROM "PaymentReview"'))[0].n, 0)
+  const amount = await cents('moyo', m), again = (day: string) => run('bills', ['moyo', 'paid', m, amount, 'USD', 'ecocash', day, 'MP 12', 'desk'], NEW)
+  const same = await again(today); assert.strictEqual(same.code, 0, same.out); assert.match(same.out, /Already written before/)
+  const other = await again(new Date(Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10)); assert.strictEqual(other.code, 1, other.out); assert.match(other.out, /other details/)
+  const k = await bill('kuda'), past = await run('bills', ['kuda', 'paid', k, await cents('kuda', k), 'USD', 'ecocash', '2026-02-30', 'MP 99', 'desk'], NEW); assert.strictEqual(past.code, 1, past.out); assert.match(past.out, /day as 2027-01-31/)
+})

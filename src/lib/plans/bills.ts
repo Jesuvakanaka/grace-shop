@@ -288,7 +288,7 @@ export async function settle(db: PrismaClient, businessId: string, m: Money, act
       billId = b.id
       const before = entry(b, 'PAID')
       if (before && tidyReference(before.reference ?? '') === reference) {
-        if (before.cents !== m.cents || before.currency !== m.currency || before.paidTo !== m.paidTo) throw new WebsiteError(409, 'This payment was already written down with other details.')
+        if (before.cents !== m.cents || before.currency !== m.currency || before.paidTo !== m.paidTo || (before.paidOn && storedShopDay(before.paidOn) !== m.paidOn)) throw new WebsiteError(409, 'This payment was already written down with other details.')
         return { repeated: true, granted: before.granted as unknown as Granted[] }
       }
       const why = await wrong(tx, b, m, reference, today)
