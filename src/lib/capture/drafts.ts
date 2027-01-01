@@ -283,6 +283,11 @@ export async function rejectDraft(db: PrismaClient, id: number, actor = 'owner')
     throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
   }
   const count = await db.$transaction(async (tx) => {
+    // Looked at again with the draft held: a photo whose making began a moment ago must not find its credits given back.
+    if (credits) {
+      const [held] = await tx.$queryRaw<{ busySince: Date | null }[]>`SELECT "busySince" FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
+      if (held && isBusy(held)) throw new WebsiteError(409, 'A photo is being made right now. Try again in a moment.')
+    }
     const r = await tx.captureDraft.updateMany({
       where: { id, status: { not: 'APPROVED' } },
       data: { status: 'REJECTED' },

@@ -19,7 +19,7 @@ import { regenerateSlot, runNextStep, type RunDeps } from '../src/lib/capture/ru
 import { hasAiKey } from '../src/lib/marketing/ai/call'
 import { aiAvailable } from '../src/lib/marketing/ai/recommend'
 import { LocalImageStorage } from '../src/lib/storage/local'
-import { creditsOn, post, readBalance, replay, reserve, setMonthlyLimit } from '../src/lib/studio/credits'
+import { creditsOn, post, readBalance, replay, reserve, setMonthlyLimit, takeCreditsBack } from '../src/lib/studio/credits'
 import { sampleAi } from '../src/lib/studio/sample'
 
 const business = new AsyncLocalStorage<unknown>()
@@ -191,4 +191,94 @@ test('a trial, a plan, a payment and a change of plan never touch the credits', 
     await pay(prisma, 'website:one', addShopDays(planDay(), 60), 'credits-apart-1', 'made up', 'test'); await choosePlan(prisma, 'website:one', 'premium', 'test')
   })
   assert.deepEqual(await amounts(), [80, 0]); assert.equal(await prisma.studioEntry.count(), before); await noPlans()
+})
+
+// Checkpoint 23 (review of 1 Jan 2027, 14:38: "complete AI credit concurrency and partial delivery handling").
+test('thrown away at the very moment a photo is being made, many times over: a draft that gave its credits back stays thrown away, and nothing is delivered that was not paid', async () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const slow = { ...deps(), generateFashionPhoto: async () => { await wait(25); return { png: await pic(), costCents: 16 } } }
+  const tally = { thrownFirst: 0, madeFirst: 0, refused: 0 }
+  for (let round = 0; round < 24; round++) {
+    await clear(); await fund(100, `pay-${round}`)
+    const id = await draft(); await run(id, 1) // the words are written, 75 are still set aside
+    const [step, away] = await Promise.allSettled([shop(() => runNextStep(prisma, id, slow, 'tendai')), (async () => { await wait(round % 6); return shop(() => rejectDraft(prisma, id)) })()])
+    assert.equal(step.status, 'fulfilled', String((step as PromiseRejectedResult).reason))
+    const row = await prisma.captureDraft.findUniqueOrThrow({ where: { id } }), entries = await prisma.studioEntry.findMany({ where: { draftId: id }, orderBy: { id: 'asc' } }), kinds = entries.map((e) => e.kind), photos = row.generatedKeys.filter(Boolean).length
+    const given = kinds.includes('RELEASE'), [available, held] = await amounts(), where = `round ${round}: ${row.status}, ${kinds.join(' ')}, ${photos} photo(s), balance ${available}/${held}`
+    if (away.status === 'rejected') { tally.refused++; assert.match(String(away.reason.message), /being made right now/, where); assert.ok(!given, where) }
+    if (given) {
+      assert.equal(row.status, 'REJECTED', `credits went back, so the draft must be thrown away. ${where}`)
+      assert.equal(kinds[kinds.length - 1], 'RELEASE', `nothing may follow the giving back. ${where}`)
+      assert.equal(held, 0, where)
+      assert.equal(photos, kinds.filter((k) => k === 'CHARGE').length - 1, `every photo kept is a photo paid. ${where}`)
+      // And it stays thrown away: no more work for it, paid or free.
+      await assert.rejects(shop(() => runNextStep(prisma, id, slow, 'tendai')), /rejected/, where)
+      if (photos) tally.madeFirst++; else tally.thrownFirst++
+    } else assert.deepEqual([row.status === 'REJECTED', available + held + 5 + 25 * photos], [false, 100], where)
+  }
+  console.log(`# thrown away at the moment of making, 24 rounds: ${JSON.stringify(tally)}`)
+})
+
+test('a making that took so long that it was given up: the draft is thrown away meanwhile, and the late photo is not kept, not charged and does not bring the draft back', async () => {
+  for (const end of ['thrown away'] as const) {
+    await clear(); await fund(100, `late-${end}`)
+    const id = await draft(); await run(id, 1)
+    let go = () => {}; const gate = new Promise<void>((r) => { go = r })
+    const slow = { ...deps(), generateFashionPhoto: async () => { await gate; return { png: await pic(), costCents: 16 } } }
+    const step = shop(() => runNextStep(prisma, id, slow, 'tendai'))
+    for (let i = 0; i < 100 && !(await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).busySince; i++) await new Promise((r) => setTimeout(r, 10))
+    // While it is fresh, neither is allowed.
+    await assert.rejects(shop(() => rejectDraft(prisma, id)), /being made right now/); await assert.rejects(shop(() => approveDraft(prisma, id, { publish: false })), /still running/)
+    await prisma.captureDraft.update({ where: { id }, data: { busySince: new Date(Date.now() - 3600_000) } }) // an hour ago: given up
+    // Given up or not, a draft in the middle of its photos cannot be finished; it can be thrown away.
+    await assert.rejects(shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })), /not all ready|no finished photo/)
+    await shop(() => rejectDraft(prisma, id))
+    assert.deepEqual(await amounts(), [95, 0], end)
+    go(); await step
+    const row = await prisma.captureDraft.findUniqueOrThrow({ where: { id } }), kinds = (await prisma.studioEntry.findMany({ where: { draftId: id }, orderBy: { id: 'asc' } })).map((e) => e.kind)
+    assert.equal(row.status, 'REJECTED', end); assert.deepEqual(kinds, ['HOLD', 'CHARGE', 'RELEASE'], end); assert.equal(row.generatedKeys.filter(Boolean).length, 0, end); assert.deepEqual(await amounts(), [95, 0], end)
+    // The same when the late making fails instead: the draft is not turned into a failed one.
+  }
+  await clear(); await fund(100, 'late-fail')
+  const id = await draft(); await run(id, 1)
+  let go = () => {}; const gate = new Promise<void>((r) => { go = r })
+  const step = shop(() => runNextStep(prisma, id, { ...deps(), generateFashionPhoto: async () => { await gate; throw new Error('The image service is busy') } }, 'tendai'))
+  for (let i = 0; i < 100 && !(await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).busySince; i++) await new Promise((r) => setTimeout(r, 10))
+  await prisma.captureDraft.update({ where: { id }, data: { busySince: new Date(Date.now() - 3600_000) } }); await shop(() => rejectDraft(prisma, id)); go(); await step
+  assert.equal((await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).status, 'REJECTED'); assert.deepEqual(await amounts(), [95, 0])
+})
+
+test('the same moment, pair by pair: two "another look" taps, finish and throw away, throw away twice, two requests under a monthly limit, and money going back while credits are being set aside', async () => {
+  const settle = async <T>(work: (() => Promise<T>)[]) => Promise.allSettled(work.map((w) => w()))
+  const ok = (r: PromiseSettledResult<unknown>[]) => r.filter((x) => x.status === 'fulfilled').length
+  for (let round = 0; round < 6; round++) {
+    // Another look, tapped twice at once (two sign-ins or two phones): 25 set aside once.
+    await clear(); await fund(130, `a-${round}`)
+    let id = await draft(); await run(id, 4)
+    const look = () => shop(() => regenerateSlot(prisma, id, 1, { reason: 'change', words: 'A darker background', agreed: true }))
+    const looks = await settle([look, look]); assert.ok(ok(looks) >= 1, `round ${round}`); assert.deepEqual(await amounts(), [25, 25], `another look twice at once, round ${round}`)
+    await run(id, 1); assert.deepEqual(await amounts(), [25, 0])
+    // Finish and throw away at once (two photos made, the third failed): one of them happens, 25 come back once.
+    await clear(); await fund(100, `b-${round}`)
+    id = await draft(); await run(id, 3); broken = true; await run(id, 2); broken = false
+    const ends = await settle<unknown>([() => shop(() => approveDraft(prisma, id, { publish: false, username: 'tendai' })), () => shop(() => rejectDraft(prisma, id))])
+    const status = (await prisma.captureDraft.findUniqueOrThrow({ where: { id } })).status
+    assert.ok(['APPROVED', 'REJECTED'].includes(status), `round ${round}: ${status}`); assert.deepEqual(await amounts(), [45, 0], `finish and throw away at once, round ${round}: ${status}`); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'RELEASE' } }), 1)
+    if (status === 'REJECTED') assert.equal(ends[0].status, 'rejected', 'a thrown-away draft made no product')
+    // Thrown away twice at once: given back once.
+    await clear(); await fund(100, `c-${round}`)
+    id = await draft(); await run(id, 2)
+    await settle([() => shop(() => rejectDraft(prisma, id)), () => shop(() => rejectDraft(prisma, id))]); assert.deepEqual(await amounts(), [70, 0]); assert.equal(await prisma.studioEntry.count({ where: { draftId: id, kind: 'RELEASE' } }), 1)
+    // A limit of 100 a month and plenty of credits: two requests for 80 at once, one is set aside.
+    await clear(); await fund(1000, `d-${round}`); await setMonthlyLimit(prisma, 100)
+    const two = [await draft(), await draft()], held = await settle(two.map((d) => () => reserve(prisma, { id: d, imageMode: 'AI' as const }, 'tendai')))
+    assert.equal(ok(held), 1, `round ${round}`); assert.match(String((held.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason.message), /limit of 100 credits a month/); assert.deepEqual(await amounts(), [920, 80])
+    // The money for 100 credits goes back while 80 are being set aside: never below nothing, and what could not be taken is said.
+    await clear(); await fund(100, `e-${round}`)
+    id = await draft()
+    const [hold, back] = await settle<unknown>([() => reserve(prisma, { id, imageMode: 'AI' }, 'tendai'), () => prisma.$transaction((tx) => takeCreditsBack(tx, 100, `e-${round}-back`, 'vyra'))])
+    const [available, heldNow] = await amounts(), took = back.status === 'fulfilled' ? (back.value as number) : -1
+    assert.ok(available >= 0 && took >= 0, `round ${round}`)
+    if (hold.status === 'fulfilled') { assert.deepEqual([available, heldNow, took], [0, 80, 20], `set aside first, round ${round}`) } else { assert.deepEqual([available, heldNow, took], [0, 0, 100], `money back first, round ${round}`); assert.match(String(hold.reason.message), /needs 80 credits and you have 0/) }
+  }
 })

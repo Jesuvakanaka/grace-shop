@@ -66,6 +66,9 @@ async function readBytes(storage: ImageStorage, key: string): Promise<Buffer> {
 }
 
 
+/** The draft was thrown away or finished while a part was being made. */
+class Closed extends Error {}
+
 /**
  * Do the next step of a draft and return it. A conditional update claims the
  * step (the claim is `busySince`), so two parallel calls never
@@ -192,17 +195,22 @@ export async function runNextStep(db: PrismaClient, id: number, deps: RunDeps = 
     if (!credits) await db.captureDraft.update(saved)
     // Saved and charged together: never one without the other.
     else await db.$transaction(async (tx) => {
+      // A draft that was thrown away or finished while this part was being made (a making that took very long) keeps
+      // nothing of it: its credits have gone back, so nothing more is saved, charged or shown.
+      const [still] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "CaptureDraft" WHERE id = ${id} FOR UPDATE`
+      if (still?.status === 'REJECTED' || still?.status === 'APPROVED') throw new Closed()
       await tx.captureDraft.update(saved)
       await charge(tx, id, unit, actor)
       await meterOf?.delivered(tx)
       if (checked) await writeCheck(tx, checked)
     })
   } catch (error) {
+    if (error instanceof Closed) return (await getDraft(db, id))!
     if (!(error instanceof Refused) && (!(error instanceof Error) || ![MISSING_TEXT_KEY, MISSING_PHOTO_KEY].includes(error.message))) {
       console.error('[capture] step failed for draft', id, error instanceof Error ? error.message : error)
     }
     cost = Math.max(cost, Math.ceil(spent() / 10_000)) // an answer that could not be used is paid for too
-    await db.captureDraft.update({ where: { id }, data: { status: again ? 'GENERATING' : 'FAILED', error: again ? null : error instanceof Refused ? error.message : ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
+    await db.captureDraft.updateMany({ where: { id, status: { notIn: ['REJECTED', 'APPROVED'] } }, data: { status: again ? 'GENERATING' : 'FAILED', error: again ? null : error instanceof Refused ? error.message : ownerMessage(error), busySince: null, ...(cost ? { aiCostCents: { increment: cost } } : {}) } })
   }
   return (await getDraft(db, id))!
 }
