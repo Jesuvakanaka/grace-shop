@@ -53,11 +53,23 @@ async function main(): Promise<number> {
       // last night's is still going: their counting then collides in the database and the loser reports a failure that is
       // none (the counts stay right). The second copy waits here for the first and then does its own, harmless, round.
       // The hold is on a connection of its own and ends with it, so a copy that is stopped keeps nobody out.
+      // The turn is taken first. If it cannot be taken, for whatever reason (the database cannot be reached, it refuses,
+      // it answers too slowly), NOTHING is run: running without the turn is exactly the overlap this prevents. Each step is
+      // then reported as failed and not run, and the next night's run, or a run by hand, does the work.
       let began = false
-      const steps = () => { began = true; return runNightlySteps(nightlySteps(db, plan, rank), out) }
-      // If the turn itself cannot be taken (the database cannot be reached), the steps run as they always did and each says
-      // for itself what failed.
-      const work = store.run(business, () => guard.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONE_AT_A_TIME}::int, 1)`; return steps() }, { timeout: (longest + 60) * 1000, maxWait: 30_000 }).catch((e: unknown) => { if (began) throw e; return steps() }))
+      const all = nightlySteps(db, plan, rank)
+      const work = store.run(business, () => guard.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONE_AT_A_TIME}::int, 1)`
+        // The turn came only after this business was given up on: it is not begun now.
+        if (late) return 1
+        began = true
+        return runNightlySteps(all, out)
+        // Kept for as long as this program lives, so that work that is slow never loses its turn to a second copy.
+      }, { timeout: 86_400_000, maxWait: 30_000 }).catch((e: unknown) => {
+        if (began) throw e
+        for (const step of all) out.logError(`${step.name} failed, not run, the turn could not be taken: ${e instanceof Error ? e.message : String(e)}`)
+        return 1
+      }))
       const limit = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), longest * 1000) })
       const result = await Promise.race([work, limit])
       if (result !== 'late') return result === 0

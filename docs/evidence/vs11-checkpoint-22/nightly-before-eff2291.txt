@@ -1,0 +1,69 @@
+TAP version 13
+# Subtest: the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+ok 1 - the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+  ---
+  duration_ms: 7719.533396
+  type: 'test'
+  ...
+# Subtest: a copy that is stopped in the middle does not keep the next night out
+ok 2 - a copy that is stopped in the middle does not keep the next night out
+  ---
+  duration_ms: 9033.748457
+  type: 'test'
+  ...
+# Subtest: the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+ok 3 - the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+  ---
+  duration_ms: 2057.277778
+  type: 'test'
+  ...
+# Subtest: the ordering of products by interest, six runs at the same moment: one after the other, the same result
+ok 4 - the ordering of products by interest, six runs at the same moment: one after the other, the same result
+  ---
+  duration_ms: 669.520777
+  type: 'test'
+  ...
+# Subtest: a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+ok 5 - a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+  ---
+  duration_ms: 2956.773385
+  type: 'test'
+  ...
+# Subtest: the turn cannot be taken (another copy has it and the database cuts the wait short): nothing is run or written, it says so, and a later run does the work
+not ok 6 - the turn cannot be taken (another copy has it and the database cuts the wait short): nothing is run or written, it says so, and a later run does the work
+  ---
+  duration_ms: 3171.542651
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/nightly-overlap.test.ts:4:2355'
+  failureType: 'testCodeFailure'
+  error: |-
+    the work ran without its turn:
+    moyo {"job":"analytics-rollup","from":"2026-12-30","to":"2026-12-31","days":2,"skipped":[],"pruned":{"rawCutoff":"2026-10-03","rollupCutoff":"2024-12-01","rawDeleted":0,"rollupsDeleted":0},"ms":151}
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":24}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":6}
+    Done: 1 of 1.
+    
+    + actual - expected
+    
+    + '{"AnalyticsDailyVisits":["{\\"day\\": \\"2026-12-30\\", \\"visits\\": 40, \\"bounces\\": 0, \\"devices\\": 40, \\"looksSeen\\": 0, \\"endedVisits\\": 0, \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0, \\"returningVisits\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"visits\\": 40, \\"bounces\\": 0, \\"devices\\": 40, \\"looksSeen\\": 0, \\"endedVisits\\": 0, \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0, \\"returningVisits\\": 0}"],"AnalyticsDailySource":["{\\"day\\": \\"2026-12-30\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"bounces\\": 0, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"bounces\\": 0, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0}"],"AnalyticsDailyPiece":[],"AnalyticsDailyPhoto":[],"AnalyticsDailyVideo":[],"AnalyticsDailyJourney":["{\\"day\\": \\"2026-12-30\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"reachedOpen\\": 0, \\"reachedSize\\": 0, \\"whatsappTaps\\": 0, \\"feedEndVisits\\": 0, \\"reachedDetails\\": 0, \\"reachedWhatsapp\\": 0, \\"reachedSecondLook\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"reachedOpen\\": 0, \\"reachedSize\\": 0, \\"whatsappTaps\\": 0, \\"feedEndVisits\\": 0, \\"reachedDetails\\": 0, \\"reachedWhatsapp\\": 0, \\"reachedSecondLook\\": 0}"],"AnalyticsDailyDepth":["{\\"day\\": \\"2026-12-30\\", \\"looks\\": 0, \\"visits\\": 40}","{\\"day\\": \\"2026-12-31\\", \\"looks\\": 0, \\"visits\\": 40}"],"AnalyticsDailyHour":["{\\"day\\": \\"2026-12-30\\", \\"hour\\": 14, \\"visits\\": 40, \\"whatsappTaps\\": 0, \\"enquiringVisits\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"hour\\": 14, \\"visits\\": 40, \\"whatsappTaps\\": 0, \\"enquiringVisits\\": 0}"],"AnalyticsDailyHealth":[],"AnalyticsDailyOption":[],"AnalyticsDailyFeedView":[]}'
+    - '{"AnalyticsDailyVisits":[],"AnalyticsDailySource":[],"AnalyticsDailyPiece":[],"AnalyticsDailyPhoto":[],"AnalyticsDailyVideo":[],"AnalyticsDailyJourney":[],"AnalyticsDailyDepth":[],"AnalyticsDailyHour":[],"AnalyticsDailyHealth":[],"AnalyticsDailyOption":[],"AnalyticsDailyFeedView":[]}'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: '{"AnalyticsDailyVisits":[],"AnalyticsDailySource":[],"AnalyticsDailyPiece":[],"AnalyticsDailyPhoto":[],"AnalyticsDailyVideo":[],"AnalyticsDailyJourney":[],"AnalyticsDailyDepth":[],"AnalyticsDailyHour":[],"AnalyticsDailyHealth":[],"AnalyticsDailyOption":[],"AnalyticsDailyFeedView":[]}'
+  actual: '{"AnalyticsDailyVisits":["{\\"day\\": \\"2026-12-30\\", \\"visits\\": 40, \\"bounces\\": 0, \\"devices\\": 40, \\"looksSeen\\": 0, \\"endedVisits\\": 0, \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0, \\"returningVisits\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"visits\\": 40, \\"bounces\\": 0, \\"devices\\": 40, \\"looksSeen\\": 0, \\"endedVisits\\": 0, \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0, \\"returningVisits\\": 0}"],"AnalyticsDailySource":["{\\"day\\": \\"2026-12-30\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"bounces\\": 0, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"bounces\\": 0, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"totalSeconds\\": 0, \\"enquiringVisits\\": 0}"],"AnalyticsDailyPiece":[],"AnalyticsDailyPhoto":[],"AnalyticsDailyVideo":[],"AnalyticsDailyJourney":["{\\"day\\": \\"2026-12-30\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"reachedOpen\\": 0, \\"reachedSize\\": 0, \\"whatsappTaps\\": 0, \\"feedEndVisits\\": 0, \\"reachedDetails\\": 0, \\"reachedWhatsapp\\": 0, \\"reachedSecondLook\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"source\\": \\"other\\", \\"visits\\": 40, \\"campaign\\": \\"\\", \\"deviceClass\\": \\"desktop\\", \\"reachedOpen\\": 0, \\"reachedSize\\": 0, \\"whatsappTaps\\": 0, \\"feedEndVisits\\": 0, \\"reachedDetails\\": 0, \\"reachedWhatsapp\\": 0, \\"reachedSecondLook\\": 0}"],"AnalyticsDailyDepth":["{\\"day\\": \\"2026-12-30\\", \\"looks\\": 0, \\"visits\\": 40}","{\\"day\\": \\"2026-12-31\\", \\"looks\\": 0, \\"visits\\": 40}"],"AnalyticsDailyHour":["{\\"day\\": \\"2026-12-30\\", \\"hour\\": 14, \\"visits\\": 40, \\"whatsappTaps\\": 0, \\"enquiringVisits\\": 0}","{\\"day\\": \\"2026-12-31\\", \\"hour\\": 14, \\"visits\\": 40, \\"whatsappTaps\\": 0, \\"enquiringVisits\\": 0}"],"AnalyticsDailyHealth":[],"AnalyticsDailyOption":[],"AnalyticsDailyFeedView":[]}'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/nightly-overlap.test.ts:109:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 5
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26195.644349

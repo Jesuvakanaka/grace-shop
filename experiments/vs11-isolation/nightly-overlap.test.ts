@@ -96,3 +96,19 @@ test('a release changes a table while the counting runs: the counting waits, the
   await run; await job.$disconnect()
   await a.$executeRawUnsafe('ALTER TABLE "AnalyticsDailyVisits" DROP COLUMN "addedByARelease"'); assert.strictEqual(await counted(a), alone)
 })
+
+// Review of checkpoint 21: the turn is refused while the database can be reached. Nothing may run then.
+test('the turn cannot be taken (another copy has it and the database cuts the wait short): nothing is run or written, it says so, and a later run does the work', async () => {
+  const empty = await counted(a)
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const other = a.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(979, 1)`; has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  // Every statement of a new connection is cut off after two seconds: the wait for the turn ends with a refusal.
+  await admin(`ALTER DATABASE ${DB} SET statement_timeout = '2s'`)
+  try {
+    const r = await night()
+    assert.strictEqual(await counted(a), empty, `the work ran without its turn:\n${r.out}`)
+    assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /moyo analytics-rollup failed, not run, the turn could not be taken/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./); assert.doesNotMatch(r.out, /"job":/)
+    const again = await night(); assert.strictEqual(again.code, 1, again.out); assert.strictEqual(await counted(a), empty)
+  } finally { await admin(`ALTER DATABASE ${DB} RESET statement_timeout`); free(); await other }
+  const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"analytics-rollup"/); assert.notStrictEqual(await counted(a), empty)
+})
