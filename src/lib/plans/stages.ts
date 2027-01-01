@@ -64,6 +64,9 @@ export interface OwnerPlans {
   messages: OwnerMessageRow[]
   /** Where Vyra may write to this owner. */
   phone: string | null
+  /** ZP-1668: where notices go by themselves, and whether the only-helpful ones are not wanted outside the app. */
+  email?: string | null
+  optionalOff?: boolean
 }
 
 export interface OwnerMessageRow { id: number; kind: string; title: string; text: string; day: string; seen: boolean }

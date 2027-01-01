@@ -85,11 +85,28 @@ business's own database (`OwnerMessage`, rules in `src/lib/plans/messages.ts`) a
 - The number is the one the owner gave under "Your plan". Without it, use Vyra's own records.
 - The list shows phone numbers. Never copy it into Linear or a chat.
 - Visits and storage are told in the app only.
-- All of these are needed for the service, so there is no opt-out. Offers and news would need the owner's yes first; there are none.
-- E-mail and automatic WhatsApp are not built: each needs a sender account, a price and a decision.
+- Offers and news would need the owner's yes first; there are none.
+- When somebody from Vyra comes into a shop (`vyra-support.md`), the owner gets a message about it, once for each visit.
+
+### Sending by itself (1 Jan 2027, `src/lib/plans/delivery.ts`)
+Built and tested with a pretend sender only. **No real sender exists**, so still nothing leaves the server by itself: a real
+one needs an account, its price and Michael's yes, and then a few lines in `server/messages.ts`.
+
+    VYRA_NOTICE_OUTBOX=/tmp/outbox.jsonl npx tsx server/messages.ts deliver
+
+- The owner gives an email address under "Your plan", and can tick "Only send me what I must know". Then "private for 30 days",
+  visits and storage stay in the app; payments, going offline and a visit from Vyra still go.
+- A message goes out once, also when two runs start together (the row is held for 5 minutes; the database allows one delivery).
+- Failed: tried again after 15 minutes, then 1 hour; after the third failure it is handed to a person ("Call the owner").
+- No answer from the sender is not a failure: it may have arrived. It is never sent again by itself; a person checks.
+- No address or no owner: nothing is tried; `list` says why a person must take over.
+- The address is read from the business's own database at that moment, and the sender is told which business it is for.
+- Every try is in `OwnerMessageAttempt` with a shortened address ("t***@moyo.example"); the database lets nobody change one.
+- Not built: checking that the address really is the owner's (a code by email needs the real sender), SMS, automatic WhatsApp.
+- Tests: `experiments/vs11-isolation/notice-delivery.test.ts`.
 
 A new website is private and uses no day of its plan or trial: see `vyra-opening.md`. `list` says for how many days it has been private.
 
 Bills, receipts, the price of a part month and money that goes back: see `vyra-bills.md`.
 
-Not here yet: paying inside the app, tax invoices, sending messages by itself.
+Not here yet: paying inside the app, tax invoices, a real sender for messages.

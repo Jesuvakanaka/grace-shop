@@ -132,7 +132,7 @@ export function YourPlan() {
             );
           })}
           {plans?.billing && plans.websites.length > 0 && <Bills billing={plans.billing} />}
-          {plans && <Messages messages={plans.messages} phone={plans.phone} contact={plans.contact} />}
+          {plans && <Messages messages={plans.messages} phone={plans.phone} contact={plans.contact} email={plans.email} optionalOff={plans.optionalOff} />}
           {plans && (plans.use.people || plans.use.storageGb) && (
             <section className="card flex flex-col gap-3" data-testid="plan-use" aria-label="What you use">
               <div>

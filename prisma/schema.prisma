@@ -21,6 +21,9 @@ model User {
   role      String   @default("STAFF") // OWNER or STAFF; with several businesses also MANAGER, CREATOR, VIEWER (src/lib/access.ts)
   active    Boolean  @default(true)
   phone     String?
+  // ZP-1668: where Vyra's notices go by themselves, when a sender is set up. noticesOptionalOff: only what the owner must know.
+  email              String?
+  noticesOptionalOff Boolean @default(false)
   // Sessions made before this moment are over. Checked only on a server with several businesses.
   sessionsFrom DateTime?
   // ZP-1647: a second step at sign-in (src/lib/second-step.ts). On when codeFrom is set.
@@ -2102,6 +2105,33 @@ model OwnerMessage {
   sentBy      String?
   tries       Int       @default(0) // sending that failed
   lastProblem String?
+  // ZP-1668, 1 Jan 2027: sending by itself (src/lib/plans/delivery.ts). Not before nextTryAt; one sender at a time holds it
+  // until claimedUntil; escalatedAt: a person must take over; skippedAt: the owner does not want this kind outside the app.
+  nextTryAt    DateTime?
+  claimedUntil DateTime?
+  escalatedAt  DateTime?
+  escalatedWhy String?
+  skippedAt    DateTime?
+
+  attempts OwnerMessageAttempt[]
+}
+
+// ZP-1668: every try to send one message, as it happened. Never changed or removed (triggers of the migration).
+model OwnerMessageAttempt {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  channel   String // email
+  /// Never the whole address: "m***@example.com".
+  recipient String
+  /// SENT | FAILED | UNKNOWN (no answer: it may have arrived)
+  outcome   String
+  problem   String?
+  by        String
+  at        DateTime @default(now())
+
+  message OwnerMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+
+  @@index([messageId, id])
 }
 
 // ZP-1557: the owner lets Vyra look at the shop, for a short time (src/lib/support). It can only be ended, never edited; one

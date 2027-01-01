@@ -1,12 +1,12 @@
-// ZP-1668: what Vyra has to tell an owner about a website's plan. Pure; safe on the client. Every message is one the owner needs;
-// nothing here advertises, so there is nothing to switch off. A key exists once, so no owner is told the same thing twice.
+// ZP-1668: what Vyra has to tell an owner about a website's plan. Pure; safe on the client. Nothing here advertises. Three kinds
+// are only helpful (delivery.ts, OPTIONAL): an owner can say no to getting those outside the app. A key exists once, so no owner is told the same thing twice.
 import type { OwnerMessageRow, Plan } from './stages'
 import { planState, REMIND_DAYS, TRIAL_KEPT_DAYS } from './stages'
 import { fullness, type Use } from './tiers'
 import { dayText, planWords } from './words'
 import { addShopDays } from '@/lib/shop-day'
 
-export type MessageKind = 'soon' | 'stopping' | 'late' | 'offline' | 'kept' | 'review' | 'paid' | 'back' | 'private' | 'visits' | 'storage' | 'credits'
+export type MessageKind = 'soon' | 'stopping' | 'late' | 'offline' | 'kept' | 'review' | 'paid' | 'back' | 'private' | 'visits' | 'storage' | 'credits' | 'support'
 export interface Message { key: string; kind: MessageKind; title: string; text: string }
 
 /** Days before the last kept day when the owner is told. */

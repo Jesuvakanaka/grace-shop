@@ -9,7 +9,7 @@ import { dayText } from '@/lib/plans/words';
 
 const FIRST = 3;
 
-export function Messages({ messages, phone: saved, contact }: { messages: OwnerMessageRow[]; phone: string | null; contact: string | null }) {
+export function Messages({ messages, phone: saved, contact, email: savedEmail = null, optionalOff: savedOff = false }: { messages: OwnerMessageRow[]; phone: string | null; contact: string | null; email?: string | null; optionalOff?: boolean }) {
   const toast = useToast();
   const [all, setAll] = useState(false);
   const [phone, setPhone] = useState(saved);
@@ -17,6 +17,19 @@ export function Messages({ messages, phone: saved, contact }: { messages: OwnerM
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const card = useRef<HTMLElement>(null);
+  // ZP-1668: where notices go by themselves, and a no to the ones that are only helpful.
+  const [email, setEmail] = useState(savedEmail);
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState('');
+  const [optionalOff, setOptionalOff] = useState(savedOff);
+  const saveChoices = async (d: { email?: string; optionalOff?: boolean }) => {
+    setSaving(true);
+    const r = await send<{ email: string | null; optionalOff: boolean }>('/api/business/messages', 'POST', d);
+    setSaving(false);
+    if (!r.ok) return d.email !== undefined ? setEmailError(r.data.error || 'Could not save. Try again.') : toast.error(r.data.error || 'Could not save. Try again.');
+    setEmail(r.data.email); setOptionalOff(r.data.optionalOff); setEmailDraft(null); setEmailError('');
+    toast.success(d.email !== undefined ? (r.data.email ? 'Email address saved' : 'Email address removed') : 'Saved');
+  };
   const newest = Math.max(0, ...messages.filter((m) => !m.seen).map((m) => m.id));
 
   useEffect(() => { if (newest) void send('/api/business/messages', 'POST', { seen: newest }); }, [newest]);
@@ -66,6 +79,26 @@ export function Messages({ messages, phone: saved, contact }: { messages: OwnerM
             </div>
           </form>
         )}
+        {emailDraft === null ? (
+          <>
+            <p className="m-0 text-sm text-slate-800">{email ? <>Messages can also come by email to <strong className="break-all">{email}</strong>.</> : 'Messages can also come by email.'}</p>
+            <button type="button" className="link-btn self-start" onClick={() => setEmailDraft(email ?? '')} data-testid="email-change">{email ? 'Change the email address' : 'Add your email address'}</button>
+          </>
+        ) : (
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void saveChoices({ email: emailDraft }); }}>
+            <Field id="owner-email" label="Your email address" hint={`Only for messages about your plan and your shop. Customers never see it.${email ? ' Leave it empty to remove it.' : ''}`} error={emailError}>
+              <input id="owner-email" aria-labelledby="owner-email-label" type="email" inputMode="email" autoComplete="email" className="input min-h-12" placeholder="name@example.com" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} autoFocus />
+            </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn btn-secondary min-h-12" onClick={() => { setEmailDraft(null); setEmailError(''); }} disabled={saving}>Cancel</button>
+              <button type="submit" className="btn btn-primary min-h-12" disabled={saving || (!email && !emailDraft.trim())}>{saving ? 'Saving…' : 'Save'}</button>
+            </div>
+          </form>
+        )}
+        <label className="flex min-h-12 items-center gap-3 text-sm text-slate-800">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={optionalOff} disabled={saving} onChange={(e) => void saveChoices({ optionalOff: e.target.checked })} data-testid="optional-off" />
+          <span>Only send me what I must know: payments, my website going offline, and when somebody from Vyra comes in. Tips stay here in the app.</span>
+        </label>
         {contact && <p className="m-0 text-xs text-slate-600">Real messages from Vyra come from +{contact}. We never ask for your password.</p>}
       </div>
     </section>

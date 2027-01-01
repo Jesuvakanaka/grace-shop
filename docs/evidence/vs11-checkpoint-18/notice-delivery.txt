@@ -1,0 +1,14 @@
+ok 1 - a message goes out once: a second round, and two rounds at the same moment, send nothing more
+ok 2 - the same event written down many times is one message and one delivery
+ok 3 - sending fails: tried again after 15 minutes, 1 hour and not before; after the third failure a person must call
+ok 4 - sending fails once and then works: delivered once, and both tries are written down
+ok 5 - no answer from the sender: it may have arrived, so it is never sent again by itself; a person checks
+ok 6 - the owner says no to what is only helpful: that stays in the app; what they must know still goes
+ok 7 - the wrong business: each owner gets only their own, and an address that is not of the business named is refused
+ok 8 - no address, or no owner: nothing is tried, and a person is told why
+ok 9 - what stopped being true is not sent: paid before the reminder went out
+ok 10 - somebody from Vyra came in: the owner is told, also one who wants only what they must know
+ok 11 - a try is never changed or removed, a message has one delivery at most, and no whole address is kept
+# tests 11
+# pass 11
+# fail 0

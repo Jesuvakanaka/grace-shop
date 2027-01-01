@@ -70,7 +70,10 @@ export async function comeIn(db: PrismaClient, d: { name?: unknown; password?: u
   if (!access) throw new WebsiteError(403, 'The owner has not opened this shop for Vyra. Ask them to do it: More, "Help from Vyra".')
   const endsAt = new Date(Math.min(access.endsAt.getTime(), now.getTime() + VISIT_MINUTES * 60_000))
   try {
-    return await db.supportVisit.create({ data: { accessId: access.id, staff: person.name, fullName: person.fullName, reason, codeStep: step, createdAt: now, endsAt }, select: { id: true, staff: true, endsAt: true } })
+    const visit = await db.supportVisit.create({ data: { accessId: access.id, staff: person.name, fullName: person.fullName, reason, codeStep: step, createdAt: now, endsAt }, select: { id: true, staff: true, endsAt: true } })
+    // ZP-1557/ZP-1668: the owner is told that somebody came in, once for each visit. Telling must never stop the help itself.
+    await db.ownerMessage.createMany({ data: [{ key: `support:visit:${visit.id}`, kind: 'support', title: 'Somebody from Vyra came in to help', text: `${person.fullName} from Vyra opened your shop to help, because you allowed it. The reason they gave: "${reason.slice(0, 300)}". ${access.mayChange ? 'They may change products and websites; every change is written down.' : 'They can look and cannot change anything.'} They never see your customers, sales or money. You can end this at any time: More, "Help from Vyra".` }], skipDuplicates: true }).catch(() => null)
+    return visit
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new WebsiteError(401, REFUSED)
     throw error

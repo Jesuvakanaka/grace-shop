@@ -297,6 +297,10 @@ test('Vyra comes in only while the owner allows it, sees no customer, and every 
   await new Promise((r) => setTimeout(r, Math.max(0, (step - 1) * 30_000 - Date.now()) + 50)); const second = (await comeIn({ code: code(), reason: 'Putting the price back' })).cookie; assert.match(second, /auth-token=./)
   const changed = await as(second, 'PATCH', site, { tagline: 'Phones that work' }); assert.strictEqual(changed.status, 200, changed.text); assert.strictEqual((await a.website.findUniqueOrThrow({ where: { id: 'tech' } })).tagline, 'Phones that work')
   for (const [method, where] of never) { const r = await as(second, method, where, method === 'GET' ? undefined : {}); assert.ok([403, 404].includes(r.status), `${method} ${where}: ${r.status}`) }
+  // ZP-1557/ZP-1668: the owner is told about each visit, once, with who and why and what they may do; the other business hears nothing.
+  const told = await a.ownerMessage.findMany({ where: { kind: 'support' }, orderBy: { id: 'asc' } }); assert.strictEqual(told.length, 2, 'two visits, two messages')
+  assert.match(told[0].text, /^Rudo Example from Vyra opened your shop to help.*"Looking at the price".*They can look and cannot change anything\./); assert.match(told[1].text, /"Putting the price back".*They may change products and websites; every change is written down\./)
+  assert.strictEqual(await b.ownerMessage.count({ where: { kind: 'support' } }), 0); assert.match((await call(A.office, '/api/business/plan', { cookie: owner })).text, /Somebody from Vyra came in to help/)
   const seen = JSON.parse((await call(A.office, HELP, { cookie: owner })).text).list; assert.deepStrictEqual(seen.map((x: { open: boolean; visits: { fullName: string; reason: string; changes: { path: string }[] }[] }) => [x.open, x.visits.map((v) => [v.fullName, v.reason, v.changes.map((c) => c.path)])]), [[true, [['Rudo Example', 'Putting the price back', [site]]]], [false, [['Rudo Example', 'Looking at the price', []]]]])
 
   // The time is over; and nobody can give more time or take a line away, also not in the database.

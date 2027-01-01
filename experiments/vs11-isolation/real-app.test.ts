@@ -682,6 +682,14 @@ test('the owner gets each message from Vyra once; staff and the other business s
     assert.strictEqual((await asOwner(A, MSG, 'POST', { phone: '077 555 0199' })).status, 200); assert.strictEqual((await mine()).phone, '+263775550199'); assert.strictEqual((await mine(B)).phone, null)
     assert.doesNotMatch((await call(A1.host, '/')).text, /775550199/)
     assert.strictEqual((await asOwner(A, MSG, 'POST', { phone: '' })).status, 200); assert.strictEqual((await mine()).phone, null)
+    // ZP-1668: the email address for notices and "only what I must know": checked, the owner's own, never the other business's.
+    const choices = async (who = A) => { const p = JSON.parse((await asOwner(who, PLAN, 'GET')).text); return [p.email, p.optionalOff] }
+    for (const email of ['tendai', 'a@b.example, c@d.example', 5]) { const r = await asOwner(A, MSG, 'POST', { email }); assert.strictEqual(r.status, 400); assert.match(r.text, /email address/) }
+    assert.deepStrictEqual(JSON.parse((await asOwner(A, MSG, 'POST', { email: ' Owner@Moyo.Example ' })).text), { email: 'owner@moyo.example', optionalOff: false })
+    assert.deepStrictEqual(JSON.parse((await asOwner(A, MSG, 'POST', { optionalOff: true })).text), { email: 'owner@moyo.example', optionalOff: true })
+    assert.deepStrictEqual(await choices(), ['owner@moyo.example', true]); assert.deepStrictEqual(await choices(B), [null, false]); assert.doesNotMatch((await call(A1.host, '/')).text, /owner@moyo/)
+    assert.strictEqual((await call(A.adminHost, MSG, { cookie: staff, json: { email: 'staff@moyo.example' } })).status, 403)
+    assert.deepStrictEqual(JSON.parse((await asOwner(A, MSG, 'POST', { email: '', optionalOff: false })).text), { email: null, optionalOff: false })
     for (const body of [{}, { seen: -1 }, { seen: 'x' }, { seen: 2 ** 40 }]) assert.strictEqual((await asOwner(A, MSG, 'POST', body)).status, 400)
     assert.strictEqual((await call(A.adminHost, MSG, { cookie: staff, json: { seen: 1 } })).status, 403); assert.strictEqual((await call(A.adminHost, MSG, { json: { seen: 1 } })).status, 401)
   } finally { await db.a.servicePlan.deleteMany(); await db.a.ownerMessage.deleteMany(); await db.b.ownerMessage.deleteMany() }
