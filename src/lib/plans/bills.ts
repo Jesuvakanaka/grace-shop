@@ -2,7 +2,7 @@
 // A bill is asked for by the owner and written once. Money is checked by a person at Vyra (server/bills.ts): only when the bill,
 // the amount, the currency, the account and the day are right does the payment switch on what the bill says, in one step.
 // Anything else switches on nothing and is written down. The same payment again changes nothing.
-import type { Prisma, PrismaClient } from '@prisma/client'
+import { Prisma, type PrismaClient } from '@prisma/client'
 import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } from '@/lib/shop-day'
 import { postIn, takeCreditsBack } from '@/lib/studio/credits'
 import { answerRequest, openRequest } from '@/lib/studio/requests'
@@ -10,6 +10,7 @@ import { WebsiteError } from '@/lib/website/error'
 import { readWebsites } from '@/lib/websites/store'
 import { BIGGER_DAYS, biggerCents, CURRENCY, daysFrom, lineText, periodCents, periodEnd, SETUP, type Account, type BillLine, type Billing, type BillState, type BillTerms, type BillView, type Granted, type Seller, type SetupLevel } from './bill'
 import { dayText } from './day-text'
+import { onePayment, tidyReference } from './payment-once'
 import { paidPeriods } from './periods'
 import { changeIn, NEW_PLAN, planDay, readPlans, type StoredPlan } from './service'
 import { STUDIO_TERMS, WEBSITE_TERMS } from './agreement'
@@ -44,7 +45,7 @@ const PREFIX = 'V'
 export const billPrefix = (businessId: string): string => `${PREFIX}-${businessId.toUpperCase()}-`
 const localDay = (d: Date): string => new Date(d.getTime() + HARARE_OFFSET_MS).toISOString().slice(0, 10)
 /** Payment numbers are compared without spaces and small letters: "mp 12.ab" is "MP12.AB". */
-export const tidyReference = (r: string): string => r.replace(/\s+/g, '').toUpperCase()
+export { tidyReference }
 
 // ─── Reading ──────────────────────────────────────────────────────────────────
 
@@ -275,6 +276,8 @@ export async function settle(db: PrismaClient, businessId: string, m: Money, act
   let billId = 0
   try {
     return await db.$transaction(async (tx) => {
+      // One payment is looked at by one person at a time, whichever bill or by-hand note it is for (service.ts takes the same lock).
+      await onePayment(tx, reference)
       const b = await take(tx, m.number)
       if (!b) throw new WebsiteError(404, `There is no bill ${m.number}.`)
       billId = b.id
@@ -291,8 +294,10 @@ export async function settle(db: PrismaClient, businessId: string, m: Money, act
       return { repeated: false, granted: granted.filter((g) => g !== null) }
     }, { timeout: 20_000 })
   } catch (error) {
-    if (billId && error instanceof WebsiteError) { await refuse(billId, error.message); throw new WebsiteError(error.status, `${error.message} Nothing was switched on. This is written down.`) }
-    throw error
+    // The database's own guard (one payment pays one bill) says the same as the check above, in the same plain words.
+    const e = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && String(error.meta?.target ?? error.message).includes('reference') ? new WebsiteError(409, 'This payment already paid another bill.') : error
+    if (billId && e instanceof WebsiteError) { await refuse(billId, e.message); throw new WebsiteError(e.status, `${e.message} Nothing was switched on. This is written down.`) }
+    throw e
   }
 }
 

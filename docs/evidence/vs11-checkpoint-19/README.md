@@ -29,3 +29,17 @@ Found while trying to break the new work, and corrected in the same commit:
 Limits: only a pretend sender exists; nothing starts a sending round on a timer; a real provider must deliver one key once
 and answer `check` truthfully; two servers with clocks more than a minute apart are not tested; the by-hand list shows the
 owner's number on purpose (the person must write to it) and is not for Linear or a chat.
+
+## Bills and payments, looked at the same way (ZP-1556)
+
+| File | What it is |
+|---|---|
+| `bills-before-e0a9398.txt` | two new checks on the program before this change: 0 of 2 |
+| `bills-after.txt` | `tests/vyra-bills.test.ts` and `tests/service-plans.test.ts` after it: 23 of 23 |
+
+- One payment number given for two bills at the same moment: the database already let only one through (no money was ever
+  counted twice), but the second person got "The database refused." and nothing was written down. Now they get "This payment
+  already paid another bill", and the refusal is written on that bill.
+- A payment that paid a bill could afterwards be written down by hand for another website in the library (`pay`). The
+  command a person uses already refuses by-hand payments while bills are switched on, so this needed somebody to go around it.
+  Now the library refuses too, also at the same moment (one lock for each payment number, `payment-once.ts`).

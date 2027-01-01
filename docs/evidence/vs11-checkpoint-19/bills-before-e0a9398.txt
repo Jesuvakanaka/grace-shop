@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+not ok 1 - one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+  ---
+  duration_ms: 234.493471
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/vyra-bills.test.ts:2:27987'
+  failureType: 'testCodeFailure'
+  error: |-
+    round 0: 
+    Invalid `tx.vyraBillEntry.create()` invocation in
+    /home/user/vs11-spike/src/lib/plans/bills.ts:290:30
+    
+      287 if (why) throw new WebsiteError(409, why)
+      288 const granted: (Granted | null)[] = []
+      2
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/vyra-bills.test.ts:190:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+not ok 2 - a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+  ---
+  duration_ms: 63.288653
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/vyra-bills.test.ts:2:29333'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  operator: 'rejects'
+  stack: |-
+    async TestContext.<anonymous> (/home/user/vs11-spike/tests/vyra-bills.test.ts:198:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 660.708619

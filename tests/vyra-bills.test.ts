@@ -177,3 +177,31 @@ test('the whole thing as somebody at Vyra does it', async () => {
   assert.match(tool('bills', 'shop-a', 'show').out, /refused: 45\.00 USD, MP1\.X/); assert.match(tool('plans', 'shop-a', 's', 'paid', addShopDays(today, 60), 'X-1', 'USD 1.00', 'desk').out, /use server\/bills\.ts/); assert.match(tool('studio-credits', 'shop-a', 'fund', '100', 'X-1', 'desk').out, /use server\/bills\.ts/)
   assert.match(tool('bills', 'shop-a', 'returned', 'V-SHOP-A-0001', 'Bank took it back', 'desk').out, /the money went back/); assert.equal(tool('bills', 'check').code, 0)
 })
+
+// Checkpoint 19, looking for what breaks with two people at once.
+test('one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down', async () => {
+  for (let round = 0; round < 4; round++) {
+    await clear(); for (const [i, id] of ['s', 't'].entries()) await prisma.website.create({ data: { id, name: id === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
+    const first = await make(one(S, 'essential')), second = await make(one(T, 'essential')), reference = `SAME-${round}`
+    const ms = [await money(first, { reference }), await money(second, { reference })]
+    const ends = await Promise.allSettled(ms.map((m) => settle(prisma, 'shop-a', m, 'desk')))
+    const lost = ends.filter((e) => e.status === 'rejected') as PromiseRejectedResult[]
+    assert.equal(ends.filter((e) => e.status === 'fulfilled').length, 1); assert.equal(lost.length, 1)
+    assert.ok(refusal(/already paid another bill\. Nothing was switched on\. This is written down\./)(lost[0].reason), `round ${round}: ${String(lost[0].reason?.message).slice(0, 200)}`)
+    assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'PAID' } }), 1); assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'REFUSED', reference } }), 1); assert.equal(await prisma.servicePlanChange.count({ where: { kind: 'PAID' } }), 1)
+    await addsUp()
+  }
+})
+
+test('a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment', async () => {
+  const number = await make(one(T, 'essential')); await paid(number, { reference: 'mp77.both' })
+  await assert.rejects(pay(prisma, S, periodEnd(today, 1), 'MP77.BOTH', 'USD 15.00', 'desk'), /already paid bill V-SHOP-A-0001/)
+  await assert.rejects(pay(prisma, S, periodEnd(today, 1), ' mp77.both ', 'USD 15.00', 'desk'), /already paid bill/); assert.equal(await planOf(S), undefined)
+  for (let round = 0; round < 4; round++) {
+    await clear(); for (const [i, id] of ['s', 't'].entries()) await prisma.website.create({ data: { id, name: id === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
+    const bill = await make(one(T, 'essential')), reference = `HAND-${round}`
+    const ends = await Promise.allSettled([settle(prisma, 'shop-a', await money(bill, { reference }), 'desk'), pay(prisma, S, periodEnd(today, 1), reference, 'USD 15.00', 'desk')])
+    assert.equal(ends.filter((e) => e.status === 'fulfilled').length, 1, `round ${round}: one payment counted ${ends.filter((e) => e.status === 'fulfilled').length} times`)
+    assert.equal(await prisma.servicePlanChange.count({ where: { kind: 'PAID' } }), 1)
+  }
+})

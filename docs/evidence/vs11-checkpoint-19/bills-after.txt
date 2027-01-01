@@ -1,0 +1,148 @@
+TAP version 13
+# Subtest: overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+ok 1 - overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+  ---
+  duration_ms: 2.102837
+  type: 'test'
+  ...
+# Subtest: stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+ok 2 - stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+  ---
+  duration_ms: 0.300588
+  type: 'test'
+  ...
+# Subtest: no plan: always online; stopping it takes effect after today
+ok 3 - no plan: always online; stopping it takes effect after today
+  ---
+  duration_ms: 0.135246
+  type: 'test'
+  ...
+# Subtest: the owner takes a stop back alone, but not to get round a payment
+ok 4 - the owner takes a stop back alone, but not to get round a payment
+  ---
+  duration_ms: 0.136605
+  type: 'test'
+  ...
+# Subtest: the words give the right last day, and never say that something will be removed by itself
+ok 5 - the words give the right last day, and never say that something will be removed by itself
+  ---
+  duration_ms: 0.853666
+  type: 'test'
+  ...
+# Subtest: the page for customers shows the name safely and does not say why
+ok 6 - the page for customers shows the name safely and does not say why
+  ---
+  duration_ms: 0.382123
+  type: 'test'
+  ...
+# Subtest: a period ends the day before the same day of a later month, and never skips one
+ok 7 - a period ends the day before the same day of a later month, and never skips one
+  ---
+  duration_ms: 103.334512
+  type: 'test'
+  ...
+# Subtest: the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+ok 8 - the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+  ---
+  duration_ms: 20.256911
+  type: 'test'
+  ...
+# Subtest: a bigger plan costs the difference for the days that are left, with the same discount
+ok 9 - a bigger plan costs the difference for the days that are left, with the same discount
+  ---
+  duration_ms: 20.669612
+  type: 'test'
+  ...
+# Subtest: one bill for two websites: the second costs 20% less, and paying it switches on both, once
+ok 10 - one bill for two websites: the second costs 20% less, and paying it switches on both, once
+  ---
+  duration_ms: 187.24824
+  type: 'test'
+  ...
+# Subtest: wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+ok 11 - wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+  ---
+  duration_ms: 216.545557
+  type: 'test'
+  ...
+# Subtest: late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+ok 12 - late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+  ---
+  duration_ms: 84.015904
+  type: 'test'
+  ...
+# Subtest: paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+ok 13 - paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+  ---
+  duration_ms: 132.769421
+  type: 'test'
+  ...
+# Subtest: a plan that changed after the bill was made: the payment switches on nothing at all
+ok 14 - a plan that changed after the bill was made: the payment switches on nothing at all
+  ---
+  duration_ms: 89.330322
+  type: 'test'
+  ...
+# Subtest: a private website uses none of its paid days before it opens
+ok 15 - a private website uses none of its paid days before it opens
+  ---
+  duration_ms: 108.451685
+  type: 'test'
+  ...
+# Subtest: a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+ok 16 - a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+  ---
+  duration_ms: 103.716464
+  type: 'test'
+  ...
+# Subtest: credits: only what the owner asked for, only after the money, once
+ok 17 - credits: only what the owner asked for, only after the money, once
+  ---
+  duration_ms: 171.875795
+  type: 'test'
+  ...
+# Subtest: the money goes back: days, plan and unused credits go back once; used credits are named
+ok 18 - the money goes back: days, plan and unused credits go back once; used credits are named
+  ---
+  duration_ms: 214.352392
+  type: 'test'
+  ...
+# Subtest: the check finds what does not add up
+ok 19 - the check finds what does not add up
+  ---
+  duration_ms: 79.384583
+  type: 'test'
+  ...
+# Subtest: what comes from a phone is checked; without Vyra’s accounts there are no bills
+ok 20 - what comes from a phone is checked; without Vyra’s accounts there are no bills
+  ---
+  duration_ms: 23.664515
+  type: 'test'
+  ...
+# Subtest: the whole thing as somebody at Vyra does it
+ok 21 - the whole thing as somebody at Vyra does it
+  ---
+  duration_ms: 3313.06151
+  type: 'test'
+  ...
+# Subtest: one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+ok 22 - one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+  ---
+  duration_ms: 327.436378
+  type: 'test'
+  ...
+# Subtest: a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+ok 23 - a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+  ---
+  duration_ms: 297.168925
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6070.074138

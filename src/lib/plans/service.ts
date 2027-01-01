@@ -6,6 +6,7 @@ import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } 
 import { WebsiteError } from '@/lib/website/error'
 import { canKeep, KEPT_DAYS, NO_PLAN, planState, STUDIO, TRIAL_DAYS, TRIAL_KEPT_DAYS, websiteService, type Plan } from './stages'
 import { daysFrom } from './bill'
+import { billPaidBy, onePayment } from './payment-once'
 import { paidPeriods } from './periods'
 import { isTier, rank, tierOf, tierOn, type Chosen, type Tier } from './tiers'
 
@@ -74,7 +75,10 @@ function needLater(until: string, now: StoredPlan, today: string) {
 export const pay = (db: PrismaClient, service: string, until: string, reference: string, note: string, actor: string, today = planDay()) => {
   needWebsite(service)
   if (!reference.trim() || !note.trim()) throw new Error('A payment needs its reference and the amount.')
-  return change(db, service, actor, async (now, tx) => {
+  // The same payment may not be counted for a bill and by hand, also by two people at the same moment: see payment-once.ts.
+  return db.$transaction(async (tx) => { await onePayment(tx, reference); return changeIn(tx, service, actor, async (now) => {
+    const bill = await billPaidBy(tx, reference)
+    if (bill) throw new Error(`This payment already paid bill ${bill}. Nothing was changed.`)
     const before = await tx.servicePlanChange.findUnique({ where: { service_reference: { service, reference } } })
     if (before) {
       if (before.kind !== 'PAID' || key(before.paidUntil) !== until || before.note !== note) throw new Error('This reference was already used with other details. Nothing was changed.')
@@ -82,7 +86,7 @@ export const pay = (db: PrismaClient, service: string, until: string, reference:
     }
     needLater(until, now, today)
     return { kind: 'PAID', reference, note, plan: { ...now, paidUntil: until, trial: false, stoppedOn: null, noticeOn: null } }
-  })
+  }) })
 }
 
 /** The plan the owner agreed to. A bigger one counts now; a smaller one from the day after the last paid day. */
