@@ -18,6 +18,7 @@ export function readStatement(text: string): StatementLine[] {
     if (c.length !== 6) throw new Error(`Line ${row}: six values are needed.`)
     const [day, account, amount, currency, reference, state] = c
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^[a-z0-9-]+$/.test(account) || !/^\d{1,7}\.\d\d$/.test(amount) || !/^[A-Za-z]{3}$/.test(currency) || tidyReference(reference).length < 1 || !['settled', 'pending', 'reversed'].includes(state)) throw new Error(`Line ${row}: write it as 2027-01-31,ecocash,54.00,USD,MP 12,settled`)
+    if (Number(amount) <= 0) throw new Error(`Line ${row}: an amount of nothing is no payment.`)
     return { row, day, account, cents: Math.round(Number(amount) * 100), currency: currency.toUpperCase(), reference: tidyReference(reference), state: state as StatementLine['state'] }
   })
 }
@@ -55,6 +56,8 @@ export function matchStatement(lines: StatementLine[], counted: Counted[], accou
       // Money that came and went back: both lines are this payment's and can stand for no other.
       const back = free.find((l) => l.state === 'reversed')
       if (line) used.add(line.row)
+      if (back && c.cents !== null && (back.cents !== c.cents || back.currency !== c.currency)) look.push(`${name}: written down as gone back; the statement says ${usd2(back)} went back (line ${back.row}), and ${usd(c.cents)} ${c.currency} was counted.`)
+      if (line && !back) look.push(`${name}: written down as gone back, and the statement shows the money still there (line ${line.row}).`)
       if (back) used.add(back.row); else look.push(`${name}: written down as gone back, and the statement shows no payment ${c.reference} going back.`)
       continue
     }
@@ -73,6 +76,14 @@ export function matchStatement(lines: StatementLine[], counted: Counted[], accou
     else if (other.state === 'pending') wrong.push(`${name}: payment ${c.reference} was counted, and the statement says it has not arrived yet (line ${other.row}).`)
     else if (other.state === 'reversed') wrong.push(`${name}: payment ${c.reference} was counted, and the statement says it went back (line ${other.row}). Write it down as returned.`)
     else wrong.push(`${name}: payment ${c.reference} was counted as ${usd(c.cents!)} ${c.currency}; the statement says ${usd2(other)} (line ${other.row}).`)
+  }
+  // A line that takes money back, or money not yet there, that stands for nothing above: if a payment with that number
+  // is counted (whatever the account or amount), something went back that is still counted.
+  for (const l of lines) if (!used.has(l.row) && l.state !== 'settled') {
+    const hit = counted.find((c) => !c.returned && c.reference === l.reference)
+    if (l.state === 'reversed' && hit) wrong.push(`${hit.business} ${hit.what}: payment ${l.reference} is counted, and line ${l.row} of the statement takes ${usd2(l)} back (${l.account}). See how much of it is still there.`)
+    else look.push(`line ${l.row}: ${usd2(l)} in ${l.account} as payment ${l.reference} is ${l.state === 'reversed' ? 'going back' : 'not there yet'}, and nothing that was written down stands on it.`)
+    used.add(l.row)
   }
   for (const l of lines) if (!used.has(l.row) && l.state === 'settled') look.push(`line ${l.row}: ${usd2(l)} arrived in ${l.account} as payment ${l.reference}, and nobody has written it down.`)
   return { wrong, look, matched, notJudged }

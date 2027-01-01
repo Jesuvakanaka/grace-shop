@@ -6,28 +6,37 @@ import type { Prisma, PrismaClient } from '@prisma/client'
 import { postIn } from '@/lib/studio/credits'
 
 type Tx = Prisma.TransactionClient
+/** Digits of any script as 0 to 9, and the Cyrillic and Greek capitals that look like Latin ones as those. */
+const ALIKE: Record<string, string> = { 'А': 'A', 'В': 'B', 'С': 'C', 'Е': 'E', 'Н': 'H', 'К': 'K', 'М': 'M', 'О': 'O', 'Р': 'P', 'Т': 'T', 'Х': 'X', 'У': 'Y', 'І': 'I', 'Ј': 'J', 'Ѕ': 'S', 'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Ζ': 'Z', 'Η': 'H', 'Ι': 'I', 'Κ': 'K', 'Μ': 'M', 'Ν': 'N', 'Ο': 'O', 'Ρ': 'P', 'Τ': 'T', 'Υ': 'Y', 'Χ': 'X' }
+const plain = (text: string): string => text.normalize('NFKC').toUpperCase().replace(/\p{Nd}/gu, (d) => { let zero = d.codePointAt(0)!; while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--; return String(d.codePointAt(0)! - zero) }).replace(/[\u0370-\u04FF]/g, (c) => ALIKE[c] ?? c)
 /**
  * A payment's number as it is compared: its letters and digits only, in capitals. "MP 12", "mp-12", "MP12." and "Mp.12"
- * are one payment: spaces, dashes, dots and other signs are how a person typed it, not part of the number.
+ * are one payment: spaces, dashes, dots and other signs are how a person typed it, not part of the number. Digits of
+ * another script and letters that only look Latin are read as what they look like. NOT the same: "MP0012" and "MP12"
+ * (another number), "Ref MP12" and "MP12" (a word more).
  */
-export const tidyReference = (r: string): string => r.normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '').toUpperCase()
+export const tidyReference = (r: string): string => plain(r).replace(/[^\p{L}\p{N}]/gu, '')
 /** Before the money is counted, as the last thing in the same step: is every hold on this payment still there? */
 export type StillHeld = () => Promise<void>
 /** Held until the transaction ends: two people who write down the same payment at the same moment go one after the other. */
 export const onePayment = async (tx: Tx, reference: string): Promise<void> => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(1677, hashtext(${tidyReference(reference)}))` }
 /**
- * Where money really goes, so that two names for one place are one account. Only the digits of the account's number
- * count (its name, the holder's name and words like a bank's name are how somebody wrote it), and a number that ends with
- * the other one is the same number ("000111" and "CBZ 000111", "077 000 0000" and "+263 77 000 0000" without its 0).
- * An account without six digits is compared by its letters and digits.
+ * Where money goes, as far as a program can tell from how an account was written on a bill: all the digits in it.
+ * Two accounts are taken as THE SAME when the digits of one (without zeros in front) are found inside the digits of the
+ * other: "000111", "CBZ 000111", "6101 000111", "000111 branch 6101", "077 000 0000" and "+263 77 000 0000". This errs
+ * on the side of refusing: two accounts that really are two can look the same (one number inside the other); they are
+ * then refused, which a person can see and sort out. An account written with other digits cannot be seen as the same.
+ * With no digit at all, its letters are compared.
  */
-export const destinationOf = (to: string, _holder = ''): string => { const d = to.replace(/\D/g, ''); return d.length >= 6 ? d : `=${to.toLowerCase().replace(/[^a-z0-9]/g, '')}` }
+export const destinationOf = (to: string, _holder = ''): string => { const d = plain(to).replace(/\D/g, ''); return d ? d : `=${plain(to).replace(/[^\p{L}]/gu, '')}` }
 export const sameDestination = (a: string | null, b: string | null): boolean => {
   if (a === null || b === null) return false
   if (a === b) return true
   if (a.startsWith('=') || b.startsWith('=') || a.startsWith('?') || b.startsWith('?')) return false
-  const tail = (x: string) => x.replace(/^0+/, ''), [s, l] = tail(a).length <= tail(b).length ? [tail(a), tail(b)] : [tail(b), tail(a)]
-  return s.length >= 6 && l.length - s.length <= 4 && l.endsWith(s)
+  const tail = (x: string) => x.replace(/^0+/, ''), [s, l] = a.length <= b.length ? [a, b] : [b, a]
+  // The whole shorter number inside the longer one; or without its zeros in front (a country code replaces the 0); a
+  // number of fewer than five digits must be the whole of the other.
+  return (s.length >= 5 && l.includes(s)) || (tail(s).length >= 5 && l.includes(tail(s))) || tail(l) === tail(s)
 }
 export interface BillUse { number: string; account: string; destination: string }
 /**

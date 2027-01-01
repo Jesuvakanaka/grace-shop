@@ -78,3 +78,16 @@ test('numbers are compared by their letters and digits: a dash or a dot in the s
   assert.deepStrictEqual(match('2027-01-31,ecocash,54.00,USD,MP-12.,settled', [bill('moyo', 'MP12')]).wrong, [])
   assert.deepStrictEqual(match('2027-01-31,ecocash,54.00,USD,A1,settled', [hand('moyo', 'A1')]).wrong, [])
 })
+
+// Found by the second separate check of 1 Jan 2027.
+test('a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line', () => {
+  const less = match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,53.00,USD,MP 12,reversed', [bill('moyo', 'MP12')]); assert.strictEqual(less.wrong.length, 1); assert.match(less.wrong[0], /moyo bill[\s\S]*line 3 of the statement takes 53\.00 USD back/)
+  const elsewhere = match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,bank,54.00,USD,MP 12,reversed', [bill('moyo', 'MP12')]); assert.match(elsewhere.wrong[0], /takes 54\.00 USD back \(bank\)/)
+  // Not seen, and said here so: a reversal that carries another number ("REV MP 12") is only a line to look at.
+  const renamed = match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,54.00,USD,REV MP 12,reversed', [bill('moyo', 'MP12')]); assert.deepStrictEqual(renamed.wrong, []); assert.match(renamed.look[0], /line 3[\s\S]*REVMP12 is going back, and nothing that was written down stands on it/)
+  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,9.00,USD,MP 13,pending', [bill('moyo', 'MP12')]).look[0], /line 3[\s\S]*not there yet/)
+  assert.throws(() => readStatement(`${HEAD}2027-01-31,ecocash,0.00,USD,MP 12,settled`), /amount of nothing/)
+  // Written down as gone back: the money still there, or another amount going back, is for a person to look at.
+  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12', { returned: true })]).look.join('\n'), /shows the money still there \(line 2\)/)
+  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,50.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })]).look.join('\n'), /50\.00 USD went back \(line 3\), and 54\.00 USD was counted/)
+})

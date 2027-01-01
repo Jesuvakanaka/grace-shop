@@ -19,6 +19,8 @@ import type { DirectoryEntry } from './directory'
 /** Another class of lock than the one each business uses inside (1677), so the two never wait for each other. */
 const ACROSS = 1678
 /** How long one claim may wait before its work begins. VYRA_CLAIM_SECONDS shortens it for tests. */
+/** How often a hold says a word while it waits for the work. VYRA_TURN_PING_SECONDS shortens it for tests. */
+export const pingMs = () => { const n = Number(process.env.VYRA_TURN_PING_SECONDS ?? 20); return (n > 0 ? n : 20) * 1000 }
 const holdMs = () => { const n = Number(process.env.VYRA_CLAIM_SECONDS ?? 120); return (n > 0 ? n : 120) * 1000 }
 
 export class Claimed extends Error {}
@@ -55,12 +57,17 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
   if (!ref) throw new Claimed('Write the number of the payment.')
   // Reviews are only ever added, so reading them before the holds can at worst hold a claim that a review has just freed.
   const ownDb = open(mine.databaseUrl)
-  const reviewed = new Set((await ownDb.paymentReview.findMany({ where: { reference: ref }, select: { business: true, use: true } }).catch(() => { throw new Claimed(`${own} could not be read. Nothing was switched on.`) }).finally(() => ownDb.$disconnect())).map((r) => `${r.business}\n${r.use}`))
-  const started = Date.now(), room = Math.min(45_000, HOLD_MS / 2), holds: { id: string; db: PrismaClient }[] = []
+  const started = Date.now(), room = Math.min(45_000, HOLD_MS / 2)
   const LATE = 'This took too long, so it was stopped before anything was switched on. Try again.'
+  // Read with a limit of its own (something may have the table), and compared as numbers are compared today, so a review
+  // written when a dash still counted is found.
+  const slow = new Promise<never>((_, no) => setTimeout(() => no(new Claimed(LATE)), HOLD_MS - room).unref())
+  const reviewed = new Set((await Promise.race([ownDb.paymentReview.findMany({ select: { reference: true, business: true, use: true } }), slow]).catch((e: unknown) => { throw e instanceof Claimed ? e : new Claimed(`${own} could not be read, or its database is not brought up to date. Nothing was switched on.`) }).finally(() => { void ownDb.$disconnect().catch(() => {}) })).filter((r) => tidyReference(r.reference) === ref).map((r) => `${r.business}\n${r.use}`))
+  const holds: { id: string; db: PrismaClient }[] = []
+  let quiet: NodeJS.Timeout | undefined
   const stillHeld: StillHeld = async () => {
     for (const h of holds) {
-      const n = await h.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND classid = ${ACROSS}::oid AND granted`.then((r) => r[0]?.n ?? 0, () => 0)
+      const n = await h.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND classid = ${ACROSS}::oid AND objid = hashtext(${ref})::oid AND granted`.then((r) => r[0]?.n ?? 0, () => 0)
       if (n < 1) throw new Claimed(`The hold on payment ${ref} at ${h.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
     }
   }
@@ -87,8 +94,11 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
     }
     if (Date.now() - started > HOLD_MS - room) throw new Claimed(LATE)
     await stillHeld()
+    // While the work runs the holds say a word now and then, so that nothing between here and the databases takes a
+    // quiet connection for a dead one.
+    quiet = setInterval(() => { for (const h of holds) void h.db.$queryRaw`SELECT 1`.catch(() => {}) }, pingMs())
     return await work(stillHeld)
-  } finally { for (const h of holds) await h.db.$disconnect().catch(() => {}) }
+  } finally { clearInterval(quiet); for (const h of holds) await h.db.$disconnect().catch(() => {}) }
 }
 
 /**

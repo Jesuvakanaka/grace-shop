@@ -1,0 +1,41 @@
+import { tidyReference, destinationOf, sameDestination } from '/home/user/vs11-spike/src/lib/plans/payment-once'
+import { matchStatement, readStatement } from '/home/user/vs11-spike/src/lib/plans/statement'
+const sd = (a: string, b: string) => console.log(JSON.stringify([a, b]), destinationOf(a), destinationOf(b), 'same=', sameDestination(destinationOf(a), destinationOf(b)))
+console.log('--- destinations (all pairs are ONE account)')
+sd('0112345678', '6101 0112345678')          // 4-digit branch code before, number has a leading zero
+sd('0112345678', '0112345678 branch 6101')   // branch code after
+sd('0112345678', 'Acc 0112345678 (CBZ, 2nd floor)') // a digit in the words after
+sd('000111', '6101 000111')
+sd('000111', '0000111')
+sd('000111', 'CBZ 2nd Ave 000111')
+sd('Merchant 12345', 'EcoCash merchant code 12345')
+sd('12345', '*151*2*2*12345#')
+sd('0770000000', '٠٧٧٠٠٠٠٠٠٠')
+sd('0770000000', '０７７００００００００'.slice(0,10))
+sd('0770000000', '00263770000000')
+sd('0770000000', '263-77-000-0000 (EcoCash 24/7)')
+sd('9140001234567', 'ZWL 9140001234567 / USD 9140001234568')
+sd('-', '.')
+console.log('--- two that are NOT one account')
+sd('CBZ 1234567', 'Stanbic 1234567'); sd('1234567', '99 1234567')
+console.log('--- references')
+for (const [a, b] of [['MP12', 'MP١٢'], ['MP12', 'МР12'], ['MP0012', 'MP12'], ['MP12', 'Ref MP12'], ['MP12', 'MP12 (ecocash)'], ['MPO12', 'MP012'], ['ⅯP12', 'MP12'], ['MP①②', 'MP12'], ['MP12', 'MP1\u00B2'], ['é1234', 'e\u03011234'], ['straße', 'STRASSE'], ['---', ''], ['٤٤٤٤', '4444']]) console.log(JSON.stringify([a, b]), tidyReference(a), tidyReference(b), tidyReference(a) === tidyReference(b))
+console.log('--- statement')
+const H = 'day,account,amount,currency,reference,state\n'
+const bill = (business: string, reference: string, o = {}) => ({ business, what: 'bill V-1', reference, account: 'ecocash', cents: 5400, currency: 'USD', day: '2027-01-31', ...o })
+const hand = (business: string, reference: string) => ({ business, what: 'a website, by hand', reference, account: null, cents: null, currency: null, day: null })
+const m = (csv: string, c: any[], acc = ['ecocash', 'bank']) => console.log(JSON.stringify(matchStatement(readStatement(H + csv), c, acc)))
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,53.00,USD,MP 12,reversed', [bill('moyo', 'MP12')])
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,54.00,USD,REV MP 12,reversed', [bill('moyo', 'MP12')])
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,bank,54.00,USD,MP 12,reversed', [bill('moyo', 'MP12')])
+m('2027-01-31,bank,0.00,USD,MP 12,settled', [hand('moyo', 'MP12')])
+m('2027-01-31,bank,0.01,ZWG,MP 12,settled', [hand('moyo', 'MP12')])
+m('', [bill('moyo', 'MP12', { returned: true })])
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12', { returned: true })])
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,1.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })])
+m('2027-01-31,ecocash,54.00,USD,MP 12,pending\n2027-01-31,bank,54.00,USD,MP 12,settled', [hand('moyo', 'MP12')])
+// returned bill's arrival line taken by someone else's by-hand use? (bills first, so no) ; by-hand stands on a line that is a bill's in an unnamed account
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12', { account: 'bank' }), hand('kuda', 'MP12')], ['ecocash'])
+// mis-pairing: two bills, one number, one account, different amounts, greedy
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,ecocash,54.00,USD,MP 12,reversed\n2027-02-02,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12')])
+m('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,ecocash,54.00,USD,MP 12,reversed\n2027-01-31,ecocash,54.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true }), bill('kuda', 'MP12', { returned: true })])

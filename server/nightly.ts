@@ -24,6 +24,8 @@ const ONE_AT_A_TIME = 979
 /** The turn lives on one connection and no other. */
 const oneConnection = (url: string) => { try { const u = new URL(url); u.searchParams.set('connection_limit', '1'); return u.toString() } catch { return url } }
 
+const pingMs = () => { const n = Number(process.env.VYRA_TURN_PING_SECONDS ?? 20); return (n > 0 ? n : 20) * 1000 }
+
 async function main(): Promise<number> {
   const env = process.env, args = process.argv.slice(2), all = readDirectory(env)
   if (env.GRACE_MULTI_BUSINESS !== 'true') throw new Error('GRACE_MULTI_BUSINESS must be true.')
@@ -71,7 +73,10 @@ async function main(): Promise<number> {
         }
         // The turn came only after this business was given up on: it is not begun now.
         if (late) return 1
-        return runNightlySteps(guarded, out)
+        // While a step runs the turn's connection has nothing to do; it says a word now and then, so that nothing
+        // between here and the database takes a quiet connection for a dead one and ends it.
+        const quiet = setInterval(() => { void guard.$queryRaw`SELECT 1`.catch(() => {}) }, pingMs())
+        try { return await runNightlySteps(guarded, out) } finally { clearInterval(quiet) }
       })
       const limit = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), longest * 1000) })
       const result = await Promise.race([work, limit])

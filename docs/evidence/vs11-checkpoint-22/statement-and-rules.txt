@@ -1,0 +1,94 @@
+TAP version 13
+# Subtest: one payment number, however it is typed
+ok 1 - one payment number, however it is typed
+  ---
+  duration_ms: 3.295765
+  type: 'test'
+  ...
+# Subtest: one account, however it is written: taken as the same
+ok 2 - one account, however it is written: taken as the same
+  ---
+  duration_ms: 1.478456
+  type: 'test'
+  ...
+# Subtest: accounts that are two: not the same, so a claim is held (not refused) and a person decides
+ok 3 - accounts that are two: not the same, so a claim is held (not refused) and a person decides
+  ---
+  duration_ms: 0.278637
+  type: 'test'
+  ...
+# Subtest: the known price of that: two accounts of which one number is inside the other look the same and are refused
+ok 4 - the known price of that: two accounts of which one number is inside the other look the same and are refused
+  ---
+  duration_ms: 0.146641
+  type: 'test'
+  ...
+# Subtest: a statement is read strictly: a line that is not clear stops everything
+ok 5 - a statement is read strictly: a line that is not clear stops everything
+  ---
+  duration_ms: 2.418972
+  type: 'test'
+  ...
+# Subtest: every counted payment stands on a settled line of its own
+ok 6 - every counted payment stands on a settled line of its own
+  ---
+  duration_ms: 1.579972
+  type: 'test'
+  ...
+# Subtest: what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
+ok 7 - what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
+  ---
+  duration_ms: 1.504983
+  type: 'test'
+  ...
+# Subtest: two really different payments with one number (two accounts, two lines): both stand, each on its own line
+ok 8 - two really different payments with one number (two accounts, two lines): both stand, each on its own line
+  ---
+  duration_ms: 0.180242
+  type: 'test'
+  ...
+# Subtest: what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
+ok 9 - what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
+  ---
+  duration_ms: 0.548819
+  type: 'test'
+  ...
+# Subtest: money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
+ok 10 - money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
+  ---
+  duration_ms: 0.300248
+  type: 'test'
+  ...
+# Subtest: a line that is in the export twice stands for one payment only
+ok 11 - a line that is in the export twice stands for one payment only
+  ---
+  duration_ms: 0.17405
+  type: 'test'
+  ...
+# Subtest: a payment counted into an account that was not named is said to be NOT JUDGED, and counted
+ok 12 - a payment counted into an account that was not named is said to be NOT JUDGED, and counted
+  ---
+  duration_ms: 0.122652
+  type: 'test'
+  ...
+# Subtest: numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
+ok 13 - numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
+  ---
+  duration_ms: 0.253363
+  type: 'test'
+  ...
+# Subtest: a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line
+ok 14 - a line that takes money back and stands for nothing: WRONG when a payment with that number is counted, whatever the amount or account; an amount of nothing is no line
+  ---
+  duration_ms: 0.677097
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 197.694132

@@ -22,7 +22,7 @@ import { planDay } from '../src/lib/plans/service'
 import { websiteService } from '../src/lib/plans/stages'
 import { WebsiteError } from '../src/lib/website/error'
 import { readDirectory, type DirectoryEntry } from './directory'
-import { destinationOf, sameDestination } from '../src/lib/plans/payment-once'
+import { destinationOf, sameDestination, tidyReference } from '../src/lib/plans/payment-once'
 import { Claimed, claimPayment, reviewDistinct, reviewsOf } from './payment-claims'
 
 const USE = 'Use: list, check, statement <file> <accounts>, or <business> show|paid|returned|distinct|make|bigger|setup|cancel ... See the top of server/bills.ts.'
@@ -48,7 +48,7 @@ async function main() {
         }
         const r = await reconcile(db), c = r.credits
         for (const p of r.references) counted.push({ business: b.id, ...p })
-        for (const v of await reviewsOf(db)) reviews.push({ by: b.id, ...v })
+        for (const v of await reviewsOf(db)) reviews.push({ by: b.id, ...v, reference: tidyReference(v.reference) })
         sum.paid += r.paid; sum.returned += r.returned; sum.waiting += r.waiting
         lines.push({ id: b.id, head: `${b.id}: %s | ${r.bills} bills, ${money(r.billed)} | paid ${money(r.paid)}, went back ${money(r.returned)}, waiting ${money(r.waiting)}\n    credits: ${c.bought} bought + ${c.byHand} by hand - ${c.used} used - ${c.back} back = ${c.available} left + ${c.held} set aside`, wrong: r.wrong, look: r.look })
         if (c.bought + c.byHand - c.used - c.back !== c.available + c.held) bad = true

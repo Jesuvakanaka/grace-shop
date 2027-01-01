@@ -1,0 +1,46 @@
+// Scratch file of the second separate check (1 Jan 2027). PASSES when the fault is reproduced. Own database only.
+import assert from 'node:assert'
+import { execFileSync, spawn } from 'node:child_process'
+import os from 'node:os'
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres', DB = 'vs11_fresh2_nightly'
+const url = (d: string, idle = false) => { const u = new URL(ADMIN); u.pathname = `/${d}`; if (idle) u.searchParams.set('options', '-c idle_session_timeout=3000'); return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+let a: PrismaClient
+const at = (days: number) => new Date(Date.now() - days * 86_400_000), day = (d: Date) => new Date(new Date(d.getTime() + 2 * 3600_000).toISOString().slice(0, 10))
+async function seed() {
+  const events: object[] = []
+  for (const d of [1, 2]) for (let v = 0; v < 40; v++) {
+    const visitId = randomUUID(), deviceId = randomUUID(), base = { visitId, deviceId, occurredAt: at(d), day: day(at(d)), websiteId: v % 2 ? 'style' : 'tech' }
+    events.push({ ...base, eventId: randomUUID(), type: 'visit_start', page: '/', props: { deviceClass: 'phone', source: 'direct' } })
+  }
+  await a.analyticsEvent.createMany({ data: events as never })
+}
+before(async () => {
+  await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`); await admin(`CREATE DATABASE ${DB}`)
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(DB), DIRECT_URL: url(DB) }, stdio: 'pipe' })
+  a = new PrismaClient({ datasources: { db: { url: url(DB) } }, log: [] }); await seed()
+})
+after(async () => { await a?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`) })
+function night(): Promise<{ code: number; out: string }> {
+  const env = { ...process.env, GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: { style: 'style.moyo.example', tech: 'tech.moyo.example' }, photos: path.join(os.tmpdir(), 'vs11-fresh2-nightly-photos') }]), VYRA_DB_MOYO: url(DB, true) }
+  return new Promise((done) => { const p = spawn('npx', ['tsx', 'server/nightly.ts'], { cwd: ROOT, env }); let out = ''; p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out })) })
+}
+const turnHolders = () => a.$queryRaw<{ pid: number }[]>`SELECT l.pid FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.classid = 979 AND l.granted`
+const stepsWaiting = () => a.$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%Analytics%' AND pid <> pg_backend_pid()`
+
+test('N1 idle connections are ended after 3 seconds (idle_session_timeout, or anything between that drops a quiet connection): the turn is lost while the first step runs, a second copy is in the counting beside the first, and the later steps are not run', async () => {
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  const first = night(); await new Promise((r) => setTimeout(r, 8_000))
+  const after8 = (await turnHolders()).length; console.log(`>>> holders of the turn 8 s into the first copy's first step: ${after8}`)
+  const second = night(); await new Promise((r) => setTimeout(r, 6_000))
+  const waiting = (await stepsWaiting()).length; console.log(`>>> copies inside the counting at the same time: ${waiting}`)
+  free(); await release
+  const ends = await Promise.all([first, second]); for (const [i, e] of ends.entries()) console.log(`>>> copy ${i + 1}: exit ${e.code}\n${e.out.trim().split('\n').map((l) => l.slice(0, 160)).join('\n')}`)
+  assert.strictEqual(after8, 0); assert.strictEqual(waiting, 2)
+})

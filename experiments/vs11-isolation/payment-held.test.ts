@@ -30,7 +30,7 @@ const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; ret
 const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
 const hosts = (id: Id) => ({ s: `s.${id}.example`, t: `t.${id}.example` })
 const DIRECTORY = JSON.stringify(IDS.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), office: `office.${id}.example`, websites: hosts(id), photos: `p-${id}` })))
-const ENV = (billing: string | null, more: Record<string, string> = {}) => { const e: NodeJS.ProcessEnv = { ...process.env, VYRA_DIRECTORY: DIRECTORY, GRACE_IMAGE_STORAGE: 'local', ...more }; for (const id of IDS) e[`VYRA_DB_${id.toUpperCase()}`] = url(name(id)); if (billing) e.VYRA_BILLING = billing; else delete e.VYRA_BILLING; return e }
+const ENV = (billing: string | null, more: Record<string, string> = {}) => { const e: NodeJS.ProcessEnv = { ...process.env, VYRA_DIRECTORY: DIRECTORY, GRACE_IMAGE_STORAGE: 'local' }; for (const id of IDS) e[`VYRA_DB_${id.toUpperCase()}`] = url(name(id)); Object.assign(e, more); if (billing) e.VYRA_BILLING = billing; else delete e.VYRA_BILLING; return e }
 const db = {} as Record<Id, PrismaClient>
 const S = 'website:s', T = 'website:t', today = planDay(), month = periodEnd(today, 1)
 const one = (service: string): Want => ({ kind: 'period', months: 1, websites: [{ service, tier: 'essential' }] })
@@ -220,15 +220,17 @@ test('the statement check, as a person at Vyra runs it: two businesses, one numb
   const pending = await check(`${today},ecocash,15.00,USD,MP 12,settled\n${today},bank,15.00,USD,MP 12,pending\n${today},ecocash,15.00,USD,MP 77,settled\n`, 'ecocash', 'bank')
   assert.strictEqual(pending.code, 1, pending.out); assert.match(pending.out, /has not arrived yet \(line 3\)/); assert.match(pending.out, /look: line 4: 15\.00 USD arrived in ecocash as payment MP77, and nobody has written it down/)
   assert.doesNotMatch(pending.out, /077 000|Vyra Example|postgres/); assert.strictEqual(await until('zuva'), null); assert.ok(z)
+  // Only EcoCash named: kuda's payment into the bank is said to be NOT JUDGED, and the last line does not say "every".
+  const part = await check(`${today},ecocash,15.00,USD,MP 12,settled\n`, 'ecocash'); assert.strictEqual(part.code, 0, part.out); assert.match(part.out, /kuda bill V-KUDA-0001: counted into bank[\s\S]*NOT JUDGED/); assert.match(part.out, /1 NOT JUDGED[\s\S]*Every counted payment into ecocash stands on the statement\. The others were not looked at/)
   // The accounts must be named, and a file that is not clear changes and reports nothing.
   assert.strictEqual((await run('bills', ['statement', file])).code, 1); writeFileSync(file, 'nonsense'); const bad = await run('bills', ['statement', file, 'ecocash']); assert.strictEqual(bad.code, 1); assert.match(bad.out, /first line must be/)
 })
 
-// ---- Found by the separate fresh check of 1 Jan 2027 before the report (docs/evidence/vs11-checkpoint-22/fresh-check.md) ----
+// ---- Found by the separate fresh check of 1 Jan 2027 before the report (docs/evidence/vs11-checkpoint-22/README.md, section 5) ----
 
 test('one bank account written a little differently (holder with "(Pvt) Ltd", the bank\'s name before the number, a country code): the same account, refused, and no review lifts it', async () => {
   const worded = (id: string, to: string, holder: string) => JSON.stringify({ seller, accounts: [eco, { id, name: 'Bank (new name)', to, holder }], test: true })
-  for (const [i, [to, holder]] of ([['000111', 'Vyra Example (Pvt) Ltd'], ['CBZ 000111', 'Vyra Example'], ['Acc. no 000-111', 'V. Example']] as const).entries()) {
+  for (const [i, [to, holder]] of ([['000111', 'Vyra Example (Pvt) Ltd'], ['CBZ 000111', 'Vyra Example'], ['Acc. no 000-111', 'V. Example'], ['6101 000111', 'Vyra Example'], ['000111 branch 6101', 'Vyra'], ['CBZ 2nd Ave 0000111', 'Vyra Example']] as const).entries()) {
     for (const id of ['moyo', 'kuda'] as Id[]) await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "PaymentReview" RESTART IDENTITY CASCADE')
     const NEWER = worded('bank-new', to, holder), m = await bill('moyo', OLD), k = await bill('kuda', NEWER), ref = `WORD ${i}0`
     assert.strictEqual((await paid('moyo', m, ref, 'bank')).code, 0)
@@ -241,14 +243,15 @@ test('one bank account written a little differently (holder with "(Pvt) Ltd", th
   // EcoCash with and without the country code.
   const m = await bill('zuva', OLD), k = await bill('nora', JSON.stringify({ seller, accounts: [{ id: 'eco-new', name: 'EcoCash', to: '+263 77 000 0000', holder: 'Vyra' }, bank], test: true }))
   assert.strictEqual((await paid('zuva', m, 'CODE 1', 'ecocash')).code, 0); const r = await paid('nora', k, 'CODE 1', 'eco-new'); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /into the same account/)
+  assert.strictEqual((await distinct('nora', 'CODE 1', 'zuva')).code, 0); const r2 = await paid('nora', k, 'CODE 1', 'eco-new'); assert.strictEqual(r2.code, 1, r2.out); assert.match(r2.out, /into the same account/); assert.strictEqual(await until('nora'), null)
   // Two accounts that really are two (other digits) are still only held, not refused outright.
-  const k2 = await bill('nora', JSON.stringify({ seller, accounts: [eco, { id: 'bank-2', name: 'Other bank', to: '000112', holder: 'Vyra Example' }], test: true }), one(T)), h = await paid('nora', k2, 'WORD 20', 'bank-2'); assert.strictEqual(h.code, 1); assert.match(h.out, /HELD/)
+  const k2 = await bill('nora', JSON.stringify({ seller, accounts: [eco, { id: 'bank-2', name: 'Other bank', to: '000112', holder: 'Vyra Example' }], test: true }), one(T)), h = await paid('nora', k2, 'WORD 50', 'bank-2'); assert.strictEqual(h.code, 1); assert.match(h.out, /HELD/)
 })
 
 test('a payment number typed with a dash, a dot, a slash or spaces is the same number: across businesses, inside one business, by hand and on a bill', async () => {
   const m = await bill('moyo'), k = await bill('kuda'), z = await bill('zuva'), m2 = await bill('moyo', OLD, one(T))
   assert.strictEqual((await paid('moyo', m, 'MP-7712', 'ecocash')).code, 0)
-  for (const [id, number, typed] of [['kuda', k, 'MP 7712'], ['zuva', z, 'mp7712.'], ['kuda', k, 'MP/77.12'], ['moyo', m2, 'MP.7712']] as const) { const r = await paid(id, number, typed, 'ecocash'); assert.strictEqual(r.code, 1, `${id} ${typed}: ${r.out}`); assert.match(r.out, /same account|already paid another bill/, typed) }
+  for (const [id, number, typed] of [['kuda', k, 'MP 7712'], ['zuva', z, 'mp7712.'], ['kuda', k, 'MP/77.12'], ['moyo', m2, 'MP.7712'], ['kuda', k, 'MP ٧٧١٢'], ['zuva', z, 'МР7712']] as const) { const r = await paid(id, number, typed, 'ecocash'); assert.strictEqual(r.code, 1, `${id} ${typed}: ${r.out}`); assert.match(r.out, /same account|already paid another bill/, typed) }
   assert.match((await paid('moyo', m, 'mp 77-12', 'ecocash')).out, /Already written before/)
   assert.deepStrictEqual([await until('moyo'), await until('moyo', T), await until('kuda'), await until('zuva')], [month, null, null, null])
   // By hand, both ways round.
@@ -285,8 +288,33 @@ test('the holds are lost while the work is stuck (the database ends idle work af
       assert.ok(on <= 1 && lines <= 1, `${how}: ${on} businesses on, ${lines} payments counted\nmoyo: ${first.out}\nkuda: ${b.out}`)
       // Whoever was told "refused" has nothing counted; whoever has it counted was told so.
       assert.strictEqual(first.code === 0, (await until('moyo')) !== null, `${how}: moyo was told ${first.code} and ${await until('moyo')}\n${first.out}`); assert.strictEqual(b.code === 0, (await until('kuda')) !== null, `${how}: kuda\n${b.out}`)
-      if (how === 'ended') { if (first.code !== 0) assert.match(first.out, /hold[\s\S]*was lost in the middle|could not be read|database refused/i, first.out) }
+      // With the connections ended, kuda gets in (nothing holds the number any more) and moyo's work, when it can go on, must see that and undo itself.
+      if (how === 'ended') { assert.strictEqual(b.code, 0, b.out); assert.strictEqual(first.code, 1, first.out); assert.match(first.out, /hold on payment \S+ at \S+ was lost in the middle, so this was undone/) }
       const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, `${how}: ${check.out}`)
     } finally { if (how === 'idle') for (const id of IDS) await admin(`ALTER DATABASE ${name(id)} RESET idle_in_transaction_session_timeout`) }
+  }
+})
+
+// ---- Found by the second separate check of 1 Jan 2027 ----
+
+test('something keeps the reviews busy: the claim still ends within its time, with nothing switched on', async () => {
+  const m = await bill('moyo'), was = await journal('moyo')
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const busy = db.moyo.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "PaymentReview" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  const started = Date.now(), r = await paid('moyo', m, 'BUSY 1', 'ecocash', { VYRA_CLAIM_SECONDS: '6' }); free(); await busy
+  assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /took too long[\s\S]*before anything was switched on/); assert.ok(Date.now() - started < 20_000, `it took ${Date.now() - started} ms`); assert.strictEqual(await journal('moyo'), was)
+  assert.strictEqual((await paid('moyo', m, 'BUSY 1', 'ecocash')).code, 0)
+})
+
+test('quiet connections are ended after 3 seconds, and the work takes 9: the holds say a word every second and the payment is counted; without that it is undone, never half done', async () => {
+  const idle = Object.fromEntries(IDS.map((id) => { const u = new URL(url(name(id))); u.searchParams.set('options', '-c idle_session_timeout=3000'); return [`VYRA_DB_${id.toUpperCase()}`, u.toString()] }))
+  for (const [ping, ok] of [['60', false], ['1', true]] as const) {
+    await db.moyo.$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE')
+    const m = await bill('moyo'), was = await journal('moyo')
+    let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+    const stuck = db.moyo.$transaction(async (tx) => { await tx.$queryRaw`SELECT 1 FROM "VyraBill" FOR UPDATE`; has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+    const a = paid('moyo', m, `QUIET ${ping}`, 'ecocash', { ...idle, VYRA_TURN_PING_SECONDS: ping }); await new Promise((r) => setTimeout(r, 9_000)); free(); await stuck; const r = await a
+    if (ok) { assert.strictEqual(r.code, 0, r.out); assert.strictEqual(await until('moyo'), month) }
+    else { assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /was lost in the middle, so this was undone|database refused/); assert.strictEqual(await journal('moyo'), was) }
   }
 })

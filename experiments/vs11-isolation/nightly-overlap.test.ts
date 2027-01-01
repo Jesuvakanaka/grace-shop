@@ -43,8 +43,8 @@ after(async () => { await a?.$disconnect(); await admin(`DROP DATABASE IF EXISTS
 beforeEach(async () => { await a.$executeRawUnsafe(`TRUNCATE "AnalyticsEvent", ${ROLLUP_TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`); await seed() })
 
 /** The nightly program itself, as its own process, for the one business of this test. */
-function night(): Promise<{ code: number; out: string }> {
-  const env = { ...process.env, GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: { style: 'style.moyo.example', tech: 'tech.moyo.example' }, photos: path.join(os.tmpdir(), 'vs11-nightly-overlap-photos') }]), VYRA_DB_MOYO: url(DB) }
+function night(more: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+  const env = { ...process.env, GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: { style: 'style.moyo.example', tech: 'tech.moyo.example' }, photos: path.join(os.tmpdir(), 'vs11-nightly-overlap-photos') }]), VYRA_DB_MOYO: url(DB), ...more }
   return new Promise((done) => { const p = spawn('npx', ['tsx', 'server/nightly.ts'], { cwd: ROOT, env }); let out = ''; p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out })) })
 }
 
@@ -138,6 +138,23 @@ test('the turn\'s connection is ended in the middle: the step that runs may fini
   const run = night(); await new Promise((r) => setTimeout(r, 7_000))
   const held = await turnHolders(); assert.strictEqual(held.length, 1); await a.$executeRaw`SELECT pg_terminate_backend(${held[0].pid}::int)`
   free(); await release; const r = await run
+  assert.match(r.out, /"job":"analytics-rollup"/, 'the step that was running finished');
   assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /moyo ranking failed, not run, the turn was lost in the middle/); assert.match(r.out, /moyo reviews-cleanup failed, not run, the turn was lost in the middle/); assert.doesNotMatch(r.out, /"job":"(ranking|reviews-cleanup)"/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./)
   const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"ranking"/)
+})
+
+// Found by the second separate check of 1 Jan 2027: the turn's connection has nothing to do while a step runs, and
+// something that ends quiet connections ended it.
+test('quiet connections are ended after 3 seconds while the counting is made to wait 9: the turn says a word every second and stays; a second copy waits', async () => {
+  const first0 = await night(); assert.strictEqual(first0.code, 0, first0.out); const alone = await counted(a)
+  const u = new URL(url(DB)); u.searchParams.set('options', '-c idle_session_timeout=3000'); const quiet = { VYRA_DB_MOYO: u.toString(), VYRA_TURN_PING_SECONDS: '1' }
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  const first = night(quiet); await new Promise((r) => setTimeout(r, 9_000))
+  assert.strictEqual((await turnHolders()).length, 1, 'after 9 seconds the first copy no longer has the turn')
+  const second = night(quiet); await new Promise((r) => setTimeout(r, 6_000)); assert.strictEqual((await stepsWaiting()).length, 1, 'two copies are in the counting at the same time')
+  free(); await release
+  const ends = await Promise.all([first, second]); assert.strictEqual(ends[0].code, 0, ends[0].out); assert.match(ends[0].out, /"job":"reviews-cleanup"/); assert.strictEqual(await counted(a), alone)
+  // The second copy waited for its turn with a quiet connection of its own; whether it then ran or was ended, it never ran beside the first.
+  assert.ok(ends[1].code === 0 || /not run/.test(ends[1].out), ends[1].out)
 })
