@@ -15,7 +15,7 @@ import { nightlySteps } from '../src/lib/nightly'
 import { splitRankArg } from '../src/lib/ranking/job'
 import { runNightlySteps } from '../src/lib/ranking/nightly'
 import { readDirectory, type DirectoryEntry } from './directory'
-import { keepsHolds, saysPooled, SHARED } from '../src/lib/session-hold'
+import { refusing, takeHold, type Hold } from '../src/lib/session-hold'
 
 /** Longest time for one business, in seconds. The whole job is given longer: --task-timeout in deploy-vyra.yml. */
 const LONGEST = 600
@@ -49,10 +49,9 @@ async function main(): Promise<number> {
     }
     // Every question the steps ask the database goes through here: once the turn is lost, or this business was left as
     // too slow, the next question is refused, so a step that is in the middle stops there and writes nothing more.
-    let late = false, lost = false, timer: NodeJS.Timeout | undefined
+    let late = false, lost = false, timer: NodeJS.Timeout | undefined, turn: Hold | null = null
     const base = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
-    const db = base.$extends({ query: { $allOperations: ({ args, query }) => { if (lost) throw new Error('stopped, the turn was lost in the middle'); if (late) throw new Error('stopped, this business took too long'); return query(args) } } }) as unknown as PrismaClient
-    const guard = new PrismaClient({ datasources: { db: { url: oneConnection(b.databaseUrl) } }, log: [] })
+    const db = refusing(base, () => (lost ? 'stopped, the turn was lost in the middle' : late ? 'stopped, this business took too long' : null))
     const out = {
       log: (line: string) => { if (!late) console.log(`${b.id} ${line}`) },
       // The database's own words can hold a row of the shop's data, so only the step and the error's number are shown.
@@ -69,24 +68,21 @@ async function main(): Promise<number> {
       // slowly), NOTHING is run: running without the turn is exactly the overlap this prevents. Each step is then
       // reported as failed and not run, and the next night's run, or a run by hand, does the work.
       // Before every step the turn is looked at again: if the connection was lost meanwhile, the steps left are not run.
-      const mine = async () => { const n = await guard.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND classid = ${ONE_AT_A_TIME}::oid AND granted`.then((r) => r[0]?.n ?? 0, () => 0); if (n < 1) { lost = true; throw new Error('not run, the turn was lost in the middle') } }
+      const mine = async () => { if (lost || !turn || !(await turn.still())) { lost = true; throw new Error('not run, the turn was lost in the middle') } }
       const all = nightlySteps(db, plan, rank), guarded = all.map((step) => ({ ...step, run: async () => { if (late) throw new Error('not run, this business took too long'); await mine(); return step.run() } }))
       const work = store.run(business, async () => {
         try {
-          if (saysPooled(b.databaseUrl)) throw new Error(SHARED)
-          if (!(await keepsHolds(b.databaseUrl, guard))) throw new Error(SHARED)
-          await guard.$executeRaw`SELECT pg_advisory_lock(${ONE_AT_A_TIME}::int, 1)`; await mine()
+          // The turn is a lock inside one open transaction of its own (src/lib/session-hold.ts), asked about every few
+          // seconds. It waits for another copy as long as the database allows, and is kept for two hours at most.
+          turn = await takeHold(b.databaseUrl, ONE_AT_A_TIME, { id: 1 }, { keepMs: 2 * 3600_000 }); turn.onLost(() => { lost = true })
+          await mine()
         } catch (e) {
           for (const step of all) out.logError(`${step.name} failed, not run, the turn could not be taken: ${e instanceof Error ? e.message : String(e)}`)
           return 1
         }
         // The turn came only after this business was given up on: it is not begun now.
         if (late) return 1
-        // While a step runs the turn's connection has nothing to do; it says a word now and then, so that nothing
-        // between here and the database takes a quiet connection for a dead one and ends it.
-        // The same word asks whether the turn is still this connection's: if not, the step in the middle is stopped.
-        const quiet = setInterval(() => { void mine().catch(() => { lost = true }) }, pingMs())
-        try { return await runNightlySteps(guarded, out) } finally { clearInterval(quiet) }
+        return await runNightlySteps(guarded, out)
       })
       const limit = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), longest * 1000) })
       const result = await Promise.race([work, limit])
@@ -97,7 +93,8 @@ async function main(): Promise<number> {
       return false
     } finally {
       clearTimeout(timer)
-      for (const c of [base, guard]) { if (late) void c.$disconnect().catch(() => {}); else await c.$disconnect().catch(() => {}) }
+      const held = turn as Hold | null
+      if (late) { void held?.release().catch(() => {}); void base.$disconnect().catch(() => {}) } else { await held?.release().catch(() => {}); await base.$disconnect().catch(() => {}) }
     }
   }
   const failed: string[] = []

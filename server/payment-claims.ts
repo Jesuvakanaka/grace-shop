@@ -12,7 +12,7 @@
 //    who has seen two different receipts writes that down (`reviewDistinct`, server/bills.ts <business> distinct ...), for
 //    exactly what was counted there; then the claim goes through. A later, third use is held again.
 // A business that cannot be read stops everything: it is not known whether the payment was used there.
-import { keepsHolds, saysPooled, SHARED } from '../src/lib/session-hold'
+import { NoHold, takeHold, type Hold } from '../src/lib/session-hold'
 import { PrismaClient } from '@prisma/client'
 import { billUses, byHand, sameDestination, tidyReference, type StillHeld, receiptKey } from '../src/lib/plans/payment-once'
 import type { DirectoryEntry } from './directory'
@@ -65,26 +65,19 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
   // written when a dash still counted is found.
   const slow = new Promise<never>((_, no) => setTimeout(() => no(new Claimed(LATE)), HOLD_MS - room).unref())
   const reviewed = new Set((await Promise.race([ownDb.paymentReview.findMany({ select: { reference: true, business: true, use: true } }), slow]).catch((e: unknown) => { throw e instanceof Claimed ? e : new Claimed(`${own} could not be read, or its database is not brought up to date. Nothing was switched on.`) }).finally(() => { void ownDb.$disconnect().catch(() => {}) })).filter((r) => tidyReference(r.reference) === ref).map((r) => `${r.business}\n${r.use}`))
-  const holds: { id: string; db: PrismaClient }[] = []
-  let quiet: NodeJS.Timeout | undefined
+  const holds: { id: string; hold: Hold; db: PrismaClient }[] = []
   const stillHeld: StillHeld = async () => {
-    for (const h of holds) {
-      const n = await h.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND classid = ${ACROSS}::oid AND objid = hashtext(${ref})::oid AND granted`.then((r) => r[0]?.n ?? 0, () => 0)
-      if (n < 1) throw new Claimed(`The hold on payment ${ref} at ${h.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
-    }
+    for (const h of holds) if (!(await h.hold.still())) throw new Claimed(`The hold on payment ${ref} at ${h.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
   }
   try {
     for (const b of inOrder) {
-      if (saysPooled(b.databaseUrl)) throw new Claimed(`${b.id}: ${SHARED}. Nothing was switched on.`)
-      const db = single(b.databaseUrl), left = Math.floor(HOLD_MS - room - (Date.now() - started))
-      holds.push({ id: b.id, db })
+      const left = Math.floor(HOLD_MS - room - (Date.now() - started))
       if (left < 1) throw new Claimed(LATE)
       try {
-        // The database itself ends the wait when the time for beginning the work is over.
-        await db.$executeRawUnsafe(`SET lock_timeout = ${left}`)
-        // Proved first, with a hold that means nothing, from a second connection: a hold on this connection keeps others out (session-hold.ts).
-        if (!(await keepsHolds(b.databaseUrl, db))) throw new Claimed(`${b.id}: ${SHARED}. Nothing was switched on.`)
-        await db.$executeRaw`SELECT pg_advisory_lock(${ACROSS}::int, hashtext(${ref}))`
+        // The hold is a lock inside one open transaction (session-hold.ts): it is this program's own on any kind of
+        // database address, and it ends with the transaction. The database itself ends the wait for it.
+        const hold = await takeHold(b.databaseUrl, ACROSS, { text: ref }, { waitMs: left, keepMs: HOLD_MS + 60_000 }), db = open(b.databaseUrl)
+        holds.push({ id: b.id, hold, db })
         if (b.id !== own) {
           for (const u of await usesOf(db, ref)) {
             if (sameDestination(destination, u.destination)) throw new Claimed(`Payment ${ref} already paid ${u.words} of ${b.id}, into the same account. Nothing was switched on.`)
@@ -93,17 +86,14 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
         }
       } catch (error) {
         if (error instanceof Claimed) throw error
-        if (/55P03|lock timeout/i.test(String((error as { message?: string })?.message ?? error))) throw new Claimed(`Somebody else is busy with payment ${ref}. ${LATE}`)
+        if (error instanceof NoHold && error.busy) throw new Claimed(`Somebody else is busy with payment ${ref}. ${LATE}`)
         throw new Claimed(`${b.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`)
       }
     }
     if (Date.now() - started > HOLD_MS - room) throw new Claimed(LATE)
     await stillHeld()
-    // While the work runs the holds say a word now and then, so that nothing between here and the databases takes a
-    // quiet connection for a dead one.
-    quiet = setInterval(() => { for (const h of holds) void h.db.$queryRaw`SELECT 1`.catch(() => {}) }, pingMs())
     return await work(stillHeld)
-  } finally { clearInterval(quiet); for (const h of holds) await h.db.$disconnect().catch(() => {}) }
+  } finally { for (const h of holds) { await h.hold.release().catch(() => {}); await h.db.$disconnect().catch(() => {}) } }
 }
 
 /**

@@ -64,14 +64,15 @@ before(async () => {
   }
 })
 after(async () => { for (const id of IDS) { await db[id]?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`) } })
-beforeEach(async () => {
+const clear = async () => {
   for (const id of IDS) {
     await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website" RESTART IDENTITY CASCADE')
     await db[id].$executeRawUnsafe('DO $$ BEGIN IF to_regclass(\'"PaymentReview"\') IS NOT NULL THEN TRUNCATE "PaymentReview" RESTART IDENTITY; END IF; END $$')
     await db[id].studioAccount.upsert({ where: { id: 1 }, create: { id: 1 }, update: { available: 0, held: 0 } })
     for (const [i, w] of ['s', 't'].entries()) await db[id].website.create({ data: { id: w, name: w === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
   }
-})
+}
+beforeEach(clear)
 
 test('one bank account under two names (renamed between an old bill and a new one): the second business is refused, and no written review lifts it', async () => {
   const m = await bill('moyo', OLD), k = await bill('kuda', NEW)
@@ -307,8 +308,9 @@ test('something keeps the reviews busy: the claim still ends within its time, wi
   assert.strictEqual((await paid('moyo', m, 'BUSY 1', 'ecocash')).code, 0)
 })
 
-test('quiet connections are ended after 3 seconds, and the work takes 9: the holds say a word every second and the payment is counted; without that it is undone, never half done', async () => {
-  const idle = Object.fromEntries(IDS.map((id) => { const u = new URL(url(name(id))); u.searchParams.set('options', '-c idle_session_timeout=3000'); return [`VYRA_DB_${id.toUpperCase()}`, u.toString()] }))
+test('quiet connections and quiet transactions are ended after 3 seconds, and the work takes 9: the holds say a word every second and the payment is counted; without that it is undone, never half done', async () => {
+  const idle = Object.fromEntries(IDS.map((id) => { const u = new URL(url(name(id))); u.searchParams.set('options', '-c idle_session_timeout=3000 -c idle_in_transaction_session_timeout=3000'); return [`VYRA_DB_${id.toUpperCase()}`, u.toString()] }))
+  // (Since checkpoint 24 a hold is a lock inside an open transaction, so it is the database's limit on quiet TRANSACTIONS that can end it.)
   for (const [ping, ok] of [['60', false], ['1', true]] as const) {
     await db.moyo.$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE')
     const m = await bill('moyo'), was = await journal('moyo')
@@ -375,18 +377,24 @@ test('a reviewer\u2019s name or a receipt with a line break is refused; a bill p
   const k = await bill('kuda'), past = await run('bills', ['kuda', 'paid', k, await cents('kuda', k), 'USD', 'ecocash', '2026-02-30', 'MP 99', 'desk'], NEW); assert.strictEqual(past.code, 1, past.out); assert.match(past.out, /day as 2027-01-31/)
 })
 
-// Checkpoint 24 (independent review of checkpoint 23): a hold needs a connection of its own.
-test('a database address that shares connections, for this business or for another: the payment is refused before any hold is taken and nothing is switched on; a pooler that gives one connection each works', { skip: !hasPooler() && 'pgbouncer is not installed' }, async () => {
-  const m = await bill('moyo'), said = new URL(url(name('kuda'))); said.searchParams.set('pgbouncer', 'true')
-  const a1 = await paid('moyo', m, 'MP 12', 'ecocash', { VYRA_DB_KUDA: said.toString() }); assert.strictEqual(a1.code, 1, a1.out); assert.match(a1.out, /kuda: this database address shares its connections/); assert.strictEqual(await until('moyo'), null)
-  const shared = await startPooler(ADMIN, 'transaction', 6434), each = await startPooler(ADMIN, 'session', 6435)
+// Checkpoint 24 (independent review of checkpoint 23, and the separate check after it): a hold is a lock inside one open
+// transaction, so it is the program's own also where connections are shared.
+test('through a real pooler that hands connections on after every statement, with other programs busy on it: one number paid at two businesses at the same moment counts once, every round, and no hold is left behind', { skip: !hasPooler() && 'pgbouncer is not installed' }, async () => {
+  const shared = await startPooler(ADMIN, 'transaction', 6434)
+  const pooled = (id: Id) => `${shared.url(name(id))}?pgbouncer=true`, all = Object.fromEntries(IDS.map((id) => [`VYRA_DB_${id.toUpperCase()}`, pooled(id)]))
+  const busy = IDS.flatMap((id) => Array.from({ length: 3 }, () => new PrismaClient({ datasources: { db: { url: pooled(id) } }, log: [] }))); let on = true
+  const loops = busy.map(async (c) => { while (on) { await c.$queryRaw`SELECT 1`.catch(() => {}); await new Promise((r) => setTimeout(r, Math.random() * 15)) } })
+  const left = async () => { let n = 0; for (const id of IDS) n += (await db[id].$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'advisory'`)[0].n; return n }
   try {
-    for (const who of ['KUDA', 'MOYO'] as const) {
-      const r = await paid('moyo', m, 'MP 12', 'ecocash', { [`VYRA_DB_${who}`]: shared.url(name(who.toLowerCase() as Id)) }); assert.strictEqual(r.code, 1, `${who}: ${r.out}`); assert.match(r.out, /shares its connections|could not be read/, r.out); assert.strictEqual(await until('moyo'), null, who)
+    for (let round = 0; round < 4; round++) {
+      await clear(); const m = await bill('moyo'), k = await bill('kuda'), ref = `POOL ${round}`
+      const [a, b] = await Promise.all([paid('moyo', m, ref, 'ecocash', all), paid('kuda', k, ref, 'ecocash', all)])
+      assert.deepStrictEqual([a.code, b.code].sort(), [0, 1], `round ${round}: ${a.out} | ${b.out}`); assert.match(a.code ? a.out : b.out, /into the same account|Somebody else is busy/)
+      assert.strictEqual([await until('moyo'), await until('kuda')].filter(Boolean).length, 1, `round ${round}: one business is switched on`); assert.strictEqual(await left(), 0, `round ${round}: no hold left behind`)
     }
-    const locks = await db.moyo.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 1678`; assert.strictEqual(locks[0].n, 0, 'no hold on the payment was left behind on a shared connection')
-    const ok = await paid('moyo', m, 'MP 12', 'ecocash', { VYRA_DB_KUDA: each.url(name('kuda')) }); assert.strictEqual(ok.code, 0, ok.out); assert.ok(await until('moyo'))
-  } finally { shared.stop(); each.stop() }
+    // The same address without the word that tells the database client it is a pooler: it works or it is refused; nothing is left behind.
+    await clear(); const m = await bill('moyo'), plain = await paid('moyo', m, 'POOL 9', 'ecocash', { VYRA_DB_KUDA: shared.url(name('kuda')) }); assert.ok(plain.code === 0 || /could not be read/.test(plain.out), plain.out); assert.strictEqual(await left(), 0)
+  } finally { on = false; await Promise.all(loops); await Promise.all(busy.map((c) => c.$disconnect())); shared.stop() }
 })
 
 test('credits paid by hand whose money went back on the statement: the check stops while the books do not say so, or say only part', async () => {

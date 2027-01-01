@@ -2,7 +2,6 @@
 // night's run still going), and running while a release changes tables. One throwaway PostgreSQL database, made-up visits.
 //   npx tsx --test --test-force-exit experiments/vs11-isolation/nightly-overlap.test.ts
 import { hasPooler, startPooler } from './pooler'
-import { holdIsOurs } from '../../src/lib/session-hold'
 import assert from 'node:assert'
 import { execFileSync, spawn } from 'node:child_process'
 import os from 'node:os'
@@ -172,19 +171,33 @@ test('the turn is lost while a step is in the middle (the turn asks every second
   const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"reviews-cleanup"/)
 })
 
-test('a database address that shares connections: refused when it says so itself; with a real pooler that hands connections on, the turn is shown to keep nobody out and nothing is run; a pooler that gives one connection each works', { skip: !hasPooler() && 'pgbouncer is not installed' }, async () => {
-  const said = new URL(url(DB)); said.searchParams.set('pgbouncer', 'true')
-  const a1 = await night({ VYRA_DB_MOYO: said.toString() }); assert.strictEqual(a1.code, 1, a1.out); assert.match(a1.out, /moyo analytics-rollup failed, not run, the turn could not be taken/); assert.doesNotMatch(a1.out, /"job":/)
-  const shared = await startPooler(ADMIN, 'transaction', 6432), each = await startPooler(ADMIN, 'session', 6433)
+/** Other programs using the same pooler all the time, as on a busy day. */
+const traffic = (address: string, clients = 6) => { const all = Array.from({ length: clients }, () => new PrismaClient({ datasources: { db: { url: address } }, log: [] })); let on = true; const loops = all.map(async (c) => { while (on) { await c.$queryRaw`SELECT 1`.catch(() => {}); await new Promise((r) => setTimeout(r, Math.random() * 15)) } }); return async () => { on = false; await Promise.all(loops); await Promise.all(all.map((c) => c.$disconnect())) } }
+const turnsLeft = async () => (await a.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'advisory'`)[0].n
+
+test('through a real pooler that hands connections on after every statement, with other programs busy on it: four copies at once never work beside each other, the counts are those of one run, and no turn is left behind', { skip: !hasPooler() && 'pgbouncer is not installed' }, async () => {
+  const first = await night(); assert.strictEqual(first.code, 0, first.out); const alone = await counted(a)
+  const shared = await startPooler(ADMIN, 'transaction', 6432)
   try {
-    // The proof by itself: a hold taken through each kind of address, and asked about from a second connection.
-    for (const [name, address, ours] of [['direct', url(DB), true], ['one connection each', each.url(DB), true], ['handed on', `${shared.url(DB)}?pgbouncer=true`, false]] as const) {
-      const one = new URL(address); one.searchParams.set('connection_limit', '1'); const holder = new PrismaClient({ datasources: { db: { url: one.toString() } }, log: [] })
-      try { await holder.$executeRaw`SELECT pg_advisory_lock(4242::int, 7)`; assert.strictEqual(await holdIsOurs(address, 4242, { id: 7 }), ours, name) } finally { await holder.$executeRaw`SELECT pg_advisory_unlock_all()`.catch(() => {}); await holder.$disconnect() }
-    }
-    const b1 = await night({ VYRA_DB_MOYO: shared.url(DB) }); assert.strictEqual(b1.code, 1, b1.out); assert.match(b1.out, /not run, the turn could not be taken/); assert.doesNotMatch(b1.out, /"job":/)
-    const c1 = await night({ VYRA_DB_MOYO: each.url(DB) }); assert.strictEqual(c1.code, 0, c1.out); assert.match(c1.out, /"job":"reviews-cleanup"/)
-  } finally { shared.stop(); each.stop(); await a.$executeRaw`SELECT pg_advisory_unlock_all()`.catch(() => {}) }
+    const pooled = `${shared.url(DB)}?pgbouncer=true`, stop = traffic(pooled)
+    try {
+      for (let round = 0; round < 2; round++) {
+        let most = 0; const watch = setInterval(() => { void stepsWaiting().then((w) => { most = Math.max(most, w.length) }).catch(() => {}) }, 50)
+        const runs = await Promise.all([0, 1, 2, 3].map(() => night({ VYRA_DB_MOYO: pooled }))); clearInterval(watch)
+        for (const r of runs) assert.strictEqual(r.code, 0, r.out)
+        assert.strictEqual(await counted(a), alone, `round ${round}`); assert.ok(most <= 1, `at most one copy was in the counting at a time (saw ${most})`)
+      }
+      // One copy holds the turn through the pooler while its counting is made to wait: a second copy does not begin.
+      let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+      const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+      const one = night({ VYRA_DB_MOYO: pooled }); await new Promise((r) => setTimeout(r, 7_000)); const two = night({ VYRA_DB_MOYO: pooled }); await new Promise((r) => setTimeout(r, 7_000))
+      assert.strictEqual((await stepsWaiting()).length, 1, 'only the copy that has the turn is in the counting'); assert.strictEqual((await turnHolders()).length, 1)
+      free(); await release; const ends = await Promise.all([one, two]); for (const r of ends) assert.strictEqual(r.code, 0, r.out)
+    } finally { await stop() }
+    assert.strictEqual(await turnsLeft(), 0, 'no turn stays behind on a shared connection')
+    // The same address without the word that tells the database client it is a pooler: it works or it says it did not run; it never leaves a turn behind.
+    const plain = await night({ VYRA_DB_MOYO: shared.url(DB) }); assert.ok(plain.code === 0 || /not run/.test(plain.out), plain.out); assert.strictEqual(await turnsLeft(), 0)
+  } finally { shared.stop() }
 })
 
 test('the older nightly script (scripts/analytics-rollup.ts) takes the same turn: while the nightly program of the business has it, the script waits and runs after it; with the turn held for good it gives up and runs nothing', async () => {
@@ -194,5 +207,17 @@ test('the older nightly script (scripts/analytics-rollup.ts) takes the same turn
   const waiting = script(); await new Promise((r) => setTimeout(r, 8_000)); assert.strictEqual((await stepsWaiting()).length, 0, 'the script has not begun its counting')
   letGo(); await turn; const ran = await waiting; assert.strictEqual(ran.code, 0, ran.out); assert.match(ran.out, /"job":"analytics-rollup"/)
   await holder.$disconnect()
-  const said = new URL(url(DB)); said.searchParams.set('pgbouncer', 'true'); const refused = await script({ DATABASE_URL: said.toString() }); assert.strictEqual(refused.code, 1, refused.out); assert.match(refused.out, /not run, the turn could not be taken/); assert.doesNotMatch(refused.out, /"job":/)
+  // Its turn is ended in the middle (as a database that ends quiet or slow work would): the step in the middle stops, the others are not run.
+  let free!: () => void; const wait = new Promise<void>((r) => { free = r }); let locked!: () => void; const isLocked = new Promise<void>((r) => { locked = r })
+  const table = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); locked(); await wait }, { timeout: 120_000, maxWait: 20_000 }); await isLocked
+  const cut = script({ VYRA_TURN_PING_SECONDS: '1' }); await new Promise((r) => setTimeout(r, 7_000))
+  const owner = await turnHolders(); assert.strictEqual(owner.length, 1); await a.$executeRaw`SELECT pg_terminate_backend(${owner[0].pid}::int)`
+  await new Promise((r) => setTimeout(r, 3_000)); const beside = night(); await new Promise((r) => setTimeout(r, 6_000)); free(); await table
+  const ended = await cut; assert.strictEqual(ended.code, 1, ended.out); assert.doesNotMatch(ended.out, /"job":"(analytics-rollup|ranking|reviews-cleanup)"/, ended.out); assert.match(ended.out, /the turn was lost in the middle/)
+  assert.strictEqual((await beside).code, 0)
+  // With the turn held for good (and the wait cut to 3 seconds by the database) it gives up and runs nothing.
+  const holder2 = open(); let go2!: () => void; const gate2 = new Promise<void>((r) => { go2 = r }); let has2!: () => void; const holding2 = new Promise<void>((r) => { has2 = r })
+  const turn2 = holder2.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(979::int, 1)`; has2(); await gate2 }, { timeout: 120_000, maxWait: 20_000 }); await holding2
+  const short = new URL(url(DB)); short.searchParams.set('options', '-c statement_timeout=3000'); const gaveUp = await script({ DATABASE_URL: short.toString() })
+  assert.strictEqual(gaveUp.code, 1, gaveUp.out); assert.match(gaveUp.out, /not run, the turn could not be taken/); assert.doesNotMatch(gaveUp.out, /"job":/); go2(); await turn2; await holder2.$disconnect()
 })
