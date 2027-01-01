@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+ok 1 - the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+  ---
+  duration_ms: 7514.829503
+  type: 'test'
+  ...
+# Subtest: a copy that is stopped in the middle does not keep the next night out
+ok 2 - a copy that is stopped in the middle does not keep the next night out
+  ---
+  duration_ms: 9026.579379
+  type: 'test'
+  ...
+# Subtest: the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+ok 3 - the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+  ---
+  duration_ms: 1981.985361
+  type: 'test'
+  ...
+# Subtest: the ordering of products by interest, six runs at the same moment: one after the other, the same result
+ok 4 - the ordering of products by interest, six runs at the same moment: one after the other, the same result
+  ---
+  duration_ms: 724.285277
+  type: 'test'
+  ...
+# Subtest: a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+ok 5 - a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+  ---
+  duration_ms: 2850.323597
+  type: 'test'
+  ...
+# Subtest: the turn cannot be taken (another copy has it and the database cuts the wait short): nothing is run or written, it says so, and a later run does the work
+ok 6 - the turn cannot be taken (another copy has it and the database cuts the wait short): nothing is run or written, it says so, and a later run does the work
+  ---
+  duration_ms: 6534.771873
+  type: 'test'
+  ...
+# Subtest: the database ends idle work after 3 seconds while the counting is made to wait: the turn stays, and a second copy waits for it
+ok 7 - the database ends idle work after 3 seconds while the counting is made to wait: the turn stays, and a second copy waits for it
+  ---
+  duration_ms: 16651.098225
+  type: 'test'
+  ...
+# Subtest: the turn's connection is ended in the middle: the step that runs may finish, the steps after it are not run, it is reported as failed, and a later run works
+ok 8 - the turn's connection is ended in the middle: the step that runs may finish, the steps after it are not run, it is reported as failed, and a later run works
+  ---
+  duration_ms: 8129.620517
+  type: 'test'
+  ...
+# Subtest: quiet connections are ended after 3 seconds while the counting is made to wait 9: the turn says a word every second and stays; a second copy waits
+ok 9 - quiet connections are ended after 3 seconds while the counting is made to wait 9: the turn says a word every second and stays; a second copy waits
+  ---
+  duration_ms: 16205.886591
+  type: 'test'
+  ...
+# Subtest: the turn is lost while a step is in the middle (the turn asks every second): that step is stopped at its next question, the steps after it are not run, a later run works
+ok 10 - the turn is lost while a step is in the middle (the turn asks every second): that step is stopped at its next question, the steps after it are not run, a later run works
+  ---
+  duration_ms: 10928.474364
+  type: 'test'
+  ...
+# Subtest: a database address that shares connections: refused when it says so itself; with a real pooler that hands connections on, the turn is shown to keep nobody out and nothing is run; a pooler that gives one connection each works
+ok 11 - a database address that shares connections: refused when it says so itself; with a real pooler that hands connections on, the turn is shown to keep nobody out and nothing is run; a pooler that gives one connection each works
+  ---
+  duration_ms: 2384.860631
+  type: 'test'
+  ...
+# Subtest: the older nightly script (scripts/analytics-rollup.ts) takes the same turn: while the nightly program of the business has it, the script waits and runs after it; with the turn held for good it gives up and runs nothing
+ok 12 - the older nightly script (scripts/analytics-rollup.ts) takes the same turn: while the nightly program of the business has it, the script waits and runs after it; with the turn held for good it gives up and runs nothing
+  ---
+  duration_ms: 8863.577083
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 92349.174168

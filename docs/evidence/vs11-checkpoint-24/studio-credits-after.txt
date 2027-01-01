@@ -2,177 +2,177 @@ TAP version 13
 # Subtest: 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
 ok 1 - 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
   ---
-  duration_ms: 202.672324
+  duration_ms: 247.155518
   type: 'test'
   ...
 # Subtest: three photos and a description use 80, and asking again costs nothing more
 ok 2 - three photos and a description use 80, and asking again costs nothing more
   ---
-  duration_ms: 334.378044
+  duration_ms: 326.165142
   type: 'test'
   ...
-# [capture] step failed for draft 2929 The image service is busy
-# [capture] step failed for draft 2929 The image service is busy
+# [capture] step failed for draft 3024 The image service is busy
+# [capture] step failed for draft 3024 The image service is busy
 # Subtest: two photos and a description: 55 used and 25 given back when the owner finishes with those
 ok 3 - two photos and a description: 55 used and 25 given back when the owner finishes with those
   ---
-  duration_ms: 306.308218
+  duration_ms: 341.42226
   type: 'test'
   ...
-# [capture] step failed for draft 2930 The writer is busy
+# [capture] step failed for draft 3025 The writer is busy
 # Subtest: nothing made and thrown away: all 100 come back
 ok 4 - nothing made and thrown away: all 100 come back
   ---
-  duration_ms: 122.910589
+  duration_ms: 135.042229
   type: 'test'
   ...
-# [capture] step failed for draft 2931 This needs 80 credits and you have 79. Your photos are kept. Add credits, then try again.
+# [capture] step failed for draft 3026 This needs 80 credits and you have 79. Your photos are kept. Add credits, then try again.
 # Subtest: not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
 ok 5 - not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
   ---
-  duration_ms: 289.960013
+  duration_ms: 282.238771
   type: 'test'
   ...
 # Subtest: own photos: only the description is paid
 ok 6 - own photos: only the description is paid
   ---
-  duration_ms: 98.253871
+  duration_ms: 109.162992
   type: 'test'
   ...
 # Subtest: a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
 ok 7 - a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
   ---
-  duration_ms: 520.889253
+  duration_ms: 563.490819
   type: 'test'
   ...
 # Subtest: another look is new work from the first time: its price is agreed first, and a mistake in it is free again
 ok 8 - another look is new work from the first time: its price is agreed first, and a mistake in it is free again
   ---
-  duration_ms: 474.098582
+  duration_ms: 506.606932
   type: 'test'
   ...
 # Subtest: the owner has to say why, and the words reach the photo’s instructions without loosening the rules
 ok 9 - the owner has to say why, and the words reach the photo’s instructions without loosening the rules
   ---
-  duration_ms: 345.094672
+  duration_ms: 334.154978
   type: 'test'
   ...
 # Subtest: two answers for one photo are charged once
 ok 10 - two answers for one photo are charged once
   ---
-  duration_ms: 470.286999
+  duration_ms: 476.829076
   type: 'test'
   ...
 # Subtest: a payment counts once, and giving back, undoing and paying back are different things
 ok 11 - a payment counts once, and giving back, undoing and paying back are different things
   ---
-  duration_ms: 101.718385
+  duration_ms: 95.967691
   type: 'test'
   ...
-# [capture] step failed for draft 2938 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# [capture] step failed for draft 3033 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
 # Subtest: the owner’s own monthly limit
 ok 12 - the owner’s own monthly limit
   ---
-  duration_ms: 508.081837
+  duration_ms: 513.014016
   type: 'test'
   ...
 # Subtest: AI that no credits pay for is off where businesses share a server, and a single shop is as before
 ok 13 - AI that no credits pay for is off where businesses share a server, and a single shop is as before
   ---
-  duration_ms: 91.075187
+  duration_ms: 95.790698
   type: 'test'
   ...
 # Subtest: a trial, a plan, a payment and a change of plan never touch the credits
 ok 14 - a trial, a plan, a payment and a change of plan never touch the credits
   ---
-  duration_ms: 100.39778
+  duration_ms: 94.500452
   type: 'test'
   ...
 # \# thrown away at the moment of making, 24 rounds: {"thrownFirst":0,"madeFirst":0,"refused":24}
 # Subtest: thrown away at the very moment a photo is being made, many times over: a draft that gave its credits back stays thrown away, and nothing is delivered that was not paid
 ok 15 - thrown away at the very moment a photo is being made, many times over: a draft that gave its credits back stays thrown away, and nothing is delivered that was not paid
   ---
-  duration_ms: 3931.52869
+  duration_ms: 3998.354941
   type: 'test'
   ...
-# [capture] step failed for draft 2965 The image service is busy
+# [capture] step failed for draft 3060 The image service is busy
 # Subtest: a making that took so long that it was given up: the draft is thrown away meanwhile, and the late photo is not kept, not charged and does not bring the draft back
 ok 16 - a making that took so long that it was given up: the draft is thrown away meanwhile, and the late photo is not kept, not charged and does not bring the draft back
   ---
-  duration_ms: 296.254408
+  duration_ms: 310.886515
   type: 'test'
   ...
-# [capture] step failed for draft 2967 The image service is busy
-# [capture] step failed for draft 2967 The image service is busy
-# [capture] step failed for draft 2973 The image service is busy
-# [capture] step failed for draft 2973 The image service is busy
-# [capture] step failed for draft 2979 The image service is busy
-# [capture] step failed for draft 2979 The image service is busy
-# [capture] step failed for draft 2985 The image service is busy
-# [capture] step failed for draft 2985 The image service is busy
-# [capture] step failed for draft 2991 The image service is busy
-# [capture] step failed for draft 2991 The image service is busy
-# [capture] step failed for draft 2997 The image service is busy
-# [capture] step failed for draft 2997 The image service is busy
+# [capture] step failed for draft 3062 The image service is busy
+# [capture] step failed for draft 3062 The image service is busy
+# [capture] step failed for draft 3068 The image service is busy
+# [capture] step failed for draft 3068 The image service is busy
+# [capture] step failed for draft 3074 The image service is busy
+# [capture] step failed for draft 3074 The image service is busy
+# [capture] step failed for draft 3080 The image service is busy
+# [capture] step failed for draft 3080 The image service is busy
+# [capture] step failed for draft 3086 The image service is busy
+# [capture] step failed for draft 3086 The image service is busy
+# [capture] step failed for draft 3092 The image service is busy
+# [capture] step failed for draft 3092 The image service is busy
 # Subtest: the same moment, pair by pair: two "another look" taps, finish and throw away, throw away twice, two requests under a monthly limit, and money going back while credits are being set aside
 ok 17 - the same moment, pair by pair: two "another look" taps, finish and throw away, throw away twice, two requests under a monthly limit, and money going back while credits are being set aside
   ---
-  duration_ms: 5001.621692
+  duration_ms: 5176.250702
   type: 'test'
   ...
-# [capture] step failed for draft 3004 The image service is busy
-# [capture] step failed for draft 3005 The image service is busy
-# [capture] step failed for draft 3005 The image service is busy
-# [capture] step failed for draft 3006 The image service is busy
+# [capture] step failed for draft 3099 The image service is busy
+# [capture] step failed for draft 3100 The image service is busy
+# [capture] step failed for draft 3100 The image service is busy
+# [capture] step failed for draft 3101 The image service is busy
 # Subtest: a making that was given up answers after the draft went on without it: paid photos are not wiped, a paid new look is not replaced by the old photo, a finished draft does not change
 ok 18 - a making that was given up answers after the draft went on without it: paid photos are not wiped, a paid new look is not replaced by the old photo, a finished draft does not change
   ---
-  duration_ms: 1370.296995
+  duration_ms: 1199.80006
   type: 'test'
   ...
-# [capture] step failed for draft 3007 The image service is busy
-# [capture] step failed for draft 3007 The image service is busy
+# [capture] step failed for draft 3102 The image service is busy
+# [capture] step failed for draft 3102 The image service is busy
 # Subtest: a photo sent back as a mistake that could not be made again: finishing without it gives its 25 back, once; a photo sent back for another look does not
 ok 19 - a photo sent back as a mistake that could not be made again: finishing without it gives its 25 back, once; a photo sent back for another look does not
   ---
-  duration_ms: 830.831575
+  duration_ms: 702.648709
   type: 'test'
   ...
-# [capture] step failed for draft 3009 The image service is busy
-# [capture] step failed for draft 3009 The image service is busy
+# [capture] step failed for draft 3104 The image service is busy
+# [capture] step failed for draft 3104 The image service is busy
 # Subtest: decision 1: a mistake that could not be corrected is not paid, also when the draft is thrown away, and never twice
 ok 20 - decision 1: a mistake that could not be corrected is not paid, also when the draft is thrown away, and never twice
   ---
-  duration_ms: 933.439242
+  duration_ms: 834.691176
   type: 'test'
   ...
-# [capture] step failed for draft 3012 The image service is busy
+# [capture] step failed for draft 3107 The image service is busy
 # Subtest: decision 2: another look that fails leaves the first photo, gives the 25 for the look back at once, charges nothing more; asked again it is charged once
 ok 21 - decision 2: another look that fails leaves the first photo, gives the 25 for the look back at once, charges nothing more; asked again it is charged once
   ---
-  duration_ms: 493.842702
+  duration_ms: 502.446443
   type: 'test'
   ...
-# [capture] step failed for draft 3015 The image service is busy
-# [capture] step failed for draft 3015 The image service is busy
+# [capture] step failed for draft 3110 The image service is busy
+# [capture] step failed for draft 3110 The image service is busy
 # Subtest: decision 2: another look asked and not made when the owner finishes or throws away: finishing uses the first photo; nothing is given back for a photo that is there
 ok 22 - decision 2: another look asked and not made when the owner finishes or throws away: finishing uses the first photo; nothing is given back for a photo that is there
   ---
-  duration_ms: 898.215646
+  duration_ms: 872.961838
   type: 'test'
   ...
 # Subtest: a photo that the draft does not keep is not left in storage: thrown away meanwhile, or overtaken by a second making
 ok 23 - a photo that the draft does not keep is not left in storage: thrown away meanwhile, or overtaken by a second making
   ---
-  duration_ms: 423.81358
+  duration_ms: 394.434742
   type: 'test'
   ...
-# [capture] step failed for draft 3019 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
-# [capture] step failed for draft 3020 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# [capture] step failed for draft 3114 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# [capture] step failed for draft 3115 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
 # Subtest: the monthly limit at the turn of a month: last month’s use does not count, what is set aside does, and use is counted in the month it is charged
 ok 24 - the monthly limit at the turn of a month: last month’s use does not count, what is set aside does, and use is counted in the month it is charged
   ---
-  duration_ms: 372.085828
+  duration_ms: 339.007274
   type: 'test'
   ...
 1..24
@@ -183,4 +183,4 @@ ok 24 - the monthly limit at the turn of a month: last month’s use does not co
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 19348.919522
+# duration_ms 19738.718038

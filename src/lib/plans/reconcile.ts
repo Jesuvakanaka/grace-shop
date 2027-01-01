@@ -79,7 +79,10 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
     if (unsure) look.push(`${unsure} request${unsure === 1 ? '' : 's'} to the AI never got an answer. The shop paid nothing for them; ask the AI company (server/studio-costs.ts).`)
     const of = (kind: string, field: 'available' | 'held') => entries.filter((e) => e.kind === kind).reduce((n, e) => n + e[field], 0)
     for (const c of changes) if (c.kind === 'PAID' && c.reference && !c.reference.startsWith('V-')) references.push({ reference: tidyReference(c.reference), number: 'a website, by hand', paidTo: '', destination: null })
-    for (const e of hand) if (/^fund-/i.test(e.eventId)) references.push({ reference: tidyReference(e.eventId.slice(5)), number: 'credits, by hand', paidTo: '', destination: null })
+    // Credits paid by hand and paid back in money under the same number, all of them (studio-credits.ts refund): the
+    // payment went back, and the statement is expected to show that.
+    const paidBack = (reference: string) => entries.filter((x) => x.kind === 'REFUND' && /^refund-/i.test(x.eventId) && tidyReference(x.eventId.slice(7)) === reference).reduce((n, x) => n - x.available, 0)
+    for (const e of hand) if (/^fund-/i.test(e.eventId)) { const reference = tidyReference(e.eventId.slice(5)); references.push({ reference, number: 'credits, by hand', paidTo: '', destination: null, ...(paidBack(reference) === e.available ? { returned: true } : {}) }) }
     return { wrong, look, ...r, bills: bills.length, credits: { available: account.available, held: account.held, bought: of('FUND', 'available') - byHand, byHand, used: 0 - of('CHARGE', 'held') - of('REVERSAL', 'available'), back: 0 - of('REFUND', 'available') }, references }
   }, { isolationLevel: 'RepeatableRead' })
 }

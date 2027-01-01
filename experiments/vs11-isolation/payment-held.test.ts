@@ -4,6 +4,7 @@
 //  2. a number written down by hand blocks the number at every other business, until the same written review.
 // Real operator commands as their own processes, four throwaway PostgreSQL databases, made-up data, no provider.
 //   npx tsx --test --test-force-exit experiments/vs11-isolation/payment-held.test.ts
+import { hasPooler, startPooler } from './pooler'
 import assert from 'node:assert'
 import { execFileSync, spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
@@ -372,4 +373,36 @@ test('a reviewer\u2019s name or a receipt with a line break is refused; a bill p
   const same = await again(today); assert.strictEqual(same.code, 0, same.out); assert.match(same.out, /Already written before/)
   const other = await again(new Date(Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10)); assert.strictEqual(other.code, 1, other.out); assert.match(other.out, /other details/)
   const k = await bill('kuda'), past = await run('bills', ['kuda', 'paid', k, await cents('kuda', k), 'USD', 'ecocash', '2026-02-30', 'MP 99', 'desk'], NEW); assert.strictEqual(past.code, 1, past.out); assert.match(past.out, /day as 2027-01-31/)
+})
+
+// Checkpoint 24 (independent review of checkpoint 23): a hold needs a connection of its own.
+test('a database address that shares connections, for this business or for another: the payment is refused before any hold is taken and nothing is switched on; a pooler that gives one connection each works', { skip: !hasPooler() && 'pgbouncer is not installed' }, async () => {
+  const m = await bill('moyo'), said = new URL(url(name('kuda'))); said.searchParams.set('pgbouncer', 'true')
+  const a1 = await paid('moyo', m, 'MP 12', 'ecocash', { VYRA_DB_KUDA: said.toString() }); assert.strictEqual(a1.code, 1, a1.out); assert.match(a1.out, /kuda: this database address shares its connections/); assert.strictEqual(await until('moyo'), null)
+  const shared = await startPooler(ADMIN, 'transaction', 6434), each = await startPooler(ADMIN, 'session', 6435)
+  try {
+    for (const who of ['KUDA', 'MOYO'] as const) {
+      const r = await paid('moyo', m, 'MP 12', 'ecocash', { [`VYRA_DB_${who}`]: shared.url(name(who.toLowerCase() as Id)) }); assert.strictEqual(r.code, 1, `${who}: ${r.out}`); assert.match(r.out, /shares its connections|could not be read/, r.out); assert.strictEqual(await until('moyo'), null, who)
+    }
+    const locks = await db.moyo.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND classid = 1678`; assert.strictEqual(locks[0].n, 0, 'no hold on the payment was left behind on a shared connection')
+    const ok = await paid('moyo', m, 'MP 12', 'ecocash', { VYRA_DB_KUDA: each.url(name('kuda')) }); assert.strictEqual(ok.code, 0, ok.out); assert.ok(await until('moyo'))
+  } finally { shared.stop(); each.stop() }
+})
+
+test('credits paid by hand whose money went back on the statement: the check stops while the books do not say so, or say only part', async () => {
+  const file = path.join(os.tmpdir(), `vs11-statement-hand-${process.pid}.csv`), HEAD = 'day,account,amount,currency,reference,state\n', credits = (what: string, n: string) => run('studio-credits', ['moyo', what, n, 'MP 50', 'desk'], null)
+  const fund = await credits('fund', '500'); assert.strictEqual(fund.code, 0, fund.out)
+  const check = (csv: string) => { writeFileSync(file, HEAD + csv); return run('bills', ['statement', file, 'ecocash']) }
+  // Not paid back in the books, and the statement shows it going back: stop.
+  const early = await check(`${today},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,5.00,USD,MP 50,reversed\n`); assert.strictEqual(early.code, 1, early.out)
+  const part = await credits('refund', '200'); assert.strictEqual(part.code, 0, part.out)
+  assert.strictEqual((await check(`${today},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,5.00,USD,MP 50,reversed\n`)).code, 1, 'only part was paid back in the books')
+})
+test('credits by hand, all paid back: passes with all of the money going back, stops with less', async () => {
+  const file = path.join(os.tmpdir(), `vs11-statement-hand2-${process.pid}.csv`), HEAD = 'day,account,amount,currency,reference,state\n', credits = (what: string, n: string) => run('studio-credits', ['moyo', what, n, 'MP 50', 'desk'], null)
+  assert.strictEqual((await credits('fund', '500')).code, 0); assert.strictEqual((await credits('refund', '500')).code, 0)
+  const check = (csv: string) => { writeFileSync(file, HEAD + csv); return run('bills', ['statement', file, 'ecocash']) }
+  const all = await check(`${today},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,5.00,USD,MP 50,reversed\n`); assert.strictEqual(all.code, 0, all.out); assert.match(all.out, /look: moyo credits, by hand: written down by hand as gone back/)
+  const less = await check(`${today},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,1.00,USD,MP 50,reversed\n`); assert.strictEqual(less.code, 1, less.out); assert.match(less.out, /Not all of it went back/)
+  const none = await check(`${today},ecocash,5.00,USD,MP 50,settled\n`); assert.strictEqual(none.code, 1, none.out)
 })

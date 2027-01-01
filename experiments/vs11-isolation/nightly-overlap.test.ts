@@ -1,6 +1,8 @@
 // ZP-979: the nightly work running twice at the same moment for one business (two copies of the job during a release, or last
 // night's run still going), and running while a release changes tables. One throwaway PostgreSQL database, made-up visits.
 //   npx tsx --test --test-force-exit experiments/vs11-isolation/nightly-overlap.test.ts
+import { hasPooler, startPooler } from './pooler'
+import { holdIsOurs } from '../../src/lib/session-hold'
 import assert from 'node:assert'
 import { execFileSync, spawn } from 'node:child_process'
 import os from 'node:os'
@@ -157,4 +159,40 @@ test('quiet connections are ended after 3 seconds while the counting is made to 
   const ends = await Promise.all([first, second]); assert.strictEqual(ends[0].code, 0, ends[0].out); assert.match(ends[0].out, /"job":"reviews-cleanup"/); assert.strictEqual(await counted(a), alone)
   // The second copy waited for its turn with a quiet connection of its own; whether it then ran or was ended, it never ran beside the first.
   assert.ok(ends[1].code === 0 || /not run/.test(ends[1].out), ends[1].out)
+})
+
+// Checkpoint 24 (independent review of checkpoint 23).
+test('the turn is lost while a step is in the middle (the turn asks every second): that step is stopped at its next question, the steps after it are not run, a later run works', async () => {
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  const run = night({ VYRA_TURN_PING_SECONDS: '1' }); await new Promise((r) => setTimeout(r, 7_000))
+  const held = await turnHolders(); assert.strictEqual(held.length, 1); await a.$executeRaw`SELECT pg_terminate_backend(${held[0].pid}::int)`
+  await new Promise((r) => setTimeout(r, 3_000)); free(); await release; const r = await run
+  assert.strictEqual(r.code, 1, r.out); assert.doesNotMatch(r.out, /"job":"(analytics-rollup|ranking|reviews-cleanup)"/, r.out); assert.match(r.out, /moyo analytics-rollup failed/); assert.match(r.out, /moyo ranking failed, not run, the turn was lost in the middle/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./)
+  const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"reviews-cleanup"/)
+})
+
+test('a database address that shares connections: refused when it says so itself; with a real pooler that hands connections on, the turn is shown to keep nobody out and nothing is run; a pooler that gives one connection each works', { skip: !hasPooler() && 'pgbouncer is not installed' }, async () => {
+  const said = new URL(url(DB)); said.searchParams.set('pgbouncer', 'true')
+  const a1 = await night({ VYRA_DB_MOYO: said.toString() }); assert.strictEqual(a1.code, 1, a1.out); assert.match(a1.out, /moyo analytics-rollup failed, not run, the turn could not be taken/); assert.doesNotMatch(a1.out, /"job":/)
+  const shared = await startPooler(ADMIN, 'transaction', 6432), each = await startPooler(ADMIN, 'session', 6433)
+  try {
+    // The proof by itself: a hold taken through each kind of address, and asked about from a second connection.
+    for (const [name, address, ours] of [['direct', url(DB), true], ['one connection each', each.url(DB), true], ['handed on', `${shared.url(DB)}?pgbouncer=true`, false]] as const) {
+      const one = new URL(address); one.searchParams.set('connection_limit', '1'); const holder = new PrismaClient({ datasources: { db: { url: one.toString() } }, log: [] })
+      try { await holder.$executeRaw`SELECT pg_advisory_lock(4242::int, 7)`; assert.strictEqual(await holdIsOurs(address, 4242, { id: 7 }), ours, name) } finally { await holder.$executeRaw`SELECT pg_advisory_unlock_all()`.catch(() => {}); await holder.$disconnect() }
+    }
+    const b1 = await night({ VYRA_DB_MOYO: shared.url(DB) }); assert.strictEqual(b1.code, 1, b1.out); assert.match(b1.out, /not run, the turn could not be taken/); assert.doesNotMatch(b1.out, /"job":/)
+    const c1 = await night({ VYRA_DB_MOYO: each.url(DB) }); assert.strictEqual(c1.code, 0, c1.out); assert.match(c1.out, /"job":"reviews-cleanup"/)
+  } finally { shared.stop(); each.stop(); await a.$executeRaw`SELECT pg_advisory_unlock_all()`.catch(() => {}) }
+})
+
+test('the older nightly script (scripts/analytics-rollup.ts) takes the same turn: while the nightly program of the business has it, the script waits and runs after it; with the turn held for good it gives up and runs nothing', async () => {
+  const script = (more: Record<string, string> = {}) => new Promise<{ code: number; out: string }>((done) => { const p = spawn('npx', ['tsx', 'scripts/analytics-rollup.ts'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(DB), GRACE_IMAGE_STORAGE: 'local', ...more } }); let out = ''; p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out })) })
+  const holder = open(); let letGo!: () => void; const gate = new Promise<void>((r) => { letGo = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const turn = holder.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(979::int, 1)`; has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  const waiting = script(); await new Promise((r) => setTimeout(r, 8_000)); assert.strictEqual((await stepsWaiting()).length, 0, 'the script has not begun its counting')
+  letGo(); await turn; const ran = await waiting; assert.strictEqual(ran.code, 0, ran.out); assert.match(ran.out, /"job":"analytics-rollup"/)
+  await holder.$disconnect()
+  const said = new URL(url(DB)); said.searchParams.set('pgbouncer', 'true'); const refused = await script({ DATABASE_URL: said.toString() }); assert.strictEqual(refused.code, 1, refused.out); assert.match(refused.out, /not run, the turn could not be taken/); assert.doesNotMatch(refused.out, /"job":/)
 })

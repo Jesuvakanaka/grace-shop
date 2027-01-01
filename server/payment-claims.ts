@@ -12,6 +12,7 @@
 //    who has seen two different receipts writes that down (`reviewDistinct`, server/bills.ts <business> distinct ...), for
 //    exactly what was counted there; then the claim goes through. A later, third use is held again.
 // A business that cannot be read stops everything: it is not known whether the payment was used there.
+import { keepsHolds, saysPooled, SHARED } from '../src/lib/session-hold'
 import { PrismaClient } from '@prisma/client'
 import { billUses, byHand, sameDestination, tidyReference, type StillHeld, receiptKey } from '../src/lib/plans/payment-once'
 import type { DirectoryEntry } from './directory'
@@ -74,12 +75,15 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
   }
   try {
     for (const b of inOrder) {
+      if (saysPooled(b.databaseUrl)) throw new Claimed(`${b.id}: ${SHARED}. Nothing was switched on.`)
       const db = single(b.databaseUrl), left = Math.floor(HOLD_MS - room - (Date.now() - started))
       holds.push({ id: b.id, db })
       if (left < 1) throw new Claimed(LATE)
       try {
         // The database itself ends the wait when the time for beginning the work is over.
         await db.$executeRawUnsafe(`SET lock_timeout = ${left}`)
+        // Proved first, with a hold that means nothing, from a second connection: a hold on this connection keeps others out (session-hold.ts).
+        if (!(await keepsHolds(b.databaseUrl, db))) throw new Claimed(`${b.id}: ${SHARED}. Nothing was switched on.`)
         await db.$executeRaw`SELECT pg_advisory_lock(${ACROSS}::int, hashtext(${ref}))`
         if (b.id !== own) {
           for (const u of await usesOf(db, ref)) {

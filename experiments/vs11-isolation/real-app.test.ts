@@ -1595,3 +1595,40 @@ test('approval: an old open product form never approves a price, photo or taking
   assert.strictEqual((await save(id, { ...blind, description: 'Linen.' })).status, 409)
   const fine = await save(id, { ...formOf(await opened(A, id)), description: 'Linen.' }); assert.strictEqual(fine.status, 200, fine.text)
 })
+
+// Checkpoint 24 (independent review of checkpoint 23: "session concurrency" for credits): through the app's own pages.
+test('AI credits, the owner signed in on two phones and a manager on a third: "another look" tapped on all three at the same moment is set aside once; thrown away on one while another makes a photo never leaves credits set aside or a photo unpaid', async () => {
+  const boss = await db.a.user.findFirstOrThrow({ where: { role: 'OWNER' } })
+  await db.a.user.upsert({ where: { username: 'two-manager' }, create: { username: 'two-manager', password: boss.password, fullName: 'two-manager', role: 'MANAGER' }, update: { role: 'MANAGER', active: true } })
+  const signIn = async (username: string) => { const r = await call(A.adminHost, '/api/auth/login', { json: { username, password: A.password } }); assert.strictEqual(r.status, 200, `${username}: ${r.text}`); return r.headers['set-cookie']![0].split(';')[0] }
+  const one = await signIn(boss.username); await new Promise((r) => setTimeout(r, 1_200)); const two = await signIn(boss.username), manager = await signIn('two-manager'); assert.notStrictEqual(one, two)
+  const as = (cookie: string, url: string, method = 'POST', json: unknown = {}) => call(A.adminHost, url, { cookie, method, json })
+  await db.a.$transaction([db.a.studioEntry.create({ data: { eventId: `fund-two-phones-${Date.now()}`, kind: 'FUND', available: 1000, held: 0, actor: 'vyra' } }), db.a.studioAccount.update({ where: { id: 1 }, data: { available: { increment: 1000 } } })])
+  const account = () => db.a.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), journal = async () => { const { _sum } = await db.a.studioEntry.aggregate({ _sum: { available: true, held: true } }); return [_sum.available ?? 0, _sum.held ?? 0] }
+  const adds = async () => { const x = await account(); assert.deepStrictEqual(await journal(), [x.available, x.held], 'the journal adds up to the balance'); return x }
+  const piece = async () => (await db.a.captureDraft.create({ data: { imageMode: 'AI', referenceKeys: [await upload(A, '#335577')], generatedKeys: ['', '', ''] } })).id
+  const make = async (id: number, cookie = one) => { let d; for (let i = 0; i < 10 && d?.status !== 'READY' && d?.status !== 'FAILED'; i++) d = JSON.parse((await as(cookie, `/api/capture/${id}/run`)).text).draft; return d }
+  const heldFor = async (id: number) => (await db.a.studioEntry.aggregate({ where: { draftId: id }, _sum: { held: true } }))._sum.held ?? 0
+  // Another look, on both phones at once, four times over.
+  const id = await piece(); assert.strictEqual((await make(id)).status, 'READY')
+  const look = { slot: 1, reason: 'change', words: 'A darker background', agreed: true }
+  for (let round = 0; round < 4; round++) {
+    const before = await adds(), taps = await Promise.all([one, two, manager].map((who) => as(who, `/api/capture/${id}/regenerate`, 'POST', look)))
+    assert.ok(taps.every((t) => t.status === 200 || t.status === 409), taps.map((t) => `${t.status} ${t.text}`).join(' | ')); assert.ok(taps.some((t) => t.status === 200))
+    const after = await adds(); assert.deepStrictEqual([before.available - after.available, after.held - before.held], [25, 25], `round ${round}: set aside once`)
+    const [d1, d2] = await Promise.all([make(id, one), make(id, two)]); assert.ok([d1.status, d2.status].includes('READY'), `${d1.status} ${d2.status}`); assert.strictEqual(await heldFor(id), 0, `round ${round}`)
+    assert.strictEqual(await db.a.studioEntry.count({ where: { draftId: id, unit: 'photo-1', kind: 'CHARGE' } }), round + 2, `round ${round}: charged once`)
+  }
+  // One phone throws the draft away while the other makes its photos.
+  const tally = { thrown: 0, refused: 0 }
+  for (let round = 0; round < 5; round++) {
+    const d = await piece(); await as(one, `/api/capture/${d}/run`)
+    const [step, away] = await Promise.all([as(two, `/api/capture/${d}/run`), (async () => { await new Promise((r) => setTimeout(r, round * 3)); return as(one, `/api/capture/${d}`, 'DELETE') })()])
+    assert.ok([200, 400, 409].includes(step.status) && [200, 409].includes(away.status), `round ${round}: ${step.status} ${step.text} | ${away.status} ${away.text}`)
+    if (away.status !== 200) { tally.refused++; assert.strictEqual((await as(one, `/api/capture/${d}`, 'DELETE')).status, 200) } else tally.thrown++
+    const row = await db.a.captureDraft.findUniqueOrThrow({ where: { id: d } }), kinds = (await db.a.studioEntry.findMany({ where: { draftId: d }, orderBy: { id: 'asc' } })).map((e) => e.kind)
+    assert.strictEqual(row.status, 'REJECTED', `round ${round}`); assert.strictEqual(await heldFor(d), 0, `round ${round}: nothing stays set aside`); assert.strictEqual(row.generatedKeys.filter(Boolean).length, kinds.filter((k) => k === 'CHARGE').length - 1, `round ${round}: every photo kept is a photo paid (${kinds.join(' ')})`)
+    assert.strictEqual((await as(two, `/api/capture/${d}/run`)).status, 400); await adds()
+  }
+  console.log(`# two phones, thrown away while making, 5 rounds: ${JSON.stringify(tally)}`)
+})
