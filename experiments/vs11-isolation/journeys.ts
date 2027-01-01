@@ -505,6 +505,9 @@ async function main() {
       if (await notice()) await o.getByTestId('add-sites-looked').check()
       await saveNow(); return { before, after: await state() }
     }
+    // The shirt is also on the second website of this business, with its own price and photo: that offer must never move.
+    await dm.websiteOffer.create({ data: { websiteId: 'tech', productId: shirtId, title: 'Shirt on the second website', priceUsd: 33, imageKeys: [otherPhoto], live: true } })
+    check(/"tech",true,false,33/.test((await state()).others), `the shirt is on the second website too, at its own $33: ${(await state()).others}`)
     const price = await twice('waiting price', () => dm.websiteOffer.update({ where: offer, data: { priceUsd: 70, live: false, needsApproval: true } }), false)
     check(price.after.live && !price.after.waiting && price.after.price === 70 && price.after.approvals === price.before.approvals + 1 && price.after.stock === price.before.stock && price.after.others === price.before.others, `waiting price: after the explicit yes, exactly one approval, $70 on show, stock and the other website unchanged: ${JSON.stringify(price.after)}`)
     const photo = await twice('waiting photo', () => dm.websiteOffer.update({ where: offer, data: { imageKeys: was.imageKeys, live: false, needsApproval: true } }), false)
@@ -514,6 +517,8 @@ async function main() {
     const taken = await twice('taken off', () => dm.websiteOffer.update({ where: offer, data: { live: false } }), false)
     check(!taken.after.live && taken.after.approvals === taken.before.approvals && taken.after.stock === taken.before.stock && taken.after.others === taken.before.others, `taken off: it stays off, no approval: ${JSON.stringify(taken.after)}`)
 
+    check(/"tech",true,false,33/.test((await state()).others), `after all four cases the second website still has its own offer, untouched: ${(await state()).others}`)
+    await dm.websiteOffer.delete({ where: { websiteId_productId: { websiteId: 'tech', productId: shirtId } } })
     // Put back as it was, so the next steps find the shop as before.
     // (As an approver, in one transaction: a change of the description by anybody else would itself take the shirt off its website.)
     await dm.$transaction(async (tx) => { await tx.$executeRaw`SELECT set_config('vyra.approver', 'owner', true)`; await tx.product.update({ where: { id: shirtId }, data: { publicDescription: wasText } }); await tx.websiteOffer.update({ where: offer, data: { title: was.title, priceUsd: was.priceUsd, imageKeys: was.imageKeys, live: was.live, needsApproval: was.needsApproval } }) })
