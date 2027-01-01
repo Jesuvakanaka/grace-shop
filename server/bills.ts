@@ -2,6 +2,7 @@
 // Nothing here takes money. docs/deployment/vyra-bills.md
 //   npx tsx server/bills.ts list                                              bills that wait for money
 //   npx tsx server/bills.ts check                                             does everything add up, for every business
+//   npx tsx server/bills.ts statement <file.csv> <account> [<account>]        is every counted payment on the statement of these accounts
 //   npx tsx server/bills.ts <business> show
 //   npx tsx server/bills.ts <business> paid <bill> <amount, e.g. 54.00> <currency> <account> <day the money arrived> <payment number> <who>
 //   npx tsx server/bills.ts <business> returned <bill> <why> <who>            the money went back
@@ -11,10 +12,12 @@
 //   npx tsx server/bills.ts <business> bigger <website> <plan> <who>
 //   npx tsx server/bills.ts <business> setup <website> <assisted|managed> <who>
 //   npx tsx server/bills.ts <business> cancel <bill> <who>
+import { readFileSync } from 'node:fs'
 import { PrismaClient } from '@prisma/client'
 import { money, type BillView } from '../src/lib/plans/bill'
 import { billingSetup, cancelBill, giveBack, makeBill, noteRefused, readBills, readWant, settle, viewOf } from '../src/lib/plans/bills'
 import { reconcile } from '../src/lib/plans/reconcile'
+import { matchStatement, readStatement, type Counted } from '../src/lib/plans/statement'
 import { planDay } from '../src/lib/plans/service'
 import { websiteService } from '../src/lib/plans/stages'
 import { WebsiteError } from '../src/lib/website/error'
@@ -22,7 +25,7 @@ import { readDirectory, type DirectoryEntry } from './directory'
 import { destinationOf } from '../src/lib/plans/payment-once'
 import { Claimed, claimPayment, reviewDistinct, reviewsOf } from './payment-claims'
 
-const USE = 'Use: list, check, or <business> show|paid|returned|distinct|make|bigger|setup|cancel ... See the top of server/bills.ts.'
+const USE = 'Use: list, check, statement <file> <accounts>, or <business> show|paid|returned|distinct|make|bigger|setup|cancel ... See the top of server/bills.ts.'
 async function withDb<T>(entry: DirectoryEntry, does: (db: PrismaClient) => Promise<T>): Promise<T> {
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try { return await does(db) } finally { await db.$disconnect() }
@@ -69,6 +72,19 @@ async function main() {
     }
     console.log(id === 'list' ? `${count} bill(s) wait.` : `All: paid ${money(sum.paid)}, went back ${money(sum.returned)}, waiting ${money(sum.waiting)}. ${bad ? 'STOP AND LOOK.' : 'Everything adds up.'}`)
     if (bad) process.exitCode = 1
+    return
+  }
+  if (id === 'statement' && what && rest.length && rest.every((a) => /^[a-z0-9-]+$/.test(a))) {
+    // ZP-1676: what was counted as paid, against an account statement (src/lib/plans/statement.ts). Reads only.
+    const lines = readStatement(readFileSync(what, 'utf8')), counted: Counted[] = []
+    let unread = false
+    for (const b of businesses) await withDb(b, async (db) => { for (const p of (await reconcile(db)).references) counted.push({ business: b.id, what: p.destination === null ? p.number : `bill ${p.number}`, reference: p.reference, account: p.destination === null ? null : p.paidTo, cents: p.cents ?? null, currency: p.currency ?? null, day: p.day ?? null, returned: p.returned }) }).catch(() => { unread = true; console.log(`${b.id}: COULD NOT BE READ`) })
+    // The accounts this statement covers are named by the person, so that an account with no line at all is not skipped.
+    const r = matchStatement(lines, counted, rest)
+    for (const w of r.wrong) console.log(`WRONG: ${w}`)
+    for (const l of r.look) console.log(`look: ${l}`)
+    console.log(`${lines.length} statement line(s), ${counted.length} counted payment(s), ${r.matched} matched. ${r.wrong.length || unread ? 'STOP AND LOOK.' : 'Every counted payment stands on the statement.'}`)
+    if (r.wrong.length || unread) process.exitCode = 1
     return
   }
   const entry = businesses.find((b) => b.id === id)

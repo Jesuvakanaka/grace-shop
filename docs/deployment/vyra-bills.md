@@ -63,10 +63,28 @@ Undo: unset `VYRA_BILLING`; bills disappear from the screens and stay in the dat
 Two people who claim one payment at the same moment go one after the other; the second is refused, and for a bill the
 refusal is written on that bill.
 
-- The same payment is: the same number (spaces and capital letters do not matter) into the same account.
-- A line written by hand names no account, so by hand the number alone decides.
-- Two payments with one number into two different accounts, at two businesses, both count; `bills.ts check` points at them
-  under "look" so that a person sees both in the statements.
-- Inside one business a number counts once whatever the account (`src/lib/plans/payment-once.ts`).
+Michael's rules of 1 Jan 2027:
+
+- The same payment is the same number (spaces and capital letters do not matter).
+- Counted at another business into the **same destination**: refused. Another name for the account (now, or on an older
+  bill) is the same destination: what counts is where the money goes (`to` and `holder`, letters and digits only).
+  `VYRA_BILLING` may not name one destination twice.
+- Counted at another business into **another destination**, or written down **by hand** on either side: **held**. Nothing
+  is switched on. A person who has seen two different receipts writes that down:
+  `npx tsx server/bills.ts <business> distinct <payment number> <other business> "<this receipt>" "<their receipt>" <who>`
+  and then writes the payment down again. The review is for exactly what the other business had counted then; a later,
+  third use is held again. Reviews are never changed or removed (`PaymentReview`). `bills.ts check` says STOP for one
+  number counted at two businesses without a review, and shows reviewed ones under "look" with who reviewed.
+- Inside one business a number counts once whatever the account (`src/lib/plans/payment-once.ts`). No review lifts that.
 - If any business cannot be read, nothing is switched on anywhere: it is not known whether the payment was used there.
-- A claim waits at most two minutes for another claim of the same number.
+  A database without the `PaymentReview` table counts as unreadable.
+- A claim waits at most 75 seconds for another claim of the same number and then stops with nothing switched on.
+
+## Against an account statement (`bills.ts statement`, `src/lib/plans/statement.ts`)
+
+`npx tsx server/bills.ts statement <file.csv> <account> [<account>]` reads what every business counted as paid and a
+statement a person exported or typed (`day,account,amount,currency,reference,state`, state `settled`, `pending` or
+`reversed`). It changes nothing. WRONG (stop): a counted payment with no settled line of its own, one that has not
+arrived or went back, another amount or currency, one line standing for two counted payments. "look": money nobody wrote
+down, another day, by-hand lines (matched by number only), an export with a line twice. Made-up statements only so far;
+no bank's real export format has been tried.

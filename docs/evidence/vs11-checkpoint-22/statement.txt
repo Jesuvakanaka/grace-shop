@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: a statement is read strictly: a line that is not clear stops everything
+ok 1 - a statement is read strictly: a line that is not clear stops everything
+  ---
+  duration_ms: 2.093876
+  type: 'test'
+  ...
+# Subtest: every counted payment stands on a settled line of its own
+ok 2 - every counted payment stands on a settled line of its own
+  ---
+  duration_ms: 1.083808
+  type: 'test'
+  ...
+# Subtest: what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
+ok 3 - what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
+  ---
+  duration_ms: 0.899925
+  type: 'test'
+  ...
+# Subtest: two really different payments with one number (two accounts, two lines): both stand, each on its own line
+ok 4 - two really different payments with one number (two accounts, two lines): both stand, each on its own line
+  ---
+  duration_ms: 0.176547
+  type: 'test'
+  ...
+# Subtest: what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
+ok 5 - what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
+  ---
+  duration_ms: 0.593671
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 168.283248

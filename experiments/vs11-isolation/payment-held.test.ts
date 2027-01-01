@@ -6,6 +6,8 @@
 //   npx tsx --test --test-force-exit experiments/vs11-isolation/payment-held.test.ts
 import assert from 'node:assert'
 import { execFileSync, spawn } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { after, before, beforeEach, test } from 'node:test'
 import { PrismaClient } from '@prisma/client'
@@ -203,4 +205,21 @@ test('the work of a claim is stuck (somebody has the bill open) while another bu
   // Both try again, one after the other: one has it, the other is refused.
   const again = [await paid('moyo', m, 'MP 50', 'ecocash'), await paid('kuda', k, 'mp50', 'ecocash')]
   assert.strictEqual(await on(), 1, said(again)); assert.strictEqual((await db.moyo.vyraBillEntry.count({ where: { kind: 'PAID' } })) + (await db.kuda.vyraBillEntry.count({ where: { kind: 'PAID' } })), 1)
+})
+
+// ZP-1676: the counted payments of every business against a made-up account statement (src/lib/plans/statement.ts).
+test('the statement check, as a person at Vyra runs it: two businesses, one number in two accounts after a review, then money that has not arrived', async () => {
+  const m = await bill('moyo'), k = await bill('kuda'), z = await bill('zuva'), file = path.join(os.tmpdir(), `vs11-statement-${process.pid}.csv`), HEAD = 'day,account,amount,currency,reference,state\n'
+  assert.strictEqual((await paid('moyo', m, 'MP 12', 'ecocash')).code, 0); assert.strictEqual((await distinct('kuda', 'MP12', 'moyo')).code, 0); assert.strictEqual((await paid('kuda', k, 'MP 12', 'bank')).code, 0)
+  const check = (csv: string, ...accounts: string[]) => { writeFileSync(file, HEAD + csv); return run('bills', ['statement', file, ...accounts]) }
+  const good = await check(`${today},ecocash,15.00,USD,MP 12,settled\n${today},bank,15.00,USD,mp12,settled\n`, 'ecocash', 'bank')
+  assert.strictEqual(good.code, 0, good.out); assert.match(good.out, /2 statement line\(s\), 2 counted payment\(s\), 2 matched\. Every counted payment stands on the statement/)
+  // The bank's line is missing: kuda was switched on without money that the statement shows.
+  const missing = await check(`${today},ecocash,15.00,USD,MP 12,settled\n`, 'ecocash', 'bank'); assert.strictEqual(missing.code, 1, missing.out); assert.match(missing.out, /WRONG: kuda bill V-KUDA-0001: payment MP12 was counted, and the statement does not show it[\s\S]*STOP AND LOOK/)
+  // Not arrived yet; and money that nobody wrote down (zuva's bill still waits).
+  const pending = await check(`${today},ecocash,15.00,USD,MP 12,settled\n${today},bank,15.00,USD,MP 12,pending\n${today},ecocash,15.00,USD,MP 77,settled\n`, 'ecocash', 'bank')
+  assert.strictEqual(pending.code, 1, pending.out); assert.match(pending.out, /has not arrived yet \(line 3\)/); assert.match(pending.out, /look: line 4: 15\.00 USD arrived in ecocash as payment MP77, and nobody has written it down/)
+  assert.doesNotMatch(pending.out, /077 000|Vyra Example|postgres/); assert.strictEqual(await until('zuva'), null); assert.ok(z)
+  // The accounts must be named, and a file that is not clear changes and reports nothing.
+  assert.strictEqual((await run('bills', ['statement', file])).code, 1); writeFileSync(file, 'nonsense'); const bad = await run('bills', ['statement', file, 'ecocash']); assert.strictEqual(bad.code, 1); assert.match(bad.out, /first line must be/)
 })
