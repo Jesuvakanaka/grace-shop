@@ -40,3 +40,32 @@ again elsewhere (by the rule it stays refused).
 
 **Choices made here that Michael may want to change:** across businesses, the same number into two different accounts is
 taken as two payments (inside one business it is not); a line written by hand blocks that number at every other business.
+
+## Nightly work that overlaps (ZP-979)
+
+| File | What it is |
+|---|---|
+| `nightly-before-9000ba9.txt` | `experiments/vs11-isolation/nightly-overlap.test.ts` before the change: 2 of 5 fail |
+| `nightly-overlap.txt` | after: 5 of 5 |
+
+Four copies of `server/nightly.ts` for one business at the same moment (as when a release swaps servers): the counts of
+visits were right every time, but the copies that lost reported `FAILED` (a deadlock or a key that exists already, in the
+counting shared with Grace Shop). Now one copy works on a business at a time and the others wait; a copy that is stopped
+keeps nobody out; a release that changes a table while the counting runs makes it wait, not fail. The shared counting
+itself was not changed. My first version of this lost the line "analytics-rollup failed" for a business that cannot be
+reached; the existing server test caught it and it was put back before this was reported.
+
+Not tried: two copies on two servers against Google's database; a release that takes longer than the ten minutes a
+business is given.
+
+## Approvals by six sessions at once (ZP-1331)
+
+New check in `experiments/vs11-isolation/real-app.test.ts` (82 of 82): six yeses for one product at the same moment are
+written down once and the product is on show at the price looked at; three yeses on each of two websites at once give one
+approval each; and eight rounds of three yeses, two helpers changing the price (to $65 and $70) and the owner taking it off,
+all at once. After each round: at most one yes is written, a yes is only ever for the $40 that was looked at, what is on
+show is exactly what the last written yes was for, the other website is as it was, and stock is unchanged. No fault found;
+no program change.
+
+Not tried: more than six sessions; a change of photos or name in the crowd (price only); two owners signed in as different
+people (all yeses come from one owner's session).

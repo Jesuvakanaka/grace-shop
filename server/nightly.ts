@@ -53,7 +53,11 @@ async function main(): Promise<number> {
       // last night's is still going: their counting then collides in the database and the loser reports a failure that is
       // none (the counts stay right). The second copy waits here for the first and then does its own, harmless, round.
       // The hold is on a connection of its own and ends with it, so a copy that is stopped keeps nobody out.
-      const work = store.run(business, () => guard.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONE_AT_A_TIME}::int, 1)`; return runNightlySteps(nightlySteps(db, plan, rank), out) }, { timeout: (longest + 60) * 1000, maxWait: 30_000 }))
+      let began = false
+      const steps = () => { began = true; return runNightlySteps(nightlySteps(db, plan, rank), out) }
+      // If the turn itself cannot be taken (the database cannot be reached), the steps run as they always did and each says
+      // for itself what failed.
+      const work = store.run(business, () => guard.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONE_AT_A_TIME}::int, 1)`; return steps() }, { timeout: (longest + 60) * 1000, maxWait: 30_000 }).catch((e: unknown) => { if (began) throw e; return steps() }))
       const limit = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), longest * 1000) })
       const result = await Promise.race([work, limit])
       if (result !== 'late') return result === 0
