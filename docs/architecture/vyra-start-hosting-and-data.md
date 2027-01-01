@@ -37,6 +37,16 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
   memory, a second database server (they are counted apart), or a pooler. Tried with four copies of the server on a limit of 100:
   20 shops failed about 1 request in 4, 11 shops failed none and used 88. The guard was tried on a real small Postgres: 3 shops are
   refused at a limit of 33 with no table made, and go through at 34.
+- Connections that Vyra's own commands take, 1 January 2027 (checkpoint 24, measured with four made-up businesses):
+  a payment command looks in every business's database and, while it works, keeps one connection open at each other
+  business and two at its own: N + 1 for N businesses (5 for four; it was 9 before 1 January, two at each). The nightly
+  work goes through the businesses one after the other: one for its turn and up to two for the work, at one business
+  at a time. **The count above leaves 10 spare for everything else. One payment command alone needs 12 with 11
+  businesses and 24 with 23, so the spare 10 is too small for it when the websites are busy.** Not changed here (it
+  changes how many businesses fit, which is a capacity decision): either the spare grows with the number of
+  businesses, or payment commands read the other businesses a few at a time. Not tried: a payment command when the
+  database server has no room left (by reading the program it stops with "could not be read, nothing was switched
+  on").
 - Load, 30 December (`experiments/vs11-isolation/load/`): 20 shops, 40 websites, 250 products each, one core, small drawn photos. A
   visit is 3 pages and 6 photos. Before: 3 visits a second and 999 MB, of the 1 GB the server has on Google. After three changes:
   about 10 to 12 visits a second and 560 MB. The changes: one small read decides if a photo may be shown, a page unpacks the kept

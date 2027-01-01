@@ -65,7 +65,7 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
   // written when a dash still counted is found.
   const slow = new Promise<never>((_, no) => setTimeout(() => no(new Claimed(LATE)), HOLD_MS - room).unref())
   const reviewed = new Set((await Promise.race([ownDb.paymentReview.findMany({ select: { reference: true, business: true, use: true } }), slow]).catch((e: unknown) => { throw e instanceof Claimed ? e : new Claimed(`${own} could not be read, or its database is not brought up to date. Nothing was switched on.`) }).finally(() => { void ownDb.$disconnect().catch(() => {}) })).filter((r) => tidyReference(r.reference) === ref).map((r) => `${r.business}\n${r.use}`))
-  const holds: { id: string; hold: Hold; db: PrismaClient }[] = []
+  const holds: { id: string; hold: Hold }[] = []
   const stillHeld: StillHeld = async () => {
     for (const h of holds) if (!(await h.hold.still())) throw new Claimed(`The hold on payment ${ref} at ${h.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
   }
@@ -76,10 +76,14 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
       try {
         // The hold is a lock inside one open transaction (session-hold.ts): it is this program's own on any kind of
         // database address, and it ends with the transaction. The database itself ends the wait for it.
-        const hold = await takeHold(b.databaseUrl, ACROSS, { text: ref }, { waitMs: left, keepMs: HOLD_MS + 60_000 }), db = open(b.databaseUrl)
-        holds.push({ id: b.id, hold, db })
+        const hold = await takeHold(b.databaseUrl, ACROSS, { text: ref }, { waitMs: left, keepMs: HOLD_MS + 60_000 })
+        holds.push({ id: b.id, hold })
         if (b.id !== own) {
-          for (const u of await usesOf(db, ref)) {
+          // Read on a connection of its own that is closed again at once: with many businesses a command that kept a second
+          // connection open at each would take the room of many websites on the database server (ZP-976).
+          const db = single(b.databaseUrl)
+          const uses = await usesOf(db, ref).finally(() => db.$disconnect().catch(() => {}))
+          for (const u of uses) {
             if (sameDestination(destination, u.destination)) throw new Claimed(`Payment ${ref} already paid ${u.words} of ${b.id}, into the same account. Nothing was switched on.`)
             if (!reviewed.has(`${b.id}\n${u.key}`)) throw new Claimed(`Payment ${ref} was already counted at ${b.id} (${u.words}). It is HELD until two different receipts are seen: then write "server/bills.ts ${own} distinct ${ref} ${b.id} <this receipt> <their receipt> <who>". Nothing was switched on.`)
           }
@@ -93,7 +97,7 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
     if (Date.now() - started > HOLD_MS - room) throw new Claimed(LATE)
     await stillHeld()
     return await work(stillHeld)
-  } finally { for (const h of holds) { await h.hold.release().catch(() => {}); await h.db.$disconnect().catch(() => {}) } }
+  } finally { for (const h of holds) await h.hold.release().catch(() => {}) }
 }
 
 /**

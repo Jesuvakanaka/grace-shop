@@ -18,6 +18,7 @@ import { planDay, readPlans } from '@/lib/plans/service'
 import { readBalance } from '@/lib/studio/credits'
 
 const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const IDS = ['moyo', 'kuda', 'zuva', 'nora'] as const
 type Id = (typeof IDS)[number]
 const name = (id: Id) => `vs11_held_${id}`
@@ -413,4 +414,20 @@ test('credits by hand, all paid back: passes with all of the money going back, s
   const all = await check(`${today},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,5.00,USD,MP 50,reversed\n`); assert.strictEqual(all.code, 0, all.out); assert.match(all.out, /look: moyo credits, by hand: written down by hand as gone back/)
   const less = await check(`${today},ecocash,5.00,USD,MP 50,settled\n${today},ecocash,1.00,USD,MP 50,reversed\n`); assert.strictEqual(less.code, 1, less.out); assert.match(less.out, /Not all of it went back/)
   const none = await check(`${today},ecocash,5.00,USD,MP 50,settled\n`); assert.strictEqual(none.code, 1, none.out)
+})
+
+// ZP-976 (room on the database server): a payment command looks in EVERY business's database. What it keeps open while
+// it works must stay small, or one command takes the room of many websites.
+test('a payment command keeps one connection open at each other business and two at its own, not more, while it works', async () => {
+  const m = await bill('moyo'); await sleep(300)
+  // Counted by the connections' own numbers, so that this test's own connections (there before, or holding the bill) are left out.
+  const pids = async (id: Id) => (await db[id].$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database()`).map((x) => x.pid)
+  const before = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, new Set(await pids(id))] as const)))
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: (pid: number) => void; const holding = new Promise<number>((r) => { has = r })
+  const stuck = db.moyo.$transaction(async (tx) => { await tx.$queryRaw`SELECT 1 FROM "VyraBill" FOR UPDATE`; has((await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`)[0].pid); await gate }, { timeout: 60_000, maxWait: 20_000 }); const mine = await holding
+  const a = paid('moyo', m, 'ROOM 1', 'ecocash'); await sleep(6_000)
+  const more = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, (await pids(id)).filter((p) => !before[id].has(p) && p !== mine).length] as const)))
+  free(); await stuck; const r = await a
+  assert.strictEqual(r.code, 0, r.out)
+  assert.deepStrictEqual(more, { moyo: 2, kuda: 1, zuva: 1, nora: 1 })
 })

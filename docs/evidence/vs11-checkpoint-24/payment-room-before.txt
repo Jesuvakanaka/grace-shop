@@ -1,0 +1,51 @@
+TAP version 13
+# Subtest: a payment command keeps one connection open at each other business and two at its own, not more, while it works
+not ok 1 - a payment command keeps one connection open at each other business and two at its own, not more, while it works
+  ---
+  duration_ms: 14926.187778
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/payment-held.test.ts:41:92'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    +   kuda: 2,
+    +   moyo: 3,
+    +   nora: 2,
+    +   zuva: 2
+    -   kuda: 1,
+    -   moyo: 2,
+    -   nora: 1,
+    -   zuva: 1
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    moyo: 2
+    kuda: 1
+    zuva: 1
+    nora: 1
+  actual:
+    moyo: 3
+    kuda: 2
+    zuva: 2
+    nora: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/payment-held.test.ts:432:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15816.808692

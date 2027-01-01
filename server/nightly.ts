@@ -23,9 +23,7 @@ const LONGEST = 600
 const ONE_AT_A_TIME = 979
 
 /** The turn lives on one connection and no other. */
-const oneConnection = (url: string) => { try { const u = new URL(url); u.searchParams.set('connection_limit', '1'); return u.toString() } catch { return url } }
 
-const pingMs = () => { const n = Number(process.env.VYRA_TURN_PING_SECONDS ?? 20); return (n > 0 ? n : 20) * 1000 }
 
 async function main(): Promise<number> {
   const env = process.env, args = process.argv.slice(2), all = readDirectory(env)
