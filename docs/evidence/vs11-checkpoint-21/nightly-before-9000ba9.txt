@@ -1,0 +1,127 @@
+TAP version 13
+# Subtest: the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+not ok 1 - the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+  ---
+  duration_ms: 6229.388043
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/nightly-overlap.test.ts:2:4251'
+  failureType: 'testCodeFailure'
+  error: |-
+    round 0:
+    moyo {"job":"analytics-rollup","from":"2026-12-30","to":"2026-12-31","days":2,"skipped":[],"pruned":{"rawCutoff":"2026-10-03","rollupCutoff":"2024-12-01","rawDeleted":0,"rollupsDeleted":0},"ms":2204}
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":15}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":5}
+    Done: 1 of 1.
+    ---
+    moyo analytics-rollup failed (40P01)
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":17}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":6}
+    Done: 0 of 1. FAILED: moyo.
+    ---
+    moyo analytics-rollup failed (40P01)
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":18}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":5}
+    Done: 0 of 1. FAILED: moyo.
+    ---
+    moyo {"job":"analytics-rollup","from":"2026-12-30","to":"2026-12-31","days":2,"skipped":[],"pruned":{"rawCutoff":"2026-10-03","rollupCutoff":"2024-12-01","rawDeleted":0,"rollupsDeleted":0},"ms":213}
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":14}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":4}
+    Done: 1 of 1.
+    + actual - expected
+    
+      [
+        0,
+    +   1,
+    +   1,
+        0,
+    -   0,
+    -   0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+    2: 0
+    3: 0
+  actual:
+    0: 0
+    1: 1
+    2: 1
+    3: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/nightly-overlap.test.ts:55:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: a copy that is stopped in the middle does not keep the next night out
+ok 2 - a copy that is stopped in the middle does not keep the next night out
+  ---
+  duration_ms: 8921.344071
+  type: 'test'
+  ...
+# Subtest: the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+not ok 3 - the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+  ---
+  duration_ms: 811.418777
+  type: 'test'
+  location: '/home/user/vs11-spike/experiments/vs11-isolation/nightly-overlap.test.ts:3:1865'
+  failureType: 'testCodeFailure'
+  error: |-
+    moyo analytics-rollup failed (23505)
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":23}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":5}
+    Done: 0 of 1. FAILED: moyo.
+    
+    moyo {"job":"analytics-rollup","from":"2026-12-30","to":"2026-12-31","days":2,"skipped":[],"pruned":{"rawCutoff":"2026-10-03","rollupCutoff":"2024-12-01","rawDeleted":0,"rollupsDeleted":0},"ms":191}
+    moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":16}
+    moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":5}
+    Done: 1 of 1.
+    
+    + actual - expected
+    
+      [
+    +   1,
+        0,
+    -   0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 1
+    1: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/experiments/vs11-isolation/nightly-overlap.test.ts:75:114)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the ordering of products by interest, six runs at the same moment: one after the other, the same result
+ok 4 - the ordering of products by interest, six runs at the same moment: one after the other, the same result
+  ---
+  duration_ms: 651.033626
+  type: 'test'
+  ...
+# Subtest: a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+ok 5 - a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+  ---
+  duration_ms: 2846.344154
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 3
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19864.627199

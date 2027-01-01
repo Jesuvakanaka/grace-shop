@@ -1,0 +1,98 @@
+// ZP-979: the nightly work running twice at the same moment for one business (two copies of the job during a release, or last
+// night's run still going), and running while a release changes tables. One throwaway PostgreSQL database, made-up visits.
+//   npx tsx --test --test-force-exit experiments/vs11-isolation/nightly-overlap.test.ts
+import assert from 'node:assert'
+import { execFileSync, spawn } from 'node:child_process'
+import os from 'node:os'
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+import { parseRollupArgs, ROLLUP_TABLES, runRollup } from '@/lib/analytics/rollup'
+import { runRanking } from '@/lib/ranking/job'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres', DB = 'vs11_nightly_overlap'
+const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+const open = () => new PrismaClient({ datasources: { db: { url: url(DB) } }, log: [] })
+let a: PrismaClient
+const at = (days: number) => new Date(Date.now() - days * 86_400_000), day = (d: Date) => new Date(new Date(d.getTime() + 2 * 3600_000).toISOString().slice(0, 10))
+/** Everything the nightly counting writes, in a fixed order, without the moment it was written. */
+async function counted(db: PrismaClient): Promise<string> {
+  const out: Record<string, unknown> = {}
+  for (const t of ROLLUP_TABLES) out[t] = (await db.$queryRawUnsafe<{ r: string }[]>(`SELECT (to_jsonb(x) - 'id' - 'createdAt' - 'updatedAt')::text AS r FROM "${t}" x ORDER BY 1`)).map((x) => x.r)
+  return JSON.stringify(out)
+}
+async function seed() {
+  const events: object[] = []
+  for (const d of [1, 2]) for (let v = 0; v < 40; v++) {
+    const visitId = randomUUID(), deviceId = randomUUID(), base = { visitId, deviceId, occurredAt: at(d), day: day(at(d)), websiteId: v % 2 ? 'style' : 'tech' }
+    events.push({ ...base, eventId: randomUUID(), type: 'visit_start', page: '/', props: { deviceClass: v % 3 ? 'phone' : 'desktop', source: v % 4 ? 'direct' : 'whatsapp' } })
+    events.push({ ...base, eventId: randomUUID(), type: 'piece_view', page: '/', props: { pieceId: 1 + (v % 5), dwellSeconds: 3 + (v % 7) } })
+  }
+  await a.analyticsEvent.createMany({ data: events as never })
+}
+const plan = () => parseRollupArgs([])
+
+before(async () => {
+  await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`); await admin(`CREATE DATABASE ${DB}`)
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(DB), DIRECT_URL: url(DB) }, stdio: 'pipe' })
+  a = open()
+})
+after(async () => { await a?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`) })
+beforeEach(async () => { await a.$executeRawUnsafe(`TRUNCATE "AnalyticsEvent", ${ROLLUP_TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`); await seed() })
+
+/** The nightly program itself, as its own process, for the one business of this test. */
+function night(): Promise<{ code: number; out: string }> {
+  const env = { ...process.env, GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: { style: 'style.moyo.example', tech: 'tech.moyo.example' }, photos: path.join(os.tmpdir(), 'vs11-nightly-overlap-photos') }]), VYRA_DB_MOYO: url(DB) }
+  return new Promise((done) => { const p = spawn('npx', ['tsx', 'server/nightly.ts'], { cwd: ROOT, env }); let out = ''; p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out })) })
+}
+
+test('the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run', async () => {
+  const first = await night(); assert.strictEqual(first.code, 0, first.out); const alone = await counted(a); assert.ok(alone.length > 500, 'something was counted')
+  for (let round = 0; round < 2; round++) {
+    const ends = await Promise.all([night(), night(), night(), night()])
+    assert.deepStrictEqual(ends.map((e) => e.code), [0, 0, 0, 0], `round ${round}:\n${ends.map((e) => e.out.trim()).join('\n---\n')}`)
+    assert.strictEqual(await counted(a), alone, `round ${round}: the counts are not those of one run`)
+    assert.ok(ends.every((e) => /Done: 1 of 1\./.test(e.out))); assert.ok(ends.filter((e) => /"job":"analytics-rollup"/.test(e.out)).length >= 1, 'at least one did the counting')
+  }
+  // Afterwards a run alone works as before: the hold of the earlier copies is gone.
+  const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"analytics-rollup"/); assert.strictEqual(await counted(a), alone)
+})
+
+test('a copy that is stopped in the middle does not keep the next night out', async () => {
+  const hold = open(); let letGo!: () => void; const gate = new Promise<void>((r) => { letGo = r }); let held!: () => void; const isHeld = new Promise<void>((r) => { held = r })
+  // The counting cannot finish while this is held, so the copy is stopped while it is at work.
+  const lock = hold.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); held(); await gate }, { timeout: 60_000 }); await isHeld
+  const env = { ...process.env, GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: { style: 'style.moyo.example' }, photos: path.join(os.tmpdir(), 'vs11-nightly-overlap-photos') }]), VYRA_DB_MOYO: url(DB) }
+  const p = spawn('npx', ['tsx', 'server/nightly.ts'], { cwd: ROOT, env, detached: true }); await new Promise((r) => setTimeout(r, 7_000)); process.kill(-p.pid!, 'SIGKILL'); await new Promise((r) => p.on('close', r))
+  letGo(); await lock; await hold.$disconnect(); await new Promise((r) => setTimeout(r, 1_000))
+  const next = await night(); assert.strictEqual(next.code, 0, next.out); assert.match(next.out, /"job":"analytics-rollup"/); assert.doesNotMatch(next.out, /another run/)
+})
+
+test('the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all', async () => {
+  const more = { eventId: randomUUID(), visitId: randomUUID(), deviceId: randomUUID(), type: 'visit_start', occurredAt: at(1), day: day(at(1)), page: '/', websiteId: 'style', props: { deviceClass: 'phone', source: 'direct' } }
+  const [x, y] = await Promise.all([night(), night(), a.analyticsEvent.create({ data: more as never })]); assert.deepStrictEqual([x.code, y.code], [0, 0], `${x.out}\n${y.out}`)
+  const visits = async () => (await a.analyticsDailyVisits.findUnique({ where: { day: day(at(1)) } }))?.visits ?? 0
+  assert.ok([40, 41].includes(await visits()), `a whole day, with or without the new visit: ${await visits()}`)
+  assert.strictEqual((await night()).code, 0); assert.strictEqual(await visits(), 41)
+})
+
+test('the ordering of products by interest, six runs at the same moment: one after the other, the same result', async () => {
+  await runRollup(a, plan()); const first = await runRanking(a)
+  const dbs = Array.from({ length: 6 }, open), ends = await Promise.allSettled(dbs.map((db) => runRanking(db))); await Promise.all(dbs.map((db) => db.$disconnect()))
+  assert.strictEqual(ends.filter((e) => e.status === 'rejected').length, 0)
+  for (const e of ends) if (e.status === 'fulfilled') { assert.strictEqual(e.value.day, first.day); assert.strictEqual(e.value.ranked, first.ranked); assert.deepStrictEqual(e.value.featuredChanged, []) }
+})
+
+test('a release changes a table while the counting runs: the counting waits, then finishes with the right counts', async () => {
+  await runRollup(a, plan()); const alone = await counted(a)
+  await a.$executeRawUnsafe(`TRUNCATE ${ROLLUP_TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY`)
+  const release = open(); let letGo!: () => void; const gate = new Promise<void>((r) => { letGo = r }); let held!: () => void; const isHeld = new Promise<void>((r) => { held = r })
+  // As a release does: the table is locked against everybody, a column is added, and it takes a moment.
+  const migration = release.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); await tx.$executeRawUnsafe('ALTER TABLE "AnalyticsDailyVisits" ADD COLUMN "addedByARelease" INTEGER'); held(); await gate }, { timeout: 60_000 })
+  await isHeld; const job = open(), run = runRollup(job, plan()); let done = false; void run.then(() => { done = true }, () => { done = true })
+  await new Promise((r) => setTimeout(r, 2_500)); assert.strictEqual(done, false, 'it waits for the release'); letGo(); await migration; await release.$disconnect()
+  await run; await job.$disconnect()
+  await a.$executeRawUnsafe('ALTER TABLE "AnalyticsDailyVisits" DROP COLUMN "addedByARelease"'); assert.strictEqual(await counted(a), alone)
+})

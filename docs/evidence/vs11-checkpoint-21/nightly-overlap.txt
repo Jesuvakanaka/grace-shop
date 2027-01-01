@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+ok 1 - the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+  ---
+  duration_ms: 6599.623202
+  type: 'test'
+  ...
+# Subtest: a copy that is stopped in the middle does not keep the next night out
+ok 2 - a copy that is stopped in the middle does not keep the next night out
+  ---
+  duration_ms: 8817.885249
+  type: 'test'
+  ...
+# Subtest: the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+ok 3 - the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+  ---
+  duration_ms: 1597.478564
+  type: 'test'
+  ...
+# Subtest: the ordering of products by interest, six runs at the same moment: one after the other, the same result
+ok 4 - the ordering of products by interest, six runs at the same moment: one after the other, the same result
+  ---
+  duration_ms: 607.416754
+  type: 'test'
+  ...
+# Subtest: a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+ok 5 - a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+  ---
+  duration_ms: 2837.131171
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20785.994785

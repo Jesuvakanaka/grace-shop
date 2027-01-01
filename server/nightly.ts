@@ -4,7 +4,8 @@
 //   npx tsx server/nightly.ts msasa                                 one business
 //   npx tsx server/nightly.ts msasa --from 2027-01-01 --to 2027-01-07   days that were missed (up to 90 days back)
 // Each business is worked on with its own database and its own photos. One that fails or hangs does not stop the others; the
-// program then ends with 1. Running it twice does no harm. Prints counts only.
+// program then ends with 1. Running it twice does no harm, also at the same moment: the second copy waits for the first.
+// Prints counts only.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import path from 'node:path'
 import { PrismaClient } from '@prisma/client'
@@ -17,6 +18,8 @@ import { readDirectory, type DirectoryEntry } from './directory'
 
 /** Longest time for one business, in seconds. The whole job is given longer: --task-timeout in deploy-vyra.yml. */
 const LONGEST = 600
+/** The lock that lets one copy of this job work on a business at a time (its number is the issue's). */
+const ONE_AT_A_TIME = 979
 
 async function main(): Promise<number> {
   const env = process.env, args = process.argv.slice(2), all = readDirectory(env)
@@ -38,7 +41,7 @@ async function main(): Promise<number> {
       id: b.id, databaseUrl: b.databaseUrl, brand: { name: b.name, tagline: '' }, websites: b.websites, storefrontHosts: Object.values(b.websites), adminHosts: [b.office],
       ...(gcs ? { imageBucket: b.photos } : { imageDir: path.resolve(b.photos) }),
     }
-    const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
+    const db = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] }), guard = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
     let late = false, timer: NodeJS.Timeout | undefined
     const out = {
       log: (line: string) => { if (!late) console.log(`${b.id} ${line}`) },
@@ -46,7 +49,11 @@ async function main(): Promise<number> {
       logError: (line: string) => { if (!late) console.error(`${b.id} ${line.split(':')[0]} (${/\bP\d{4}\b/.exec(line)?.[0] ?? /Code: `(\w{5})`/.exec(line)?.[1] ?? 'no number'})`) },
     }
     try {
-      const work = store.run(business, () => runNightlySteps(nightlySteps(db, plan, rank), out))
+      // One copy at a time for one business. Two copies of this job can run together while a release swaps servers, or when
+      // last night's is still going: their counting then collides in the database and the loser reports a failure that is
+      // none (the counts stay right). The second copy waits here for the first and then does its own, harmless, round.
+      // The hold is on a connection of its own and ends with it, so a copy that is stopped keeps nobody out.
+      const work = store.run(business, () => guard.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ONE_AT_A_TIME}::int, 1)`; return runNightlySteps(nightlySteps(db, plan, rank), out) }, { timeout: (longest + 60) * 1000, maxWait: 30_000 }))
       const limit = new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), longest * 1000) })
       const result = await Promise.race([work, limit])
       if (result !== 'late') return result === 0
@@ -56,7 +63,7 @@ async function main(): Promise<number> {
       return false
     } finally {
       clearTimeout(timer)
-      if (late) void db.$disconnect().catch(() => {}); else await db.$disconnect()
+      for (const c of [db, guard]) { if (late) void c.$disconnect().catch(() => {}); else await c.$disconnect().catch(() => {}) }
     }
   }
   const failed: string[] = []
