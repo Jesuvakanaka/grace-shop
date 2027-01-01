@@ -10,7 +10,7 @@ import { WebsiteError } from '@/lib/website/error'
 import { readWebsites } from '@/lib/websites/store'
 import { BIGGER_DAYS, biggerCents, CURRENCY, daysFrom, lineText, periodCents, periodEnd, SETUP, type Account, type BillLine, type Billing, type BillState, type BillTerms, type BillView, type Granted, type Seller, type SetupLevel } from './bill'
 import { dayText } from './day-text'
-import { byHand, onePayment, tidyReference } from './payment-once'
+import { byHand, destinationOf, onePayment, tidyReference } from './payment-once'
 import { paidPeriods } from './periods'
 import { changeIn, NEW_PLAN, planDay, readPlans, type StoredPlan } from './service'
 import { STUDIO_TERMS, WEBSITE_TERMS } from './agreement'
@@ -36,6 +36,8 @@ export function billingSetup(env: NodeJS.ProcessEnv = process.env): BillingSetup
     return { id: a.id, name: a.name, to: a.to, holder: a.holder }
   })
   if (new Set(accounts.map((a) => a.id)).size !== accounts.length) throw bad('two accounts have the same id.')
+  // Two names for one place would let one payment look like two (payment-once.ts destinationOf).
+  if (new Set(accounts.map((a) => destinationOf(a.to, a.holder))).size !== accounts.length) throw bad('two accounts lead to the same place.')
   if (typeof v.test !== 'boolean') throw bad('test must be true or false.')
   return { seller: { name: v.seller.name, address: v.seller.address }, accounts, test: v.test }
 }

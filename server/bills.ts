@@ -5,6 +5,8 @@
 //   npx tsx server/bills.ts <business> show
 //   npx tsx server/bills.ts <business> paid <bill> <amount, e.g. 54.00> <currency> <account> <day the money arrived> <payment number> <who>
 //   npx tsx server/bills.ts <business> returned <bill> <why> <who>            the money went back
+//   npx tsx server/bills.ts <business> distinct <payment number> <other business> <this receipt> <their receipt> <who>
+//                                                                             two different receipts were seen for a held number
 //   npx tsx server/bills.ts <business> make <1|3|6|12 months> <website>=<plan> [<website>=<plan>] <who>
 //   npx tsx server/bills.ts <business> bigger <website> <plan> <who>
 //   npx tsx server/bills.ts <business> setup <website> <assisted|managed> <who>
@@ -17,9 +19,10 @@ import { planDay } from '../src/lib/plans/service'
 import { websiteService } from '../src/lib/plans/stages'
 import { WebsiteError } from '../src/lib/website/error'
 import { readDirectory, type DirectoryEntry } from './directory'
-import { Claimed, claimPayment } from './payment-claims'
+import { destinationOf } from '../src/lib/plans/payment-once'
+import { Claimed, claimPayment, reviewDistinct, reviewsOf } from './payment-claims'
 
-const USE = 'Use: list, check, or <business> show|paid|returned|make|bigger|setup|cancel ... See the top of server/bills.ts.'
+const USE = 'Use: list, check, or <business> show|paid|returned|distinct|make|bigger|setup|cancel ... See the top of server/bills.ts.'
 async function withDb<T>(entry: DirectoryEntry, does: (db: PrismaClient) => Promise<T>): Promise<T> {
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try { return await does(db) } finally { await db.$disconnect() }
@@ -31,7 +34,8 @@ const centsOf = (s: string): number => { if (!/^\d{1,6}\.\d\d$/.test(s)) throw n
 async function main() {
   const [id, what, ...rest] = process.argv.slice(2).map((a) => a.trim()), businesses = readDirectory(process.env), today = planDay()
   if ((id === 'list' || id === 'check') && !what) {
-    const seen = new Map<string, string>(), sum = { paid: 0, returned: 0, waiting: 0 }
+    const sum = { paid: 0, returned: 0, waiting: 0 }, lines: { id: string; head: string; wrong: string[]; look: string[] }[] = []
+    const counted: { business: string; reference: string; number: string; destination: string | null }[] = [], reviews: { by: string; reference: string; business: string; reviewer: string }[] = []
     let bad = false, count = 0
     for (const b of businesses) {
       await withDb(b, async (db) => {
@@ -40,16 +44,28 @@ async function main() {
           return
         }
         const r = await reconcile(db), c = r.credits
-        for (const p of r.references) {
-          for (const [key, other] of seen) { const [ref, account] = key.split('\n'); if (ref !== p.reference) continue; if (account === p.paidTo) r.wrong.push(`Payment ${p.reference} into ${p.paidTo} paid ${p.number} and also ${other}.`); else r.look.push(`payment number ${p.reference} paid ${p.number} (into ${p.paidTo}) and also ${other} (into ${account}). Two payments can have one number in two accounts: see both in the statements.`) }
-          seen.set(`${p.reference}\n${p.paidTo}`, p.number)
-        }
+        for (const p of r.references) counted.push({ business: b.id, ...p })
+        for (const v of await reviewsOf(db)) reviews.push({ by: b.id, ...v })
         sum.paid += r.paid; sum.returned += r.returned; sum.waiting += r.waiting
-        console.log(`${b.id}: ${r.wrong.length ? 'DOES NOT ADD UP' : 'adds up'} | ${r.bills} bills, ${money(r.billed)} | paid ${money(r.paid)}, went back ${money(r.returned)}, waiting ${money(r.waiting)}\n    credits: ${c.bought} bought + ${c.byHand} by hand - ${c.used} used - ${c.back} back = ${c.available} left + ${c.held} set aside`)
-        for (const w of r.wrong) console.log(`    WRONG: ${w}`)
-        for (const l of r.look) console.log(`    look: ${l}`)
-        if (r.wrong.length || c.bought + c.byHand - c.used - c.back !== c.available + c.held) bad = true
-      }).catch(() => { bad = true; console.log(`${b.id}: COULD NOT BE READ`) })
+        lines.push({ id: b.id, head: `${b.id}: %s | ${r.bills} bills, ${money(r.billed)} | paid ${money(r.paid)}, went back ${money(r.returned)}, waiting ${money(r.waiting)}\n    credits: ${c.bought} bought + ${c.byHand} by hand - ${c.used} used - ${c.back} back = ${c.available} left + ${c.held} set aside`, wrong: r.wrong, look: r.look })
+        if (c.bought + c.byHand - c.used - c.back !== c.available + c.held) bad = true
+      }).catch(() => { bad = true; lines.push({ id: b.id, head: `${b.id}: COULD NOT BE READ`, wrong: [], look: [] }) })
+    }
+    // One payment number counted at two businesses: the same destination is never right; anything else needs a written review
+    // of two different receipts (payment-claims.ts). Said at the business that counted it later in this list.
+    for (let i = 0; i < counted.length; i++) for (let j = 0; j < i; j++) {
+      const a = counted[j], p = counted[i], line = lines.find((l) => l.id === p.business)
+      if (a.business === p.business || a.reference !== p.reference || !line) continue
+      const review = reviews.find((v) => v.reference === p.reference && ((v.by === p.business && v.business === a.business) || (v.by === a.business && v.business === p.business)))
+      if (a.destination !== null && a.destination === p.destination) line.wrong.push(`Payment ${p.reference} paid ${p.number} and also ${a.number} of ${a.business}, into the same account.`)
+      else if (!review) line.wrong.push(`Payment ${p.reference} was counted for ${p.number} and also for ${a.number} of ${a.business}, and nobody has written down two different receipts.`)
+      else line.look.push(`payment number ${p.reference} was counted for ${p.number} and also for ${a.number} of ${a.business}. ${review.reviewer} wrote down two different receipts.`)
+    }
+    for (const l of lines) {
+      console.log(l.head.replace('%s', l.wrong.length ? 'DOES NOT ADD UP' : 'adds up'))
+      for (const w of l.wrong) console.log(`    WRONG: ${w}`)
+      for (const x of l.look) console.log(`    look: ${x}`)
+      if (l.wrong.length) bad = true
     }
     console.log(id === 'list' ? `${count} bill(s) wait.` : `All: paid ${money(sum.paid)}, went back ${money(sum.returned)}, waiting ${money(sum.waiting)}. ${bad ? 'STOP AND LOOK.' : 'Everything adds up.'}`)
     if (bad) process.exitCode = 1
@@ -65,9 +81,16 @@ async function main() {
     if (what === 'paid' && rest.length === 7) {
       const [number, amount, currency, paidTo, paidOn, reference] = rest, m = { number: number.toUpperCase(), cents: centsOf(amount), currency: currency.toUpperCase(), paidTo, paidOn, reference }
       // One payment switches on one business. Each has its own database, so every one is locked and asked first: payment-claims.ts.
-      const { repeated } = await claimPayment(businesses, id, reference, paidTo, () => settle(db, id, m, who)).catch(async (e: unknown) => { if (e instanceof Claimed) await noteRefused(db, id, m, e.message, who).catch(() => null); throw e })
+      // Where the money went, as printed on this bill: two names for one destination are one account.
+      const onBill = ((await readBills(db)).find((x) => x.number === m.number)?.payTo as unknown as { id: string; to: string; holder: string }[] | undefined)?.find((a) => a.id === paidTo)
+      const { repeated } = await claimPayment(businesses, id, reference, onBill ? destinationOf(onBill.to, onBill.holder) : `?${paidTo}`, () => settle(db, id, m, who)).catch(async (e: unknown) => { if (e instanceof Claimed) await noteRefused(db, id, m, e.message, who).catch(() => null); throw e })
       if (repeated) console.log('Already written before; nothing changed.')
       return one(db, number.toUpperCase())
+    }
+    if (what === 'distinct' && rest.length === 5) {
+      const r = await reviewDistinct(businesses, id, rest[0], rest[1], rest[2], rest[3], who)
+      console.log(`${r.repeated ? 'Already written before; nothing changed.' : 'Written down.'} Payment ${rest[0]} at ${id} is other money than at ${rest[1]} (${r.uses.join('; ')}). Now write the payment down again.`)
+      return
     }
     if (what === 'returned' && rest.length === 3) {
       const { repeated, owes } = await giveBack(db, id, rest[0].toUpperCase(), rest[1], who)

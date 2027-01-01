@@ -2092,6 +2092,21 @@ model VyraBillEntry {
   @@index([billId])
 }
 
+// ZP-1676: a person at Vyra saw two different receipts for a payment number that another business also used
+// (server/payment-claims.ts). `use` names exactly what was counted there, so a later, third use is held again.
+model PaymentReview {
+  id           Int      @id @default(autoincrement())
+  reference    String
+  business     String // the other business
+  use          String // bill:<number>, plan:<line>, fund:<line>
+  ownReceipt   String
+  otherReceipt String
+  reviewer     String
+  createdAt    DateTime @default(now())
+
+  @@unique([reference, business, use])
+}
+
 // ZP-1668: what Vyra has to tell the owner (src/lib/plans/messages.ts). The key makes each message exist once.
 model OwnerMessage {
   id          Int       @id @default(autoincrement())

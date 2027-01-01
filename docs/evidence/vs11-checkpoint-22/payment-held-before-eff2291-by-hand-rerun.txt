@@ -1,0 +1,31 @@
+TAP version 13
+# Subtest: by hand, every pair across two businesses (website, credits, bill; both orders): held, unchanged, and freed by the written review
+not ok 1 - by hand, every pair across two businesses (website, credits, bill; both orders): held, unchanged, and freed by the written review
+  ---
+  duration_ms: 12721.061799
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:5:208'
+  failureType: 'testCodeFailure'
+  error: 'site at moyo, then site at kuda'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    Payment HAND1 was written down by hand at moyo. Nobody can say that this is another payment. Nothing was switched on.
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:145:80)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13840.506379

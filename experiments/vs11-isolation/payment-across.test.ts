@@ -60,7 +60,7 @@ before(async () => {
 after(async () => { for (const [id, d] of Object.entries(DBS) as [Id, string][]) { await db[id]?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${d} WITH (FORCE)`) } })
 beforeEach(async () => {
   for (const id of Object.keys(DBS) as Id[]) {
-    await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website" RESTART IDENTITY CASCADE')
+    await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website", "PaymentReview" RESTART IDENTITY CASCADE')
     await db[id].studioAccount.upsert({ where: { id: 1 }, create: { id: 1 }, update: { available: 0, held: 0 } })
     for (const [i, w] of ['s', 't'].entries()) await db[id].website.create({ data: { id: w, name: w === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
   }
@@ -100,33 +100,33 @@ test('bill x bill, two businesses, the same moment, nothing held: three rounds, 
 
 test('bill x bill, one after the other, typed differently: the second business is refused and it is written on its bill', async () => {
   const m = await bill('moyo'), k = await bill('kuda'); assert.strictEqual((await paid('moyo', m, 'MP 12')).code, 0); const was = await journal('kuda')
-  for (const typed of ['mp12', ' MP  12 ']) { const r = await paid('kuda', k, typed); assert.strictEqual(r.code, 1, typed); assert.match(r.out, /already paid a bill of moyo\. Nothing was switched on/) }
+  for (const typed of ['mp12', ' MP  12 ']) { const r = await paid('kuda', k, typed); assert.strictEqual(r.code, 1, typed); assert.match(r.out, /already paid bill \S+ of moyo, into the same account\. Nothing was switched on/) }
   assert.strictEqual(await journal('kuda'), was); assert.strictEqual(await until('kuda'), null); assert.strictEqual(await db.kuda.vyraBillEntry.count({ where: { kind: 'REFUSED' } }), 2)
 })
 
 test('website by hand in one business, then a bill in another paid with that number: refused (nobody can say which account it came to)', async () => {
   const hand = await run('plans', ['moyo', 's', 'paid', month, 'MP 12', 'USD 15.00', 'desk'], false); assert.strictEqual(hand.code, 0, hand.out)
   const k = await bill('kuda'), was = await journal('kuda'), r = await paid('kuda', k, 'mp12')
-  assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /written down by hand at moyo[\s\S]*Nothing was switched on/); assert.strictEqual(await journal('kuda'), was); assert.strictEqual(await until('kuda'), null)
+  assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /already counted at moyo \(a website, written down by hand\)[\s\S]*HELD[\s\S]*Nothing was switched on/); assert.strictEqual(await journal('kuda'), was); assert.strictEqual(await until('kuda'), null)
 })
 
 test('credits by hand in one business, then a bill in another paid with that number: refused', async () => {
   const hand = await run('studio-credits', ['moyo', 'fund', '100', 'MP 12', 'desk'], false); assert.strictEqual(hand.code, 0, hand.out); assert.strictEqual((await readBalance(db.moyo)).available, 100)
   const k = await bill('kuda'), was = await journal('kuda'), r = await paid('kuda', k, 'Mp12')
-  assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /written down by hand at moyo/); assert.strictEqual(await journal('kuda'), was)
+  assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /already counted at moyo \(credits, written down by hand\)[\s\S]*HELD/); assert.strictEqual(await journal('kuda'), was)
 })
 
 test('a bill in one business, then by hand in another (website, credits) with that number: refused', async () => {
   const m = await bill('moyo'); assert.strictEqual((await paid('moyo', m, 'MP 12')).code, 0); const was = await journal('kuda')
-  const site = await run('plans', ['kuda', 's', 'paid', month, 'mp12', 'USD 15.00', 'desk'], false); assert.strictEqual(site.code, 1, site.out); assert.match(site.out, /already paid a bill of moyo/)
-  const credits = await run('studio-credits', ['kuda', 'fund', '100', ' mp 12', 'desk'], false); assert.strictEqual(credits.code, 1, credits.out); assert.match(credits.out, /already paid a bill of moyo/)
+  const site = await run('plans', ['kuda', 's', 'paid', month, 'mp12', 'USD 15.00', 'desk'], false); assert.strictEqual(site.code, 1, site.out); assert.match(site.out, /already counted at moyo \(bill \S+\)[\s\S]*HELD/)
+  const credits = await run('studio-credits', ['kuda', 'fund', '100', ' mp 12', 'desk'], false); assert.strictEqual(credits.code, 1, credits.out); assert.match(credits.out, /already counted at moyo \(bill \S+\)[\s\S]*HELD/)
   assert.strictEqual(await journal('kuda'), was)
 })
 
 test('by hand x by hand, two businesses (website x website, website x credits, credits x credits), one after the other and at the same moment', async () => {
   const site = (id: Id, ref: string) => run('plans', [id, 's', 'paid', month, ref, 'USD 15.00', 'desk'], false), credits = (id: Id, ref: string) => run('studio-credits', [id, 'fund', '100', ref, 'desk'], false)
   assert.strictEqual((await site('moyo', 'MP 1')).code, 0); assert.strictEqual((await credits('moyo', 'MP 2')).code, 0); const was = await journal('kuda')
-  for (const [r, what] of [[await site('kuda', 'mp1'), 'website after website'], [await credits('kuda', 'mp1'), 'credits after website'], [await site('kuda', 'mp2'), 'website after credits'], [await credits('kuda', 'mp 2'), 'credits after credits']] as const) { assert.strictEqual(r.code, 1, `${what}: ${r.out}`); assert.match(r.out, /written down by hand at moyo/, what) }
+  for (const [r, what] of [[await site('kuda', 'mp1'), 'website after website'], [await credits('kuda', 'mp1'), 'credits after website'], [await site('kuda', 'mp2'), 'website after credits'], [await credits('kuda', 'mp 2'), 'credits after credits']] as const) { assert.strictEqual(r.code, 1, `${what}: ${r.out}`); assert.match(r.out, /already counted at moyo \((a website|credits), written down by hand\)[\s\S]*HELD/, what) }
   assert.strictEqual(await journal('kuda'), was)
   // The same again at the first business is harmless.
   const again = await site('moyo', 'mp1'); assert.strictEqual(again.code, 0, again.out); assert.strictEqual(await db.moyo.servicePlanChange.count({ where: { kind: 'PAID' } }), 1)
@@ -135,14 +135,8 @@ test('by hand x by hand, two businesses (website x website, website x credits, c
   }
 })
 
-test('two different payments that happen to have the same number, into two different accounts, for two businesses: both count, and the check points at them', async () => {
-  const m = await bill('moyo'), k = await bill('kuda')
-  assert.strictEqual((await paid('moyo', m, 'MP 12', 'ecocash')).code, 0); const r = await paid('kuda', k, 'mp12', 'bank'); assert.strictEqual(r.code, 0, r.out)
-  assert.deepStrictEqual([await until('moyo'), await until('kuda')], [month, month])
-  const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, check.out); assert.match(check.out, /look: [\s\S]*MP12[\s\S]*(ecocash|bank)[\s\S]*also/)
-  // But not a second time into the same account.
-  const k2 = await bill('kuda', one(T)), no = await paid('kuda', k2, 'MP12', 'ecocash'); assert.strictEqual(no.code, 1); assert.match(no.out, /already paid/)
-})
+// The same number into two different accounts at two businesses: held until a written review (Michael, 1 Jan 2027).
+// See payment-held.test.ts.
 
 test('separate payments, and one bill for two websites, are not in each other\'s way', async () => {
   const m = await bill('moyo', { kind: 'period', months: 1, websites: [{ service: S, tier: 'essential' }, { service: T, tier: 'essential' }] }), k = await bill('kuda')
@@ -172,5 +166,5 @@ test('the person\'s program is stopped in the middle of a claim: nothing is half
   await new Promise((r) => setTimeout(r, 8_000)); process.kill(-p.pid!, 'SIGKILL'); await new Promise((r) => p.on('close', r)); await release()
   assert.strictEqual(await journal('moyo'), was, 'the stopped claim left nothing'); assert.strictEqual(await paidEntries('moyo'), 0)
   const r = await paid('kuda', k, 'mp12'); assert.strictEqual(r.code, 0, r.out); assert.strictEqual(await until('kuda'), month)
-  const late = await paid('moyo', m, 'MP 12'); assert.strictEqual(late.code, 1); assert.match(late.out, /already paid a bill of kuda/)
+  const late = await paid('moyo', m, 'MP 12'); assert.strictEqual(late.code, 1); assert.match(late.out, /already paid bill \S+ of kuda, into the same account/)
 })

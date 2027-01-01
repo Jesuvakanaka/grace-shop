@@ -5,6 +5,7 @@ import { replay } from '@/lib/studio/credits'
 import { owed, readBills, stateOf } from './bills'
 import type { BillLine, Granted } from './bill'
 import { planDay } from './service'
+import { destinationOf, tidyReference } from './payment-once'
 
 export interface Reconciled {
   /** Something does not add up: stop and look. */
@@ -17,7 +18,8 @@ export interface Reconciled {
   waiting: number
   bills: number
   credits: { available: number; held: number; bought: number; byHand: number; used: number; back: number }
-  references: { reference: string; number: string; paidTo: string }[]
+  /** Every payment number counted here: on a bill (with where the money went) or by hand (destination null). */
+  references: { reference: string; number: string; paidTo: string; destination: string | null }[]
 }
 const LONG = 2 * 86_400_000
 
@@ -40,7 +42,7 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
       if (refused && paid && refused.reference !== paid.reference) look.push(`${b.number}: a second payment ${refused.reference} came for it. Give it back or make another bill.`)
       if (!paid) continue
       r.paid += b.cents
-      references.push({ reference: paid.reference!, number: b.number, paidTo: paid.paidTo ?? '' })
+      { const a = (b.payTo as unknown as { id: string; to: string; holder: string }[]).find((x) => x.id === paid.paidTo); references.push({ reference: paid.reference!, number: b.number, paidTo: paid.paidTo ?? '', destination: a ? destinationOf(a.to, a.holder) : `?${paid.paidTo ?? ''}` }) }
       if (paid.cents !== b.cents || paid.currency !== b.currency) wrong.push(`${b.number}: the payment and the bill are not the same.`)
       if (back) r.returned += b.cents
       const granted = paid.granted as unknown as Granted[]
@@ -76,6 +78,8 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
     const unsure = await tx.studioAttempt.count({ where: { OR: [{ outcome: 'UNKNOWN' }, { outcome: 'STARTED', startedAt: { lt: new Date(now - LONG) } }] } })
     if (unsure) look.push(`${unsure} request${unsure === 1 ? '' : 's'} to the AI never got an answer. The shop paid nothing for them; ask the AI company (server/studio-costs.ts).`)
     const of = (kind: string, field: 'available' | 'held') => entries.filter((e) => e.kind === kind).reduce((n, e) => n + e[field], 0)
+    for (const c of changes) if (c.kind === 'PAID' && c.reference && !c.reference.startsWith('V-')) references.push({ reference: tidyReference(c.reference), number: 'a website, by hand', paidTo: '', destination: null })
+    for (const e of hand) if (/^fund-/i.test(e.eventId)) references.push({ reference: tidyReference(e.eventId.slice(5)), number: 'credits, by hand', paidTo: '', destination: null })
     return { wrong, look, ...r, bills: bills.length, credits: { available: account.available, held: account.held, bought: of('FUND', 'available') - byHand, byHand, used: 0 - of('CHARGE', 'held') - of('REVERSAL', 'available'), back: 0 - of('REFUND', 'available') }, references }
   }, { isolationLevel: 'RepeatableRead' })
 }

@@ -10,18 +10,27 @@ type Tx = Prisma.TransactionClient
 export const tidyReference = (r: string): string => r.replace(/\s+/g, '').toUpperCase()
 /** Held until the transaction ends: two people who write down the same payment at the same moment go one after the other. */
 export const onePayment = async (tx: Tx, reference: string): Promise<void> => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(1677, hashtext(${tidyReference(reference)}))` }
-/** The accounts into which a payment with this number paid a bill here. Used across businesses (server/payment-claims.ts). */
-export const billAccounts = async (tx: Tx, reference: string): Promise<string[]> => (await tx.vyraBillEntry.findMany({ where: { kind: 'PAID', reference: tidyReference(reference) }, select: { paidTo: true } })).map((e) => e.paidTo ?? '')
+/** Where money really goes: two names for one destination are one account. Letters and digits only, capitals ignored. */
+export const destinationOf = (to: string, holder = ''): string => `${to.toLowerCase().replace(/[^a-z0-9]/g, '')}|${holder.toLowerCase().replace(/[^a-z0-9]/g, '')}`
+export interface BillUse { number: string; account: string; destination: string }
+/**
+ * The bills here that a payment with this number paid, with the destination as it was printed on each bill (so an account
+ * that was renamed later is still the same place). Used across businesses (server/payment-claims.ts).
+ */
+export const billUses = async (tx: Tx, reference: string): Promise<BillUse[]> => (await tx.vyraBillEntry.findMany({ where: { kind: 'PAID', reference: tidyReference(reference) }, select: { paidTo: true, bill: { select: { number: true, payTo: true } } } })).map((e) => {
+  const a = (e.bill.payTo as unknown as { id: string; to: string; holder: string }[]).find((x) => x.id === e.paidTo)
+  return { number: e.bill.number, account: e.paidTo ?? '', destination: a ? destinationOf(a.to, a.holder) : `?${e.paidTo ?? ''}` }
+})
 /** The bill this payment paid, if any. */
 export const billPaidBy = async (tx: Tx, reference: string): Promise<string | null> => (await tx.vyraBillEntry.findFirst({ where: { kind: 'PAID', reference: tidyReference(reference) }, select: { bill: { select: { number: true } } } }))?.bill.number ?? null
 
-export interface HandUse { plans: { service: string; kind: string; paidUntil: Date | null; note: string | null }[]; fund: { eventId: string; credits: number } | null }
+export interface HandUse { plans: { id: number; service: string; kind: string; paidUntil: Date | null; note: string | null }[]; fund: { eventId: string; credits: number } | null }
 /** Where this payment was written down by hand before: plan lines of any website, and credits. Old, untidy references count. */
 export async function byHand(tx: Tx, reference: string): Promise<HandUse> {
   // Compared here, not in the database, so that a stored reference is tidied by exactly the same rule as a typed one (the
   // database's idea of a space or a capital letter is not quite JavaScript's). A business's journal of payments is short.
   const ref = tidyReference(reference)
-  const plans = (await tx.servicePlanChange.findMany({ where: { reference: { not: null } }, orderBy: { id: 'asc' }, select: { service: true, kind: true, paidUntil: true, note: true, reference: true } })).filter((p) => tidyReference(p.reference!) === ref)
+  const plans = (await tx.servicePlanChange.findMany({ where: { reference: { not: null } }, orderBy: { id: 'asc' }, select: { id: true, service: true, kind: true, paidUntil: true, note: true, reference: true } })).filter((p) => tidyReference(p.reference!) === ref)
   const funds = (await tx.studioEntry.findMany({ where: { kind: 'FUND', eventId: { startsWith: 'fund-', mode: 'insensitive' } }, orderBy: { id: 'asc' }, select: { eventId: true, available: true } })).filter((e) => tidyReference(e.eventId.slice(5)) === ref).map((e) => ({ eventId: e.eventId, credits: e.available }))
   return { plans, fund: funds[0] ?? null }
 }

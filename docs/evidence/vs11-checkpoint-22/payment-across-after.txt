@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: bill x bill, two businesses, the same moment: two people claim one payment; one business is switched on
+ok 1 - bill x bill, two businesses, the same moment: two people claim one payment; one business is switched on
+  ---
+  duration_ms: 18463.765266
+  type: 'test'
+  ...
+# Subtest: bill x bill, two businesses, the same moment, nothing held: three rounds, never two
+ok 2 - bill x bill, two businesses, the same moment, nothing held: three rounds, never two
+  ---
+  duration_ms: 2885.852398
+  type: 'test'
+  ...
+# Subtest: bill x bill, one after the other, typed differently: the second business is refused and it is written on its bill
+ok 3 - bill x bill, one after the other, typed differently: the second business is refused and it is written on its bill
+  ---
+  duration_ms: 2499.40745
+  type: 'test'
+  ...
+# Subtest: website by hand in one business, then a bill in another paid with that number: refused (nobody can say which account it came to)
+ok 4 - website by hand in one business, then a bill in another paid with that number: refused (nobody can say which account it came to)
+  ---
+  duration_ms: 1743.631369
+  type: 'test'
+  ...
+# Subtest: credits by hand in one business, then a bill in another paid with that number: refused
+ok 5 - credits by hand in one business, then a bill in another paid with that number: refused
+  ---
+  duration_ms: 1707.924926
+  type: 'test'
+  ...
+# Subtest: a bill in one business, then by hand in another (website, credits) with that number: refused
+ok 6 - a bill in one business, then by hand in another (website, credits) with that number: refused
+  ---
+  duration_ms: 2315.645237
+  type: 'test'
+  ...
+# Subtest: by hand x by hand, two businesses (website x website, website x credits, credits x credits), one after the other and at the same moment
+ok 7 - by hand x by hand, two businesses (website x website, website x credits, credits x credits), one after the other and at the same moment
+  ---
+  duration_ms: 7919.039358
+  type: 'test'
+  ...
+# Subtest: separate payments, and one bill for two websites, are not in each other's way
+ok 8 - separate payments, and one bill for two websites, are not in each other's way
+  ---
+  duration_ms: 1834.685524
+  type: 'test'
+  ...
+# Subtest: a business that cannot be read: nothing is switched on anywhere, and it says why without showing an address
+ok 9 - a business that cannot be read: nothing is switched on anywhere, and it says why without showing an address
+  ---
+  duration_ms: 801.843944
+  type: 'test'
+  ...
+# Subtest: three businesses claim one payment at the same moment, each starting from another end: one wins, nobody waits for ever
+ok 10 - three businesses claim one payment at the same moment, each starting from another end: one wins, nobody waits for ever
+  ---
+  duration_ms: 2264.861208
+  type: 'test'
+  ...
+# Subtest: the person's program is stopped in the middle of a claim: nothing is half done, and the next claim goes through
+ok 11 - the person's program is stopped in the middle of a claim: nothing is half done, and the next claim goes through
+  ---
+  duration_ms: 9713.505817
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 52919.035071

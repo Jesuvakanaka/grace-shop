@@ -1,0 +1,241 @@
+TAP version 13
+# Subtest: one bank account under two names (renamed between an old bill and a new one): the second business is refused, and no written review lifts it
+not ok 1 - one bank account under two names (renamed between an old bill and a new one): the second business is refused, and no written review lifts it
+  ---
+  duration_ms: 12340.972949
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:2:6398'
+  failureType: 'testCodeFailure'
+  error: |-
+    the second business was switched on:
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank (new name), MP12
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:77:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: Vyra's set-up cannot name one destination twice
+not ok 2 - Vyra's set-up cannot name one destination twice
+  ---
+  duration_ms: 787.033011
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:3:1246'
+  failureType: 'testCodeFailure'
+  error: |-
+    moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | waits for money
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:92:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the same number into two truly different accounts: held, then freed only by a written review of two different receipts, and only for what was reviewed
+not ok 3 - the same number into two truly different accounts: held, then freed only by a written review of two different receipts, and only for what was reviewed
+  ---
+  duration_ms: 2207.426038
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:3:1679'
+  failureType: 'testCodeFailure'
+  error: |-
+    not held:
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank, MP12
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:99:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: two different accounts, two businesses, the same moment, nobody has reviewed: one is switched on and the other is held (three rounds)
+not ok 4 - two different accounts, two businesses, the same moment, nobody has reviewed: one is switched on and the other is held (three rounds)
+  ---
+  duration_ms: 1658.240258
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:4:2793'
+  failureType: 'testCodeFailure'
+  error: |-
+    round 0: 2 won
+    moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, TWO0
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    ---
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank, TWO0
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:127:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: by hand, every pair across two businesses (website, credits, bill; both orders): held, unchanged, and freed by the written review
+not ok 5 - by hand, every pair across two businesses (website, credits, bill; both orders): held, unchanged, and freed by the written review
+  ---
+  duration_ms: 233.077713
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:5:208'
+  failureType: 'testCodeFailure'
+  error: |-
+    
+    Invalid `prisma.$executeRawUnsafe()` invocation:
+    
+    
+    Raw query failed. Code: `42P01`. Message: `relation "PaymentReview" does not exist`
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    ei.handleRequestError (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13)
+    ei.handleAndLogRequestError (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12)
+    ei.request (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12)
+    async a (/home/user/vs11-spike/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:833:24)
+    async TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:141:50)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: by hand at two businesses at the same moment, nobody has reviewed: one counts
+ok 6 - by hand at two businesses at the same moment, nobody has reviewed: one counts
+  ---
+  duration_ms: 3475.887891
+  type: 'test'
+  ...
+# Subtest: the check says STOP when one number is counted at two businesses and nobody has written a review (as from before this rule)
+not ok 7 - the check says STOP when one number is counted at two businesses and nobody has written a review (as from before this rule)
+  ---
+  duration_ms: 3193.113667
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:7:45'
+  failureType: 'testCodeFailure'
+  error: |-
+    moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+        credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+    kuda: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+        credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+        look: payment number OLD1 paid V-KUDA-0001 (into bank) and also V-MOYO-0001 (into ecocash). Two payments can have one number in two accounts: see both in the statements.
+    zuva: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+        credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+    nora: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+        credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+    All: paid $30.00, went back $0.00, waiting $0.00. Everything adds up.
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:167:55)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: four businesses claim one payment at the same moment, into four different-looking accounts: one wins
+not ok 8 - four businesses claim one payment at the same moment, into four different-looking accounts: one wins
+  ---
+  duration_ms: 2325.191178
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:7:1113'
+  failureType: 'testCodeFailure'
+  error: |-
+    round 0: 3 won
+    Payment FOUR0 already paid a bill of nora. Nothing was switched on.
+    ---
+    kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank (new name), FOUR0
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    ---
+    zuva | V-ZUVA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank, FOUR0
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    ---
+    nora | V-NORA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, FOUR0
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    3 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:176:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: a claim that waits longer than its time: it stops before anything is switched on, and a later try goes through
+not ok 9 - a claim that waits longer than its time: it stops before anything is switched on, and a later try goes through
+  ---
+  duration_ms: 120766.932053
+  type: 'test'
+  location: '/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:8:212'
+  failureType: 'testCodeFailure'
+  error: |-
+    moyo | V-MOYO-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP40
+        Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+    
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/tmp/wt-before/experiments/vs11-isolation/payment-held.test.ts:187:96)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the work of a claim is stuck for longer than two minutes (somebody has the bill open): no other business gets in beside it
+ok 10 - the work of a claim is stuck for longer than two minutes (somebody has the bill open): no other business gets in beside it
+  ---
+  duration_ms: 136839.956076
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 2
+# fail 8
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 285249.006458
