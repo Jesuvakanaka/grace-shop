@@ -481,6 +481,39 @@ async function main() {
     await o.getByTestId('add-sites-looked').check(); await saveNow(); const a4 = await state()
     check(a4.live && !a4.waiting && a4.photos === otherPhoto && a4.approvals === photoWaits.approvals + 1 && a4.stock === photoWaits.stock && a4.others === photoWaits.others && a4.text === 'Typed while a photo was waiting.', `after the explicit yes it is on show with the photo the owner saw: ${JSON.stringify(a4)}`)
 
+    // 5. Review of 1 Jan 04:34: the tab is reloaded TWICE. After the first reload the owner does not say they looked, types
+    // some more, and reloads again. The question must still be there, whatever changed: a waiting price, a waiting photo,
+    // a refused save before it, or a taking-off. Nothing is approved until the box is ticked; then exactly one approval.
+    const twice = async (name: string, change: () => Promise<unknown>, viaRefusal: boolean) => {
+      await openAndType(`${name}: first words.`); await change(); const before = await state()
+      if (viaRefusal) { await o.getByTestId('add-save').click(); await o.getByTestId('add-open-again').waitFor(); check(same(await state(), before), `${name}: the refused save wrote nothing`); await o.getByTestId('add-open-again').click() } else await o.reload()
+      await more(); check((await notice()) === 1 && await o.getByTestId('add-save').isDisabled(), `${name}: first reload, the owner is asked to look and cannot save yet`)
+      for (const n of [2, 3]) {
+        await o.locator('#add-description').fill(`${name}: words after reload ${n - 1}.`); await o.waitForTimeout(300); await o.reload(); await more()
+        check(await typed() === `${name}: words after reload ${n - 1}.`, `${name}: reload ${n}, the newest typing is kept`)
+        check((await notice()) === 1, `${name}: reload ${n}, the owner is STILL asked to look (they never said they did)`)
+        check(await o.getByTestId('add-save').isDisabled(), `${name}: reload ${n}, saving is still not possible`)
+        await o.getByTestId('add-save').click({ force: true, timeout: 2000 }).catch(() => null); await o.waitForTimeout(400)
+        check(same(await state(), before), `${name}: reload ${n}, nothing approved or written: ${JSON.stringify(await state())}`)
+      }
+      await shot(o, `twice-${name.replace(/\s+/g, '-')}-still-asked`)
+      // Second lock: were the button ever enabled by a fault in the page, the server itself refuses, because the form
+      // only sends what the owner has said they saw.
+      await o.getByTestId('add-save').evaluate((b: HTMLButtonElement) => { b.disabled = false; b.click() }); const refusedByServer = await o.getByTestId('add-open-again').waitFor({ timeout: 8000 }).then(() => true, () => false)
+      check(refusedByServer && same(await state(), before), `${name}: with the button forced open, the server refuses and nothing is approved or written`)
+      await o.reload(); await more(); check(await typed() === `${name}: words after reload 2.` && (await notice()) === 1, `${name}: after that refusal the typing is kept and the owner is still asked`)
+      if (await notice()) await o.getByTestId('add-sites-looked').check()
+      await saveNow(); return { before, after: await state() }
+    }
+    const price = await twice('waiting price', () => dm.websiteOffer.update({ where: offer, data: { priceUsd: 70, live: false, needsApproval: true } }), false)
+    check(price.after.live && !price.after.waiting && price.after.price === 70 && price.after.approvals === price.before.approvals + 1 && price.after.stock === price.before.stock && price.after.others === price.before.others, `waiting price: after the explicit yes, exactly one approval, $70 on show, stock and the other website unchanged: ${JSON.stringify(price.after)}`)
+    const photo = await twice('waiting photo', () => dm.websiteOffer.update({ where: offer, data: { imageKeys: was.imageKeys, live: false, needsApproval: true } }), false)
+    check(photo.after.live && !photo.after.waiting && photo.after.photos === was.imageKeys.join() && photo.after.approvals === photo.before.approvals + 1 && photo.after.stock === photo.before.stock && photo.after.others === photo.before.others, `waiting photo: after the explicit yes, exactly one approval: ${JSON.stringify(photo.after)}`)
+    const refused = await twice('refused save', () => dm.websiteOffer.update({ where: offer, data: { priceUsd: 75, live: false, needsApproval: true } }), true)
+    check(refused.after.live && refused.after.price === 75 && refused.after.approvals === refused.before.approvals + 1 && refused.after.stock === refused.before.stock && refused.after.others === refused.before.others, `refused save then two reloads: after the explicit yes, exactly one approval: ${JSON.stringify(refused.after)}`)
+    const taken = await twice('taken off', () => dm.websiteOffer.update({ where: offer, data: { live: false } }), false)
+    check(!taken.after.live && taken.after.approvals === taken.before.approvals && taken.after.stock === taken.before.stock && taken.after.others === taken.before.others, `taken off: it stays off, no approval: ${JSON.stringify(taken.after)}`)
+
     // Put back as it was, so the next steps find the shop as before.
     // (As an approver, in one transaction: a change of the description by anybody else would itself take the shirt off its website.)
     await dm.$transaction(async (tx) => { await tx.$executeRaw`SELECT set_config('vyra.approver', 'owner', true)`; await tx.product.update({ where: { id: shirtId }, data: { publicDescription: wasText } }); await tx.websiteOffer.update({ where: offer, data: { title: was.title, priceUsd: was.priceUsd, imageKeys: was.imageKeys, live: was.live, needsApproval: was.needsApproval } }) })

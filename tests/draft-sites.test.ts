@@ -2,7 +2,7 @@
 // that changed meanwhile. Pure.
 import assert from 'node:assert'
 import { describe, it } from 'node:test'
-import { sitesOnRestore } from '@/lib/websites/draft-sites'
+import { seenToKeep, sitesOnRestore } from '@/lib/websites/draft-sites'
 
 describe('the websites of a draft that comes back', () => {
   const was = { a1: 'one', a2: 'two' }
@@ -23,5 +23,26 @@ describe('the websites of a draft that comes back', () => {
   })
   it('a website that shows the whole catalogue has no offer of its own: the draft\u2019s tick stays', () => {
     assert.deepEqual(sitesOnRestore({ websiteIds: ['main', 'a1'], offersWas: { a1: 'one' } }, { websiteIds: ['main'], offersWas: { a1: 'gone' } }), { websiteIds: ['main'], moved: ['a1'] })
+  })
+})
+
+// Review of 1 Jan 2027: reload, do not say "I have looked", type, reload again. The question must come back.
+describe('what a draft writes down as seen, when it is kept again', () => {
+  const first = { a1: 'one', a2: 'two' }, now = { a1: 'waiting-65', a2: 'two' }
+  const reloadTwice = (looked: boolean) => {
+    const one = sitesOnRestore({ websiteIds: ['a1', 'a2'], offersWas: first }, { websiteIds: ['a1', 'a2'], offersWas: now })
+    const keptAgain = { websiteIds: one.websiteIds, offersWas: seenToKeep(first, now, one.moved.length > 0, looked) }
+    return sitesOnRestore(keptAgain, { websiteIds: ['a1', 'a2'], offersWas: now })
+  }
+  it('not looked, typed, reloaded again: the website is still named as changed', () => assert.deepEqual(reloadTwice(false).moved, ['a1']))
+  it('looked, typed, reloaded again: not asked a second time about the same state', () => assert.deepEqual(reloadTwice(true).moved, []))
+  it('a draft that never said what it saw stays that way until the owner looked', () => {
+    assert.equal(seenToKeep(undefined, now, true, false), undefined)
+    assert.deepEqual(sitesOnRestore({ websiteIds: ['a1'], offersWas: seenToKeep(undefined, now, true, false) }, { websiteIds: [], offersWas: now }).moved, ['a1', 'a2'])
+  })
+  it('nothing moved: today\u2019s state is the seen one', () => assert.equal(seenToKeep(first, first, false, false), first))
+  it('it changes once more after the owner looked: asked again', () => {
+    const later = { a1: 'waiting-70', a2: 'two' }
+    assert.deepEqual(sitesOnRestore({ websiteIds: ['a1'], offersWas: seenToKeep(first, now, true, true) }, { websiteIds: ['a1'], offersWas: later }).moved, ['a1'])
   })
 })

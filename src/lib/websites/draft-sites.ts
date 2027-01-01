@@ -17,3 +17,12 @@ export function sitesOnRestore(draft: KeptSites, now: SitesNow): { websiteIds: s
   const ids = [...new Set([...draft.websiteIds, ...now.websiteIds])].filter((id) => (all.includes(id) ? ticked(id) : draft.websiteIds.includes(id)))
   return { websiteIds: ids, moved }
 }
+
+/**
+ * What a draft writes down as "seen" when it is kept again. While websites moved and the owner has not said they looked,
+ * it stays what the draft saw BEFORE (also when that is nothing), so that the next reload asks again. Only the owner's
+ * explicit "I have looked" makes today's state the seen one. (Review of 1 Jan 2027: a second reload dropped the question.)
+ */
+export function seenToKeep(draftWas: Record<string, string> | undefined, nowWas: Record<string, string> | undefined, moved: boolean, looked: boolean): Record<string, string> | undefined {
+  return moved && !looked ? draftWas : nowWas
+}

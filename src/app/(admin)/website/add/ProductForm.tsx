@@ -1,7 +1,7 @@
 'use client';
 
 // ZP-975: the form for adding or changing a product and choosing the websites that show it.
-import { sitesOnRestore } from '@/lib/websites/draft-sites';
+import { seenToKeep, sitesOnRestore } from '@/lib/websites/draft-sites';
 import { variantId, variantKeys, variantLabel, VARIANTS_MAX, type VariantCount, type VariantKey } from '@/lib/websites/variants';
 import { finishedOptions, splitOptions } from '@/lib/storefront/product-enquiry';
 import { useRef, useState, type FormEvent } from 'react';
@@ -75,8 +75,11 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
   const [previewing, setPreviewing] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
+  // What the kept typing says the owner has seen of the websites: today's state only once they said they looked.
+  const lookedRef = useRef(false);
+  const seenNow = () => seenToKeep(draft?.offersWas, product?.offersWas, sitesMoved, lookedRef.current);
   const change = (next: (f: Form) => Form, ...fields: string[]) => {
-    setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas, variantsWas, offersWas: product?.offersWas }); return n; });
+    setForm((f) => { const n = next(f); keepDraft(draftKey, { ...n, stockWas, variantsWas, offersWas: seenNow() }); return n; });
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !fields.includes(k))));
     setProblem(null);
   };
@@ -121,7 +124,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
     // A box left empty or not understood is named here: sent as it is, it could be read as "not counted".
     const blank = counting ? keys.find((k) => countOf(k) === null) : undefined, odd = pricing ? keys.find((k) => Number.isNaN(diffOf(k))) : undefined;
     if (blank || odd) return showErrors({ variants: blank ? `Say how many you have of ${variantLabel(blank)}: a whole number, 0 or more.` : `Say how much more or less ${variantLabel(odd!)} costs, for example 5 or -2.50.` });
-    const check = product ? checkEditedProduct({ ...typed, stockWas, variantsWas, offersWas: product.offersWas }) : checkNewProduct(typed);
+    const check = product ? checkEditedProduct({ ...typed, stockWas, variantsWas, offersWas: seenNow() ?? {} }) : checkNewProduct(typed);
     if (!check.ok) return showErrors(isNew && check.errors.categoryId ? { ...check.errors, categoryId: '', newCategory: 'Type a name for the new category.' } : check.errors);
     setSaving(true);
     setProblem(null);
@@ -134,7 +137,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
       // Counted again by somebody else meanwhile: the boxes now show those numbers, and the next save goes by them.
       if (Array.isArray(r.data.variants)) { const now = r.data.variants; setVariantsWas(now); setForm((f) => ({ ...f, countEach: now.some((x) => x.quantity !== null), counts: Object.fromEntries(now.filter((x) => x.quantity !== null).map((x) => [variantId(x), String(x.quantity)])) })); }
       // ZP-1331: a website has something else for this product now. What was typed is kept; opened again, the websites show as they are.
-      if (Array.isArray(r.data.websitesChanged)) { keepDraft(draftKey, { ...form, stockWas, variantsWas, offersWas: product?.offersWas }); setMustOpenAgain(true); }
+      if (Array.isArray(r.data.websitesChanged)) { keepDraft(draftKey, { ...form, stockWas, variantsWas, offersWas: seenNow() }); setMustOpenAgain(true); }
       showErrors(r.data.fieldErrors ?? {});
       return;
     }
@@ -165,7 +168,7 @@ export function ProductForm({ choices, from, product, onSaved }: { choices: AddP
               While you were away, something changed for this product on {new Intl.ListFormat('en').format(websites.filter((w) => kept!.moved.includes(w.id)).map((w) => w.name))}. What you typed is still here. Further down, where you choose your websites, {kept!.moved.length === 1 ? 'that website shows' : 'those websites show'} how it is today, not how you left it.
             </p>
             <label className="mt-2 flex min-h-11 items-center gap-3 font-medium">
-              <input type="checkbox" className="h-5 w-5" checked={looked} onChange={(e) => setLooked(e.target.checked)} data-testid="add-sites-looked" />
+              <input type="checkbox" className="h-5 w-5" checked={looked} onChange={(e) => { lookedRef.current = e.target.checked; setLooked(e.target.checked); }} data-testid="add-sites-looked" />
               <span>I have looked at my websites below</span>
             </label>
           </div>
