@@ -1,0 +1,77 @@
+// SCRATCH (independent review of checkpoint 22). Each test PASSES when the fault is reproduced. Databases vs11_fresh_*.
+import assert from 'node:assert'
+import { execFileSync, spawn } from 'node:child_process'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+import { periodEnd } from '@/lib/plans/bill'
+import { makeBill, readBills, type Want } from '@/lib/plans/bills'
+import { planDay, readPlans } from '@/lib/plans/service'
+import { readBalance } from '@/lib/studio/credits'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
+const IDS = ['moyo', 'kuda', 'zuva', 'nora'] as const
+type Id = (typeof IDS)[number]
+const name = (id: Id) => `vs11_fresh_${id}`
+const seller = { name: 'Vyra (made up)', address: '1 Example Road, Harare' }
+const eco = { id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }, bank = { id: 'bank', name: 'Bank', to: '000111', holder: 'Vyra Example' }
+/** The same bank account under a new name, typed a little differently. */
+const bankNew = { id: 'bank-new', name: 'Bank (new name)', to: '000 111', holder: 'VYRA EXAMPLE' }
+const OLD = JSON.stringify({ seller, accounts: [eco, bank], test: true }), NEW = JSON.stringify({ seller, accounts: [eco, bankNew], test: true })
+process.env.VYRA_BILLING = OLD
+const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+const hosts = (id: Id) => ({ s: `s.${id}.example`, t: `t.${id}.example` })
+const DIRECTORY = JSON.stringify(IDS.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), office: `office.${id}.example`, websites: hosts(id), photos: `p-${id}` })))
+const ENV = (billing: string | null, more: Record<string, string> = {}) => { const e: NodeJS.ProcessEnv = { ...process.env, VYRA_DIRECTORY: DIRECTORY, GRACE_IMAGE_STORAGE: 'local', ...more }; for (const id of IDS) e[`VYRA_DB_${id.toUpperCase()}`] = url(name(id)); if (billing) e.VYRA_BILLING = billing; else delete e.VYRA_BILLING; return e }
+const db = {} as Record<Id, PrismaClient>
+const S = 'website:s', T = 'website:t', today = planDay(), month = periodEnd(today, 1)
+const one = (service: string): Want => ({ kind: 'period', months: 1, websites: [{ service, tier: 'essential' }] })
+/** A bill printed while `billing` was Vyra's set-up. */
+const bill = async (id: Id, billing = OLD, want: Want = one(S)) => { process.env.VYRA_BILLING = billing; try { return await makeBill(db[id], { id, name: id, hosts: hosts(id) }, want, 'owner') } finally { process.env.VYRA_BILLING = OLD } }
+const cents = async (id: Id, number: string) => ((await readBills(db[id])).find((x) => x.number === number)!.cents / 100).toFixed(2)
+type End = { code: number; out: string }
+function run(program: 'bills' | 'plans' | 'studio-credits', args: string[], billing: string | null = NEW, more: Record<string, string> = {}): Promise<End> {
+  return new Promise((done) => {
+    const p = spawn('npx', ['tsx', `server/${program}.ts`, ...args], { cwd: ROOT, env: ENV(billing, more) }); let out = ''
+    p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out }))
+  })
+}
+const paid = async (id: Id, number: string, reference: string, account: string, more: Record<string, string> = {}) => run('bills', [id, 'paid', number, await cents(id, number), 'USD', account, today, reference, 'desk'], NEW, more)
+const distinct = (id: Id, reference: string, other: Id, mine = 'EcoCash message of 1 Jan, $15.00, from 0771 111 111', theirs = 'Bank statement line of 1 Jan, $15.00, from M. Example') => run('bills', [id, 'distinct', reference, other, mine, theirs, 'second person'])
+const byHandSite = (id: Id, reference: string, service = 's') => run('plans', [id, service, 'paid', month, reference, 'USD 15.00', 'desk'], null)
+const byHandCredits = (id: Id, reference: string) => run('studio-credits', [id, 'fund', '50', reference, 'desk'], null)
+const until = async (id: Id, service = S) => (await readPlans(db[id])).get(service)?.paidUntil ?? null
+/** Everything that says money was counted. Refusals and reviews are not in it: they are allowed to be added. */
+const journal = async (id: Id) => JSON.stringify([await db[id].servicePlanChange.findMany({ orderBy: { id: 'asc' } }), await db[id].servicePlan.findMany({ orderBy: { service: 'asc' } }), await db[id].studioEntry.findMany({ orderBy: { id: 'asc' } }), await db[id].vyraBillEntry.findMany({ where: { kind: { not: 'REFUSED' } }, orderBy: { id: 'asc' } }), await db[id].studioAccount.findMany()])
+const refusals = (id: Id) => db[id].vyraBillEntry.findMany({ where: { kind: 'REFUSED' }, orderBy: { id: 'asc' }, select: { note: true, reference: true } })
+const wins = (rs: End[]) => rs.filter((r) => r.code === 0).length
+const said = (rs: End[]) => rs.map((r) => r.out.trim()).join('\n---\n')
+
+before(async () => {
+  for (const id of IDS) {
+    await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`); await admin(`CREATE DATABASE ${name(id)}`)
+    execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(name(id)), DIRECT_URL: url(name(id)) }, stdio: 'pipe' })
+    db[id] = new PrismaClient({ datasources: { db: { url: url(name(id)) } } })
+  }
+})
+after(async () => { for (const id of IDS) { await db[id]?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`) } })
+beforeEach(async () => {
+  for (const id of IDS) {
+    await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website" RESTART IDENTITY CASCADE')
+    await db[id].$executeRawUnsafe('DO $$ BEGIN IF to_regclass(\'"PaymentReview"\') IS NOT NULL THEN TRUNCATE "PaymentReview" RESTART IDENTITY; END IF; END $$')
+    await db[id].studioAccount.upsert({ where: { id: 1 }, create: { id: 1 }, update: { available: 0, held: 0 } })
+    for (const [i, w] of ['s', 't'].entries()) await db[id].website.create({ data: { id: w, name: w === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
+  }
+})
+
+
+test('FRESH 5: is the committed "stuck work" test really overlapping? what holds exist 30 s into stuck work', async () => {
+  const m = await bill('moyo')
+  const holds = async () => { const d = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { return Number((await d.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname LIKE 'vs11_fresh_%' AND l.locktype = 'advisory' AND l.classid = 1678 AND l.granted`))[0].n) } finally { await d.$disconnect() } }
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const stuck = db.moyo.$transaction(async (tx) => { await tx.$queryRaw`SELECT 1 FROM "VyraBill" FOR UPDATE`; has(); await gate }, { timeout: 400_000, maxWait: 20_000 }); await holding
+  let ended: End | null = null; const started = Date.now(); const a = paid('moyo', m, 'MP 50', 'ecocash').then((r) => { ended = r; console.log(`# moyo's program ended after ${Math.round((Date.now() - started) / 1000)} s: code ${r.code}: ${r.out.trim()}`); return r })
+  for (const at of [10, 19, 24, 30]) { await new Promise((r) => setTimeout(r, at * 1000 - (Date.now() - started))); console.log(`# ${at} s: holds across the four databases: ${await holds()}; moyo's program ${ended ? 'has ended' : 'still runs'}`) }
+  free(); await stuck; await a
+})

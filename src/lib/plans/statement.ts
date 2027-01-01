@@ -17,7 +17,7 @@ export function readStatement(text: string): StatementLine[] {
     const c = l.split(',').map((x) => x.trim()), row = i + 2
     if (c.length !== 6) throw new Error(`Line ${row}: six values are needed.`)
     const [day, account, amount, currency, reference, state] = c
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^[a-z0-9-]+$/.test(account) || !/^\d{1,7}\.\d\d$/.test(amount) || !/^[A-Za-z]{3}$/.test(currency) || tidyReference(reference).length < 4 || !['settled', 'pending', 'reversed'].includes(state)) throw new Error(`Line ${row}: write it as 2027-01-31,ecocash,54.00,USD,MP 12,settled`)
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || !/^[a-z0-9-]+$/.test(account) || !/^\d{1,7}\.\d\d$/.test(amount) || !/^[A-Za-z]{3}$/.test(currency) || tidyReference(reference).length < 1 || !['settled', 'pending', 'reversed'].includes(state)) throw new Error(`Line ${row}: write it as 2027-01-31,ecocash,54.00,USD,MP 12,settled`)
     return { row, day, account, cents: Math.round(Number(amount) * 100), currency: currency.toUpperCase(), reference: tidyReference(reference), state: state as StatementLine['state'] }
   })
 }
@@ -26,28 +26,45 @@ const usd = (cents: number) => (cents / 100).toFixed(2)
 /**
  * Every counted payment must stand on a settled line of its own: the same number, and for a bill the same account, amount
  * and currency. One line carries one counted payment. `accounts`: the accounts this statement covers; a payment counted
- * into another account is not judged here, only named.
+ * into another account is NOT JUDGED and counted in `notJudged`, so that nobody reads silence as agreement.
  */
-export function matchStatement(lines: StatementLine[], counted: Counted[], accounts: string[]): Matched {
+export function matchStatement(lines: StatementLine[], counted: Counted[], accounts: string[]): Matched & { notJudged: number } {
   const wrong: string[] = [], look: string[] = [], used = new Set<number>()
-  let matched = 0
-  const twice = new Map<string, number[]>()
-  for (const l of lines) { const k = `${l.reference}\n${l.account}\n${l.state}`; twice.set(k, [...(twice.get(k) ?? []), l.row]) }
-  for (const [k, rows] of twice) if (rows.length > 1 && k.endsWith('settled')) look.push(`lines ${rows.join(' and ')}: the same payment number ${k.split('\n')[0]} twice in one account. See whether the statement was exported twice.`)
+  let matched = 0, notJudged = 0
+  // A line that is in the export twice, exactly alike, is one line: its copy can stand for nothing.
+  const first = new Map<string, number>()
+  for (const l of lines) {
+    const k = [l.day, l.account, l.cents, l.currency, l.reference, l.state].join('\n'), was = first.get(k)
+    if (was === undefined) first.set(k, l.row)
+    else { used.add(l.row); look.push(`lines ${was} and ${l.row} are exactly alike. Line ${l.row} is taken as a copy and stands for nothing. See whether the statement was exported twice.`) }
+  }
+  for (const l of lines) if (!accounts.includes(l.account)) { wrong.push(`line ${l.row}: account ${l.account} is not one of the accounts named for this statement.`); used.add(l.row) }
+  const usd2 = (l: StatementLine) => `${usd(l.cents)} ${l.currency}`
   // Bills first (they say everything), then what was written by hand (it can only be matched by its number).
   const order = [...counted].sort((a, b) => Number(a.account === null) - Number(b.account === null))
   for (const c of order) {
     const name = `${c.business} ${c.what}`
-    if (c.account !== null && !accounts.includes(c.account)) { look.push(`${name}: counted into ${c.account}, which this statement does not cover.`); continue }
+    if (c.account !== null && !accounts.includes(c.account)) { notJudged++; look.push(`${name}: counted into ${c.account}, which is not one of the accounts named for this statement. NOT JUDGED.`); continue }
     const same = lines.filter((l) => l.reference === c.reference && (c.account === null || l.account === c.account))
     const free = same.filter((l) => !used.has(l.row))
     const fits = (l: StatementLine) => l.state === 'settled' && (c.cents === null || (l.cents === c.cents && l.currency === c.currency))
     const line = free.find(fits)
-    if (c.returned) { const back = same.find((l) => l.state === 'reversed'); if (!back) look.push(`${name}: written down as gone back, and the statement shows no payment ${c.reference} going back.`); else used.add(back.row); continue }
+    // The line that takes this very money back again, if the statement has one.
+    const backOf = (l: StatementLine) => lines.find((x) => !used.has(x.row) && x.state === 'reversed' && x.reference === l.reference && x.account === l.account && x.cents === l.cents && x.currency === l.currency)
+    if (c.returned) {
+      // Money that came and went back: both lines are this payment's and can stand for no other.
+      const back = free.find((l) => l.state === 'reversed')
+      if (line) used.add(line.row)
+      if (back) used.add(back.row); else look.push(`${name}: written down as gone back, and the statement shows no payment ${c.reference} going back.`)
+      continue
+    }
     if (line) {
-      used.add(line.row); matched++
+      used.add(line.row)
+      const back = backOf(line)
+      if (back) { used.add(back.row); wrong.push(`${name}: payment ${c.reference} was counted; the statement says it arrived (line ${line.row}) and went back (line ${back.row}). Write it down as returned.`); continue }
+      matched++
       if (c.day !== null && line.day !== c.day) look.push(`${name}: payment ${c.reference} is written down for ${c.day}; the statement says ${line.day} (line ${line.row}).`)
-      if (c.account === null) look.push(`${name}: written down by hand, matched by its number only to line ${line.row} (${line.account}, ${usd(line.cents)} ${line.currency}).`)
+      if (c.account === null) look.push(`${name}: written down by hand, matched by its number only to line ${line.row} (${line.account}, ${usd2(line)}). See that the amount is right.`)
       continue
     }
     const other = free[0] ?? same[0]
@@ -55,9 +72,8 @@ export function matchStatement(lines: StatementLine[], counted: Counted[], accou
     else if (used.has(other.row)) wrong.push(`${name}: payment ${c.reference} was counted, and line ${other.row} of the statement already stands for another counted payment. One payment, two uses.`)
     else if (other.state === 'pending') wrong.push(`${name}: payment ${c.reference} was counted, and the statement says it has not arrived yet (line ${other.row}).`)
     else if (other.state === 'reversed') wrong.push(`${name}: payment ${c.reference} was counted, and the statement says it went back (line ${other.row}). Write it down as returned.`)
-    else wrong.push(`${name}: payment ${c.reference} was counted as ${usd(c.cents!)} ${c.currency}; the statement says ${usd(other.cents)} ${other.currency} (line ${other.row}).`)
+    else wrong.push(`${name}: payment ${c.reference} was counted as ${usd(c.cents!)} ${c.currency}; the statement says ${usd2(other)} (line ${other.row}).`)
   }
-  for (const l of lines) if (!accounts.includes(l.account)) wrong.push(`line ${l.row}: account ${l.account} is not one of the accounts named for this statement.`)
-  for (const l of lines) if (!used.has(l.row) && l.state === 'settled') look.push(`line ${l.row}: ${usd(l.cents)} ${l.currency} arrived in ${l.account} as payment ${l.reference}, and nobody has written it down.`)
-  return { wrong, look, matched }
+  for (const l of lines) if (!used.has(l.row) && l.state === 'settled') look.push(`line ${l.row}: ${usd2(l)} arrived in ${l.account} as payment ${l.reference}, and nobody has written it down.`)
+  return { wrong, look, matched, notJudged }
 }

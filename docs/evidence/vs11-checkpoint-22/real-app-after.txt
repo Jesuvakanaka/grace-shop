@@ -1,0 +1,520 @@
+TAP version 13
+# ✓ Running next.config.ts took 60ms
+# ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+# Subtest: sign-in: a password works only at its own business
+ok 1 - sign-in: a password works only at its own business
+  ---
+  duration_ms: 5977.099694
+  type: 'test'
+  ...
+# Subtest: sign-in: a session from A is refused at B
+ok 2 - sign-in: a session from A is refused at B
+  ---
+  duration_ms: 65.588887
+  type: 'test'
+  ...
+# Subtest: back office lists show their own products
+ok 3 - back office lists show their own products
+  ---
+  duration_ms: 38.674433
+  type: 'test'
+  ...
+# Subtest: contacts export holds only its own customers
+ok 4 - contacts export holds only its own customers
+  ---
+  duration_ms: 41.855411
+  type: 'test'
+  ...
+# Subtest: shop product list, straight after the other shop was opened
+ok 5 - shop product list, straight after the other shop was opened
+  ---
+  duration_ms: 76.150255
+  type: 'test'
+  ...
+# Subtest: shop page /
+ok 6 - shop page /
+  ---
+  duration_ms: 203.610966
+  type: 'test'
+  ...
+# Subtest: shop page /shop
+ok 7 - shop page /shop
+  ---
+  duration_ms: 56.219181
+  type: 'test'
+  ...
+# Subtest: shop page /collections
+ok 8 - shop page /collections
+  ---
+  duration_ms: 49.68193
+  type: 'test'
+  ...
+# Subtest: shop page /new
+ok 9 - shop page /new
+  ---
+  duration_ms: 37.784264
+  type: 'test'
+  ...
+# Subtest: shop page /about
+ok 10 - shop page /about
+  ---
+  duration_ms: 47.058854
+  type: 'test'
+  ...
+# Subtest: shop page /visit
+ok 11 - shop page /visit
+  ---
+  duration_ms: 38.780506
+  type: 'test'
+  ...
+# Subtest: product page: own product, own WhatsApp number
+ok 12 - product page: own product, own WhatsApp number
+  ---
+  duration_ms: 55.446728
+  type: 'test'
+  ...
+# Subtest: product page: the link in the enquiry is the shop's own address
+ok 13 - product page: the link in the enquiry is the shop's own address
+  ---
+  duration_ms: 32.985754
+  type: 'test'
+  ...
+# Subtest: preview link from A does not open an unpublished product at B
+ok 14 - preview link from A does not open an unpublished product at B
+  ---
+  duration_ms: 89.270596
+  type: 'test'
+  ...
+# ⨯ internal image response failed for /api/images/2a8c5b8c247f355b9f2f6ce9d2c663cc.webp 401
+# ⨯ internal image response failed for /api/images/2a8c5b8c247f355b9f2f6ce9d2c663cc.webp 401
+# Subtest: photos: signed in at B, a photo only A has is not found
+ok 15 - photos: signed in at B, a photo only A has is not found
+  ---
+  duration_ms: 190.715063
+  type: 'test'
+  ...
+# Subtest: visitor reports: today's numbers are the shop's own
+ok 16 - visitor reports: today's numbers are the shop's own
+  ---
+  duration_ms: 113.616458
+  type: 'test'
+  ...
+# Subtest: hearts are counted at the shop that was open
+ok 17 - hearts are counted at the shop that was open
+  ---
+  duration_ms: 77.300526
+  type: 'test'
+  ...
+# Subtest: saving website settings at B changes B only, at once
+ok 18 - saving website settings at B changes B only, at once
+  ---
+  duration_ms: 63.862337
+  type: 'test'
+  ...
+# Subtest: deleting product 4 at B deletes B's product 4, not A's
+ok 19 - deleting product 4 at B deletes B's product 4, not A's
+  ---
+  duration_ms: 23.553545
+  type: 'test'
+  ...
+# Subtest: 150 mixed requests at the same time never cross
+ok 20 - 150 mixed requests at the same time never cross
+  ---
+  duration_ms: 2934.006342
+  type: 'test'
+  ...
+# Subtest: an address nobody registered shows no shop
+ok 21 - an address nobody registered shows no shop
+  ---
+  duration_ms: 2.18057
+  type: 'test'
+  ...
+# Subtest: every shop page carries the shop's own name and never VYRA or another shop's
+ok 22 - every shop page carries the shop's own name and never VYRA or another shop's
+  ---
+  duration_ms: 555.367892
+  type: 'test'
+  ...
+# Subtest: the back office carries the business's name, before and after sign-in
+ok 23 - the back office carries the business's name, before and after sign-in
+  ---
+  duration_ms: 89.814312
+  type: 'test'
+  ...
+# Subtest: logos and icons: each shop its own, and no other shop's logo
+ok 24 - logos and icons: each shop its own, and no other shop's logo
+  ---
+  duration_ms: 603.259853
+  type: 'test'
+  ...
+# Subtest: two websites, one business: own choice of products, titles, prices and photos
+ok 25 - two websites, one business: own choice of products, titles, prices and photos
+  ---
+  duration_ms: 75.978117
+  type: 'test'
+  ...
+# Subtest: two websites: a product or collection only one has is not found on the other
+ok 26 - two websites: a product or collection only one has is not found on the other
+  ---
+  duration_ms: 159.184924
+  type: 'test'
+  ...
+# Subtest: two websites: enquiries go to that website's number, greet its name and link to it
+ok 27 - two websites: enquiries go to that website's number, greet its name and link to it
+  ---
+  duration_ms: 53.939942
+  type: 'test'
+  ...
+# Subtest: two websites: one stock count, and taking a product off one leaves the other
+ok 28 - two websites: one stock count, and taking a product off one leaves the other
+  ---
+  duration_ms: 104.237305
+  type: 'test'
+  ...
+# Subtest: 150 mixed requests to the three websites at the same time never cross
+ok 29 - 150 mixed requests to the three websites at the same time never cross
+  ---
+  duration_ms: 1721.213802
+  type: 'test'
+  ...
+# Subtest: websites screen: each owner sees only their own websites, and staff none
+ok 30 - websites screen: each owner sees only their own websites, and staff none
+  ---
+  duration_ms: 191.254627
+  type: 'test'
+  ...
+# Subtest: websites screen: the pages open for the owner
+ok 31 - websites screen: the pages open for the owner
+  ---
+  duration_ms: 83.857518
+  type: 'test'
+  ...
+# Subtest: websites screen: a new name, logo and number show at once on that website only
+ok 32 - websites screen: a new name, logo and number show at once on that website only
+  ---
+  duration_ms: 156.433085
+  type: 'test'
+  ...
+# Subtest: websites screen: price, name and photo for one website; the other website, the product and the stock stay
+ok 33 - websites screen: price, name and photo for one website; the other website, the product and the stock stay
+  ---
+  duration_ms: 303.409912
+  type: 'test'
+  ...
+# Subtest: websites screen: a product new to a website appears there
+ok 34 - websites screen: a product new to a website appears there
+  ---
+  duration_ms: 127.113323
+  type: 'test'
+  ...
+# Subtest: websites screen: wrong details are refused and nothing changes
+ok 35 - websites screen: wrong details are refused and nothing changes
+  ---
+  duration_ms: 158.020053
+  type: 'test'
+  ...
+# Subtest: add a product: it is on the chosen website at once, with its stock, price and photos, and nowhere else
+ok 36 - add a product: it is on the chosen website at once, with its stock, price and photos, and nowhere else
+  ---
+  duration_ms: 214.540571
+  type: 'test'
+  ...
+# Subtest: add a product: sent twice on a bad connection, even at the same moment, it is saved once
+ok 37 - add a product: sent twice on a bad connection, even at the same moment, it is saved once
+  ---
+  duration_ms: 653.132085
+  type: 'test'
+  ...
+# Subtest: add a product: kept off every website, with a new category, then switched on from the website
+ok 38 - add a product: kept off every website, with a new category, then switched on from the website
+  ---
+  duration_ms: 242.714285
+  type: 'test'
+  ...
+# Subtest: add a product: refused with a reason, and nothing half-saved
+ok 39 - add a product: refused with a reason, and nothing half-saved
+  ---
+  duration_ms: 171.945634
+  type: 'test'
+  ...
+# Subtest: add a product: a business with one website shows it straight from its catalogue
+ok 40 - add a product: a business with one website shows it straight from its catalogue
+  ---
+  duration_ms: 104.520736
+  type: 'test'
+  ...
+# Subtest: change a product: websites follow it, except where they have their own name, price or photos
+ok 41 - change a product: websites follow it, except where they have their own name, price or photos
+  ---
+  duration_ms: 796.402693
+  type: 'test'
+  ...
+# Subtest: change a product: opening and saving with no change changes nothing but the time and the name of who saved
+ok 42 - change a product: opening and saving with no change changes nothing but the time and the name of who saved
+  ---
+  duration_ms: 1727.28697
+  type: 'test'
+  ...
+# Subtest: change a product: only its owner, and a business with one website can hide and show it
+ok 43 - change a product: only its owner, and a business with one website can hide and show it
+  ---
+  duration_ms: 219.425369
+  type: 'test'
+  ...
+# Subtest: delete a product: one never sold goes for good; a sold one keeps its sales and leaves the websites
+ok 44 - delete a product: one never sold goes for good; a sold one keeps its sales and leaves the websites
+  ---
+  duration_ms: 493.162306
+  type: 'test'
+  ...
+# Subtest: an electronics website speaks of products, a fashion website of looks and pieces
+ok 45 - an electronics website speaks of products, a fashion website of looks and pieces
+  ---
+  duration_ms: 257.865277
+  type: 'test'
+  ...
+# Subtest: each website has its own colours, and only the owner of that business sets them
+ok 46 - each website has its own colours, and only the owner of that business sets them
+  ---
+  duration_ms: 320.806654
+  type: 'test'
+  ...
+# [capture] step failed for draft 1 This needs 80 credits and you have 0. Your photos are kept. Add credits, then try again.
+# Subtest: Studio credits: each business has its own, and work at one never touches the other
+ok 47 - Studio credits: each business has its own, and work at one never touches the other
+  ---
+  duration_ms: 1284.971848
+  type: 'test'
+  ...
+# Subtest: electronics: two versions of one phone, found by their details on their own website only
+ok 48 - electronics: two versions of one phone, found by their details on their own website only
+  ---
+  duration_ms: 681.355086
+  type: 'test'
+  ...
+# Subtest: each website has its own design: pages to search on one, the feed on the other, and the owner can change it
+ok 49 - each website has its own design: pages to search on one, the feed on the other, and the owner can change it
+  ---
+  duration_ms: 805.26383
+  type: 'test'
+  ...
+# Subtest: the owner tries a design on the real website: only they see it, on that website only, and nothing is saved
+ok 50 - the owner tries a design on the real website: only they see it, on that website only, and nothing is saved
+  ---
+  duration_ms: 423.550816
+  type: 'test'
+  ...
+# Subtest: a customer's list is answered only from the website it is on, and nothing about stock or cost is told
+ok 51 - a customer's list is answered only from the website it is on, and nothing about stock or cost is told
+  ---
+  duration_ms: 97.926835
+  type: 'test'
+  ...
+# Subtest: websites screen: a business with one website sets its name and number, and keeps its catalogue
+ok 52 - websites screen: a business with one website sets its name and number, and keeps its catalogue
+  ---
+  duration_ms: 73.192516
+  type: 'test'
+  ...
+# Subtest: the owner downloads everything about the business: complete, only theirs, and no password in it
+ok 53 - the owner downloads everything about the business: complete, only theirs, and no password in it
+  ---
+  duration_ms: 504.809433
+  type: 'test'
+  ...
+# Subtest: a website that is not paid goes offline on day 8 and comes back when paid; the other website, the shop and the products do not change
+ok 54 - a website that is not paid goes offline on day 8 and comes back when paid; the other website, the shop and the products do not change
+  ---
+  duration_ms: 444.776694
+  type: 'test'
+  ...
+# Subtest: bills: only the owner, only their own, and the price on the screen is the price of the bill
+ok 55 - bills: only the owner, only their own, and the price on the screen is the price of the bill
+  ---
+  duration_ms: 661.552436
+  type: 'test'
+  ...
+# Subtest: the owner gets each message from Vyra once; staff and the other business see none of it
+ok 56 - the owner gets each message from Vyra once; staff and the other business see none of it
+  ---
+  duration_ms: 528.033966
+  type: 'test'
+  ...
+# Subtest: the owner stops one website and takes it back; staff and other businesses cannot
+ok 57 - the owner stops one website and takes it back; staff and other businesses cannot
+  ---
+  duration_ms: 199.054052
+  type: 'test'
+  ...
+# Subtest: AI photos off: nothing new is made and no credit is used; websites, credits and finished work stay
+ok 58 - AI photos off: nothing new is made and no credit is used; websites, credits and finished work stay
+  ---
+  duration_ms: 153.706944
+  type: 'test'
+  ...
+# Subtest: an invitation: for one phone number, once, for three days, and only at its own business
+ok 59 - an invitation: for one phone number, once, for three days, and only at its own business
+  ---
+  duration_ms: 827.563365
+  type: 'test'
+  ...
+# Subtest: a removed person is out at once, a new role counts at once, and the owner stays
+ok 60 - a removed person is out at once, a new role counts at once, and the owner stays
+  ---
+  duration_ms: 3185.385903
+  type: 'test'
+  ...
+# Subtest: wrong passwords are slowed down at one business only, and nothing tells which names exist
+ok 61 - wrong passwords are slowed down at one business only, and nothing tells which names exist
+  ---
+  duration_ms: 516.190228
+  type: 'test'
+  ...
+# Subtest: second step: the password alone is not enough, a code works once, and a new link is the way back
+ok 62 - second step: the password alone is not enough, a code works once, and a new link is the way back
+  ---
+  duration_ms: 3957.18875
+  type: 'test'
+  ...
+# Subtest: who only adds products cannot reach a website, credits or money; a manager can, but not the plan or the team
+ok 63 - who only adds products cannot reach a website, credits or money; a manager can, but not the plan or the team
+  ---
+  duration_ms: 833.049537
+  type: 'test'
+  ...
+# Subtest: a plan that is full refuses one more and hides nothing; the other website and business do not change
+ok 64 - a plan that is full refuses one more and hides nothing; the other website and business do not change
+  ---
+  duration_ms: 1016.541672
+  type: 'test'
+  ...
+# Subtest: a private website: only its owner sees it, it opens when nothing is missing, and the free trial starts that day
+ok 65 - a private website: only its owner sees it, it opens when nothing is missing, and the free trial starts that day
+  ---
+  duration_ms: 1110.566734
+  type: 'test'
+  ...
+# Subtest: a website has its own address, hours and story; the other website keeps the shop’s
+ok 66 - a website has its own address, hours and story; the other website keeps the shop’s
+  ---
+  duration_ms: 374.779567
+  type: 'test'
+  ...
+# Subtest: visits count for the website they were on, and for no other
+ok 67 - visits count for the website they were on, and for no other
+  ---
+  duration_ms: 96.453753
+  type: 'test'
+  ...
+# Subtest: people by plan: the websites’ places together; one more is refused, and nobody is put out
+ok 68 - people by plan: the websites’ places together; one more is refused, and nobody is put out
+  ---
+  duration_ms: 178.198592
+  type: 'test'
+  ...
+# Subtest: websites screen: 1,000 products come in pages, and search finds one
+ok 69 - websites screen: 1,000 products come in pages, and search finds one
+  ---
+  duration_ms: 666.500679
+  type: 'test'
+  ...
+# Subtest: saved shop pages still belong to the right shop after they refresh themselves (62 s)
+ok 70 - saved shop pages still belong to the right shop after they refresh themselves (62 s)
+  ---
+  duration_ms: 63626.025736
+  type: 'test'
+  ...
+# Subtest: approval: a change nobody approved takes the product off both websites, out of lists, search, links and photos; stock stays
+ok 71 - approval: a change nobody approved takes the product off both websites, out of lists, search, links and photos; stock stays
+  ---
+  duration_ms: 2044.616861
+  type: 'test'
+  ...
+# Subtest: category checks: the owner says what a category must have; a product without it is not shown, on that website only, and is told why
+ok 72 - category checks: the owner says what a category must have; a product without it is not shown, on that website only, and is told why
+  ---
+  duration_ms: 634.198217
+  type: 'test'
+  ...
+# Subtest: stock by size: the owner counts each size and colour, the product is their sum, customers learn only what is finished
+ok 73 - stock by size: the owner counts each size and colour, the product is their sum, customers learn only what is finished
+  ---
+  duration_ms: 661.89456
+  type: 'test'
+  ...
+# Subtest: price by size: a size may cost more or less, on the own price of each website; it is part of what is approved
+ok 74 - price by size: a size may cost more or less, on the own price of each website; it is part of what is approved
+  ---
+  duration_ms: 821.766932
+  type: 'test'
+  ...
+# Subtest: finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none
+ok 75 - finished sizes: the owner marks them, customers get them marked, approval and stock stay, the other business has none
+  ---
+  duration_ms: 427.148935
+  type: 'test'
+  ...
+# failed to forward action response TypeError: fetch failed
+#     at ignore-listed frames {
+#   [cause]: Error: connect ECONNREFUSED 127.0.0.1:3000
+#       at ignore-listed frames {
+#     errno: -111,
+#     code: 'ECONNREFUSED',
+#     syscall: 'connect',
+#     address: '127.0.0.1',
+#     port: 3000
+#   }
+# }
+# Subtest: colours: the owner types them on the product form; an older phone that does not send them changes nothing
+ok 76 - colours: the owner types them on the product form; an older phone that does not send them changes nothing
+  ---
+  duration_ms: 720.860117
+  type: 'test'
+  ...
+# Subtest: approval: a yes counts only for exactly what was looked at; what changed since is told, the rest goes on
+ok 77 - approval: a yes counts only for exactly what was looked at; what changed since is told, the rest goes on
+  ---
+  duration_ms: 1890.934887
+  type: 'test'
+  ...
+# Subtest: approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes
+ok 78 - approval: a price that changes while the list is loading is never approved unseen; nor after loading, nor during the yes
+  ---
+  duration_ms: 1153.669665
+  type: 'test'
+  ...
+# \# approvals, what happened in sixteen rounds: {"managerSaved":8,"managerRefused":8,"insideKept":32,"insideRefused":0,"tookOff":16,"yesWritten":11}; ended with APPROVED, NEEDS_APPROVAL, WITHDRAWN
+# \# approvals, eight rounds ended with: APPROVED, NEEDS_APPROVAL, WITHDRAWN
+# Subtest: approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+ok 79 - approval: six separate sign-ins (owner and manager) say yes at the same moment while two signed-in helpers change the price and the owner takes it off
+  ---
+  duration_ms: 8799.187015
+  type: 'test'
+  ...
+# Subtest: stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written
+ok 80 - stock by size: an old open form never overwrites newer counts or stock; a real clash is told and nothing is written
+  ---
+  duration_ms: 880.410761
+  type: 'test'
+  ...
+# Subtest: price by size: a website with its own lower price can never make a size cost nothing or less
+ok 81 - price by size: a website with its own lower price can never make a size cost nothing or less
+  ---
+  duration_ms: 398.555523
+  type: 'test'
+  ...
+# Subtest: approval: an old open product form never approves a price, photo or taking-off its owner did not see
+ok 82 - approval: an old open product form never approves a price, photo or taking-off its owner did not see
+  ---
+  duration_ms: 1112.868527
+  type: 'test'
+  ...
+1..82
+# tests 82
+# suites 0
+# pass 82
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 122787.151904

@@ -22,7 +22,7 @@ import { planDay } from '../src/lib/plans/service'
 import { websiteService } from '../src/lib/plans/stages'
 import { WebsiteError } from '../src/lib/website/error'
 import { readDirectory, type DirectoryEntry } from './directory'
-import { destinationOf } from '../src/lib/plans/payment-once'
+import { destinationOf, sameDestination } from '../src/lib/plans/payment-once'
 import { Claimed, claimPayment, reviewDistinct, reviewsOf } from './payment-claims'
 
 const USE = 'Use: list, check, statement <file> <accounts>, or <business> show|paid|returned|distinct|make|bigger|setup|cancel ... See the top of server/bills.ts.'
@@ -38,7 +38,7 @@ async function main() {
   const [id, what, ...rest] = process.argv.slice(2).map((a) => a.trim()), businesses = readDirectory(process.env), today = planDay()
   if ((id === 'list' || id === 'check') && !what) {
     const sum = { paid: 0, returned: 0, waiting: 0 }, lines: { id: string; head: string; wrong: string[]; look: string[] }[] = []
-    const counted: { business: string; reference: string; number: string; destination: string | null }[] = [], reviews: { by: string; reference: string; business: string; reviewer: string }[] = []
+    const counted: { business: string; reference: string; number: string; destination: string | null }[] = [], reviews: { by: string; reference: string; business: string; use: string; reviewer: string }[] = []
     let bad = false, count = 0
     for (const b of businesses) {
       await withDb(b, async (db) => {
@@ -59,8 +59,10 @@ async function main() {
     for (let i = 0; i < counted.length; i++) for (let j = 0; j < i; j++) {
       const a = counted[j], p = counted[i], line = lines.find((l) => l.id === p.business)
       if (a.business === p.business || a.reference !== p.reference || !line) continue
-      const review = reviews.find((v) => v.reference === p.reference && ((v.by === p.business && v.business === a.business) || (v.by === a.business && v.business === p.business)))
-      if (a.destination !== null && a.destination === p.destination) line.wrong.push(`Payment ${p.reference} paid ${p.number} and also ${a.number} of ${a.business}, into the same account.`)
+      // A review counts for exactly what it was written for: a bill by its number; a by-hand line by its business.
+      const covers = (v: typeof reviews[number], by: string, other: typeof a) => v.by === by && v.business === other.business && (other.destination === null ? !v.use.startsWith('bill:') : v.use === `bill:${other.number}`)
+      const review = reviews.find((v) => v.reference === p.reference && (covers(v, p.business, a) || covers(v, a.business, p)))
+      if (sameDestination(a.destination, p.destination)) line.wrong.push(`Payment ${p.reference} paid ${p.number} and also ${a.number} of ${a.business}, into the same account.`)
       else if (!review) line.wrong.push(`Payment ${p.reference} was counted for ${p.number} and also for ${a.number} of ${a.business}, and nobody has written down two different receipts.`)
       else line.look.push(`payment number ${p.reference} was counted for ${p.number} and also for ${a.number} of ${a.business}. ${review.reviewer} wrote down two different receipts.`)
     }
@@ -83,7 +85,7 @@ async function main() {
     const r = matchStatement(lines, counted, rest)
     for (const w of r.wrong) console.log(`WRONG: ${w}`)
     for (const l of r.look) console.log(`look: ${l}`)
-    console.log(`${lines.length} statement line(s), ${counted.length} counted payment(s), ${r.matched} matched. ${r.wrong.length || unread ? 'STOP AND LOOK.' : 'Every counted payment stands on the statement.'}`)
+    console.log(`${lines.length} statement line(s), ${counted.length} counted payment(s), ${r.matched} matched${r.notJudged ? `, ${r.notJudged} NOT JUDGED (counted into accounts that were not named)` : ''}. ${r.wrong.length || unread ? 'STOP AND LOOK.' : r.notJudged ? `Every counted payment into ${rest.join(', ')} stands on the statement. The others were not looked at.` : 'Every counted payment stands on the statement.'}`)
     if (r.wrong.length || unread) process.exitCode = 1
     return
   }
@@ -99,13 +101,13 @@ async function main() {
       // One payment switches on one business. Each has its own database, so every one is locked and asked first: payment-claims.ts.
       // Where the money went, as printed on this bill: two names for one destination are one account.
       const onBill = ((await readBills(db)).find((x) => x.number === m.number)?.payTo as unknown as { id: string; to: string; holder: string }[] | undefined)?.find((a) => a.id === paidTo)
-      const { repeated } = await claimPayment(businesses, id, reference, onBill ? destinationOf(onBill.to, onBill.holder) : `?${paidTo}`, () => settle(db, id, m, who)).catch(async (e: unknown) => { if (e instanceof Claimed) await noteRefused(db, id, m, e.message, who).catch(() => null); throw e })
+      const { repeated } = await claimPayment(businesses, id, reference, onBill ? destinationOf(onBill.to, onBill.holder) : `?${paidTo}`, (stillHeld) => settle(db, id, m, who, undefined, stillHeld)).catch(async (e: unknown) => { if (e instanceof Claimed) await noteRefused(db, id, m, e.message, who).catch(() => null); throw e })
       if (repeated) console.log('Already written before; nothing changed.')
       return one(db, number.toUpperCase())
     }
     if (what === 'distinct' && rest.length === 5) {
       const r = await reviewDistinct(businesses, id, rest[0], rest[1], rest[2], rest[3], who)
-      console.log(`${r.repeated ? 'Already written before; nothing changed.' : 'Written down.'} Payment ${rest[0]} at ${id} is other money than at ${rest[1]} (${r.uses.join('; ')}). Now write the payment down again.`)
+      console.log(`${r.repeated ? 'Already written before; nothing changed.' : 'Written down.'} ${who} has seen two different receipts for payment ${rest[0]}: one for ${id}, one for ${rest[1]} (${r.uses.join('; ')}). Now write the payment down again. If it went into the same account as theirs, it stays refused.`)
       return
     }
     if (what === 'returned' && rest.length === 3) {

@@ -223,3 +223,70 @@ test('the statement check, as a person at Vyra runs it: two businesses, one numb
   // The accounts must be named, and a file that is not clear changes and reports nothing.
   assert.strictEqual((await run('bills', ['statement', file])).code, 1); writeFileSync(file, 'nonsense'); const bad = await run('bills', ['statement', file, 'ecocash']); assert.strictEqual(bad.code, 1); assert.match(bad.out, /first line must be/)
 })
+
+// ---- Found by the separate fresh check of 1 Jan 2027 before the report (docs/evidence/vs11-checkpoint-22/fresh-check.md) ----
+
+test('one bank account written a little differently (holder with "(Pvt) Ltd", the bank\'s name before the number, a country code): the same account, refused, and no review lifts it', async () => {
+  const worded = (id: string, to: string, holder: string) => JSON.stringify({ seller, accounts: [eco, { id, name: 'Bank (new name)', to, holder }], test: true })
+  for (const [i, [to, holder]] of ([['000111', 'Vyra Example (Pvt) Ltd'], ['CBZ 000111', 'Vyra Example'], ['Acc. no 000-111', 'V. Example']] as const).entries()) {
+    for (const id of ['moyo', 'kuda'] as Id[]) await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "PaymentReview" RESTART IDENTITY CASCADE')
+    const NEWER = worded('bank-new', to, holder), m = await bill('moyo', OLD), k = await bill('kuda', NEWER), ref = `WORD ${i}0`
+    assert.strictEqual((await paid('moyo', m, ref, 'bank')).code, 0)
+    const was = await journal('kuda'), r = await paid('kuda', k, ref, 'bank-new'); assert.strictEqual(r.code, 1, `${to} / ${holder}: ${r.out}`); assert.match(r.out, /into the same account/, `${to} / ${holder}`)
+    assert.strictEqual((await distinct('kuda', ref, 'moyo')).code, 0); const again = await paid('kuda', k, ref, 'bank-new'); assert.strictEqual(again.code, 1, again.out); assert.match(again.out, /into the same account/)
+    assert.strictEqual(await journal('kuda'), was); assert.deepStrictEqual([await until('moyo'), await until('kuda')], [month, null])
+    // And Vyra's set-up cannot hold both wordings at once.
+    const both = await run('bills', ['zuva', 'make', '1', 's=essential', 'desk'], JSON.stringify({ seller, accounts: [eco, bank, { id: 'bank-new', name: 'Bank (new name)', to, holder }], test: true })); assert.strictEqual(both.code, 1, both.out); assert.match(both.out, /two accounts lead to the same place/)
+  }
+  // EcoCash with and without the country code.
+  const m = await bill('zuva', OLD), k = await bill('nora', JSON.stringify({ seller, accounts: [{ id: 'eco-new', name: 'EcoCash', to: '+263 77 000 0000', holder: 'Vyra' }, bank], test: true }))
+  assert.strictEqual((await paid('zuva', m, 'CODE 1', 'ecocash')).code, 0); const r = await paid('nora', k, 'CODE 1', 'eco-new'); assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /into the same account/)
+  // Two accounts that really are two (other digits) are still only held, not refused outright.
+  const k2 = await bill('nora', JSON.stringify({ seller, accounts: [eco, { id: 'bank-2', name: 'Other bank', to: '000112', holder: 'Vyra Example' }], test: true }), one(T)), h = await paid('nora', k2, 'WORD 20', 'bank-2'); assert.strictEqual(h.code, 1); assert.match(h.out, /HELD/)
+})
+
+test('a payment number typed with a dash, a dot, a slash or spaces is the same number: across businesses, inside one business, by hand and on a bill', async () => {
+  const m = await bill('moyo'), k = await bill('kuda'), z = await bill('zuva'), m2 = await bill('moyo', OLD, one(T))
+  assert.strictEqual((await paid('moyo', m, 'MP-7712', 'ecocash')).code, 0)
+  for (const [id, number, typed] of [['kuda', k, 'MP 7712'], ['zuva', z, 'mp7712.'], ['kuda', k, 'MP/77.12'], ['moyo', m2, 'MP.7712']] as const) { const r = await paid(id, number, typed, 'ecocash'); assert.strictEqual(r.code, 1, `${id} ${typed}: ${r.out}`); assert.match(r.out, /same account|already paid another bill/, typed) }
+  assert.match((await paid('moyo', m, 'mp 77-12', 'ecocash')).out, /Already written before/)
+  assert.deepStrictEqual([await until('moyo'), await until('moyo', T), await until('kuda'), await until('zuva')], [month, null, null, null])
+  // By hand, both ways round.
+  assert.strictEqual((await byHandSite('nora', 'EC-900.1')).code, 0); const h = await byHandCredits('kuda', 'ec 9001'); assert.strictEqual(h.code, 1, h.out); assert.match(h.out, /HELD/)
+  const own = await byHandCredits('nora', 'EC9001'); assert.strictEqual(own.code, 1, own.out); assert.strictEqual((await readBalance(db.nora)).available, 0)
+  // A number kept from before this rule with its dash still in it counts (written straight into the database, as it would be).
+  await db.zuva.$executeRawUnsafe('ALTER TABLE "VyraBillEntry" DISABLE TRIGGER USER'); assert.strictEqual((await paid('zuva', z, 'OLD 55', 'ecocash')).code, 0); await db.zuva.vyraBillEntry.updateMany({ where: { kind: 'PAID' }, data: { reference: 'OLD-55' } }); await db.zuva.$executeRawUnsafe('ALTER TABLE "VyraBillEntry" ENABLE TRIGGER USER')
+  const old = await paid('kuda', k, 'old55', 'ecocash'); assert.strictEqual(old.code, 1, old.out); assert.match(old.out, /same account/); const z2 = await bill('zuva', OLD, one(T)), inside = await paid('zuva', z2, 'OLD55', 'ecocash'); assert.strictEqual(inside.code, 1, inside.out); assert.strictEqual(await until('zuva', T), null)
+  const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, check.out)
+})
+
+test('a short number written by hand can be reviewed like any other', async () => {
+  assert.strictEqual((await byHandCredits('moyo', 'A1')).code, 0); const held = await byHandCredits('kuda', 'a-1'); assert.strictEqual(held.code, 1); assert.match(held.out, /HELD/)
+  const d = await distinct('kuda', 'A1', 'moyo'); assert.strictEqual(d.code, 0, d.out); assert.strictEqual((await byHandCredits('kuda', 'a 1')).code, 0); assert.strictEqual((await readBalance(db.kuda)).available, 50)
+  assert.strictEqual((await distinct('kuda', ' .- ', 'moyo')).code, 1, 'a number of signs only is no number')
+})
+
+/** Every connection that holds a payment number across businesses, in one business's database. */
+const holders = (id: Id) => db[id].$queryRaw<{ pid: number }[]>`SELECT l.pid FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.classid = 1678 AND l.granted`
+test('the holds are lost while the work is stuck (the database ends idle work after 3 seconds; then somebody ends the connections): never two businesses, and no payment counted that the program called refused', async () => {
+  for (const how of ['idle', 'ended'] as const) {
+    for (const id of IDS) await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE')
+    const m = await bill('moyo'), k = await bill('kuda'), ref = `LOST ${how}`
+    if (how === 'idle') for (const id of IDS) await admin(`ALTER DATABASE ${name(id)} SET idle_in_transaction_session_timeout = '3s'`)
+    try {
+      let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+      const stuck = db.moyo.$transaction(async (tx) => { await tx.$executeRawUnsafe('SET LOCAL idle_in_transaction_session_timeout = 0'); await tx.$queryRaw`SELECT 1 FROM "VyraBill" FOR UPDATE`; has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+      const a = paid('moyo', m, ref, 'ecocash'); await new Promise((r) => setTimeout(r, 9_000))
+      if (how === 'idle') for (const id of IDS) assert.strictEqual((await holders(id)).length, 1, `after 9 seconds moyo's claim no longer holds the number at ${id}`)
+      else for (const id of IDS) for (const h of await holders(id)) await db[id].$executeRaw`SELECT pg_terminate_backend(${h.pid}::int)`
+      // kuda claims the same payment into the same account while moyo's work is still stuck.
+      const b = await paid('kuda', k, ref, 'ecocash', { VYRA_CLAIM_SECONDS: '8' }); free(); await stuck; const first = await a
+      const on = [await until('moyo'), await until('kuda')].filter((x) => x !== null).length, lines = (await db.moyo.vyraBillEntry.count({ where: { kind: 'PAID' } })) + (await db.kuda.vyraBillEntry.count({ where: { kind: 'PAID' } }))
+      assert.ok(on <= 1 && lines <= 1, `${how}: ${on} businesses on, ${lines} payments counted\nmoyo: ${first.out}\nkuda: ${b.out}`)
+      // Whoever was told "refused" has nothing counted; whoever has it counted was told so.
+      assert.strictEqual(first.code === 0, (await until('moyo')) !== null, `${how}: moyo was told ${first.code} and ${await until('moyo')}\n${first.out}`); assert.strictEqual(b.code === 0, (await until('kuda')) !== null, `${how}: kuda\n${b.out}`)
+      if (how === 'ended') { if (first.code !== 0) assert.match(first.out, /hold[\s\S]*was lost in the middle|could not be read|database refused/i, first.out) }
+      const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, `${how}: ${check.out}`)
+    } finally { if (how === 'idle') for (const id of IDS) await admin(`ALTER DATABASE ${name(id)} RESET idle_in_transaction_session_timeout`) }
+  }
+})

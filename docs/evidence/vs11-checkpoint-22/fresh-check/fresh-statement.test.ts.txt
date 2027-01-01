@@ -1,0 +1,49 @@
+// SCRATCH (independent review of checkpoint 22). No database. Each test PASSES when the fault is reproduced.
+import assert from 'node:assert'
+import { test } from 'node:test'
+import { matchStatement, readStatement, type Counted } from '@/lib/plans/statement'
+
+const HEAD = 'day,account,amount,currency,reference,state\n'
+const billC = (business: string, reference: string, account: string, more: Partial<Counted> = {}): Counted => ({ business, what: `bill V-${business.toUpperCase()}-0001`, reference, account, cents: 1500, currency: 'USD', day: '2027-01-01', ...more })
+const hand = (business: string, reference: string): Counted => ({ business, what: 'a website, by hand', reference, account: null, cents: null, currency: null, day: null })
+const show = (label: string, r: ReturnType<typeof matchStatement>) => console.log(`# ${label}: matched ${r.matched}; wrong ${JSON.stringify(r.wrong)}; look ${JSON.stringify(r.look)}`)
+
+test('S1: the statement shows the payment arriving AND going back (two lines); the bill is still counted as paid: not WRONG, the reversed line is not even mentioned', () => {
+  const lines = readStatement(HEAD + '2027-01-01,ecocash,15.00,USD,MP 12,settled\n2027-01-02,ecocash,15.00,USD,MP 12,reversed\n')
+  const r = matchStatement(lines, [billC('moyo', 'MP12', 'ecocash')], ['ecocash']); show('S1', r)
+  assert.deepStrictEqual(r.wrong, []); assert.strictEqual(r.matched, 1); assert.ok(!r.look.some((l) => /back|revers/i.test(l)))
+})
+
+test('S2: a bill counted into an account the person did not name (e.g. the old id of a renamed account), no line anywhere: only "look", nothing WRONG', () => {
+  const lines = readStatement(HEAD + '2027-01-01,bank-new,15.00,USD,MP 99,settled\n')
+  const r = matchStatement(lines, [billC('moyo', 'MP12', 'bank')], ['bank-new', 'ecocash']); show('S2', r)
+  assert.deepStrictEqual(r.wrong, []); assert.strictEqual(r.matched, 0)
+})
+
+test('S3: money went back at moyo (written down as returned); the same number by hand at kuda is matched to moyo\'s settled line: kuda has no money and is not WRONG', () => {
+  const lines = readStatement(HEAD + '2027-01-01,ecocash,15.00,USD,MP 12,settled\n2027-01-02,ecocash,15.00,USD,MP 12,reversed\n')
+  const r = matchStatement(lines, [billC('moyo', 'MP12', 'ecocash', { returned: true }), hand('kuda', 'MP12')], ['ecocash']); show('S3', r)
+  assert.deepStrictEqual(r.wrong, []); assert.strictEqual(r.matched, 1)
+})
+
+test('S4: the export holds one line twice; the copy stands for a second business\'s by-hand payment: not WRONG', () => {
+  const lines = readStatement(HEAD + '2027-01-01,ecocash,15.00,USD,MP 12,settled\n2027-01-01,ecocash,15.00,USD,MP 12,settled\n')
+  const r = matchStatement(lines, [billC('moyo', 'MP12', 'ecocash'), hand('kuda', 'MP12')], ['ecocash']); show('S4', r)
+  assert.deepStrictEqual(r.wrong, []); assert.strictEqual(r.matched, 2)
+})
+
+test('S5: two bills written down as gone back share ONE reversed line (bank and ecocash apart: same account here by two businesses cannot be, so by hand + bill)', () => {
+  const lines = readStatement(HEAD + '2027-01-02,ecocash,15.00,USD,MP 12,reversed\n')
+  const r = matchStatement(lines, [billC('moyo', 'MP12', 'ecocash', { returned: true }), billC('kuda', 'MP12', 'ecocash', { returned: true })], ['ecocash']); show('S5', r)
+  assert.deepStrictEqual(r.wrong, [])
+})
+
+test('S6: by hand for any amount is matched to a line of another amount and a pending-or-not check only by number', () => {
+  const lines = readStatement(HEAD + '2027-01-01,ecocash,1.00,ZAR,MP 12,settled\n')
+  const r = matchStatement(lines, [hand('kuda', 'MP12')], ['ecocash']); show('S6', r)
+  assert.deepStrictEqual(r.wrong, [])
+})
+
+test('S7: a number with a comma or shorter than four cannot be on a statement at all', () => {
+  assert.throws(() => readStatement(HEAD + '2027-01-01,ecocash,15.00,USD,A1,settled\n')); assert.throws(() => readStatement(HEAD + '2027-01-01,ecocash,15.00,USD,MP,12,settled\n'))
+})

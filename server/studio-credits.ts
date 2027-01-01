@@ -30,7 +30,7 @@ async function main() {
   const db = new PrismaClient({ datasources: { db: { url: entry.databaseUrl } }, log: [] })
   try {
     // Money coming in goes through the rule "one payment number counts once for the whole business" (payment-once.ts).
-    const { repeated } = what === 'fund' ? await claimPayment(readDirectory(process.env), id, reference, null, () => fundByHand(db, Number(credits), reference, who.trim())) : await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())
+    const { repeated } = what === 'fund' ? await claimPayment(readDirectory(process.env), id, reference, null, (stillHeld) => fundByHand(db, Number(credits), reference, who.trim(), stillHeld)) : await post(db, KIND[what as keyof typeof KIND], Number(credits), `${what}-${reference.trim()}`, who.trim())
     const other = what === 'fund' && !repeated ? await answerRequest(db, Number(credits)) : null
     const b = await readBalance(db), r = await replay(db)
     if (r.available !== b.available || r.held !== b.held) throw new Error('The balance does not match its journal. Stop and look at it.')

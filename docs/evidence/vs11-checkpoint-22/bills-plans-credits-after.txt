@@ -1,0 +1,261 @@
+TAP version 13
+# Subtest: all 24 prices, worked out by hand
+ok 1 - all 24 prices, worked out by hand
+  ---
+  duration_ms: 1.307287
+  type: 'test'
+  ...
+# Subtest: allowances: a trial has 20 products, no plan has no limits, a smaller plan begins on its day
+ok 2 - allowances: a trial has 20 products, no plan has no limits, a smaller plan begins on its day
+  ---
+  duration_ms: 0.369054
+  type: 'test'
+  ...
+# Subtest: warnings at 70% and 90%
+ok 3 - warnings at 70% and 90%
+  ---
+  duration_ms: 0.123253
+  type: 'test'
+  ...
+# Subtest: storage: every file of the folder or bucket, and an empty one is nothing
+ok 4 - storage: every file of the folder or bucket, and an empty one is nothing
+  ---
+  duration_ms: 10.517931
+  type: 'test'
+  ...
+# Subtest: overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+ok 5 - overdue: 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review
+  ---
+  duration_ms: 2.224565
+  type: 'test'
+  ...
+# Subtest: stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+ok 6 - stopped by the owner: online to the last paid day, then offline at once; a trial has no late days and is kept 60
+  ---
+  duration_ms: 0.306992
+  type: 'test'
+  ...
+# Subtest: no plan: always online; stopping it takes effect after today
+ok 7 - no plan: always online; stopping it takes effect after today
+  ---
+  duration_ms: 0.15198
+  type: 'test'
+  ...
+# Subtest: the owner takes a stop back alone, but not to get round a payment
+ok 8 - the owner takes a stop back alone, but not to get round a payment
+  ---
+  duration_ms: 0.132005
+  type: 'test'
+  ...
+# Subtest: the words give the right last day, and never say that something will be removed by itself
+ok 9 - the words give the right last day, and never say that something will be removed by itself
+  ---
+  duration_ms: 0.769388
+  type: 'test'
+  ...
+# Subtest: the page for customers shows the name safely and does not say why
+ok 10 - the page for customers shows the name safely and does not say why
+  ---
+  duration_ms: 0.265388
+  type: 'test'
+  ...
+# Subtest: 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+ok 11 - 100 credits, two requests for 80 at the same moment: one is set aside, the other is refused
+  ---
+  duration_ms: 210.957681
+  type: 'test'
+  ...
+# Subtest: three photos and a description use 80, and asking again costs nothing more
+ok 12 - three photos and a description use 80, and asking again costs nothing more
+  ---
+  duration_ms: 276.534087
+  type: 'test'
+  ...
+# [capture] step failed for draft 1279 The image service is busy
+# [capture] step failed for draft 1279 The image service is busy
+# Subtest: two photos and a description: 55 used and 25 given back when the owner finishes with those
+ok 13 - two photos and a description: 55 used and 25 given back when the owner finishes with those
+  ---
+  duration_ms: 290.516499
+  type: 'test'
+  ...
+# [capture] step failed for draft 1280 The writer is busy
+# Subtest: nothing made and thrown away: all 100 come back
+ok 14 - nothing made and thrown away: all 100 come back
+  ---
+  duration_ms: 113.207245
+  type: 'test'
+  ...
+# [capture] step failed for draft 1281 This needs 80 credits and you have 79. Your photos are kept. Add credits, then try again.
+# Subtest: not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+ok 15 - not enough credits: the photos are kept, no AI is asked, and it goes on after credits are added
+  ---
+  duration_ms: 250.057059
+  type: 'test'
+  ...
+# Subtest: own photos: only the description is paid
+ok 16 - own photos: only the description is paid
+  ---
+  duration_ms: 90.822525
+  type: 'test'
+  ...
+# Subtest: a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+ok 17 - a mistake of the AI is corrected free, more than once, and then goes to a person: never a charge
+  ---
+  duration_ms: 474.990202
+  type: 'test'
+  ...
+# Subtest: another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+ok 18 - another look is new work from the first time: its price is agreed first, and a mistake in it is free again
+  ---
+  duration_ms: 421.318568
+  type: 'test'
+  ...
+# Subtest: the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+ok 19 - the owner has to say why, and the words reach the photo’s instructions without loosening the rules
+  ---
+  duration_ms: 315.650641
+  type: 'test'
+  ...
+# Subtest: two answers for one photo are charged once
+ok 20 - two answers for one photo are charged once
+  ---
+  duration_ms: 452.582434
+  type: 'test'
+  ...
+# Subtest: a payment counts once, and giving back, undoing and paying back are different things
+ok 21 - a payment counts once, and giving back, undoing and paying back are different things
+  ---
+  duration_ms: 90.82218
+  type: 'test'
+  ...
+# [capture] step failed for draft 1288 This would go over your limit of 100 credits a month. Your photos are kept. Change the limit, or try again next month.
+# Subtest: the owner’s own monthly limit
+ok 22 - the owner’s own monthly limit
+  ---
+  duration_ms: 466.864185
+  type: 'test'
+  ...
+# Subtest: AI that no credits pay for is off where businesses share a server, and a single shop is as before
+ok 23 - AI that no credits pay for is off where businesses share a server, and a single shop is as before
+  ---
+  duration_ms: 91.541842
+  type: 'test'
+  ...
+# Subtest: a trial, a plan, a payment and a change of plan never touch the credits
+ok 24 - a trial, a plan, a payment and a change of plan never touch the credits
+  ---
+  duration_ms: 103.422748
+  type: 'test'
+  ...
+# Subtest: a period ends the day before the same day of a later month, and never skips one
+ok 25 - a period ends the day before the same day of a later month, and never skips one
+  ---
+  duration_ms: 115.722269
+  type: 'test'
+  ...
+# Subtest: the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+ok 26 - the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+  ---
+  duration_ms: 56.58314
+  type: 'test'
+  ...
+# Subtest: a bigger plan costs the difference for the days that are left, with the same discount
+ok 27 - a bigger plan costs the difference for the days that are left, with the same discount
+  ---
+  duration_ms: 43.627251
+  type: 'test'
+  ...
+# Subtest: one bill for two websites: the second costs 20% less, and paying it switches on both, once
+ok 28 - one bill for two websites: the second costs 20% less, and paying it switches on both, once
+  ---
+  duration_ms: 299.211601
+  type: 'test'
+  ...
+# Subtest: wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+ok 29 - wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+  ---
+  duration_ms: 302.833326
+  type: 'test'
+  ...
+# Subtest: late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+ok 30 - late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+  ---
+  duration_ms: 125.567586
+  type: 'test'
+  ...
+# Subtest: paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+ok 31 - paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+  ---
+  duration_ms: 189.132042
+  type: 'test'
+  ...
+# Subtest: a plan that changed after the bill was made: the payment switches on nothing at all
+ok 32 - a plan that changed after the bill was made: the payment switches on nothing at all
+  ---
+  duration_ms: 134.629522
+  type: 'test'
+  ...
+# Subtest: a private website uses none of its paid days before it opens
+ok 33 - a private website uses none of its paid days before it opens
+  ---
+  duration_ms: 142.17581
+  type: 'test'
+  ...
+# Subtest: a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+ok 34 - a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+  ---
+  duration_ms: 146.111177
+  type: 'test'
+  ...
+# Subtest: credits: only what the owner asked for, only after the money, once
+ok 35 - credits: only what the owner asked for, only after the money, once
+  ---
+  duration_ms: 207.699601
+  type: 'test'
+  ...
+# Subtest: the money goes back: days, plan and unused credits go back once; used credits are named
+ok 36 - the money goes back: days, plan and unused credits go back once; used credits are named
+  ---
+  duration_ms: 328.043283
+  type: 'test'
+  ...
+# Subtest: the check finds what does not add up
+ok 37 - the check finds what does not add up
+  ---
+  duration_ms: 118.232505
+  type: 'test'
+  ...
+# Subtest: what comes from a phone is checked; without Vyra’s accounts there are no bills
+ok 38 - what comes from a phone is checked; without Vyra’s accounts there are no bills
+  ---
+  duration_ms: 38.990733
+  type: 'test'
+  ...
+# Subtest: the whole thing as somebody at Vyra does it
+ok 39 - the whole thing as somebody at Vyra does it
+  ---
+  duration_ms: 3980.084105
+  type: 'test'
+  ...
+# Subtest: one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+ok 40 - one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+  ---
+  duration_ms: 473.516986
+  type: 'test'
+  ...
+# Subtest: a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+ok 41 - a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+  ---
+  duration_ms: 459.373166
+  type: 'test'
+  ...
+1..41
+# tests 41
+# suites 0
+# pass 41
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12708.137539

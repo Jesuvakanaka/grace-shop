@@ -2,39 +2,63 @@ TAP version 13
 # Subtest: a statement is read strictly: a line that is not clear stops everything
 ok 1 - a statement is read strictly: a line that is not clear stops everything
   ---
-  duration_ms: 2.093876
+  duration_ms: 1.979884
   type: 'test'
   ...
 # Subtest: every counted payment stands on a settled line of its own
 ok 2 - every counted payment stands on a settled line of its own
   ---
-  duration_ms: 1.083808
+  duration_ms: 0.948623
   type: 'test'
   ...
 # Subtest: what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
 ok 3 - what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two
   ---
-  duration_ms: 0.899925
+  duration_ms: 0.834282
   type: 'test'
   ...
 # Subtest: two really different payments with one number (two accounts, two lines): both stand, each on its own line
 ok 4 - two really different payments with one number (two accounts, two lines): both stand, each on its own line
   ---
-  duration_ms: 0.176547
+  duration_ms: 0.13635
   type: 'test'
   ...
 # Subtest: what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
 ok 5 - what a person should look at: money nobody wrote down, another day, by hand, twice in the export, gone back, an account not covered
   ---
-  duration_ms: 0.593671
+  duration_ms: 0.426117
   type: 'test'
   ...
-1..5
-# tests 5
+# Subtest: money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
+ok 6 - money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them
+  ---
+  duration_ms: 0.26298
+  type: 'test'
+  ...
+# Subtest: a line that is in the export twice stands for one payment only
+ok 7 - a line that is in the export twice stands for one payment only
+  ---
+  duration_ms: 0.148444
+  type: 'test'
+  ...
+# Subtest: a payment counted into an account that was not named is said to be NOT JUDGED, and counted
+ok 8 - a payment counted into an account that was not named is said to be NOT JUDGED, and counted
+  ---
+  duration_ms: 0.115214
+  type: 'test'
+  ...
+# Subtest: numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
+ok 9 - numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement
+  ---
+  duration_ms: 0.279123
+  type: 'test'
+  ...
+1..9
+# tests 9
 # suites 0
-# pass 5
+# pass 9
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 168.283248
+# duration_ms 173.979312

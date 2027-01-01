@@ -65,9 +65,11 @@ refusal is written on that bill.
 
 Michael's rules of 1 Jan 2027:
 
-- The same payment is the same number (spaces and capital letters do not matter).
+- The same payment is the same number: only its letters and digits count (`MP 12`, `mp-12` and `MP12.` are one number).
 - Counted at another business into the **same destination**: refused. Another name for the account (now, or on an older
-  bill) is the same destination: what counts is where the money goes (`to` and `holder`, letters and digits only).
+  bill) is the same destination: what counts is the digits of the account's number (`to`); a number that ends with the
+  other one, at most four digits longer, is the same (a bank's name or a country code in front). An account written
+  with other digits cannot be seen as the same: only the person who reviews can catch that.
   `VYRA_BILLING` may not name one destination twice.
 - Counted at another business into **another destination**, or written down **by hand** on either side: **held**. Nothing
   is switched on. A person who has seen two different receipts writes that down:
@@ -79,6 +81,8 @@ Michael's rules of 1 Jan 2027:
 - If any business cannot be read, nothing is switched on anywhere: it is not known whether the payment was used there.
   A database without the `PaymentReview` table counts as unreadable.
 - A claim waits at most 75 seconds for another claim of the same number and then stops with nothing switched on.
+- The holds are connections, one to each business's database. They are looked at again as the last thing before the
+  payment is kept; if one was lost, the step is undone and the person tries again.
 
 ## Against an account statement (`bills.ts statement`, `src/lib/plans/statement.ts`)
 
@@ -86,5 +90,6 @@ Michael's rules of 1 Jan 2027:
 statement a person exported or typed (`day,account,amount,currency,reference,state`, state `settled`, `pending` or
 `reversed`). It changes nothing. WRONG (stop): a counted payment with no settled line of its own, one that has not
 arrived or went back, another amount or currency, one line standing for two counted payments. "look": money nobody wrote
-down, another day, by-hand lines (matched by number only), an export with a line twice. Made-up statements only so far;
+down, another day, by-hand lines (matched by number only), an export with a line twice (the copy stands for nothing). A payment into an account that was not named is not judged,
+and the last line says how many. Made-up statements only so far;
 no bank's real export format has been tried.

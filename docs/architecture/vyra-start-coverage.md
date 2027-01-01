@@ -78,8 +78,9 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Limits checked on the server; a full plan refuses one more and hides nothing | Implemented | `real-app` |
 | Late 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review; nothing erased by itself | Implemented | `tests/service-plans`, `real-app`, `server` |
 | Wrong shop, bill, amount, currency, account or day switches on nothing | Implemented | `tests/vyra-bills` |
-| One payment counts once: inside a business (any website, credits, by hand or on a bill, however typed) and across businesses (two people at the same moment) | Implemented | `payment-once` (9), `payment-across` (12, real operator processes). Was "Implemented" on 1 Jan morning while a payment could count twice across websites, by hand, and across businesses: too much. The pairs tried and not tried are listed in `docs/evidence/vs11-checkpoint-21/README.md` |
+| One payment counts once: inside a business, and across businesses (same account refused; another account or by hand held until a written review of two receipts: Michael, 1 Jan) | Partial | `payment-once` (9), `payment-across` (11), `payment-held` (15). Reported as "Implemented" twice on 1 Jan while faults were still found (checkpoints 20, 21, and six more by the separate check of checkpoint 22). What is tried and what is not: `docs/evidence/vs11-checkpoint-22/README.md`. Partial because the program cannot see a receipt and judges "the same account" by its digits |
 | Late money found later without a second charge | Implemented | `tests/vyra-bills` (check and reconcile) |
+| Counted payments against an account statement | Partial | `statement` (9), made-up statements only; no real export tried |
 | One free trial for each business, 20 products, private and kept 60 days after | Implemented | `real-app`, `tests/service-plans` |
 | Bigger plan by the day, only when paid; smaller plan waits for its period | Implemented | `tests/vyra-bills` |
 | The words and the owner's yes on each bill | Implemented | `tests/vyra-bills` (this checkpoint) |

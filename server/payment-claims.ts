@@ -13,29 +13,25 @@
 //    exactly what was counted there; then the claim goes through. A later, third use is held again.
 // A business that cannot be read stops everything: it is not known whether the payment was used there.
 import { PrismaClient } from '@prisma/client'
-import { billUses, byHand, tidyReference } from '../src/lib/plans/payment-once'
+import { billUses, byHand, sameDestination, tidyReference, type StillHeld } from '../src/lib/plans/payment-once'
 import type { DirectoryEntry } from './directory'
 
 /** Another class of lock than the one each business uses inside (1677), so the two never wait for each other. */
 const ACROSS = 1678
-/**
- * How long the holds are kept while this program lives. Far longer than any wait: a hold that ended while the work was
- * stuck (somebody has the bill open elsewhere) would let the next claim pass beside it. A program that is stopped lets go
- * at once, because its connections end.
- */
-const KEEP_MS = 3_600_000
 /** How long one claim may wait before its work begins. VYRA_CLAIM_SECONDS shortens it for tests. */
 const holdMs = () => { const n = Number(process.env.VYRA_CLAIM_SECONDS ?? 120); return (n > 0 ? n : 120) * 1000 }
 
 export class Claimed extends Error {}
 
 const open = (url: string) => new PrismaClient({ datasources: { db: { url } }, log: [] })
+/** One connection and no other: a hold taken on it stays on it, and is gone when it is. */
+const single = (url: string) => { const u = new URL(url); u.searchParams.set('connection_limit', '1'); return open(u.toString()) }
 interface Use { key: string; words: string; destination: string | null }
 /** Everything a payment with this number was counted for in one business. */
-async function usesOf(tx: Parameters<typeof byHand>[0], ref: string): Promise<Use[]> {
-  const hand = await byHand(tx, ref)
+async function usesOf(tx: Parameters<typeof byHand>[0] | PrismaClient, ref: string): Promise<Use[]> {
+  const hand = await byHand(tx as Parameters<typeof byHand>[0], ref)
   return [
-    ...(await billUses(tx, ref)).map((u) => ({ key: `bill:${u.number}`, words: `bill ${u.number}`, destination: u.destination })),
+    ...(await billUses(tx as Parameters<typeof byHand>[0], ref)).map((u) => ({ key: `bill:${u.number}`, words: `bill ${u.number}`, destination: u.destination })),
     ...hand.plans.map((p) => ({ key: `plan:${p.id}`, words: 'a website, written down by hand', destination: null })),
     ...(hand.fund ? [{ key: `fund:${hand.fund.eventId}`, words: 'credits, written down by hand', destination: null }] : []),
   ]
@@ -43,54 +39,56 @@ async function usesOf(tx: Parameters<typeof byHand>[0], ref: string): Promise<Us
 
 /**
  * `destination`: where the money arrived (payment-once.ts `destinationOf`), or null when it is written down by hand. `work`
- * runs while no other claim of this payment can run anywhere. Throws `Claimed` when another business has it and it is the
- * same money, or when nobody has yet shown that it is other money; nothing was changed then.
+ * runs while no other claim of this payment can run anywhere; it is given `stillHeld`, which it calls as the last thing
+ * before its own step is kept. Throws `Claimed` when another business has it and it is the same money, or when nobody has
+ * yet shown that it is other money; nothing was changed then.
+ *
+ * The holds: one connection to each business's database, each holding the payment's number for as long as the connection
+ * lives (not a transaction left open: a database set to end idle transactions would end the hold in the middle). A
+ * program that is stopped lets go at once. If a connection is lost while the work runs, `stillHeld` sees that the hold is
+ * no longer this connection's and the work is undone before it is kept.
  */
-export async function claimPayment<T>(businesses: DirectoryEntry[], own: string, reference: string, destination: string | null, work: () => Promise<T>): Promise<T> {
+export async function claimPayment<T>(businesses: DirectoryEntry[], own: string, reference: string, destination: string | null, work: (stillHeld: StillHeld) => Promise<T>): Promise<T> {
   const ref = tidyReference(reference), inOrder = [...businesses].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), HOLD_MS = holdMs()
   const mine = businesses.find((b) => b.id === own)
   if (!mine) throw new Claimed(`There is no business ${own}.`)
-  // Reviews are only ever added, so reading them before the locks can at worst hold a claim that a review has just freed.
+  if (!ref) throw new Claimed('Write the number of the payment.')
+  // Reviews are only ever added, so reading them before the holds can at worst hold a claim that a review has just freed.
   const ownDb = open(mine.databaseUrl)
   const reviewed = new Set((await ownDb.paymentReview.findMany({ where: { reference: ref }, select: { business: true, use: true } }).catch(() => { throw new Claimed(`${own} could not be read. Nothing was switched on.`) }).finally(() => ownDb.$disconnect())).map((r) => `${r.business}\n${r.use}`))
-  // Each hold ends by itself when its time is up (so a stopped program keeps nobody out). The work must therefore never
-  // begin late: if a hold ran out while the work was still going, the next person's claim could pass beside it. So the work
-  // begins only while every hold is alive and enough time is left for it; otherwise nothing is done and the person tries again.
-  const started = Date.now(), room = Math.min(45_000, HOLD_MS / 2), alive: (() => Promise<unknown>)[] = []
-  const next = async (i: number): Promise<T> => {
-    if (i === inOrder.length) {
-      if (Date.now() - started > HOLD_MS - room) throw new Claimed('This took too long, so it was stopped before anything was switched on. Try again.')
-      for (const ping of alive) await ping().catch(() => { throw new Claimed('This took too long, so it was stopped before anything was switched on. Try again.') })
-      if (Date.now() - started > HOLD_MS - room) throw new Claimed('This took too long, so it was stopped before anything was switched on. Try again.')
-      return work()
+  const started = Date.now(), room = Math.min(45_000, HOLD_MS / 2), holds: { id: string; db: PrismaClient }[] = []
+  const LATE = 'This took too long, so it was stopped before anything was switched on. Try again.'
+  const stillHeld: StillHeld = async () => {
+    for (const h of holds) {
+      const n = await h.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND classid = ${ACROSS}::oid AND granted`.then((r) => r[0]?.n ?? 0, () => 0)
+      if (n < 1) throw new Claimed(`The hold on payment ${ref} at ${h.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
     }
-    const b = inOrder[i], db = open(b.databaseUrl)
-    let reached = false
-    try {
-      return await db.$transaction(async (tx) => {
-        // The database itself stops the wait when the time for beginning the work is over (the program's own clock cannot
-        // interrupt a wait inside the database).
-        const left = Math.max(1, Math.floor(HOLD_MS - room - (Date.now() - started)))
-        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = ${left}`)
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ACROSS}::int, hashtext(${ref}))`.catch((e: unknown) => { throw /55P03|lock timeout/i.test(String((e as { message?: string })?.message ?? e)) ? new Claimed(`Somebody else is busy with payment ${ref}. This took too long, so it was stopped before anything was switched on. Try again.`) : e })
-        await tx.$executeRawUnsafe('SET LOCAL lock_timeout = 0')
+  }
+  try {
+    for (const b of inOrder) {
+      const db = single(b.databaseUrl), left = Math.floor(HOLD_MS - room - (Date.now() - started))
+      holds.push({ id: b.id, db })
+      if (left < 1) throw new Claimed(LATE)
+      try {
+        // The database itself ends the wait when the time for beginning the work is over.
+        await db.$executeRawUnsafe(`SET lock_timeout = ${left}`)
+        await db.$executeRaw`SELECT pg_advisory_lock(${ACROSS}::int, hashtext(${ref}))`
         if (b.id !== own) {
-          for (const u of await usesOf(tx, ref)) {
-            if (destination !== null && u.destination === destination) throw new Claimed(`Payment ${ref} already paid ${u.words} of ${b.id}, into the same account. Nothing was switched on.`)
+          for (const u of await usesOf(db, ref)) {
+            if (sameDestination(destination, u.destination)) throw new Claimed(`Payment ${ref} already paid ${u.words} of ${b.id}, into the same account. Nothing was switched on.`)
             if (!reviewed.has(`${b.id}\n${u.key}`)) throw new Claimed(`Payment ${ref} was already counted at ${b.id} (${u.words}). It is HELD until two different receipts are seen: then write "server/bills.ts ${own} distinct ${ref} ${b.id} <this receipt> <their receipt> <who>". Nothing was switched on.`)
           }
         }
-        reached = true
-        alive.push(() => tx.$queryRaw`SELECT 1`)
-        return await next(i + 1)
-      }, { timeout: KEEP_MS, maxWait: Math.min(30_000, HOLD_MS) })
-    } catch (error) {
-      // An error from further in (the work itself, or a later business) is passed on as it is.
-      if (reached || error instanceof Claimed) throw error
-      throw new Claimed(`${b.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`)
-    } finally { await db.$disconnect() }
-  }
-  return next(0)
+      } catch (error) {
+        if (error instanceof Claimed) throw error
+        if (/55P03|lock timeout/i.test(String((error as { message?: string })?.message ?? error))) throw new Claimed(`Somebody else is busy with payment ${ref}. ${LATE}`)
+        throw new Claimed(`${b.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`)
+      }
+    }
+    if (Date.now() - started > HOLD_MS - room) throw new Claimed(LATE)
+    await stillHeld()
+    return await work(stillHeld)
+  } finally { for (const h of holds) await h.db.$disconnect().catch(() => {}) }
 }
 
 /**
@@ -102,7 +100,7 @@ export async function reviewDistinct(businesses: DirectoryEntry[], own: string, 
   const ref = tidyReference(reference), mine = businesses.find((b) => b.id === own), theirs = businesses.find((b) => b.id === other)
   const tidy = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
   if (!mine || !theirs || own === other) throw new Claimed('Name this business and the other business.')
-  if (ref.length < 4 || !reviewer.trim()) throw new Claimed('Write the number of the payment and who looked.')
+  if (!ref || !reviewer.trim()) throw new Claimed('Write the number of the payment and who looked.')
   if (tidy(ownReceipt).length < 8 || tidy(otherReceipt).length < 8) throw new Claimed('Describe each receipt: where it came from, its day and its amount.')
   if (tidy(ownReceipt) === tidy(otherReceipt)) throw new Claimed('These are the same receipt twice. Two different receipts are needed.')
   const theirDb = open(theirs.databaseUrl), ownDb = open(mine.databaseUrl)
@@ -116,4 +114,4 @@ export async function reviewDistinct(businesses: DirectoryEntry[], own: string, 
 }
 
 /** The reviews written in one business, for the check. */
-export const reviewsOf = async (db: PrismaClient): Promise<{ reference: string; business: string; reviewer: string }[]> => db.paymentReview.findMany({ select: { reference: true, business: true, reviewer: true } })
+export const reviewsOf = async (db: PrismaClient): Promise<{ reference: string; business: string; use: string; reviewer: string }[]> => db.paymentReview.findMany({ select: { reference: true, business: true, use: true, reviewer: true } })

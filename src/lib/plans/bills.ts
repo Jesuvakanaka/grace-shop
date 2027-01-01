@@ -10,7 +10,7 @@ import { WebsiteError } from '@/lib/website/error'
 import { readWebsites } from '@/lib/websites/store'
 import { BIGGER_DAYS, biggerCents, CURRENCY, daysFrom, lineText, periodCents, periodEnd, SETUP, type Account, type BillLine, type Billing, type BillState, type BillTerms, type BillView, type Granted, type Seller, type SetupLevel } from './bill'
 import { dayText } from './day-text'
-import { byHand, destinationOf, onePayment, tidyReference } from './payment-once'
+import { billPaidBy, byHand, destinationOf, onePayment, sameDestination, tidyReference, type StillHeld } from './payment-once'
 import { paidPeriods } from './periods'
 import { changeIn, NEW_PLAN, planDay, readPlans, type StoredPlan } from './service'
 import { STUDIO_TERMS, WEBSITE_TERMS } from './agreement'
@@ -37,7 +37,7 @@ export function billingSetup(env: NodeJS.ProcessEnv = process.env): BillingSetup
   })
   if (new Set(accounts.map((a) => a.id)).size !== accounts.length) throw bad('two accounts have the same id.')
   // Two names for one place would let one payment look like two (payment-once.ts destinationOf).
-  if (new Set(accounts.map((a) => destinationOf(a.to, a.holder))).size !== accounts.length) throw bad('two accounts lead to the same place.')
+  for (const [i, a] of accounts.entries()) for (const b of accounts.slice(0, i)) if (sameDestination(destinationOf(a.to), destinationOf(b.to))) throw bad('two accounts lead to the same place.')
   if (typeof v.test !== 'boolean') throw bad('test must be true or false.')
   return { seller: { name: v.seller.name, address: v.seller.address }, accounts, test: v.test }
 }
@@ -229,6 +229,8 @@ export interface Money { number: string; cents: number; currency: string; paidTo
 async function wrong(tx: Tx, b: Stored, m: Money, reference: string, today: string): Promise<string | null> {
   if (entry(b, 'CANCELLED')) return 'The bill was cancelled.'
   if (entry(b, 'PAID')) return 'The bill was already paid with another payment.'
+  // Compared as it is typed today, so a number kept from before with a dash or a dot in it counts too.
+  { const other = await billPaidBy(tx, reference); if (other && other !== b.number) return 'This payment already paid another bill.' }
   if (m.currency !== b.currency) return `The bill is in ${b.currency}, not ${m.currency}.`
   if (m.cents !== b.cents) return `The bill is for ${(b.cents / 100).toFixed(2)}, not ${(m.cents / 100).toFixed(2)}.`
   if (!(b.payTo as unknown as Account[]).some((a) => a.id === m.paidTo)) return `The money went to "${m.paidTo}". That is not an account on the bill.`
@@ -270,7 +272,7 @@ async function grant(tx: Tx, b: Stored, l: BillLine, actor: string, today: strin
 }
 
 /** Money somebody has seen in Vyra's account. All of the bill is switched on, or nothing. Refused money is written down too. */
-export async function settle(db: PrismaClient, businessId: string, m: Money, actor: string, today = planDay()): Promise<{ repeated: boolean; granted: Granted[] }> {
+export async function settle(db: PrismaClient, businessId: string, m: Money, actor: string, today = planDay(), stillHeld?: StillHeld): Promise<{ repeated: boolean; granted: Granted[] }> {
   const reference = tidyReference(m.reference)
   if (reference.length < 4) throw new WebsiteError(400, 'Write the number of the payment.')
   if (!Number.isInteger(m.cents) || m.cents <= 0 || !isShopDay(m.paidOn)) throw new WebsiteError(400, 'Write the amount as 54.00 and the day as 2027-01-31.')
@@ -285,7 +287,7 @@ export async function settle(db: PrismaClient, businessId: string, m: Money, act
       if (!b) throw new WebsiteError(404, `There is no bill ${m.number}.`)
       billId = b.id
       const before = entry(b, 'PAID')
-      if (before && before.reference === reference) {
+      if (before && tidyReference(before.reference ?? '') === reference) {
         if (before.cents !== m.cents || before.currency !== m.currency || before.paidTo !== m.paidTo) throw new WebsiteError(409, 'This payment was already written down with other details.')
         return { repeated: true, granted: before.granted as unknown as Granted[] }
       }
@@ -294,6 +296,8 @@ export async function settle(db: PrismaClient, businessId: string, m: Money, act
       const granted: (Granted | null)[] = []
       for (const l of linesOf(b)) granted.push(await grant(tx, b, l, actor, today))
       await tx.vyraBillEntry.create({ data: { billId: b.id, kind: 'PAID', reference, cents: m.cents, currency: m.currency, paidTo: m.paidTo, paidOn: shopDayDate(m.paidOn), granted: granted.map((g) => g ?? {}) as unknown as Prisma.InputJsonValue, actor } })
+      // The last thing before this is kept: the holds on this payment in the other businesses are still there (payment-claims.ts).
+      await stillHeld?.()
       return { repeated: false, granted: granted.filter((g) => g !== null) }
     }, { timeout: 20_000 })
   } catch (error) {

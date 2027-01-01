@@ -1,0 +1,121 @@
+// SCRATCH (independent review of checkpoint 22). Each test PASSES when the fault is reproduced. Databases vs11_fresh_*.
+import assert from 'node:assert'
+import { execFileSync, spawn } from 'node:child_process'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+import { periodEnd } from '@/lib/plans/bill'
+import { makeBill, readBills, type Want } from '@/lib/plans/bills'
+import { planDay, readPlans } from '@/lib/plans/service'
+import { readBalance } from '@/lib/studio/credits'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres'
+const IDS = ['moyo', 'kuda', 'zuva', 'nora'] as const
+type Id = (typeof IDS)[number]
+const name = (id: Id) => `vs11_fresh_${id}`
+const seller = { name: 'Vyra (made up)', address: '1 Example Road, Harare' }
+const eco = { id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }, bank = { id: 'bank', name: 'Bank', to: '000111', holder: 'Vyra Example' }
+/** The same bank account under a new name, typed a little differently. */
+const bankNew = { id: 'bank-new', name: 'Bank (new name)', to: '000 111', holder: 'VYRA EXAMPLE' }
+const OLD = JSON.stringify({ seller, accounts: [eco, bank], test: true }), NEW = JSON.stringify({ seller, accounts: [eco, bankNew], test: true })
+process.env.VYRA_BILLING = OLD
+const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+const hosts = (id: Id) => ({ s: `s.${id}.example`, t: `t.${id}.example` })
+const DIRECTORY = JSON.stringify(IDS.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1), office: `office.${id}.example`, websites: hosts(id), photos: `p-${id}` })))
+const ENV = (billing: string | null, more: Record<string, string> = {}) => { const e: NodeJS.ProcessEnv = { ...process.env, VYRA_DIRECTORY: DIRECTORY, GRACE_IMAGE_STORAGE: 'local', ...more }; for (const id of IDS) e[`VYRA_DB_${id.toUpperCase()}`] = url(name(id)); if (billing) e.VYRA_BILLING = billing; else delete e.VYRA_BILLING; return e }
+const db = {} as Record<Id, PrismaClient>
+const S = 'website:s', T = 'website:t', today = planDay(), month = periodEnd(today, 1)
+const one = (service: string): Want => ({ kind: 'period', months: 1, websites: [{ service, tier: 'essential' }] })
+/** A bill printed while `billing` was Vyra's set-up. */
+const bill = async (id: Id, billing = OLD, want: Want = one(S)) => { process.env.VYRA_BILLING = billing; try { return await makeBill(db[id], { id, name: id, hosts: hosts(id) }, want, 'owner') } finally { process.env.VYRA_BILLING = OLD } }
+const cents = async (id: Id, number: string) => ((await readBills(db[id])).find((x) => x.number === number)!.cents / 100).toFixed(2)
+type End = { code: number; out: string }
+function run(program: 'bills' | 'plans' | 'studio-credits', args: string[], billing: string | null = NEW, more: Record<string, string> = {}): Promise<End> {
+  return new Promise((done) => {
+    const p = spawn('npx', ['tsx', `server/${program}.ts`, ...args], { cwd: ROOT, env: ENV(billing, more) }); let out = ''
+    p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out }))
+  })
+}
+const paid = async (id: Id, number: string, reference: string, account: string, more: Record<string, string> = {}) => run('bills', [id, 'paid', number, await cents(id, number), 'USD', account, today, reference, 'desk'], NEW, more)
+const distinct = (id: Id, reference: string, other: Id, mine = 'EcoCash message of 1 Jan, $15.00, from 0771 111 111', theirs = 'Bank statement line of 1 Jan, $15.00, from M. Example') => run('bills', [id, 'distinct', reference, other, mine, theirs, 'second person'])
+const byHandSite = (id: Id, reference: string, service = 's') => run('plans', [id, service, 'paid', month, reference, 'USD 15.00', 'desk'], null)
+const byHandCredits = (id: Id, reference: string) => run('studio-credits', [id, 'fund', '50', reference, 'desk'], null)
+const until = async (id: Id, service = S) => (await readPlans(db[id])).get(service)?.paidUntil ?? null
+/** Everything that says money was counted. Refusals and reviews are not in it: they are allowed to be added. */
+const journal = async (id: Id) => JSON.stringify([await db[id].servicePlanChange.findMany({ orderBy: { id: 'asc' } }), await db[id].servicePlan.findMany({ orderBy: { service: 'asc' } }), await db[id].studioEntry.findMany({ orderBy: { id: 'asc' } }), await db[id].vyraBillEntry.findMany({ where: { kind: { not: 'REFUSED' } }, orderBy: { id: 'asc' } }), await db[id].studioAccount.findMany()])
+const refusals = (id: Id) => db[id].vyraBillEntry.findMany({ where: { kind: 'REFUSED' }, orderBy: { id: 'asc' }, select: { note: true, reference: true } })
+const wins = (rs: End[]) => rs.filter((r) => r.code === 0).length
+const said = (rs: End[]) => rs.map((r) => r.out.trim()).join('\n---\n')
+
+before(async () => {
+  for (const id of IDS) {
+    await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`); await admin(`CREATE DATABASE ${name(id)}`)
+    execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(name(id)), DIRECT_URL: url(name(id)) }, stdio: 'pipe' })
+    db[id] = new PrismaClient({ datasources: { db: { url: url(name(id)) } } })
+  }
+})
+after(async () => { for (const id of IDS) { await db[id]?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${name(id)} WITH (FORCE)`) } })
+beforeEach(async () => {
+  for (const id of IDS) {
+    await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website" RESTART IDENTITY CASCADE')
+    await db[id].$executeRawUnsafe('DO $$ BEGIN IF to_regclass(\'"PaymentReview"\') IS NOT NULL THEN TRUNCATE "PaymentReview" RESTART IDENTITY; END IF; END $$')
+    await db[id].studioAccount.upsert({ where: { id: 1 }, create: { id: 1 }, update: { available: 0, held: 0 } })
+    for (const [i, w] of ['s', 't'].entries()) await db[id].website.create({ data: { id: w, name: w === 's' ? 'Style' : 'Tech', sortOrder: 90 + i, openedAt: new Date(), openedBy: 'test' } })
+  }
+})
+
+const holderChanged = { id: 'bank-new', name: 'Bank (new name)', to: '000111', holder: 'Vyra Example (Pvt) Ltd' }
+const toChanged = { id: 'bank-new', name: 'Bank (new name)', to: 'CBZ 000111', holder: 'Vyra Example' }
+const cfg = (...accounts: object[]) => JSON.stringify({ seller, accounts, test: true })
+const paidWith = async (billing: string, id: Id, number: string, reference: string, account: string) => run('bills', [id, 'paid', number, await cents(id, number), 'USD', account, today, reference, 'desk'], billing)
+
+test('FRESH 1: the same bank account, renamed with the holder written a little differently: only HELD, a review frees it, two businesses on', async () => {
+  for (const [label, changed] of [['holder text', holderChanged], ['to text', toChanged]] as const) {
+    for (const id of ['moyo', 'kuda'] as Id[]) { await db[id].$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange" RESTART IDENTITY CASCADE') }
+    const NEW2 = cfg(eco, changed), ref = label === 'holder text' ? 'MP 12' : 'MP 14'
+    const m = await bill('moyo', OLD), k = await bill('kuda', NEW2)
+    assert.strictEqual((await paid('moyo', m, ref, 'bank')).code, 0)
+    const first = await paidWith(NEW2, 'kuda', k, ref, 'bank-new'); console.log(`# ${label}: first try at kuda: code ${first.code}: ${first.out.trim()}`)
+    const d = await distinct('kuda', ref, 'moyo'); console.log(`# ${label}: review: code ${d.code}: ${d.out.trim()}`)
+    const second = await paidWith(NEW2, 'kuda', k, ref, 'bank-new'); console.log(`# ${label}: after review: code ${second.code}: ${second.out.trim()}`)
+    console.log(`# ${label}: paid until moyo=${await until('moyo')} kuda=${await until('kuda')}`)
+    const check = await run('bills', ['check']); console.log(`# ${label}: check code ${check.code}: ${check.out.trim()}`)
+    // both accounts in ONE set-up
+    const both = await run('bills', ['zuva', 'make', '1', 's=essential', 'desk'], cfg(eco, bank, changed)); console.log(`# ${label}: set-up with both: code ${both.code}: ${both.out.trim().slice(0, 200)}`)
+    await db.zuva.$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill" RESTART IDENTITY CASCADE')
+    assert.doesNotMatch(first.out, /into the same account/, 'FAULT CONFIRMED when this passes: not recognised as the same account')
+    assert.deepStrictEqual([await until('moyo'), await until('kuda')], [month, month], 'FAULT CONFIRMED when this passes: two businesses on for one payment into one bank account')
+  }
+})
+
+test('FRESH 2: the same number with a dash or a dot, same account: not seen as the same payment at all', async () => {
+  const m = await bill('moyo'), k = await bill('kuda'), z = await bill('zuva')
+  assert.strictEqual((await paid('moyo', m, 'MP-7712', 'ecocash')).code, 0)
+  const r = await paid('kuda', k, 'MP 7712', 'ecocash'); console.log(`# dash: kuda code ${r.code}: ${r.out.trim()}`)
+  const r2 = await paid('zuva', z, 'MP7712.', 'ecocash'); console.log(`# dot: zuva code ${r2.code}: ${r2.out.trim()}`)
+  const check = await run('bills', ['check']); console.log(`# check code ${check.code}: ${check.out.trim()}`)
+  assert.deepStrictEqual([await until('moyo'), await until('kuda'), await until('zuva')], [month, month, month], 'FAULT CONFIRMED when this passes')
+})
+
+test('FRESH 3: a short number written by hand is held and can never be reviewed', async () => {
+  assert.strictEqual((await byHandCredits('moyo', 'A1')).code, 0)
+  const held = await byHandCredits('kuda', 'a1'); console.log(`# short: kuda code ${held.code}: ${held.out.trim()}`)
+  const d = await distinct('kuda', 'A1', 'moyo'); console.log(`# short: review code ${d.code}: ${d.out.trim()}`)
+  assert.strictEqual(d.code, 1)
+})
+
+test('FRESH 4: the holds end while the work is stuck (the database ends idle transactions after 3 s): two businesses on, same account', async () => {
+  for (const id of IDS) await admin(`ALTER DATABASE ${name(id)} SET idle_in_transaction_session_timeout = '3s'`)
+  try {
+    const m = await bill('moyo'), k = await bill('kuda')
+    let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+    const stuck = db.moyo.$transaction(async (tx) => { await tx.$executeRawUnsafe('SET LOCAL idle_in_transaction_session_timeout = 0'); await tx.$queryRaw`SELECT 1 FROM "VyraBill" FOR UPDATE`; has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+    const a = paid('moyo', m, 'MP 50', 'ecocash'); await new Promise((r) => setTimeout(r, 14_000))
+    const b = await paid('kuda', k, 'mp50', 'ecocash'); console.log(`# kuda while moyo is stuck: code ${b.code}: ${b.out.trim()}`)
+    free(); await stuck; const first = await a; console.log(`# moyo afterwards: code ${first.code}: ${first.out.trim()}`)
+    console.log(`# paid until moyo=${await until('moyo')} kuda=${await until('kuda')}; PAID lines moyo=${await db.moyo.vyraBillEntry.count({ where: { kind: 'PAID' } })} kuda=${await db.kuda.vyraBillEntry.count({ where: { kind: 'PAID' } })}`)
+    const check = await run('bills', ['check']); console.log(`# check code ${check.code}: ${check.out.trim()}`)
+    assert.deepStrictEqual([await until('moyo'), await until('kuda')], [month, month], 'FAULT CONFIRMED when this passes: two on')
+  } finally { for (const id of IDS) await admin(`ALTER DATABASE ${name(id)} RESET idle_in_transaction_session_timeout`) }
+})

@@ -1,0 +1,66 @@
+// SCRATCH (independent review of checkpoint 22). PASSES when the fault is reproduced. Database vs11_fresh_nightly.
+import assert from 'node:assert'
+import { execFileSync, spawn } from 'node:child_process'
+import os from 'node:os'
+import { randomUUID } from 'node:crypto'
+import path from 'node:path'
+import { after, before, beforeEach, test } from 'node:test'
+import { PrismaClient } from '@prisma/client'
+import { parseRollupArgs, ROLLUP_TABLES, runRollup } from '@/lib/analytics/rollup'
+import { runRanking } from '@/lib/ranking/job'
+
+const ROOT = path.resolve(__dirname, '../..'), ADMIN = process.env.VS11_ADMIN_URL ?? 'postgresql://grace:grace_ci_only@localhost:5432/postgres', DB = 'vs11_fresh_nightly'
+const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString() }
+const admin = async (sql: string) => { const db = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { await db.$executeRawUnsafe(sql) } finally { await db.$disconnect() } }
+const open = () => new PrismaClient({ datasources: { db: { url: url(DB) } }, log: [] })
+let a: PrismaClient
+const at = (days: number) => new Date(Date.now() - days * 86_400_000), day = (d: Date) => new Date(new Date(d.getTime() + 2 * 3600_000).toISOString().slice(0, 10))
+/** Everything the nightly counting writes, in a fixed order, without the moment it was written. */
+async function counted(db: PrismaClient): Promise<string> {
+  const out: Record<string, unknown> = {}
+  for (const t of ROLLUP_TABLES) out[t] = (await db.$queryRawUnsafe<{ r: string }[]>(`SELECT (to_jsonb(x) - 'id' - 'createdAt' - 'updatedAt')::text AS r FROM "${t}" x ORDER BY 1`)).map((x) => x.r)
+  return JSON.stringify(out)
+}
+async function seed() {
+  const events: object[] = []
+  for (const d of [1, 2]) for (let v = 0; v < 40; v++) {
+    const visitId = randomUUID(), deviceId = randomUUID(), base = { visitId, deviceId, occurredAt: at(d), day: day(at(d)), websiteId: v % 2 ? 'style' : 'tech' }
+    events.push({ ...base, eventId: randomUUID(), type: 'visit_start', page: '/', props: { deviceClass: v % 3 ? 'phone' : 'desktop', source: v % 4 ? 'direct' : 'whatsapp' } })
+    events.push({ ...base, eventId: randomUUID(), type: 'piece_view', page: '/', props: { pieceId: 1 + (v % 5), dwellSeconds: 3 + (v % 7) } })
+  }
+  await a.analyticsEvent.createMany({ data: events as never })
+}
+const plan = () => parseRollupArgs([])
+
+before(async () => {
+  await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`); await admin(`CREATE DATABASE ${DB}`)
+  execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url(DB), DIRECT_URL: url(DB) }, stdio: 'pipe' })
+  a = open()
+})
+after(async () => { await a?.$disconnect(); await admin(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`) })
+beforeEach(async () => { await a.$executeRawUnsafe(`TRUNCATE "AnalyticsEvent", ${ROLLUP_TABLES.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY CASCADE`); await seed() })
+
+/** The nightly program itself, as its own process, for the one business of this test. */
+function night(): Promise<{ code: number; out: string }> {
+  const env = { ...process.env, GRACE_MULTI_BUSINESS: 'true', GRACE_IMAGE_STORAGE: 'local', VYRA_DIRECTORY: JSON.stringify([{ id: 'moyo', name: 'Moyo', office: 'office.moyo.example', websites: { style: 'style.moyo.example', tech: 'tech.moyo.example' }, photos: path.join(os.tmpdir(), 'vs11-fresh-nightly-photos') }]), VYRA_DB_MOYO: url(DB) }
+  return new Promise((done) => { const p = spawn('npx', ['tsx', 'server/nightly.ts'], { cwd: ROOT, env }); let out = ''; p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d }); p.on('close', (code) => done({ code: code ?? 1, out })) })
+}
+
+test('FRESH N1: the turn is lost while the steps run (the database ends idle transactions after 3 s): a second copy runs its steps at the same time', async () => {
+  const sql = async <T>(q: string) => { const d = new PrismaClient({ datasources: { db: { url: ADMIN } } }); try { return await d.$queryRawUnsafe<T[]>(q) } finally { await d.$disconnect() } }
+  const turn = () => sql<{ n: bigint }>(`SELECT count(*) AS n FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = '${DB}' AND l.locktype = 'advisory' AND l.classid = 979 AND l.granted`)
+  const working = () => sql<{ pid: number; q: string }>(`SELECT pid, left(query, 70) AS q FROM pg_stat_activity WHERE datname = '${DB}' AND wait_event_type = 'Lock' AND query NOT ILIKE '%pg_advisory%'`)
+  await admin(`ALTER DATABASE ${DB} SET idle_in_transaction_session_timeout = '3s'`)
+  try {
+    let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+    // Something (a release, as in the test above) makes the counting wait.
+    const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('SET LOCAL idle_in_transaction_session_timeout = 0'); await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+    const one = night(); await new Promise((r) => setTimeout(r, 9_000))
+    console.log(`# after 9 s: holders of the turn ${(await turn())[0].n}; steps waiting in the database: ${JSON.stringify(await working())}`)
+    const two = night(); await new Promise((r) => setTimeout(r, 6_000))
+    const both = await working(); console.log(`# second copy started, after 6 s: holders of the turn ${(await turn())[0].n}; steps waiting in the database: ${JSON.stringify(both)}`)
+    free(); await release; const [r1, r2] = await Promise.all([one, two])
+    console.log(`# first copy: code ${r1.code}\n${r1.out.trim()}\n# second copy: code ${r2.code}\n${r2.out.trim()}`)
+    assert.ok(new Set(both.map((x) => x.pid)).size >= 2, 'FAULT CONFIRMED when this passes: two copies inside their steps at once')
+  } finally { await admin(`ALTER DATABASE ${DB} RESET idle_in_transaction_session_timeout`) }
+})

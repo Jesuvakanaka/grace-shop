@@ -1,0 +1,28 @@
+TAP version 13
+# \# after 9 s: holders of the turn 0; steps waiting in the database: [{"pid":4129,"q":"SELECT EXISTS (SELECT 1 FROM \\"AnalyticsEvent\\" WHERE day = $1::date) AS"}]
+# \# second copy started, after 6 s: holders of the turn 0; steps waiting in the database: [{"pid":4129,"q":"SELECT EXISTS (SELECT 1 FROM \\"AnalyticsEvent\\" WHERE day = $1::date) AS"},{"pid":4176,"q":"SELECT EXISTS (SELECT 1 FROM \\"AnalyticsEvent\\" WHERE day = $1::date) AS"}]
+# \# first copy: code 1
+# moyo {"job":"analytics-rollup","from":"2026-12-30","to":"2026-12-31","days":2,"skipped":[],"pruned":{"rawCutoff":"2026-10-03","rollupCutoff":"2024-12-01","rawDeleted":0,"rollupsDeleted":0},"ms":14642}
+# moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":14}
+# moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":5}
+# Done: 0 of 1. FAILED: moyo.
+# \# second copy: code 1
+# moyo analytics-rollup failed (23505)
+# moyo {"job":"ranking","day":"2027-01-01","mode":"AUTO","pieces":0,"totalViews":0,"ranked":false,"featuredChanged":0,"ms":18}
+# moyo {"job":"reviews-cleanup","ran":true,"invites":0,"reviews":0,"deleted":0,"ms":4}
+# Done: 0 of 1. FAILED: moyo.
+# Subtest: FRESH N1: the turn is lost while the steps run (the database ends idle transactions after 3 s): a second copy runs its steps at the same time
+ok 1 - FRESH N1: the turn is lost while the steps run (the database ends idle transactions after 3 s): a second copy runs its steps at the same time
+  ---
+  duration_ms: 18615.974176
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19124.711745

@@ -42,7 +42,7 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
       if (refused && paid && refused.reference !== paid.reference) look.push(`${b.number}: a second payment ${refused.reference} came for it. Give it back or make another bill.`)
       if (!paid) continue
       r.paid += b.cents
-      { const a = (b.payTo as unknown as { id: string; to: string; holder: string }[]).find((x) => x.id === paid.paidTo); references.push({ reference: paid.reference!, number: b.number, paidTo: paid.paidTo ?? '', destination: a ? destinationOf(a.to, a.holder) : `?${paid.paidTo ?? ''}`, cents: paid.cents ?? b.cents, currency: paid.currency ?? 'USD', day: paid.paidOn?.toISOString().slice(0, 10), returned: !!back }) }
+      { const a = (b.payTo as unknown as { id: string; to: string; holder: string }[]).find((x) => x.id === paid.paidTo); references.push({ reference: tidyReference(paid.reference!), number: b.number, paidTo: paid.paidTo ?? '', destination: a ? destinationOf(a.to, a.holder) : `?${paid.paidTo ?? ''}`, cents: paid.cents ?? b.cents, currency: paid.currency ?? 'USD', day: paid.paidOn?.toISOString().slice(0, 10), returned: !!back }) }
       if (paid.cents !== b.cents || paid.currency !== b.currency) wrong.push(`${b.number}: the payment and the bill are not the same.`)
       if (back) r.returned += b.cents
       const granted = paid.granted as unknown as Granted[]

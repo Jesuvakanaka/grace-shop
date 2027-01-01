@@ -6,7 +6,7 @@ import { addShopDays, HARARE_OFFSET_MS, isShopDay, shopDayDate, storedShopDay } 
 import { WebsiteError } from '@/lib/website/error'
 import { canKeep, KEPT_DAYS, NO_PLAN, planState, STUDIO, TRIAL_DAYS, TRIAL_KEPT_DAYS, websiteService, type Plan } from './stages'
 import { daysFrom } from './bill'
-import { billPaidBy, byHand, onePayment, tidyReference } from './payment-once'
+import { billPaidBy, byHand, onePayment, tidyReference, type StillHeld } from './payment-once'
 import { paidPeriods } from './periods'
 import { isTier, rank, tierOf, tierOn, type Chosen, type Tier } from './tiers'
 
@@ -75,12 +75,12 @@ function needLater(until: string, now: StoredPlan, today: string) {
  * A payment somebody has checked. Its number counts once for the whole business: the same again, for the same website, day and
  * amount, is harmless however it is typed; anything else with that number is refused. Coming back is free.
  */
-export const pay = (db: PrismaClient, service: string, until: string, reference: string, note: string, actor: string, today = planDay()) => {
+export const pay = (db: PrismaClient, service: string, until: string, reference: string, note: string, actor: string, today = planDay(), stillHeld?: StillHeld) => {
   needWebsite(service)
   const ref = tidyReference(reference) // tidied once, here; kept and compared only in this form
   if (!ref || !note.trim()) throw new Error('A payment needs its reference and the amount.')
   // One person at a time for one payment number, whatever it is for: see payment-once.ts.
-  return db.$transaction(async (tx) => { await onePayment(tx, ref); return changeIn(tx, service, actor, async (now) => {
+  return db.$transaction(async (tx) => { await onePayment(tx, ref); const done = await changeIn(tx, service, actor, async (now) => {
     const bill = await billPaidBy(tx, ref)
     if (bill) throw new Error(`This payment already paid bill ${bill}. Nothing was changed.`)
     const used = await byHand(tx, ref)
@@ -93,7 +93,7 @@ export const pay = (db: PrismaClient, service: string, until: string, reference:
     }
     needLater(until, now, today)
     return { kind: 'PAID', reference: ref, note, plan: { ...now, paidUntil: until, trial: false, stoppedOn: null, noticeOn: null } }
-  }) })
+  }); await stillHeld?.(); return done })
 }
 
 /** The plan the owner agreed to. A bigger one counts now; a smaller one from the day after the last paid day. */

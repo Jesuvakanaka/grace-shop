@@ -74,10 +74,10 @@ test('wrong shop, bill, amount, currency, account, day or payment: nothing is sw
   await assert.rejects(async () => settle(prisma, 'shop-b', await money(number), 'desk'), refusal(/not a bill of shop-b/)); await assert.rejects(settle(prisma, 'shop-a', { ...(await money(number)), number: 'V-SHOP-A-0099' }, 'desk'), refusal(/no bill V-SHOP-A-0099/))
   for (const [over, words] of [[{ cents: 14_99 }, /for 15\.00, not 14\.99\. Nothing was switched on/], [{ cents: 15_01 }, /not 15\.01/], [{ currency: 'ZWG' }, /in USD, not ZWG/], [{ paidTo: 'friend' }, /"friend".*not an account on the bill/], [{ paidOn: addShopDays(today, 1) }, /not come yet/], [{ paidOn: addShopDays(today, -1) }, /before the bill was made/]] as const) await assert.rejects(paid(number, over), refusal(words))
   assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'REFUSED' } }), 6); assert.equal(await prisma.servicePlan.count(), 0); assert.equal(await trialState(prisma, S), 'trial')
-  const r = await addsUp(); assert.equal(r.paid, 0); assert.match(r.look[0], new RegExp(`${number}: money MP\\d+\\.TEST did not fit`))
+  const r = await addsUp(); assert.equal(r.paid, 0); assert.match(r.look[0], new RegExp(`${number}: money MP\\d+TEST did not fit`))
   await paid(number, { reference: 'ONE-PAYMENT' }); await assert.rejects(paid(other, { reference: 'one-payment' }), refusal(/already paid another bill/)); await assert.rejects(paid(number, { reference: 'SECOND-ONE' }), refusal(/already paid with another payment/))
   await assert.rejects(paid(number, { reference: 'ONE-PAYMENT', paidTo: 'bank' }), refusal(/other details/))
-  assert.ok((await addsUp()).look.some((l) => /second payment SECOND-ONE|SECOND-ONE/.test(l) || /ONE-PAYMENT/.test(l)))
+  assert.ok((await addsUp()).look.some((l) => /SECOND-?ONE/.test(l) || /ONE-?PAYMENT/.test(l)))
   await pay(prisma, T, addShopDays(today, 9), 'eco-77', 'USD 15.00', 'desk'); await assert.rejects(paid(other, { reference: 'ECO-77' }), refusal(/by hand/))
   await cancelBill(prisma, other, 'tendai'); await cancelBill(prisma, other, 'tendai'); await assert.rejects(paid(other), refusal(/was cancelled/)); await assert.rejects(cancelBill(prisma, number, 'tendai'), refusal(/is paid/))
   await assert.rejects(prisma.vyraBill.updateMany({ data: { cents: 1 } }), /never edited/); await assert.rejects(prisma.vyraBillEntry.deleteMany(), /never edited/)
@@ -174,7 +174,7 @@ test('the whole thing as somebody at Vyra does it', async () => {
   assert.match(tool('bills', 'list').out, /1 bill\(s\) wait/); const wrong = tool('bills', 'shop-a', 'paid', 'V-SHOP-A-0001', '45.00', 'USD', 'ecocash', today, 'MP1.X', 'desk'); assert.equal(wrong.code, 1); assert.match(wrong.out, /for 54\.00, not 45\.00/)
   assert.match(tool('bills', 'shop-a', 'paid', 'v-shop-a-0001', '54.00', 'usd', 'ecocash', today, 'MP1.X', 'desk').out, /\| paid \|/); assert.match(tool('bills', 'shop-a', 'paid', 'V-SHOP-A-0001', '54.00', 'USD', 'ecocash', today, 'MP1.X', 'desk').out, /Already written before/)
   const check = tool('bills', 'check'); assert.equal(check.code, 0, check.out); assert.match(check.out, /shop-a: adds up \| 1 bills, \$54\.00 \| paid \$54\.00/); assert.doesNotMatch(check.out, /tendai|Shop A|Style/)
-  assert.match(tool('bills', 'shop-a', 'show').out, /refused: 45\.00 USD, MP1\.X/); assert.match(tool('plans', 'shop-a', 's', 'paid', addShopDays(today, 60), 'X-1', 'USD 1.00', 'desk').out, /use server\/bills\.ts/); assert.match(tool('studio-credits', 'shop-a', 'fund', '100', 'X-1', 'desk').out, /use server\/bills\.ts/)
+  assert.match(tool('bills', 'shop-a', 'show').out, /refused: 45\.00 USD, MP1X/); assert.match(tool('plans', 'shop-a', 's', 'paid', addShopDays(today, 60), 'X-1', 'USD 1.00', 'desk').out, /use server\/bills\.ts/); assert.match(tool('studio-credits', 'shop-a', 'fund', '100', 'X-1', 'desk').out, /use server\/bills\.ts/)
   assert.match(tool('bills', 'shop-a', 'returned', 'V-SHOP-A-0001', 'Bank took it back', 'desk').out, /the money went back/); assert.equal(tool('bills', 'check').code, 0)
 })
 
@@ -188,7 +188,7 @@ test('one payment, two bills, at the same moment: one is paid, the other is refu
     const lost = ends.filter((e) => e.status === 'rejected') as PromiseRejectedResult[]
     assert.equal(ends.filter((e) => e.status === 'fulfilled').length, 1); assert.equal(lost.length, 1)
     assert.ok(refusal(/already paid another bill\. Nothing was switched on\. This is written down\./)(lost[0].reason), `round ${round}: ${String(lost[0].reason?.message).slice(0, 200)}`)
-    assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'PAID' } }), 1); assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'REFUSED', reference } }), 1); assert.equal(await prisma.servicePlanChange.count({ where: { kind: 'PAID' } }), 1)
+    assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'PAID' } }), 1); assert.equal(await prisma.vyraBillEntry.count({ where: { kind: 'REFUSED', reference: reference.replace('-', '') } }), 1); assert.equal(await prisma.servicePlanChange.count({ where: { kind: 'PAID' } }), 1)
     await addsUp()
   }
 })

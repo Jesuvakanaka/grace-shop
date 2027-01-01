@@ -1,0 +1,97 @@
+TAP version 13
+# \# holder text: first try at kuda: code 1: Payment MP12 was already counted at moyo (bill V-MOYO-0001). It is HELD until two different receipts are seen: then write "server/bills.ts kuda distinct MP12 moyo <this receipt> <their receipt> <who>". Nothing was switched on.
+# \# holder text: review: code 0: Written down. Payment MP 12 at kuda is other money than at moyo (bill V-MOYO-0001). Now write the payment down again.
+# \# holder text: after review: code 0: kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank (new name), MP12
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# \# holder text: paid until moyo=2027-01-31 kuda=2027-01-31
+# \# holder text: check code 0: moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# kuda: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+#     look: payment number MP12 was counted for V-KUDA-0001 and also for V-MOYO-0001 of moyo. second person wrote down two different receipts.
+# zuva: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# nora: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# All: paid $30.00, went back $0.00, waiting $0.00. Everything adds up.
+# \# holder text: set-up with both: code 0: zuva | V-ZUVA-0001 | $15.00 | 2027-01-01 | waits for money
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# \# to text: first try at kuda: code 1: Payment MP14 was already counted at moyo (bill V-MOYO-0001). It is HELD until two different receipts are seen: then write "server/bills.ts kuda distinct MP14 moyo <this receipt> <their receipt> <who>". Nothing was switched on.
+# \# to text: review: code 0: Written down. Payment MP 14 at kuda is other money than at moyo (bill V-MOYO-0001). Now write the payment down again.
+# \# to text: after review: code 0: kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, Bank (new name), MP14
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# \# to text: paid until moyo=2027-01-31 kuda=2027-01-31
+# \# to text: check code 0: moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# kuda: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+#     look: payment number MP14 was counted for V-KUDA-0001 and also for V-MOYO-0001 of moyo. second person wrote down two different receipts.
+# zuva: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# nora: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# All: paid $30.00, went back $0.00, waiting $0.00. Everything adds up.
+# \# to text: set-up with both: code 0: zuva | V-ZUVA-0001 | $15.00 | 2027-01-01 | waits for money
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# Subtest: FRESH 1: the same bank account, renamed with the holder written a little differently: only HELD, a review frees it, two businesses on
+ok 1 - FRESH 1: the same bank account, renamed with the holder written a little differently: only HELD, a review frees it, two businesses on
+  ---
+  duration_ms: 18815.342072
+  type: 'test'
+  ...
+# \# dash: kuda code 0: kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP7712
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# \# dot: zuva code 0: zuva | V-ZUVA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP7712.
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# \# check code 0: moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# kuda: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# zuva: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# nora: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# All: paid $45.00, went back $0.00, waiting $0.00. Everything adds up.
+# Subtest: FRESH 2: the same number with a dash or a dot, same account: not seen as the same payment at all
+ok 2 - FRESH 2: the same number with a dash or a dot, same account: not seen as the same payment at all
+  ---
+  duration_ms: 4203.496926
+  type: 'test'
+  ...
+# \# short: kuda code 1: Payment A1 was already counted at moyo (credits, written down by hand). It is HELD until two different receipts are seen: then write "server/bills.ts kuda distinct A1 moyo <this receipt> <their receipt> <who>". Nothing was switched on.
+# \# short: review code 1: Write the number of the payment and who looked.
+# Subtest: FRESH 3: a short number written by hand is held and can never be reviewed
+ok 3 - FRESH 3: a short number written by hand is held and can never be reviewed
+  ---
+  duration_ms: 2444.371008
+  type: 'test'
+  ...
+# \# kuda while moyo is stuck: code 0: kuda | V-KUDA-0001 | $15.00 | 2027-01-01 | paid | 2027-01-01, EcoCash, MP50
+#     Style: Essential plan, 1 month, 1 January 2027 to 31 January 2027: $15.00
+# \# moyo afterwards: code 1: The database refused.
+# \# paid until moyo=2027-01-31 kuda=2027-01-31; PAID lines moyo=1 kuda=1
+# \# check code 1: moyo: adds up | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# kuda: DOES NOT ADD UP | 1 bills, $15.00 | paid $15.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+#     WRONG: Payment MP50 paid V-KUDA-0001 and also V-MOYO-0001 of moyo, into the same account.
+# zuva: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# nora: adds up | 0 bills, $0.00 | paid $0.00, went back $0.00, waiting $0.00
+#     credits: 0 bought + 0 by hand - 0 used - 0 back = 0 left + 0 set aside
+# All: paid $30.00, went back $0.00, waiting $0.00. STOP AND LOOK.
+# Subtest: FRESH 4: the holds end while the work is stuck (the database ends idle transactions after 3 s): two businesses on, same account
+ok 4 - FRESH 4: the holds end while the work is stuck (the database ends idle transactions after 3 s): two businesses on, same account
+  ---
+  duration_ms: 16943.420037
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 43788.126696

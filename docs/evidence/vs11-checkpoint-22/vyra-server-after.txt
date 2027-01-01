@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: a wrong setting stops the start with a reason, and shows no login
+ok 1 - a wrong setting stops the start with a reason, and shows no login
+  ---
+  duration_ms: 566.63638
+  type: 'test'
+  ...
+# Subtest: each business gets its own database and login, which opens no other; a second run changes nothing
+ok 2 - each business gets its own database and login, which opens no other; a second run changes nothing
+  ---
+  duration_ms: 1468.395217
+  type: 'test'
+  ...
+# Subtest: updates stop at the first database that fails, then finish; set-up runs once
+ok 3 - updates stop at the first database that fails, then finish; set-up runs once
+  ---
+  duration_ms: 10078.254719
+  type: 'test'
+  ...
+# Subtest: empty shops open with their own names; unknown addresses show nothing
+ok 4 - empty shops open with their own names; unknown addresses show nothing
+  ---
+  duration_ms: 3567.548389
+  type: 'test'
+  ...
+# Subtest: an owner tries a design at the real server: seen with the link only, and not by the other visitors
+ok 5 - an owner tries a design at the real server: seen with the link only, and not by the other visitors
+  ---
+  duration_ms: 456.805371
+  type: 'test'
+  ...
+# Subtest: an owner adds a product; after a stop and a start it is all still there, and only there
+ok 6 - an owner adds a product; after a stop and a start it is all still there, and only there
+  ---
+  duration_ms: 2664.241578
+  type: 'test'
+  ...
+# Subtest: the Studio without a website: photos survive a stop, nothing is made or paid twice, and a website later shows the same products
+ok 7 - the Studio without a website: photos survive a stop, nothing is made or paid twice, and a website later shows the same products
+  ---
+  duration_ms: 12069.525724
+  type: 'test'
+  ...
+# Subtest: Vyra writes down payments and trials: a late website goes offline and comes back, the others stay
+ok 8 - Vyra writes down payments and trials: a late website goes offline and comes back, the others stay
+  ---
+  duration_ms: 4415.295558
+  type: 'test'
+  ...
+# Subtest: Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays
+ok 9 - Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays
+  ---
+  duration_ms: 4759.304892
+  type: 'test'
+  ...
+# Subtest: an owner who lost the password gets a link from Vyra; it opens only their own business
+ok 10 - an owner who lost the password gets a link from Vyra; it opens only their own business
+  ---
+  duration_ms: 2659.971835
+  type: 'test'
+  ...
+# Subtest: a real server opens nothing for an owner without the second step; a copy with made-up data does
+ok 11 - a real server opens nothing for an owner without the second step; a copy with made-up data does
+  ---
+  duration_ms: 3630.32621
+  type: 'test'
+  ...
+# Subtest: the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody
+ok 12 - the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody
+  ---
+  duration_ms: 7006.486783
+  type: 'test'
+  ...
+# Subtest: Vyra comes in only while the owner allows it, sees no customer, and every change is written down
+ok 13 - Vyra comes in only while the owner allows it, sees no customer, and every change is written down
+  ---
+  duration_ms: 7696.528311
+  type: 'test'
+  ...
+# Subtest: a damaged business is brought back from its own backup, photos too, and no other business changes
+ok 14 - a damaged business is brought back from its own backup, photos too, and no other business changes
+  ---
+  duration_ms: 13165.381445
+  type: 'test'
+  ...
+# Subtest: one business's database going away does not stop the other, and it comes back on an empty database
+ok 15 - one business's database going away does not stop the other, and it comes back on an empty database
+  ---
+  duration_ms: 5009.757571
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 79861.566061

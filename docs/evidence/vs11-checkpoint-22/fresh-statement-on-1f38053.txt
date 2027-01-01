@@ -1,0 +1,58 @@
+TAP version 13
+# \# S1: matched 1; wrong []; look []
+# \# S2: matched 0; wrong []; look ["moyo bill V-MOYO-0001: counted into bank, which this statement does not cover.","line 2: 15.00 USD arrived in bank-new as payment MP99, and nobody has written it down."]
+# \# S3: matched 1; wrong []; look ["kuda a website, by hand: written down by hand, matched by its number only to line 2 (ecocash, 15.00 USD)."]
+# \# S4: matched 2; wrong []; look ["lines 2 and 3: the same payment number MP12 twice in one account. See whether the statement was exported twice.","kuda a website, by hand: written down by hand, matched by its number only to line 3 (ecocash, 15.00 USD)."]
+# \# S5: matched 0; wrong []; look []
+# \# S6: matched 1; wrong []; look ["kuda a website, by hand: written down by hand, matched by its number only to line 2 (ecocash, 1.00 ZAR)."]
+# Subtest: S1: the statement shows the payment arriving AND going back (two lines); the bill is still counted as paid: not WRONG, the reversed line is not even mentioned
+ok 1 - S1: the statement shows the payment arriving AND going back (two lines); the bill is still counted as paid: not WRONG, the reversed line is not even mentioned
+  ---
+  duration_ms: 2.537755
+  type: 'test'
+  ...
+# Subtest: S2: a bill counted into an account the person did not name (e.g. the old id of a renamed account), no line anywhere: only "look", nothing WRONG
+ok 2 - S2: a bill counted into an account the person did not name (e.g. the old id of a renamed account), no line anywhere: only "look", nothing WRONG
+  ---
+  duration_ms: 0.320786
+  type: 'test'
+  ...
+# Subtest: S3: money went back at moyo (written down as returned); the same number by hand at kuda is matched to moyo's settled line: kuda has no money and is not WRONG
+ok 3 - S3: money went back at moyo (written down as returned); the same number by hand at kuda is matched to moyo's settled line: kuda has no money and is not WRONG
+  ---
+  duration_ms: 0.558376
+  type: 'test'
+  ...
+# Subtest: S4: the export holds one line twice; the copy stands for a second business's by-hand payment: not WRONG
+ok 4 - S4: the export holds one line twice; the copy stands for a second business's by-hand payment: not WRONG
+  ---
+  duration_ms: 0.344276
+  type: 'test'
+  ...
+# Subtest: S5: two bills written down as gone back share ONE reversed line (bank and ecocash apart: same account here by two businesses cannot be, so by hand + bill)
+ok 5 - S5: two bills written down as gone back share ONE reversed line (bank and ecocash apart: same account here by two businesses cannot be, so by hand + bill)
+  ---
+  duration_ms: 0.228125
+  type: 'test'
+  ...
+# Subtest: S6: by hand for any amount is matched to a line of another amount and a pending-or-not check only by number
+ok 6 - S6: by hand for any amount is matched to a line of another amount and a pending-or-not check only by number
+  ---
+  duration_ms: 0.225006
+  type: 'test'
+  ...
+# Subtest: S7: a number with a comma or shorter than four cannot be on a statement at all
+ok 7 - S7: a number with a comma or shorter than four cannot be on a statement at all
+  ---
+  duration_ms: 0.220213
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 280.630509

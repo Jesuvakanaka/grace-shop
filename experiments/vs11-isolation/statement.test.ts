@@ -11,12 +11,12 @@ const match = (csv: string, counted: Counted[], accounts = ['ecocash', 'bank']) 
 
 test('a statement is read strictly: a line that is not clear stops everything', () => {
   assert.strictEqual(readStatement(`${HEAD}# a note\n2027-01-31, ecocash, 54.00, usd, mp 12 , settled\n`)[0].reference, 'MP12')
-  for (const bad of ['x', `${HEAD}2027-01-31,ecocash,54,USD,MP 12,settled`, `${HEAD}31/01/2027,ecocash,54.00,USD,MP 12,settled`, `${HEAD}2027-01-31,ecocash,54.00,USD,MP 12,done`, `${HEAD}2027-01-31,ecocash,54.00,USD,MP 12`, `${HEAD}2027-01-31,ecocash,54.00,USD,x,settled`]) assert.throws(() => readStatement(bad), /first line|Line 2/)
+  for (const bad of ['x', `${HEAD}2027-01-31,ecocash,54,USD,MP 12,settled`, `${HEAD}31/01/2027,ecocash,54.00,USD,MP 12,settled`, `${HEAD}2027-01-31,ecocash,54.00,USD,MP 12,done`, `${HEAD}2027-01-31,ecocash,54.00,USD,MP 12`, `${HEAD}2027-01-31,ecocash,54.00,USD,.-,settled`]) assert.throws(() => readStatement(bad), /first line|Line 2/)
 })
 
 test('every counted payment stands on a settled line of its own', () => {
-  const ok = match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,bank,15.00,USD,B-77,settled', [bill('moyo', 'MP12'), bill('kuda', 'B-77', { account: 'bank', cents: 1500 })])
-  assert.deepStrictEqual(ok, { wrong: [], look: [], matched: 2 })
+  const ok = match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,bank,15.00,USD,B-77,settled', [bill('moyo', 'MP12'), bill('kuda', 'B77', { account: 'bank', cents: 1500 })])
+  assert.deepStrictEqual(ok, { wrong: [], look: [], matched: 2, notJudged: 0 })
 })
 
 test('what must stop a person: no line, not arrived yet, gone back, another amount, another currency, another account, one line for two', () => {
@@ -34,7 +34,7 @@ test('what must stop a person: no line, not arrived yet, gone back, another amou
   // A line for an account that was not named.
   assert.match(match('2027-01-31,other,54.00,USD,MP 99,settled', [], ['ecocash']).wrong[0], /account other is not one of the accounts named/)
   // An account that is named and has no line at all is not skipped.
-  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 10,settled', [bill('moyo', 'MP10'), bill('kuda', 'B-77', { account: 'bank' })]).wrong[0], /kuda[\s\S]*does not show it/)
+  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 10,settled', [bill('moyo', 'MP10'), bill('kuda', 'B77', { account: 'bank' })]).wrong[0], /kuda[\s\S]*does not show it/)
 })
 
 test('two really different payments with one number (two accounts, two lines): both stand, each on its own line', () => {
@@ -46,10 +46,35 @@ test('what a person should look at: money nobody wrote down, another day, by han
   assert.match(match('2027-01-31,ecocash,54.00,USD,MP 12,settled', []).look[0], /line 2: 54\.00 USD arrived in ecocash as payment MP12, and nobody has written it down/)
   assert.match(match('2027-02-01,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12')]).look[0], /written down for 2027-01-31; the statement says 2027-02-01/)
   const h = match('2027-01-31,bank,15.00,USD,MP 12,settled', [hand('moyo', 'MP12')]); assert.deepStrictEqual([h.wrong, h.matched], [[], 1]); assert.match(h.look[0], /by hand, matched by its number only to line 2 \(bank, 15\.00 USD\)/)
-  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12')]).look[0], /lines 2 and 3: the same payment number MP12 twice in one account/)
+  assert.match(match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12')]).look[0], /lines 2 and 3 are exactly alike/)
   const back = match('2027-01-31,ecocash,54.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true })]); assert.deepStrictEqual([back.wrong, back.look], [[], []])
   assert.match(match('', [bill('moyo', 'MP12', { returned: true })]).look[0], /written down as gone back, and the statement shows no payment MP12 going back/)
-  const part = match('', [bill('moyo', 'MP12', { account: 'zipit' })], ['ecocash']); assert.deepStrictEqual(part.wrong, []); assert.match(part.look[0], /counted into zipit, which this statement does not cover/)
+  const part = match('', [bill('moyo', 'MP12', { account: 'zipit' })], ['ecocash']); assert.deepStrictEqual(part.wrong, []); assert.match(part.look[0], /counted into zipit[\s\S]*NOT JUDGED/)
   // Nothing in any line but numbers of bills and payments, accounts and amounts.
   assert.doesNotMatch(JSON.stringify(match('2027-01-31,ecocash,54.00,USD,MP 12,pending', [bill('moyo', 'MP12')])), /077|@|Example/)
+})
+
+// Found by the separate fresh check of 1 Jan 2027.
+test('money that arrived and went back (two lines): a payment still counted is WRONG; one written as returned uses up both lines, so nobody else can stand on them', () => {
+  const both = '2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-02-01,ecocash,54.00,USD,MP 12,reversed'
+  const still = match(both, [bill('moyo', 'MP12')]); assert.strictEqual(still.matched, 0); assert.match(still.wrong[0], /arrived \(line 2\) and went back \(line 3\)\. Write it down as returned/)
+  const gone = match(both, [bill('moyo', 'MP12', { returned: true })]); assert.deepStrictEqual([gone.wrong, gone.look, gone.matched], [[], [], 0])
+  const other = match(both, [bill('moyo', 'MP12', { returned: true }), hand('kuda', 'MP12')]); assert.strictEqual(other.matched, 0); assert.match(other.wrong[0], /kuda a website, by hand[\s\S]*One payment, two uses/)
+  // Two payments written as gone back cannot share one line that goes back.
+  const two = match('2027-02-01,ecocash,54.00,USD,MP 12,reversed', [bill('moyo', 'MP12', { returned: true }), hand('kuda', 'MP12')].map((c) => ({ ...c, returned: true }))); assert.strictEqual(two.look.filter((l) => /shows no payment MP12 going back/.test(l)).length, 1)
+})
+
+test('a line that is in the export twice stands for one payment only', () => {
+  const r = match('2027-01-31,ecocash,54.00,USD,MP 12,settled\n2027-01-31,ecocash,54.00,USD,MP 12,settled', [bill('moyo', 'MP12'), hand('kuda', 'MP12')])
+  assert.strictEqual(r.matched, 1); assert.match(r.wrong[0], /kuda[\s\S]*One payment, two uses/); assert.match(r.look[0], /lines 2 and 3 are exactly alike/)
+})
+
+test('a payment counted into an account that was not named is said to be NOT JUDGED, and counted', () => {
+  const r = match('2027-01-31,ecocash,54.00,USD,MP 99,settled', [bill('moyo', 'MP12', { account: 'bank-old' })], ['ecocash'])
+  assert.strictEqual(r.notJudged, 1); assert.match(r.look.join('\n'), /counted into bank-old[\s\S]*NOT JUDGED/); assert.strictEqual(r.matched, 0)
+})
+
+test('numbers are compared by their letters and digits: a dash or a dot in the statement or in the record makes no difference; a short number can be on a statement', () => {
+  assert.deepStrictEqual(match('2027-01-31,ecocash,54.00,USD,MP-12.,settled', [bill('moyo', 'MP12')]).wrong, [])
+  assert.deepStrictEqual(match('2027-01-31,ecocash,54.00,USD,A1,settled', [hand('moyo', 'A1')]).wrong, [])
 })
