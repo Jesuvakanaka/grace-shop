@@ -1,0 +1,123 @@
+# Vyra Start: coverage of the approved VS11 requirements (1 January 2027)
+
+For Michael's functional completion programme of 1 January. Each row is one acceptance point from the Linear issue, checked
+against the program and its tests on that day, not against earlier reports. Everything ran on one machine with made-up
+businesses, a pretend AI and a pretend sender. Nothing here is accepted, merged or released.
+
+**Implemented** = built, with a focused test that passes. **Partial** = works, with a named part missing. **Missing** = not
+built. **Blocked** = cannot go on without something outside this work. **Deferred** = put off by Michael.
+
+Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server` = `vyra-server.test.ts` (15), `isolation` =
+`isolation.test.ts` (19), `walk` = `journeys.ts` (40 steps, 518 checks), `scale` = `catalogue-scale.test.ts` (17), `notices` =
+`notice-delivery.test.ts` (11); others are files in `tests/`.
+
+| Count (of 63 points) | |
+|---|---|
+| Implemented | 47 |
+| Partial | 5 |
+| Missing | 1 |
+| Blocked | 8 |
+| Deferred | 2 |
+
+## Catalogue and media (ZP-981, ZP-984)
+| Point | State | Where it is proven, or what is missing |
+|---|---|---|
+| Seller's list pages, filters and counts in the database; full offers only for the page | Implemented | `scale`, `ce90239` |
+| 1,000 products with three photos each: list, search, first, middle, last page | Implemented | `scale` |
+| Own price, title and photos for each website; approvals; stale forms and reloads | Implemented | `real-app`, `walk`, checkpoints 12 to 16 |
+| Upload: kind of file, size, wrong extension, each business's own storage | Implemented | `real-app` (photos), `tests/` upload tests |
+| Photos restored with a business | Implemented | `server` (backup and restore) |
+| Photo check for each request at 3,000 photos | Implemented | `scale`: 1.5 ms; no index needed at this size |
+| Measured cost of delivering photos | Blocked | needs a real host and real visitors (hosting is on hold) |
+| Customer website with 10,000 or more products | Partial | it keeps its whole catalogue in memory (existing design); fine at 1,000, not measured above |
+
+## Keeping businesses apart (ZP-979, ZP-1550)
+| Point | State | Where |
+|---|---|---|
+| Business from the address; a forwarded or invented address changes nothing | Implemented | `isolation`, `real-app` |
+| A sign-in of one business opens nothing in another | Implemented | `real-app`, `server` |
+| Same record numbers in two businesses; search, export, photos, saved pages | Implemented | `isolation`, `real-app`, `scale` |
+| Work waiting in a queue reads only its own business | Implemented | `isolation`, `server` (nightly work) |
+| A restored copy holds only that business | Implemented | `server` |
+| Every important change written down and not editable | Implemented | database triggers; `real-app`, `tests/vyra-bills`, `notices` |
+| Independent security test by somebody else | Blocked | an outside tester (ZP-1629, ZP-1643) |
+
+## People (ZP-1552)
+| Point | State | Where |
+|---|---|---|
+| Owner, manager, adds products, only looks, sells | Implemented | `tests/team-access`, `real-app` |
+| Invitation for one phone number, once, three days | Implemented | `real-app` |
+| Removed person is out at once, also for waiting work; other businesses untouched | Implemented | `real-app`, `isolation` |
+| Second step at sign-in; owners must use it | Implemented | `real-app`, `server` |
+| Accountant and auditor as their own kinds of person | Missing | needs Michael: what may each see and do? ("only looks" is the nearest today) |
+| Changing who the owner is | Partial | by Vyra with a new link only; no screen |
+
+## Messages to owners (ZP-1668, ZP-1557)
+| Point | State | Where |
+|---|---|---|
+| Each message once, in the app | Implemented | `tests/owner-messages`, `real-app` |
+| Sending by itself: once, also with two runs at once | Implemented | `notices`, `ef76bca` (pretend sender) |
+| Failure, trying again later, hand-over to a person after three | Implemented | `notices` |
+| No answer is never sent twice | Implemented | `notices` |
+| Wrong business refused; address read from the business's own data | Implemented | `notices` |
+| Only what the owner must know (opt-out of the rest) | Implemented | `notices`, `real-app` |
+| The owner is told when Vyra comes in | Implemented | `server` |
+| A real sender (email) | Blocked | an account, its cost and Michael's yes |
+| Checking that an email address is the owner's | Blocked | needs the real sender (a code by email) |
+| SMS and automatic WhatsApp | Deferred | separate decisions, as the issue says |
+
+## Plans, bills and money (ZP-991, ZP-992, ZP-1555, ZP-1556, ZP-1666)
+| Point | State | Where |
+|---|---|---|
+| Essential $15, Plus $30, Premium $50; all 24 prices; two Plus $54 and $558 | Implemented | `tests/plan-tiers`, `tests/vyra-bills` |
+| Limits checked on the server; a full plan refuses one more and hides nothing | Implemented | `real-app` |
+| Late 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review; nothing erased by itself | Implemented | `tests/service-plans`, `real-app`, `server` |
+| Wrong shop, bill, amount, currency, account or day switches on nothing; the same payment twice counts once | Implemented | `tests/vyra-bills` |
+| Late money found later without a second charge | Implemented | `tests/vyra-bills` (check and reconcile) |
+| One free trial for each business, 20 products, private and kept 60 days after | Implemented | `real-app`, `tests/service-plans` |
+| Bigger plan by the day, only when paid; smaller plan waits for its period | Implemented | `tests/vyra-bills` |
+| The words and the owner's yes on each bill | Implemented | `tests/vyra-bills` (this checkpoint) |
+| More products than a smaller plan allows are kept, not removed | Implemented | `real-app`, `tests/plan-tiers` |
+| Credits: set aside, used, given back; two requests at once; duplicates; independent businesses | Implemented | `tests/studio-credits`, `real-app` |
+| Paying inside the app through a payment company's test system | Blocked | no payment company chosen; needs Michael |
+| When credits run out of time | Partial | not built: the issue asks Michael to confirm the rule first |
+| Tax invoices, second currency | Deferred | not in the first customer's scope |
+
+## AI Studio (ZP-1099, ZP-1622, ZP-1623, ZP-1674), pretend AI only
+| Point | State | Where |
+|---|---|---|
+| Same picture twice refused and not charged | Implemented | `tests/studio-checks`, `tests/studio-products` |
+| Stop in the middle, go on without a second product or charge | Implemented | `server`, `tests/studio-attempts` |
+| Each try written down with its cost; unknown outcome settled before a new try; a stop for everything | Implemented | `tests/studio-attempts` |
+| A second AI looks at each part; uncertain goes to the owner; record cannot be edited | Implemented | `tests/studio-checks` |
+| Children's clothes never show a person; no invented facts or promises | Implemented | `tests/studio-checks`, `tests/studio-products` |
+| Works with no website; same products when a website comes later | Implemented | `server` |
+| Download of approved photos | Implemented | `server`, `real-app` |
+| Quality and cost with a real AI | Blocked | a paid trial, Michael's yes and a key |
+
+## Set-up, help and recovery (ZP-980, ZP-1551, ZP-1557, ZP-1558, ZP-1559, ZP-1675)
+| Point | State | Where |
+|---|---|---|
+| New website private until the owner opens it; checks before opening; no trial day used | Implemented | `real-app` |
+| Going on after a break on a small phone | Implemented | `rehearsal.ts`, `walk` |
+| Message after 30 private days | Implemented | `tests/owner-messages`, `notices` |
+| Running set-up twice makes one business and one trial | Implemented | `server` |
+| Vyra comes in only with the owner's yes, for a time, looking only by default, all written down | Implemented | `server` |
+| The owner's download, one website stopped without the other, hold, day 91 review | Implemented | `real-app`, `tests/service-plans`, `server/plans.ts` |
+| A damaged business brought back with its photos; the other unchanged | Implemented | `server`, `recovery.test.ts` |
+| Owner signs up alone, with phone and email checked | Partial | set-up is done by Vyra; the phone is checked by the invitation; email is not checked (needs the sender) |
+| A list of help cases | Partial | visits and changes are listed; no case numbers (by hand is enough for the rehearsal, ZP-1675) |
+| Safe connection checked on the real address | Blocked | needs the lasting server (hosting on hold) |
+| Time of a first set-up against 15 minutes, with a real owner | Blocked | needs a real person; the pretend run is recorded |
+
+## Put off by Michael
+Side-by-side phone comparison (ZP-1673), installable apps (ZP-1692 to ZP-1694).
+
+## What needs Michael
+1. Walk the two demonstrations.
+2. A real sender for messages: which company, and the cost.
+3. A real AI trial (a few dollars) and its key.
+4. A payment company for paying inside the app, or stay with checking by hand for the first customer.
+5. Accountant and auditor: are they needed for the first customer, and what may each do?
+6. When do credits run out of time, if ever?
+7. Hosting, prices and the agreement words (open since earlier checkpoints).
