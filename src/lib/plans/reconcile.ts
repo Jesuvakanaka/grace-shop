@@ -5,7 +5,7 @@ import { replay } from '@/lib/studio/credits'
 import { owed, readBills, stateOf } from './bills'
 import type { BillLine, Granted } from './bill'
 import { planDay } from './service'
-import { destinationOf, tidyReference } from './payment-once'
+import { destinationOf, handRefunds, tidyReference } from './payment-once'
 
 export interface Reconciled {
   /** Something does not add up: stop and look. */
@@ -19,7 +19,7 @@ export interface Reconciled {
   bills: number
   credits: { available: number; held: number; bought: number; byHand: number; used: number; back: number }
   /** Every payment number counted here: on a bill (with where the money went) or by hand (destination null). */
-  references: { reference: string; number: string; paidTo: string; destination: string | null; cents?: number; currency?: string; day?: string; returned?: boolean }[]
+  references: { reference: string; number: string; paidTo: string; destination: string | null; cents?: number; currency?: string; day?: string; returned?: boolean; part?: { back: number; of: number }; backRefs?: string[] }[]
 }
 const LONG = 2 * 86_400_000
 
@@ -53,7 +53,10 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
           if (e?.kind !== 'FUND' || e.available !== l.credits) wrong.push(`${b.number}: paid, but its ${l.credits} credits are not in the journal.`)
           const owes = back ? owed(back.granted) : 0, taken = entries.find((x) => x.eventId === `bill-${b.number}-back`)
           if (back && (taken ? -taken.available : 0) + owes !== l.credits) wrong.push(`${b.number}: its money went back, but its credits do not add up.`)
-          if (owes) look.push(`${b.number}: its money went back after ${owes} of its credits were used.`)
+          // Credits that came back later (a charge undone, credits set aside and not used) were taken for this bill.
+          const since = entries.filter((x) => x.kind === 'REFUND' && x.eventId.startsWith(`bill-${b.number}-back-`)).reduce((n, x) => n - x.available, 0)
+          if (since > owes) wrong.push(`${b.number}: ${since} credits were taken back for it after its money went back, and only ${owes} were missing.`)
+          if (owes) look.push(`${b.number}: its money went back after ${owes} of its credits were used or set aside${since ? `; ${since} came back and were taken since, ${owes - since} are still not paid for` : ''}.`)
         } else if (l.kind !== 'setup') {
           expectedChanges.add(`${l.service} ${b.number}`)
           const c = changes.find((x) => x.service === l.service && x.reference === b.number), g = granted[i]
@@ -81,8 +84,16 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
     for (const c of changes) if (c.kind === 'PAID' && c.reference && !c.reference.startsWith('V-')) references.push({ reference: tidyReference(c.reference), number: 'a website, by hand', paidTo: '', destination: null })
     // Credits paid by hand and paid back in money under the same number, all of them (studio-credits.ts refund): the
     // payment went back, and the statement is expected to show that.
-    const paidBack = (reference: string) => entries.filter((x) => x.kind === 'REFUND' && /^refund-/i.test(x.eventId) && tidyReference(x.eventId.slice(7)) === reference).reduce((n, x) => n - x.available, 0)
-    for (const e of hand) if (/^fund-/i.test(e.eventId)) { const reference = tidyReference(e.eventId.slice(5)); references.push({ reference, number: 'credits, by hand', paidTo: '', destination: null, ...(paidBack(reference) === e.available ? { returned: true } : {}) }) }
+    const refunds = await handRefunds(tx), bought = new Map<string, number>()
+    for (const e of hand) if (/^fund-/i.test(e.eventId)) {
+      const reference = tidyReference(e.eventId.slice(5)), mine = refunds.filter((x) => x.payment === reference), back = mine.reduce((n, x) => n + x.credits, 0)
+      bought.set(reference, (bought.get(reference) ?? 0) + e.available)
+      if (back > e.available) wrong.push(`Payment ${reference} bought ${e.available} credits by hand and ${back} were paid back. That is more than it bought.`)
+      references.push({ reference, number: 'credits, by hand', paidTo: '', destination: null, ...(back === e.available ? { returned: true } : back > 0 ? { part: { back, of: e.available } } : {}), ...(back > 0 ? { backRefs: mine.flatMap((x) => (x.own ? [x.own] : [])) } : {}) })
+    }
+    // A refund that names no payment that bought credits here takes credits that belong to other payments.
+    for (const x of refunds) if (!bought.has(x.payment)) wrong.push(`Refund ${x.eventId}: ${x.credits} credits were paid back against payment ${x.payment}, which bought no credits by hand here.`)
+    for (const x of entries) if (x.kind === 'REFUND' && !/^refund-/i.test(x.eventId) && !/^bill-.+-back(-.+)?$/.test(x.eventId)) wrong.push(`Refund ${x.eventId}: ${0 - x.available} credits were paid back and it does not say for which payment.`)
     return { wrong, look, ...r, bills: bills.length, credits: { available: account.available, held: account.held, bought: of('FUND', 'available') - byHand, byHand, used: 0 - of('CHARGE', 'held') - of('REVERSAL', 'available'), back: 0 - of('REFUND', 'available') }, references }
   }, { isolationLevel: 'RepeatableRead' })
 }

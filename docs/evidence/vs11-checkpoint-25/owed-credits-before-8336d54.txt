@@ -1,0 +1,63 @@
+TAP version 13
+# Subtest: a bill’s money goes back while its credits are set aside: when they are freed they are taken for the bill, not given to the owner
+not ok 1 - a bill’s money goes back while its credits are set aside: when they are freed they are taken for the bill, not given to the owner
+  ---
+  duration_ms: 444.149572
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/vyra-bills.test.ts:2:30756'
+  failureType: 'testCodeFailure'
+  error: |-
+    nothing that nobody paid for is left
+    + actual - expected
+    
+      [
+    +   80,
+        0,
+    -   0
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 0
+    1: 0
+  actual:
+    0: 80
+    1: 0
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/vyra-bills.test.ts:214:47)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: a bill’s money goes back after its credits were used: a charge undone later pays the bill’s credits first, also after new credits were bought
+not ok 2 - a bill’s money goes back after its credits were used: a charge undone later pays the bill’s credits first, also after new credits were bought
+  ---
+  duration_ms: 233.539612
+  type: 'test'
+  location: '/home/user/vs11-spike/tests/vyra-bills.test.ts:2:31924'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    25 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 25
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (/home/user/vs11-spike/tests/vyra-bills.test.ts:223:105)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1286.139508

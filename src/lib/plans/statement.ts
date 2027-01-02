@@ -7,7 +7,11 @@ import { tidyReference } from './payment-once'
 
 export interface StatementLine { row: number; day: string; account: string; cents: number; currency: string; reference: string; state: 'settled' | 'pending' | 'reversed' }
 /** One thing counted as paid at one business. By hand: only the number is known (account, cents, currency and day are null). */
-export interface Counted { business: string; what: string; reference: string; account: string | null; cents: number | null; currency: string | null; day: string | null; returned?: boolean }
+export interface Counted { business: string; what: string; reference: string; account: string | null; cents: number | null; currency: string | null; day: string | null; returned?: boolean
+  /** By hand only: some of the credits this payment bought were paid back (`back` of `of`), so a share of the money went back. */
+  part?: { back: number; of: number }
+  /** The numbers of the money sent back, when refunds carry their own (a refund may show on the statement under its own number). */
+  backRefs?: string[] }
 export interface Matched { wrong: string[]; look: string[]; matched: number }
 
 /** `today` (2027-01-31): a line dated later has not happened and is refused. Left out, no line is too late. */
@@ -59,9 +63,24 @@ export function matchStatement(lines: StatementLine[], counted: Counted[], accou
     const line = free.find(fits)
     // The line that takes this very money back again, if the statement has one.
     const backOf = (l: StatementLine) => lines.find((x) => !used.has(x.row) && x.state === 'reversed' && x.reference === l.reference && x.account === l.account && x.cents === l.cents && x.currency === l.currency)
+    // Money sent back under a number of its own (a part refund written with its refund number) belongs to this payment too.
+    const ownBacks = lines.filter((l) => !used.has(l.row) && l.state === 'reversed' && (c.backRefs ?? []).includes(l.reference) && l.reference !== c.reference)
+    if (c.part && c.cents === null) {
+      // By hand, some of its credits paid back: the same share of the money must have gone back, not more and not less.
+      const revs = [...free.filter((l) => l.state === 'reversed'), ...ownBacks], arrived = free.filter((l) => l.state === 'settled')
+      for (const l of [...arrived, ...revs]) used.add(l.row)
+      const came = arrived.reduce((n, l) => n + l.cents, 0), went = revs.reduce((n, l) => n + l.cents, 0), rows = revs.map((b) => b.row).join(' and '), share = `${c.part.back} of its ${c.part.of} credits`
+      if (!arrived.length) wrong.push(`${name}: payment ${c.reference} was counted, and the statement does not show it arriving.`)
+      else if (!revs.length) wrong.push(`${name}: ${share} are written down as paid back, and the statement shows nothing going back (line ${arrived[0].row}).`)
+      else if (new Set([...arrived, ...revs].map((l) => l.currency)).size > 1) wrong.push(`${name}: ${share} are written down as paid back; the statement shows money going back in another currency (line ${rows}).`)
+      else if (revs.some((r) => r.day < arrived[0].day)) wrong.push(`${name}: ${share} are written down as paid back; line ${revs.find((r) => r.day < arrived[0].day)!.row} takes money back before the payment came.`)
+      else if (went * c.part.of !== came * c.part.back) wrong.push(`${name}: ${share} are written down as paid back; the statement says ${usd(came)} ${arrived[0].currency} arrived and ${usd(went)} went back (line ${rows}). That is not the same share.`)
+      else { matched++; look.push(`${name}: ${share} were paid back; the statement says ${usd(came)} ${arrived[0].currency} arrived and ${usd(went)} went back (line ${rows}), the same share.`) }
+      continue
+    }
     if (c.returned) {
       // Money that came and went back. ALL of it must have gone back, after it came.
-      const revs = free.filter((l) => l.state === 'reversed'), arrived = free.filter((l) => l.state === 'settled')
+      const revs = [...free.filter((l) => l.state === 'reversed'), ...ownBacks], arrived = free.filter((l) => l.state === 'settled')
       if (c.cents === null) {
         // Written down by hand, so without an amount: everything that arrived under this number is the measure.
         for (const l of [...arrived, ...revs]) used.add(l.row)

@@ -29,6 +29,36 @@ type Entry = { eventId: string; kind: StudioEntryKind; available: number; held: 
 async function write(tx: Tx, e: Entry): Promise<void> {
   await tx.studioEntry.create({ data: e })
   if (e.available || e.held) await tx.studioAccount.update({ where: { id: 1 }, data: { available: { increment: e.available }, held: { increment: e.held } } })
+  // Credits that come back (set aside and not used, or a charge undone) belong first to a bill whose money has already
+  // gone back while they were in use: nobody has paid for them any more (ZP-1666, checkpoint 25).
+  if ((e.kind === 'RELEASE' || e.kind === 'REVERSAL') && e.available > 0) {
+    let left = e.available
+    for (const o of await owedNow(tx)) {
+      if (left <= 0) break
+      const some = Math.min(left, o.owes); left -= some
+      await tx.studioEntry.create({ data: { eventId: `bill-${o.number}-back-${e.eventId}`, kind: 'REFUND', available: -some, held: 0, actor: e.actor } })
+      await tx.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: some } } })
+    }
+  }
+}
+
+/**
+ * Credits of bills whose money went back while the credits were used or set aside, as far as they have not been taken
+ * back since. Oldest bill first.
+ */
+export async function owedNow(tx: Tx | PrismaClient): Promise<{ number: string; owes: number }[]> {
+  const returned = await tx.vyraBillEntry.findMany({ where: { kind: 'RETURNED' }, orderBy: { id: 'asc' }, select: { billId: true, granted: true } })
+  if (!returned.length) return []
+  const numbers = new Map((await tx.vyraBill.findMany({ where: { id: { in: returned.map((r) => r.billId) } }, select: { id: true, number: true } })).map((b) => [b.id, b.number]))
+  const out: { number: string; owes: number }[] = []
+  for (const r of returned) {
+    const number = numbers.get(r.billId), first = (Array.isArray(r.granted) ? r.granted : []).reduce<number>((n, g) => n + ((g as { owes?: number } | null)?.owes ?? 0), 0)
+    if (!number || first <= 0) continue
+    const since = await tx.studioEntry.aggregate({ where: { kind: 'REFUND', eventId: { startsWith: `bill-${number}-back-` } }, _sum: { available: true } })
+    const owes = first + (since._sum.available ?? 0)
+    if (owes > 0) out.push({ number, owes })
+  }
+  return out
 }
 
 /** The first moment of this month in Zimbabwe (UTC+2, no summer time). */
@@ -50,10 +80,21 @@ async function usedThisMonth(tx: Tx): Promise<number> {
   return Math.max(0, 0 - (charged._sum.held ?? 0) - back)
 }
 
-type Posting = 'FUND' | 'REVERSAL' | 'REFUND'
-/** Money that has really arrived, a wrong charge undone, or credits paid back in money. The same event counts once. */
+type Posting = 'FUND' | 'REVERSAL'
+/** Money that has really arrived, or a wrong charge undone. The same event counts once. Money paid back: `refundAgainst`. */
 export const post = (db: PrismaClient, kind: Posting, credits: number, eventId: string, actor: string): Promise<{ repeated: boolean }> => db.$transaction((tx) => postIn(tx, kind, credits, eventId, actor))
 export async function postIn(tx: Tx, kind: Posting, credits: number, eventId: string, actor: string): Promise<{ repeated: boolean }> {
+  // Asked at run time too: the command line hands over what a person typed.
+  if (kind !== 'FUND' && kind !== 'REVERSAL') throw new Error('Credits paid back in money must name the payment they pay back.')
+  return line(tx, kind, credits, eventId, actor, async () => {
+    if (kind !== 'REVERSAL') return
+    // A charge undone by hand gives back what was charged, never more: it is no way to make credits.
+    const [charged, undone] = await Promise.all([tx.studioEntry.aggregate({ where: { kind: 'CHARGE' }, _sum: { held: true } }), tx.studioEntry.aggregate({ where: { kind: 'REVERSAL' }, _sum: { available: true } })])
+    const room = 0 - (charged._sum.held ?? 0) - (undone._sum.available ?? 0)
+    if (credits > room) throw new Error(room > 0 ? `Only ${room} credits were charged and not given back yet. Nothing was changed.` : 'No credits were charged that were not given back already. Nothing was changed.')
+  })
+}
+async function line(tx: Tx, kind: Posting | 'REFUND', credits: number, eventId: string, actor: string, allowed: (available: number) => Promise<void>): Promise<{ repeated: boolean }> {
   if (!Number.isInteger(credits) || credits <= 0) throw new Error('Credits must be a whole number above 0.')
   if (!eventId.trim()) throw new Error('A reference is needed, so the same payment is never counted twice.')
   const change = kind === 'REFUND' ? -credits : credits, now = await lock(tx)
@@ -62,14 +103,26 @@ export async function postIn(tx: Tx, kind: Posting, credits: number, eventId: st
     if (before.kind !== kind || before.available !== change) throw new Error('This reference was already used for something else.')
     return { repeated: true }
   }
-  if (now.available + change < 0) throw new Error('There are not that many credits left to pay back.')
+  await allowed(now.available)
+  if (now.available + change < 0) throw new Error(`There are not that many credits left to pay back: ${now.available} are there.`)
   await write(tx, { eventId, kind, available: change, held: 0, actor })
   return { repeated: false }
 }
+/**
+ * Credits paid back in money, against the payment that bought them. `room` is asked once the balance is locked and says
+ * how many credits of that payment are not paid back yet; it throws when the payment did not buy credits here. More
+ * than that is refused, so all the refunds of one payment can never be more than it bought.
+ */
+export const refundAgainst = (tx: Tx, credits: number, eventId: string, actor: string, room: () => Promise<number>): Promise<{ repeated: boolean }> =>
+  line(tx, 'REFUND', credits, eventId, actor, async () => {
+    const left = await room()
+    if (credits > left) throw new Error(left > 0 ? `Only ${left} credits of this payment are not paid back yet. Nothing was changed.` : 'All the credits of this payment were paid back already. Nothing was changed.')
+  })
 /** Takes back credits whose money went back, as far as they are not used or set aside; returns how many that was. */
 export async function takeCreditsBack(tx: Tx, credits: number, eventId: string, actor: string): Promise<number> {
   const some = Math.min((await lock(tx)).available, credits)
-  if (some > 0) await postIn(tx, 'REFUND', some, eventId, actor)
+  // Once for a bill (the name is unique), and never more than the bill's own credits.
+  if (some > 0) await line(tx, 'REFUND', some, eventId, actor, async () => {})
   return some
 }
 

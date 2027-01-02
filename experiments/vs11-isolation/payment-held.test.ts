@@ -445,3 +445,78 @@ test('no room left at another business (its login allows one connection): the pa
     const again = await paid('moyo', m, 'ROOM 2', 'ecocash', { VYRA_DB_KUDA: narrow }); assert.strictEqual(again.code, 0, again.out); assert.strictEqual(await until('moyo'), month)
   } finally { await sleep(300); await db.kuda.$executeRawUnsafe('DROP OWNED BY vs11_room').catch(() => {}); await admin(`DROP ROLE IF EXISTS vs11_room`) }
 })
+
+// ---- Checkpoint 25 (ZP-1666, review of checkpoint 24): money paid back for by-hand credits ----
+const cr = (id: Id, ...args: string[]) => run('studio-credits', [id, ...args], null)
+const HEAD = 'day,account,amount,currency,reference,state\n'
+const statement = (csv: string) => { const file = path.join(os.tmpdir(), `vs11-refund-${process.pid}.csv`); writeFileSync(file, HEAD + csv); return run('bills', ['statement', file, 'ecocash']) }
+const left = async (id: Id) => { const b = await readBalance(db[id]); return [b.available, b.held] }
+const refundLines = (id: Id) => db[id].studioEntry.findMany({ where: { kind: 'REFUND' }, orderBy: { id: 'asc' }, select: { eventId: true, available: true } })
+
+test('the reviewer\u2019s case: payment A bought 25 and B bought 75; 50 back against A is refused, and so is a refund against a payment that is not there', async () => {
+  assert.strictEqual((await cr('moyo', 'fund', '25', 'PAY A', 'desk')).code, 0); assert.strictEqual((await cr('moyo', 'fund', '75', 'PAY B', 'desk')).code, 0); const was = await journal('moyo')
+  const over = await cr('moyo', 'refund', '50', 'PAY A', 'desk'); assert.strictEqual(over.code, 1, over.out); assert.match(over.out, /Only 25 credits of this payment are not paid back yet/)
+  const none = await cr('moyo', 'refund', '10', 'NONE', 'desk'); assert.strictEqual(none.code, 1, none.out); assert.match(none.out, /No credits were bought by hand with payment NONE/)
+  assert.strictEqual(await journal('moyo'), was, 'nothing was written'); assert.deepStrictEqual(await left('moyo'), [100, 0])
+  // The other ways the same thing can come in: another business, another spelling, a payment that paid a bill, a charge "undone" by hand.
+  const other = await cr('kuda', 'refund', '10', 'PAY A', 'desk'); assert.strictEqual(other.code, 1, other.out); assert.match(other.out, /No credits were bought by hand with payment PAYA at this business/)
+  const m = await bill('moyo'); assert.strictEqual((await paid('moyo', m, 'PAY C', 'ecocash')).code, 0)
+  const ofBill = await cr('moyo', 'refund', '10', 'pay c', 'desk'); assert.strictEqual(ofBill.code, 1, ofBill.out); assert.match(ofBill.out, /paid bill .* server\/bills\.ts <business> returned/)
+  const made = await cr('moyo', 'reversal', '10', 'X1', 'desk'); assert.strictEqual(made.code, 1, made.out); assert.match(made.out, /No credits were charged/)
+  assert.deepStrictEqual(await left('moyo'), [100, 0])
+  // All of A, typed another way: taken from A only.
+  const all = await cr('moyo', 'refund', '25', ' pay a', 'desk'); assert.strictEqual(all.code, 0, all.out); assert.deepStrictEqual(await left('moyo'), [75, 0])
+  const again = await cr('moyo', 'refund', '1', 'PAY A', 'desk', 'R 9'); assert.strictEqual(again.code, 1, again.out); assert.match(again.out, /All the credits of this payment were paid back already/)
+})
+
+test('part refunds: each carries the number of the money sent back; the same again changes nothing; together never more than the payment bought', async () => {
+  assert.strictEqual((await cr('moyo', 'fund', '500', 'MP 60', 'desk')).code, 0); assert.strictEqual((await cr('moyo', 'fund', '100', 'MP 61', 'desk')).code, 0)
+  const one = await cr('moyo', 'refund', '200', 'MP 60', 'desk', 'RF 1'); assert.strictEqual(one.code, 0, one.out); assert.deepStrictEqual(await left('moyo'), [400, 0])
+  for (const typed of ['RF 1', 'rf1', ' Rf  1 ']) { const r = await cr('moyo', 'refund', '200', 'mp60', 'desk', typed); assert.strictEqual(r.code, 0, r.out); assert.match(r.out, /Already written before/) }
+  assert.deepStrictEqual(await left('moyo'), [400, 0])
+  const changed = await cr('moyo', 'refund', '150', 'MP 60', 'desk', 'RF 1'); assert.strictEqual(changed.code, 1, changed.out); assert.match(changed.out, /already used for something else/)
+  const noNumber = await cr('moyo', 'refund', '100', 'MP 60', 'desk'); assert.strictEqual(noNumber.code, 1, noNumber.out); assert.match(noNumber.out, /A further part needs the number of the money sent back/)
+  const stolen = await cr('moyo', 'refund', '50', 'MP 61', 'desk', 'RF 1'); assert.strictEqual(stolen.code, 1, stolen.out); assert.match(stolen.out, /Refund RF1 already pays back payment MP60/)
+  const two = await cr('moyo', 'refund', '200', 'MP 60', 'desk', 'RF 2'); assert.strictEqual(two.code, 0, two.out)
+  const over = await cr('moyo', 'refund', '101', 'MP 60', 'desk', 'RF 3'); assert.strictEqual(over.code, 1, over.out); assert.match(over.out, /Only 100 credits of this payment are not paid back yet/)
+  const three = await cr('moyo', 'refund', '100', 'MP 60', 'desk', 'RF 3'); assert.strictEqual(three.code, 0, three.out)
+  const more = await cr('moyo', 'refund', '1', 'MP 60', 'desk', 'RF 4'); assert.strictEqual(more.code, 1, more.out); assert.match(more.out, /All the credits of this payment were paid back already/)
+  assert.deepStrictEqual(await left('moyo'), [100, 0], 'the 100 of the other payment are untouched')
+  assert.deepStrictEqual(await refundLines('moyo'), [{ eventId: 'refund-MP60~RF1', available: -200 }, { eventId: 'refund-MP60~RF2', available: -200 }, { eventId: 'refund-MP60~RF3', available: -100 }])
+  const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, check.out)
+})
+
+test('refunds at the same moment: six parts of 200 against a payment of 500 give two; one refund written twice at once counts once', async () => {
+  for (let round = 0; round < 3; round++) {
+    await clear(); assert.strictEqual((await cr('moyo', 'fund', '500', 'MP 70', 'desk')).code, 0); assert.strictEqual((await cr('moyo', 'fund', '500', 'MP 71', 'desk')).code, 0)
+    const ends = await Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map((x) => cr('moyo', 'refund', '200', x < 'D' ? 'MP 70' : 'mp70', 'desk', `RF ${x}`)))
+    assert.strictEqual(wins(ends), 2, `round ${round}: ${said(ends)}`); assert.deepStrictEqual(await left('moyo'), [600, 0])
+    for (const e of ends.filter((x) => x.code !== 0)) assert.match(e.out, /Only 100 credits of this payment are not paid back yet/)
+    const twice = await Promise.all([cr('moyo', 'refund', '100', 'MP 70', 'desk', 'RF Z'), cr('moyo', 'refund', '100', 'mp 70', 'desk', 'rf z'), cr('moyo', 'refund', '100', 'MP70', 'desk', 'RFZ')])
+    assert.strictEqual(wins(twice), 3, said(twice)); assert.strictEqual(twice.filter((x) => /Already written before/.test(x.out)).length, 2, said(twice)); assert.deepStrictEqual(await left('moyo'), [500, 0])
+    assert.strictEqual((await refundLines('moyo')).reduce((n, x) => n - x.available, 0), 500)
+  }
+})
+
+test('credits in use cannot be paid back in money: only what is left can', async () => {
+  assert.strictEqual((await cr('moyo', 'fund', '100', 'MP 80', 'desk')).code, 0)
+  // 80 are set aside for a product being made (written as the app writes them).
+  await db.moyo.$transaction([db.moyo.studioEntry.create({ data: { eventId: 'draft-7-hold', kind: 'HOLD', available: -80, held: 80, draftId: 7, actor: 'owner' } }), db.moyo.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: 80 }, held: { increment: 80 } } })])
+  const all = await cr('moyo', 'refund', '100', 'MP 80', 'desk'); assert.strictEqual(all.code, 1, all.out); assert.match(all.out, /not that many credits left to pay back: 20 are there/)
+  const some = await cr('moyo', 'refund', '20', 'MP 80', 'desk', 'RF 1'); assert.strictEqual(some.code, 0, some.out); assert.deepStrictEqual(await left('moyo'), [0, 80])
+})
+
+test('the statement check with part refunds of by-hand credits: the same share of the money must have gone back', async () => {
+  assert.strictEqual((await cr('moyo', 'fund', '500', 'MP 90', 'desk')).code, 0); assert.strictEqual((await cr('moyo', 'refund', '200', 'MP 90', 'desk', 'RF 1')).code, 0)
+  const came = `${today},ecocash,5.00,USD,MP 90,settled\n`
+  const same = await statement(`${came}${today},ecocash,2.00,USD,MP 90,reversed\n`); assert.strictEqual(same.code, 0, same.out); assert.match(same.out, /200 of its 500 credits were paid back; the statement says \$?5\.00 USD arrived and \$?2\.00 went back .* the same share/)
+  const own = await statement(`${came}${today},ecocash,2.00,USD,RF 1,reversed\n`); assert.strictEqual(own.code, 0, own.out)
+  const less = await statement(`${came}${today},ecocash,1.00,USD,MP 90,reversed\n`); assert.strictEqual(less.code, 1, less.out); assert.match(less.out, /That is not the same share/)
+  const moreBack = await statement(`${came}${today},ecocash,5.00,USD,MP 90,reversed\n`); assert.strictEqual(moreBack.code, 1, moreBack.out)
+  const nothing = await statement(came); assert.strictEqual(nothing.code, 1, nothing.out); assert.match(nothing.out, /the statement shows nothing going back/)
+  const never = await statement(`${today},ecocash,2.00,USD,MP 90,reversed\n`); assert.strictEqual(never.code, 1, never.out)
+  // The rest is paid back under another refund number: now all of it must have gone back, in the two parts.
+  assert.strictEqual((await cr('moyo', 'refund', '300', 'MP 90', 'desk', 'RF 2')).code, 0)
+  const whole = await statement(`${came}${today},ecocash,2.00,USD,RF 1,reversed\n${today},ecocash,3.00,USD,RF 2,reversed\n`); assert.strictEqual(whole.code, 0, whole.out)
+  const short = await statement(`${came}${today},ecocash,2.00,USD,RF 1,reversed\n`); assert.strictEqual(short.code, 1, short.out); assert.match(short.out, /Not all of it went back/)
+})

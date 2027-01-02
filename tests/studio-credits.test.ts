@@ -156,8 +156,12 @@ test('a payment counts once, and giving back, undoing and paying back are differ
   const same = await Promise.all([fund(100), fund(100)])
   assert.deepEqual(same.map((r) => r.repeated).sort(), [false, true]); assert.deepEqual(await amounts(), [100, 0])
   await assert.rejects(fund(50), /already used/); await assert.rejects(fund(0, 'x')); await assert.rejects(fund(10, ' '))
-  await post(prisma, 'REVERSAL', 25, 'undo-1', 'vyra'); await post(prisma, 'REFUND', 60, 'cash-1', 'vyra'); assert.deepEqual(await amounts(), [65, 0])
-  await assert.rejects(post(prisma, 'REFUND', 66, 'cash-2', 'vyra'), /not that many/)
+  // Checkpoint 25: a charge undone by hand gives back only what was charged, and money paid back must name its payment
+  // (payment-once.ts refundByHand; experiments/vs11-isolation/credit-refunds.test.ts).
+  await assert.rejects(post(prisma, 'REVERSAL', 25, 'undo-1', 'vyra'), /No credits were charged/)
+  await assert.rejects(post(prisma, 'REFUND' as never, 60, 'cash-1', 'vyra'), /must name the payment/); assert.deepEqual(await amounts(), [100, 0])
+  const id = await draft(); await run(id, 4); assert.deepEqual(await amounts(), [20, 0])
+  await post(prisma, 'REVERSAL', 25, 'undo-1', 'vyra'); assert.deepEqual(await amounts(), [45, 0]); await assert.rejects(post(prisma, 'REVERSAL', 60, 'undo-2', 'vyra'), /Only 55 credits were charged/)
   await assert.rejects(prisma.studioEntry.updateMany({ data: { actor: 'x' } })); await assert.rejects(prisma.studioEntry.deleteMany({}))
   await assert.rejects(prisma.studioAccount.update({ where: { id: 1 }, data: { available: -1 } }))
 })

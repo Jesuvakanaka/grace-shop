@@ -10,7 +10,7 @@ import { reconcile } from '../src/lib/plans/reconcile'
 import { choosePlan, NEW_PLAN, pay, planDay, readPlans, startOnOpening, startTrial, stop, trialState } from '../src/lib/plans/service'
 import { MONTHS } from '../src/lib/plans/tiers'
 import { addShopDays, shopDayDate } from '../src/lib/shop-day'
-import { post, readBalance, reserve } from '../src/lib/studio/credits'
+import { charge, owedNow, post, readBalance, release, reserve, undoUncorrected } from '../src/lib/studio/credits'
 import { askForCredits, openRequest } from '../src/lib/studio/requests'
 
 const SETUP = { seller: { name: 'Vyra (made up)', address: '1 Example Road, Harare' }, accounts: [{ id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }, { id: 'bank', name: 'Bank', to: '000111', holder: 'Vyra Example' }], test: true }
@@ -204,4 +204,34 @@ test('a payment that paid a bill cannot also be written down by hand, one after 
     assert.equal(ends.filter((e) => e.status === 'fulfilled').length, 1, `round ${round}: one payment counted ${ends.filter((e) => e.status === 'fulfilled').length} times`)
     assert.equal(await prisma.servicePlanChange.count({ where: { kind: 'PAID' } }), 1)
   }
+})
+
+// Checkpoint 25 (ZP-1666): credits that come back after their bill's money went back are not the owner's any more.
+test('a bill\u2019s money goes back while its credits are set aside: when they are freed they are taken for the bill, not given to the owner', async () => {
+  await askForCredits(prisma, 100, 'tendai'); const credits = await make({ kind: 'credits' }); await paid(credits); await reserve(prisma, { id: 9101, imageMode: 'AI' }, 'tendai')
+  assert.deepEqual(await giveBack(prisma, 'shop-a', credits, 'Bank took it back', 'desk'), { repeated: false, owes: 80 })
+  assert.equal(await prisma.$transaction((tx) => release(tx, 9101, 'tendai')), 80)
+  const b = await readBalance(prisma); assert.deepEqual([b.available, b.held], [0, 0], 'nothing that nobody paid for is left'); assert.deepEqual(await owedNow(prisma), [])
+  const r = await addsUp(); assert.ok(r.look.some((l) => /80 came back and were taken since, 0 are still not paid for/.test(l)), r.look.join(' | '))
+  assert.deepEqual(r.credits, { available: 0, held: 0, bought: 100, byHand: 0, used: 0, back: 100 })
+})
+test('a bill\u2019s money goes back after its credits were used: a charge undone later pays the bill\u2019s credits first, also after new credits were bought', async () => {
+  await askForCredits(prisma, 100, 'tendai'); const credits = await make({ kind: 'credits' }); await paid(credits); await reserve(prisma, { id: 9102, imageMode: 'AI' }, 'tendai')
+  await prisma.$transaction(async (tx) => { for (const u of ['listing', 'photo-0', 'photo-1', 'photo-2'] as const) await charge(tx, 9102, u, 'tendai') })
+  assert.deepEqual(await giveBack(prisma, 'shop-a', credits, 'Bank took it back', 'desk'), { repeated: false, owes: 80 }); assert.equal((await readBalance(prisma)).available, 0)
+  // A photo that was a mistake and never corrected: its 25 come back (Michael, 1 Jan), and go to the bill.
+  assert.equal(await prisma.$transaction((tx) => undoUncorrected(tx, 9102, [0], 'tendai')), 25); assert.equal((await readBalance(prisma)).available, 0); assert.deepEqual(await owedNow(prisma), [{ number: credits, owes: 55 }])
+  // New credits bought with other money are the owner's own: they do not pay the old bill by themselves.
+  await post(prisma, 'FUND', 100, 'fund-MP77', 'desk'); assert.equal((await readBalance(prisma)).available, 100); assert.deepEqual(await owedNow(prisma), [{ number: credits, owes: 55 }])
+  assert.equal(await prisma.$transaction((tx) => undoUncorrected(tx, 9102, [1], 'tendai')), 25); assert.equal((await readBalance(prisma)).available, 100, 'the 25 that came back were not added'); assert.deepEqual(await owedNow(prisma), [{ number: credits, owes: 30 }])
+  // The same photo again gives nothing, and takes nothing.
+  assert.equal(await prisma.$transaction((tx) => undoUncorrected(tx, 9102, [0, 1], 'tendai')), 0); assert.deepEqual(await owedNow(prisma), [{ number: credits, owes: 30 }])
+  const r = await addsUp(); assert.ok(r.look.some((l) => /50 came back and were taken since, 30 are still not paid for/.test(l)), r.look.join(' | '))
+  // Credits bought later and used: what comes back still goes to the old bill first, then to the owner.
+  await askForCredits(prisma, 100, 'tendai'); const other = await make({ kind: 'credits' }); await paid(other); await reserve(prisma, { id: 9103, imageMode: 'AI' }, 'tendai')
+  await prisma.$transaction(async (tx) => { for (const u of ['listing', 'photo-0', 'photo-1', 'photo-2'] as const) await charge(tx, 9103, u, 'tendai') })
+  const was = (await readBalance(prisma)).available
+  await prisma.$transaction((tx) => undoUncorrected(tx, 9103, [2], 'tendai')); assert.equal((await readBalance(prisma)).available, was, 'while 30 are owed, the 25 that come back go to the old bill'); assert.deepEqual(await owedNow(prisma), [{ number: credits, owes: 5 }])
+  await prisma.$transaction((tx) => undoUncorrected(tx, 9103, [1], 'tendai')); assert.equal((await readBalance(prisma)).available, was + 20, '5 settle the rest, 20 are the owner\u2019s'); assert.deepEqual(await owedNow(prisma), [])
+  assert.deepEqual((await addsUp()).wrong, [])
 })

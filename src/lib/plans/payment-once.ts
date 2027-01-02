@@ -3,7 +3,7 @@
 // "MP 12", "mp12" and " Mp  12 " are one payment. Lines written before this rule keep their reference exactly as it was
 // typed (the journal is never rewritten), so every comparison here tidies the stored side too.
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { postIn } from '@/lib/studio/credits'
+import { postIn, refundAgainst } from '@/lib/studio/credits'
 
 type Tx = Prisma.TransactionClient
 /** Digits of any script as 0 to 9, and the Cyrillic and Greek capitals that look like Latin ones as those. */
@@ -82,4 +82,42 @@ export const fundByHand = (db: PrismaClient, credits: number, reference: string,
   const done = await postIn(tx, 'FUND', credits, used.fund?.eventId ?? `fund-${tidyReference(reference)}`, actor)
   await stillHeld?.()
   return done
+})
+
+/** The name in the journal of one refund of by-hand credits: the payment it pays back, and the refund's own number if it has one. */
+const refundName = (payment: string, own: string | null): string => (own ? `refund-${payment}~${own}` : `refund-${payment}`)
+/** Refunds written against by-hand credits: which payment each pays back, its own number (or null), and how many credits. */
+export async function handRefunds(tx: Tx | PrismaClient): Promise<{ eventId: string; payment: string; own: string | null; credits: number }[]> {
+  const rows = await tx.studioEntry.findMany({ where: { kind: 'REFUND', eventId: { startsWith: 'refund-', mode: 'insensitive' } }, orderBy: { id: 'asc' }, select: { eventId: true, available: true } })
+  return rows.map((r) => { const rest = r.eventId.slice(7), cut = rest.indexOf('~'); return { eventId: r.eventId, payment: tidyReference(cut < 0 ? rest : rest.slice(0, cut)), own: cut < 0 ? null : tidyReference(rest.slice(cut + 1)), credits: 0 - r.available } })
+}
+/**
+ * Credits bought by hand are paid back in money (ZP-1666, checkpoint 25). The refund names the payment that bought the
+ * credits; a payment that bought none here is refused. All refunds of one payment together are never more than it
+ * bought. A part refund carries the number of the money sent back (`own`), so that a second part can be told from the
+ * first written again: the same again changes nothing, and one refund number pays back one payment only.
+ */
+export const refundByHand = (db: PrismaClient, credits: number, reference: string, own: string | null, actor: string): Promise<{ repeated: boolean; left: number }> => db.$transaction(async (tx) => {
+  const payment = tidyReference(reference), mine = own === null ? null : tidyReference(own)
+  if (payment.length < 1) throw new Error('Write the number of the payment that is paid back.')
+  if (mine !== null && mine.length < 1) throw new Error('The number of the refund has no letter or digit in it.')
+  await onePayment(tx, reference)
+  const used = await byHand(tx, reference)
+  if (!used.fund) {
+    const bill = await billPaidBy(tx, reference)
+    throw new Error(bill ? `Payment ${payment} paid bill ${bill}. Money of a bill goes back with: server/bills.ts <business> returned ${bill} <why> <who>. Nothing was changed.` : `No credits were bought by hand with payment ${payment} at this business. Nothing was changed.`)
+  }
+  const fund = used.fund
+  let left = 0
+  const done = await refundAgainst(tx, credits, refundName(payment, mine), actor, async () => {
+    const all = await handRefunds(tx)
+    const other = mine === null ? undefined : all.find((r) => r.own === mine && r.payment !== payment)
+    if (other) throw new Error(`Refund ${mine} already pays back payment ${other.payment}. Nothing was changed.`)
+    const back = all.filter((r) => r.payment === payment).reduce((n, r) => n + r.credits, 0)
+    if (mine === null && back > 0) throw new Error(`Payment ${payment} bought ${fund.credits} credits and ${back} were paid back already. A further part needs the number of the money sent back: refund <credits> <payment number> <who> <refund number>. Nothing was changed.`)
+    left = fund.credits - back
+    return left
+  })
+  const back = (await handRefunds(tx)).filter((r) => r.payment === payment).reduce((n, r) => n + r.credits, 0)
+  return { ...done, left: fund.credits - back }
 })
