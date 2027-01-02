@@ -87,7 +87,33 @@ export async function lookUnder<T>(url: string, classId: number, key: { text: st
   } finally { await client.$disconnect().catch(() => {}) }
 }
 
-/** A database client that answers nothing more once `stopped()` gives a reason: a step in the middle of its work stops there. */
-export function refusing(base: PrismaClient, stopped: () => string | null): PrismaClient {
-  return base.$extends({ query: { $allOperations: ({ args, query }) => { const why = stopped(); if (why) throw new Error(why); return query(args) } } }) as unknown as PrismaClient
+/** The name that connections doing turn-guarded work carry at the database, so that the next holder of the turn can see them. */
+export const WORKING = 'vyra-turn-work'
+/** The address for a client that does turn-guarded work: marked with WORKING. */
+export function working(url: string): string {
+  try { const u = new URL(url); u.searchParams.set('application_name', WORKING); return u.toString() } catch { return url }
+}
+/**
+ * For the NEW holder of a turn, before it begins: waits until no other connection marked WORKING in this database is in
+ * the middle of anything. A copy that lost the turn may still have a statement at the database; that statement is let
+ * finish (or its transaction end) before this copy asks for anything of its own. `settleMs` first: a statement the old
+ * copy sent in the moment it lost the turn has then arrived. Throws when it is not quiet within `waitMs`.
+ */
+export async function untilQuiet(db: PrismaClient, waitMs: number, settleMs = 1_000): Promise<void> {
+  await new Promise((r) => setTimeout(r, settleMs))
+  for (const until = Date.now() + waitMs; ;) {
+    const [{ n }] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND application_name = ${WORKING} AND pid <> pg_backend_pid() AND state <> 'idle'`
+    if (n === 0) return
+    if (Date.now() > until) throw new Error('work of an earlier copy is still at the database')
+    await new Promise((r) => setTimeout(r, 500))
+  }
+}
+
+/**
+ * A database client that answers nothing more once `stopped()` gives a reason: a step in the middle of its work stops
+ * there. With `confirm`, every question first asks (a round trip of its own) whether the turn is still held, so that
+ * between "the turn is lost" and "no new statement is sent" lies one round trip, not the time between two pings.
+ */
+export function refusing(base: PrismaClient, stopped: () => string | null, confirm?: () => Promise<void>): PrismaClient {
+  return base.$extends({ query: { $allOperations: async ({ args, query }) => { const why = stopped(); if (why) throw new Error(why); if (confirm) { await confirm(); const now = stopped(); if (now) throw new Error(now) } return query(args) } } }) as unknown as PrismaClient
 }

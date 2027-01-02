@@ -15,7 +15,7 @@ import { nightlySteps } from '../src/lib/nightly'
 import { splitRankArg } from '../src/lib/ranking/job'
 import { runNightlySteps } from '../src/lib/ranking/nightly'
 import { readDirectory, type DirectoryEntry } from './directory'
-import { refusing, takeHold, type Hold } from '../src/lib/session-hold'
+import { refusing, takeHold, untilQuiet, working, type Hold } from '../src/lib/session-hold'
 
 /** Longest time for one business, in seconds. The whole job is given longer: --task-timeout in deploy-vyra.yml. */
 const LONGEST = 600
@@ -48,8 +48,9 @@ async function main(): Promise<number> {
     // Every question the steps ask the database goes through here: once the turn is lost, or this business was left as
     // too slow, the next question is refused, so a step that is in the middle stops there and writes nothing more.
     let late = false, lost = false, timer: NodeJS.Timeout | undefined, turn: Hold | null = null
-    const base = new PrismaClient({ datasources: { db: { url: b.databaseUrl } }, log: [] })
-    const db = refusing(base, () => (lost ? 'stopped, the turn was lost in the middle' : late ? 'stopped, this business took too long' : null))
+    const base = new PrismaClient({ datasources: { db: { url: working(b.databaseUrl) } }, log: [] })
+    // Before every question to the database the turn is asked about (a round trip of its own), not only every few seconds.
+    const db = refusing(base, () => (lost ? 'stopped, the turn was lost in the middle' : late ? 'stopped, this business took too long' : null), async () => { if (turn && !(await turn.still())) lost = true })
     const out = {
       log: (line: string) => { if (!late) console.log(`${b.id} ${line}`) },
       // The database's own words can hold a row of the shop's data, so only the step and the error's number are shown.
@@ -73,6 +74,9 @@ async function main(): Promise<number> {
           // The turn is a lock inside one open transaction of its own (src/lib/session-hold.ts), asked about every few
           // seconds. It waits for another copy as long as the database allows, and is kept for two hours at most.
           turn = await takeHold(b.databaseUrl, ONE_AT_A_TIME, { id: 1 }, { keepMs: 2 * 3600_000 }); turn.onLost(() => { lost = true })
+          await mine()
+          // An earlier copy that lost this turn may still have a statement at the database: it is let finish first.
+          await untilQuiet(base, longest * 1000)
           await mine()
         } catch (e) {
           for (const step of all) out.logError(`${step.name} failed, not run, the turn could not be taken: ${e instanceof Error ? e.message : String(e)}`)

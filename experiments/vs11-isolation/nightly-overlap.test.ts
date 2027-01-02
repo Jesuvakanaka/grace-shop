@@ -133,13 +133,14 @@ test('the database ends idle work after 3 seconds while the counting is made to 
   } finally { await admin(`ALTER DATABASE ${DB} RESET idle_in_transaction_session_timeout`) }
 })
 
-test('the turn\'s connection is ended in the middle: the step that runs may finish, the steps after it are not run, it is reported as failed, and a later run works', async () => {
+test('the turn\'s connection is ended in the middle: the step that runs is stopped at its next question (the turn is asked about before each), the steps after it are not run, it is reported as failed, and a later run works', async () => {
   let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
   const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
   const run = night(); await new Promise((r) => setTimeout(r, 7_000))
   const held = await turnHolders(); assert.strictEqual(held.length, 1); await a.$executeRaw`SELECT pg_terminate_backend(${held[0].pid}::int)`
   free(); await release; const r = await run
-  assert.match(r.out, /"job":"analytics-rollup"/, 'the step that was running finished');
+  // (Before checkpoint 25, with the turn asked about only every few seconds, this step could run to its end.)
+  assert.doesNotMatch(r.out, /"job":"analytics-rollup"/, 'the step that was running did not go on'); assert.match(r.out, /moyo analytics-rollup failed/)
   assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /moyo ranking failed, not run, the turn was lost in the middle/); assert.match(r.out, /moyo reviews-cleanup failed, not run, the turn was lost in the middle/); assert.doesNotMatch(r.out, /"job":"(ranking|reviews-cleanup)"/); assert.match(r.out, /Done: 0 of 1\. FAILED: moyo\./)
   const later = await night(); assert.strictEqual(later.code, 0, later.out); assert.match(later.out, /"job":"ranking"/)
 })
@@ -220,4 +221,22 @@ test('the older nightly script (scripts/analytics-rollup.ts) takes the same turn
   const turn2 = holder2.$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(979::int, 1)`; has2(); await gate2 }, { timeout: 120_000, maxWait: 20_000 }); await holding2
   const short = new URL(url(DB)); short.searchParams.set('options', '-c statement_timeout=3000'); const gaveUp = await script({ DATABASE_URL: short.toString() })
   assert.strictEqual(gaveUp.code, 1, gaveUp.out); assert.match(gaveUp.out, /not run, the turn could not be taken/); assert.doesNotMatch(gaveUp.out, /"job":/); go2(); await turn2; await holder2.$disconnect()
+})
+
+// Checkpoint 25 (review of checkpoint 24, found by the third separate check): the turn is lost while a statement of the
+// first copy is still at the database. A second copy could take the turn at once and work beside that statement.
+test('a copy loses its turn while its statement is still at the database: a second copy takes the turn and waits until that statement has ended before it asks the database for anything of its own', async () => {
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const release = a.$transaction(async (tx) => { await tx.$executeRawUnsafe('LOCK TABLE "AnalyticsDailyVisits" IN ACCESS EXCLUSIVE MODE'); has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
+  // How many statements wait for that table: each is one copy's work.
+  const waiting = async () => (await a.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_database d ON d.oid = l.database WHERE d.datname = current_database() AND l.locktype = 'relation' AND NOT l.granted`)[0].n
+  const first = night({ VYRA_TURN_PING_SECONDS: '1' }); await new Promise((r) => setTimeout(r, 7_000))
+  assert.strictEqual(await waiting(), 1, 'the first copy\'s statement waits for the table')
+  const held = await turnHolders(); assert.strictEqual(held.length, 1); await a.$executeRaw`SELECT pg_terminate_backend(${held[0].pid}::int)`
+  const second = night({ VYRA_TURN_PING_SECONDS: '1' }); await new Promise((r) => setTimeout(r, 8_000))
+  assert.strictEqual((await turnHolders()).length, 1, 'the second copy has the turn')
+  assert.strictEqual(await waiting(), 1, 'and only the first copy\'s statement is at the table: the second has not begun')
+  free(); await release; const [r1, r2] = await Promise.all([first, second])
+  assert.strictEqual(r1.code, 1, r1.out); assert.match(r1.out, /moyo ranking failed, not run, the turn was lost in the middle/)
+  assert.strictEqual(r2.code, 0, r2.out); assert.match(r2.out, /"job":"analytics-rollup"/); assert.match(r2.out, /"job":"reviews-cleanup"/)
 })
