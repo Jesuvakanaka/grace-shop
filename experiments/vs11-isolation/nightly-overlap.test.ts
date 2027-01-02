@@ -240,3 +240,14 @@ test('a copy loses its turn while its statement is still at the database: a seco
   assert.strictEqual(r1.code, 1, r1.out); assert.match(r1.out, /moyo ranking failed, not run, the turn was lost in the middle/)
   assert.strictEqual(r2.code, 0, r2.out); assert.match(r2.out, /"job":"analytics-rollup"/); assert.match(r2.out, /"job":"reviews-cleanup"/)
 })
+
+test('a connection of an earlier copy is left in the middle of a transaction: the next run waits half its time, runs nothing, and says why', async () => {
+  const stale = new PrismaClient({ datasources: { db: { url: (() => { const u = new URL(url(DB)); u.searchParams.set('application_name', 'vyra-turn-work'); return u.toString() })() } }, log: [] })
+  let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
+  const open = stale.$transaction(async (tx) => { await tx.$queryRaw`SELECT 1`; has(); await gate }, { timeout: 60_000, maxWait: 20_000 }); await holding
+  try {
+    const r = await night({ VYRA_NIGHTLY_SECONDS: '8' }); assert.strictEqual(r.code, 1, r.out)
+    assert.match(r.out, /moyo analytics-rollup failed, not run, work of an earlier copy is still at the database/); assert.doesNotMatch(r.out, /"job":/)
+  } finally { free(); await open; await stale.$disconnect() }
+  const later = await night(); assert.strictEqual(later.code, 0, later.out)
+})

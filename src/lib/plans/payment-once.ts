@@ -85,11 +85,18 @@ export const fundByHand = (db: PrismaClient, credits: number, reference: string,
 })
 
 /** The name in the journal of one refund of by-hand credits: the payment it pays back, and the refund's own number if it has one. */
-const refundName = (payment: string, own: string | null): string => (own ? `refund-${payment}~${own}` : `refund-${payment}`)
+// A part has a beginning of its own, so that a line written before 2 January 2027 as `refund-<whatever was typed>` (which may
+// hold any sign) is always read whole, as a payment's number.
+const PART = 'part-refund-'
+const refundName = (payment: string, own: string | null): string => (own ? `${PART}${payment}~${own}` : `refund-${payment}`)
 /** Refunds written against by-hand credits: which payment each pays back, its own number (or null), and how many credits. */
 export async function handRefunds(tx: Tx | PrismaClient): Promise<{ eventId: string; payment: string; own: string | null; credits: number }[]> {
-  const rows = await tx.studioEntry.findMany({ where: { kind: 'REFUND', eventId: { startsWith: 'refund-', mode: 'insensitive' } }, orderBy: { id: 'asc' }, select: { eventId: true, available: true } })
-  return rows.map((r) => { const rest = r.eventId.slice(7), cut = rest.indexOf('~'); return { eventId: r.eventId, payment: tidyReference(cut < 0 ? rest : rest.slice(0, cut)), own: cut < 0 ? null : tidyReference(rest.slice(cut + 1)), credits: 0 - r.available } })
+  const rows = await tx.studioEntry.findMany({ where: { kind: 'REFUND', OR: [{ eventId: { startsWith: 'refund-', mode: 'insensitive' } }, { eventId: { startsWith: PART } }] }, orderBy: { id: 'asc' }, select: { eventId: true, available: true } })
+  return rows.map((r) => {
+    if (!r.eventId.startsWith(PART)) return { eventId: r.eventId, payment: tidyReference(r.eventId.slice(7)), own: null, credits: 0 - r.available }
+    const rest = r.eventId.slice(PART.length), cut = rest.indexOf('~')
+    return { eventId: r.eventId, payment: tidyReference(rest.slice(0, cut)), own: tidyReference(rest.slice(cut + 1)), credits: 0 - r.available }
+  })
 }
 /**
  * Credits bought by hand are paid back in money (ZP-1666, checkpoint 25). The refund names the payment that bought the

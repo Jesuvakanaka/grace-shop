@@ -30,11 +30,18 @@ async function write(tx: Tx, e: Entry): Promise<void> {
   await tx.studioEntry.create({ data: e })
   if (e.available || e.held) await tx.studioAccount.update({ where: { id: 1 }, data: { available: { increment: e.available }, held: { increment: e.held } } })
   // Credits that come back (set aside and not used, or a charge undone) belong first to a bill whose money has already
-  // gone back while they were in use: nobody has paid for them any more (ZP-1666, checkpoint 25).
+  // gone back while they were in use: nobody has paid for them any more (ZP-1666, checkpoint 25). Only credits that
+  // were set aside or charged BEFORE that bill's money went back: what was bought and used afterwards is the owner's.
   if ((e.kind === 'RELEASE' || e.kind === 'REVERSAL') && e.available > 0) {
+    const owed = await owedNow(tx)
+    if (!owed.length) return
+    // When these credits left the balance: the first time they were set aside for this draft (and photo), or, for a
+    // charge undone by a person at Vyra (no draft), unknown, which counts as before.
+    const began = e.draftId === undefined ? null : (await tx.studioEntry.findFirst({ where: { draftId: e.draftId, kind: 'HOLD' }, orderBy: { id: 'asc' }, select: { createdAt: true } }))?.createdAt ?? null
     let left = e.available
-    for (const o of await owedNow(tx)) {
+    for (const o of owed) {
       if (left <= 0) break
+      if (began && began >= o.since) continue
       const some = Math.min(left, o.owes); left -= some
       await tx.studioEntry.create({ data: { eventId: `bill-${o.number}-back-${e.eventId}`, kind: 'REFUND', available: -some, held: 0, actor: e.actor } })
       await tx.studioAccount.update({ where: { id: 1 }, data: { available: { decrement: some } } })
@@ -44,19 +51,20 @@ async function write(tx: Tx, e: Entry): Promise<void> {
 
 /**
  * Credits of bills whose money went back while the credits were used or set aside, as far as they have not been taken
- * back since. Oldest bill first.
+ * back since, with the moment the money went back. Oldest bill first.
  */
-export async function owedNow(tx: Tx | PrismaClient): Promise<{ number: string; owes: number }[]> {
-  const returned = await tx.vyraBillEntry.findMany({ where: { kind: 'RETURNED' }, orderBy: { id: 'asc' }, select: { billId: true, granted: true } })
+export async function owedNow(tx: Tx | PrismaClient): Promise<{ number: string; owes: number; since: Date }[]> {
+  const returned = await tx.vyraBillEntry.findMany({ where: { kind: 'RETURNED' }, orderBy: { id: 'asc' }, select: { billId: true, granted: true, createdAt: true } })
   if (!returned.length) return []
   const numbers = new Map((await tx.vyraBill.findMany({ where: { id: { in: returned.map((r) => r.billId) } }, select: { id: true, number: true } })).map((b) => [b.id, b.number]))
-  const out: { number: string; owes: number }[] = []
+  const out: { number: string; owes: number; since: Date }[] = []
   for (const r of returned) {
     const number = numbers.get(r.billId), first = (Array.isArray(r.granted) ? r.granted : []).reduce<number>((n, g) => n + ((g as { owes?: number } | null)?.owes ?? 0), 0)
     if (!number || first <= 0) continue
-    const since = await tx.studioEntry.aggregate({ where: { kind: 'REFUND', eventId: { startsWith: `bill-${number}-back-` } }, _sum: { available: true } })
-    const owes = first + (since._sum.available ?? 0)
-    if (owes > 0) out.push({ number, owes })
+    // Compared here, exactly: a bill number can be the beginning of another, and a sign in it means nothing special.
+    const since = (await tx.studioEntry.findMany({ where: { kind: 'REFUND', eventId: { startsWith: 'bill-' } }, select: { eventId: true, available: true } })).filter((x) => x.eventId.startsWith(`bill-${number}-back-`)).reduce((n, x) => n + x.available, 0)
+    const owes = first + since
+    if (owes > 0) out.push({ number, owes, since: r.createdAt })
   }
   return out
 }

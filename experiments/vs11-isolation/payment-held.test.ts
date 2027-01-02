@@ -295,7 +295,11 @@ test('the holds are lost while the work is stuck (the database ends idle work af
       // With the connections ended, kuda gets in (nothing holds the number any more) and moyo's work, when it can go on, must see that and undo itself.
       if (how === 'ended') { assert.strictEqual(b.code, 0, b.out); assert.strictEqual(first.code, 1, first.out); assert.match(first.out, /hold on payment \S+ at \S+ was lost in the middle, so this was undone/) }
       const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, `${how}: ${check.out}`)
-    } finally { if (how === 'idle') for (const id of IDS) await admin(`ALTER DATABASE ${name(id)} RESET idle_in_transaction_session_timeout`) }
+    } finally {
+      // A connection of this test opened while the 3 seconds applied keeps them for its life: they are closed, so that a
+      // later test's own waiting transaction is not ended by the database.
+      if (how === 'idle') for (const id of IDS) { await admin(`ALTER DATABASE ${name(id)} RESET idle_in_transaction_session_timeout`); await db[id].$disconnect() }
+    }
   }
 })
 
@@ -483,7 +487,11 @@ test('part refunds: each carries the number of the money sent back; the same aga
   const three = await cr('moyo', 'refund', '100', 'MP 60', 'desk', 'RF 3'); assert.strictEqual(three.code, 0, three.out)
   const more = await cr('moyo', 'refund', '1', 'MP 60', 'desk', 'RF 4'); assert.strictEqual(more.code, 1, more.out); assert.match(more.out, /All the credits of this payment were paid back already/)
   assert.deepStrictEqual(await left('moyo'), [100, 0], 'the 100 of the other payment are untouched')
-  assert.deepStrictEqual(await refundLines('moyo'), [{ eventId: 'refund-MP60~RF1', available: -200 }, { eventId: 'refund-MP60~RF2', available: -200 }, { eventId: 'refund-MP60~RF3', available: -100 }])
+  assert.deepStrictEqual(await refundLines('moyo'), [{ eventId: 'part-refund-MP60~RF1', available: -200 }, { eventId: 'part-refund-MP60~RF2', available: -200 }, { eventId: 'part-refund-MP60~RF3', available: -100 }])
+  // A line from before this rule, typed with a sign that now divides payment and refund number, is read whole (found by the separate check).
+  await clear(); for (const [eventId, kind, n] of [['fund-MP~12', 'FUND', 50], ['fund-OTHER', 'FUND', 100], ['refund-MP~12', 'REFUND', -30]] as const) await db.moyo.$transaction([db.moyo.studioEntry.create({ data: { eventId, kind, available: n, held: 0, actor: 'old' } }), db.moyo.studioAccount.update({ where: { id: 1 }, data: { available: { increment: n } } })])
+  const old = await cr('moyo', 'refund', '50', 'MP~12', 'desk', 'RF 8'); assert.strictEqual(old.code, 1, old.out); assert.match(old.out, /Only 20 credits of this payment are not paid back yet/)
+  assert.strictEqual((await cr('moyo', 'refund', '20', 'mp 12', 'desk', 'RF 8')).code, 0); assert.deepStrictEqual(await left('moyo'), [100, 0]); assert.strictEqual((await run('bills', ['check'])).code, 0)
   const check = await run('bills', ['check']); assert.strictEqual(check.code, 0, check.out)
 })
 

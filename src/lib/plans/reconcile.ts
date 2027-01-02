@@ -93,7 +93,7 @@ export async function reconcile(db: PrismaClient, now = Date.now()): Promise<Rec
     }
     // A refund that names no payment that bought credits here takes credits that belong to other payments.
     for (const x of refunds) if (!bought.has(x.payment)) wrong.push(`Refund ${x.eventId}: ${x.credits} credits were paid back against payment ${x.payment}, which bought no credits by hand here.`)
-    for (const x of entries) if (x.kind === 'REFUND' && !/^refund-/i.test(x.eventId) && !/^bill-.+-back(-.+)?$/.test(x.eventId)) wrong.push(`Refund ${x.eventId}: ${0 - x.available} credits were paid back and it does not say for which payment.`)
+    for (const x of entries) if (x.kind === 'REFUND' && !/^(refund-|part-refund-)/i.test(x.eventId) && !/^bill-.+-back(-.+)?$/.test(x.eventId)) wrong.push(`Refund ${x.eventId}: ${0 - x.available} credits were paid back and it does not say for which payment.`)
     return { wrong, look, ...r, bills: bills.length, credits: { available: account.available, held: account.held, bought: of('FUND', 'available') - byHand, byHand, used: 0 - of('CHARGE', 'held') - of('REVERSAL', 'available'), back: 0 - of('REFUND', 'available') }, references }
   }, { isolationLevel: 'RepeatableRead' })
 }

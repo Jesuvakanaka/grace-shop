@@ -1,0 +1,13 @@
+cd /home/user/vs11-spike; source /tmp/env.sh; export GRACE_ENV=test
+A=postgresql://grace:grace_ci_only@localhost:5432
+q() { psql "$A/vs11_fresh25_$1" -Atc "$2"; }
+DIR4='[{"id":"moyo","name":"Moyo","office":"office.moyo.example","websites":{"s":"s.moyo.example","t":"t.moyo.example"},"photos":"p-moyo"},{"id":"kuda","name":"Kuda","office":"office.kuda.example","websites":{"s":"s.kuda.example","t":"t.kuda.example"},"photos":"p-kuda"},{"id":"zuva","name":"Zuva","office":"office.zuva.example","websites":{"s":"s.zuva.example","t":"t.zuva.example"},"photos":"p-zuva"},{"id":"nora","name":"Nora","office":"office.nora.example","websites":{"s":"s.nora.example","t":"t.nora.example"},"photos":"p-nora"}]'
+E() { env VYRA_DIRECTORY="$DIR4" GRACE_IMAGE_STORAGE=local VYRA_DB_MOYO="$A/vs11_fresh25_moyo" VYRA_DB_KUDA="$A/vs11_fresh25_kuda" VYRA_DB_ZUVA="$A/vs11_fresh25_zuva" VYRA_DB_NORA="$A/vs11_fresh25_nora" "$@"; }
+credits() { E env -u VYRA_BILLING timeout 200 npx tsx server/studio-credits.ts "$@" 2>&1; echo "  exit=$?"; }
+BILLING='{"seller":{"name":"Vyra (made up)","address":"1 Example Road, Harare"},"accounts":[{"id":"ecocash","name":"EcoCash","to":"077 000 0000","holder":"Vyra Example"},{"id":"bank","name":"Bank","to":"000111","holder":"Vyra Example"}],"test":true}'
+bills() { E env VYRA_BILLING="$BILLING" timeout 200 npx tsx server/bills.ts "$@" 2>&1; echo "  exit=$?"; }
+plans() { E env -u VYRA_BILLING timeout 200 npx tsx server/plans.ts "$@" 2>&1; echo "  exit=$?"; }
+reset4() { for d in moyo kuda zuva nora; do psql -q "$A/vs11_fresh25_$d" -c 'TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement", "Website", "PaymentReview" RESTART IDENTITY CASCADE' -c 'INSERT INTO "StudioAccount"(id) VALUES (1) ON CONFLICT (id) DO UPDATE SET available=0, held=0' -c "INSERT INTO \"Website\"(id,name,\"sortOrder\",\"openedAt\",\"openedBy\",\"updatedAt\") VALUES ('s','Style',90,now(),'t',now()),('t','Tech',91,now(),'t',now())" >/dev/null 2>&1 || echo "reset $d failed"; done; }
+j() { q $1 "select id, kind, \"eventId\", available, held from \"StudioEntry\" order by id"; q $1 'select available, held from "StudioAccount"'; }
+# ins <db> <kind> <eventId> <available> <held>
+ins() { q $1 "insert into \"StudioEntry\"(\"eventId\",kind,available,held,actor) values ('$3','$2',$4,$5,'old'); update \"StudioAccount\" set available=available+($4), held=held+($5)" >/dev/null; }

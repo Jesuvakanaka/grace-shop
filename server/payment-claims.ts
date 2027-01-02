@@ -23,7 +23,7 @@ const ACROSS = 1678
 /** How often a hold says a word while it waits for the work. VYRA_TURN_PING_SECONDS shortens it for tests. */
 export const pingMs = () => { const n = Number(process.env.VYRA_TURN_PING_SECONDS ?? 20); return (n > 0 ? n : 20) * 1000 }
 /** How long a command whose business comes later in the list waits for an earlier one that is busy with the same number. */
-const shortWaitMs = () => { const n = Number(process.env.VYRA_CLAIM_SHORT_SECONDS ?? 3); return (n > 0 ? n : 3) * 1000 }
+const shortWaitMs = () => { const n = Number(process.env.VYRA_CLAIM_SHORT_SECONDS ?? 3); return Math.max(1, n > 0 ? n : 3) * 1000 }
 const holdMs = () => { const n = Number(process.env.VYRA_CLAIM_SECONDS ?? 120); return (n > 0 ? n : 120) * 1000 }
 
 export class Claimed extends Error {}

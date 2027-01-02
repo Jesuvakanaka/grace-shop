@@ -1,0 +1,68 @@
+// scratch (independent check, checkpoint 25) - safe to delete
+import assert from 'node:assert/strict'
+import { after, beforeEach, test } from 'node:test'
+import prisma from '../src/lib/db'
+import { giveBack, makeBill, readBills, settle, type Want } from '../src/lib/plans/bills'
+import { reconcile } from '../src/lib/plans/reconcile'
+import { planDay } from '../src/lib/plans/service'
+import { refundByHand, fundByHand } from '../src/lib/plans/payment-once'
+import { charge, owedNow, post, readBalance, release, replay, reserve, undoUncorrected, setMonthlyLimit } from '../src/lib/studio/credits'
+import { askForCredits } from '../src/lib/studio/requests'
+
+if (!/vs11_fresh25_/.test(process.env.DATABASE_URL ?? '')) throw new Error('wrong database')
+const SETUP = { seller: { name: 'Vyra (made up)', address: '1 Example Road, Harare' }, accounts: [{ id: 'ecocash', name: 'EcoCash', to: '077 000 0000', holder: 'Vyra Example' }], test: true }
+process.env.VYRA_BILLING = JSON.stringify(SETUP)
+const BUYER = { id: 'shop-a', name: 'Shop A', hosts: { s: 's.example', t: 't.example' } }, today = planDay()
+const clear = async () => {
+  await prisma.$executeRawUnsafe('TRUNCATE "VyraBillEntry", "VyraBill", "ServicePlan", "ServicePlanChange", "StudioCreditRequest", "StudioEntry", "ServiceAgreement" RESTART IDENTITY CASCADE')
+  await prisma.studioAccount.upsert({ where: { id: 1 }, create: { id: 1 }, update: { available: 0, held: 0, monthlyLimit: null } })
+}
+beforeEach(clear)
+after(async () => { await clear(); await prisma.$disconnect() })
+let n = 0
+const bill = async (credits = 100) => { await askForCredits(prisma, credits, 'tendai'); const number = await makeBill(prisma, BUYER, { kind: 'credits' } as Want, 'tendai', undefined, today); await settle(prisma, 'shop-a', { number, cents: (await readBills(prisma)).find((b) => b.number === number)!.cents, currency: 'USD', paidTo: 'ecocash', paidOn: today, reference: `MP${++n}.FRESH`, }, 'desk', today); return number }
+const state = async () => { const a = await prisma.studioAccount.findUniqueOrThrow({ where: { id: 1 } }), r = await replay(prisma); assert.deepEqual([a.available, a.held], [r.available, r.held], 'journal = balance'); const rec = await reconcile(prisma); return { available: a.available, held: a.held, owed: await owedNow(prisma), wrong: rec.wrong, look: rec.look } }
+const lines = async () => (await prisma.studioEntry.findMany({ orderBy: { id: 'asc' } })).map((e) => `${e.kind} ${e.eventId} ${e.available}/${e.held}`)
+const chargeAll = (id: number) => prisma.$transaction(async (tx) => { for (const u of ['listing', 'photo-0', 'photo-1', 'photo-2'] as const) await charge(tx, id, u, 'tendai') })
+
+test('B1 two returned bills, one release', async () => {
+  const a = await bill(), b = await bill(); await reserve(prisma, { id: 1, imageMode: 'AI' }, 't'); await reserve(prisma, { id: 2, imageMode: 'AI' }, 't')
+  console.log('start', await state())
+  console.log('giveBack a', await giveBack(prisma, 'shop-a', a, 'x', 'desk'), 'again', await giveBack(prisma, 'shop-a', a, 'x', 'desk'))
+  console.log('giveBack b', await giveBack(prisma, 'shop-a', b, 'x', 'desk')); console.log(await state())
+  await prisma.$transaction((tx) => release(tx, 1, 't')); console.log('after release 1', await state())
+  await prisma.$transaction((tx) => release(tx, 2, 't')); const s = await state(); console.log('after release 2', s, await lines())
+  assert.deepEqual([s.available, s.held, s.owed.length, s.wrong.length], [0, 0, 0, 0])
+})
+test('B2 giveBack at the same moment as release / undo, 12 rounds', async () => {
+  for (let round = 0; round < 12; round++) {
+    await clear(); const a = await bill(); await reserve(prisma, { id: 10 + round, imageMode: 'AI' }, 't')
+    if (round % 2) await chargeAll(10 + round)
+    const work = round % 2 ? prisma.$transaction((tx) => undoUncorrected(tx, 10 + round, [0, 1], 't')) : prisma.$transaction((tx) => release(tx, 10 + round, 't'))
+    const rs = await Promise.allSettled([giveBack(prisma, 'shop-a', a, 'x', 'desk'), work, giveBack(prisma, 'shop-a', a, 'y', 'desk2')])
+    const s = await state(); const used = round % 2 ? 30 : 0
+    const owedTotal = s.owed.reduce((x, o) => x + o.owes, 0)
+    console.log(round, rs.map((r) => r.status === 'fulfilled' ? JSON.stringify(r.value) : 'ERR ' + String((r as PromiseRejectedResult).reason?.message).slice(0, 80)).join(' | '), JSON.stringify(s))
+    assert.deepEqual(s.wrong, [], `round ${round}`); assert.equal(s.available, 0, `round ${round}: owner keeps credits nobody paid for`); assert.equal(owedTotal, used, `round ${round}`)
+  }
+})
+test('B3 new money, set aside and freed, while an old bill is owed', async () => {
+  const a = await bill(); await reserve(prisma, { id: 30, imageMode: 'AI' }, 't'); await chargeAll(30)
+  console.log(await giveBack(prisma, 'shop-a', a, 'x', 'desk'), await state())
+  await fundByHand(prisma, 100, 'NEW-1', 'desk'); console.log('after new by-hand 100', (await state()).available)
+  await reserve(prisma, { id: 31, imageMode: 'AI' }, 't'); await prisma.$transaction((tx) => release(tx, 31, 't'))
+  const s = await state(); console.log('after setting aside 80 of the new credits and throwing the draft away', s, await lines())
+  await refundByHand(prisma, 100, 'NEW-1', null, 'desk').then((r) => console.log('refund NEW-1 100', r), (e) => console.log('refund NEW-1 100 refused:', e.message))
+})
+test('B4 by-hand reversal while owed, monthly limit, recent', async () => {
+  const a = await bill(); await reserve(prisma, { id: 40, imageMode: 'AI' }, 't'); await chargeAll(40); await giveBack(prisma, 'shop-a', a, 'x', 'desk')
+  await setMonthlyLimit(prisma, 100)
+  console.log('before', await state(), (await readBalance(prisma)).usedThisMonth)
+  console.log(await post(prisma, 'REVERSAL', 50, 'reversal-oops', 'desk'), await post(prisma, 'REVERSAL', 50, 'reversal-oops', 'desk'))
+  await post(prisma, 'REVERSAL', 31, 'reversal-more', 'desk').then(() => console.log('31 more ACCEPTED'), (e) => console.log('31 more refused:', e.message))
+  const b = await readBalance(prisma); console.log('after', await state(), 'usedThisMonth', b.usedThisMonth, b.recent.slice(0, 3))
+})
+test('B5 bill returned when nothing was used; later release of other money', async () => {
+  const a = await bill(); console.log(await giveBack(prisma, 'shop-a', a, 'x', 'desk')); await fundByHand(prisma, 100, 'NEW-2', 'desk'); await reserve(prisma, { id: 50, imageMode: 'AI' }, 't'); await prisma.$transaction((tx) => release(tx, 50, 't'))
+  const s = await state(); console.log(s); assert.equal(s.available, 100)
+})

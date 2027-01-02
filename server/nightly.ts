@@ -75,11 +75,14 @@ async function main(): Promise<number> {
           // seconds. It waits for another copy as long as the database allows, and is kept for two hours at most.
           turn = await takeHold(b.databaseUrl, ONE_AT_A_TIME, { id: 1 }, { keepMs: 2 * 3600_000 }); turn.onLost(() => { lost = true })
           await mine()
-          // An earlier copy that lost this turn may still have a statement at the database: it is let finish first.
-          await untilQuiet(base, longest * 1000)
-          await mine()
         } catch (e) {
           for (const step of all) out.logError(`${step.name} failed, not run, the turn could not be taken: ${e instanceof Error ? e.message : String(e)}`)
+          return 1
+        }
+        // An earlier copy that lost this turn may still have a statement at the database: it is let finish first, for at
+        // most half of this business's time, and then this copy says why it did nothing.
+        try { await untilQuiet(base, longest * 500); await mine() } catch (e) {
+          for (const step of all) out.logError(`${step.name} failed, not run, ${e instanceof Error && /earlier copy/.test(e.message) ? 'work of an earlier copy is still at the database' : 'the turn was lost in the middle'}: -`)
           return 1
         }
         // The turn came only after this business was given up on: it is not begun now.
