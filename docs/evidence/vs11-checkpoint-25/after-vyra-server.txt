@@ -1,0 +1,18 @@
+ok 1 - a wrong setting stops the start with a reason, and shows no login
+ok 2 - each business gets its own database and login, which opens no other; a second run changes nothing
+ok 3 - updates stop at the first database that fails, then finish; set-up runs once
+ok 4 - empty shops open with their own names; unknown addresses show nothing
+ok 5 - an owner tries a design at the real server: seen with the link only, and not by the other visitors
+ok 6 - an owner adds a product; after a stop and a start it is all still there, and only there
+ok 7 - the Studio without a website: photos survive a stop, nothing is made or paid twice, and a website later shows the same products
+ok 8 - Vyra writes down payments and trials: a late website goes offline and comes back, the others stay
+ok 9 - Vyra sees whom to write to, with the words ready; what is sent leaves the list, what failed stays
+ok 10 - an owner who lost the password gets a link from Vyra; it opens only their own business
+ok 11 - a real server opens nothing for an owner without the second step; a copy with made-up data does
+ok 12 - the nightly work is done for every business with its own data and photos; one that fails or hangs stops nobody
+ok 13 - Vyra comes in only while the owner allows it, sees no customer, and every change is written down
+ok 14 - a damaged business is brought back from its own backup, photos too, and no other business changes
+ok 15 - one business's database going away does not stop the other, and it comes back on an empty database
+# tests 15
+# pass 15
+# fail 0

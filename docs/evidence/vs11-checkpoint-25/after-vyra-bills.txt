@@ -1,0 +1,22 @@
+ok 1 - a period ends the day before the same day of a later month, and never skips one
+ok 2 - the prices are the offer’s: two Plus websites are $54 a month and $558 a year
+ok 3 - a bigger plan costs the difference for the days that are left, with the same discount
+ok 4 - one bill for two websites: the second costs 20% less, and paying it switches on both, once
+ok 5 - wrong shop, bill, amount, currency, account, day or payment: nothing is switched on, and it is written down
+ok 6 - late but online goes on from the last paid day; offline begins today; a stopped or trial website comes back
+ok 7 - paying during the trial keeps the free days; a smaller plan waits for its period, a bigger one is paid by the day
+ok 8 - a plan that changed after the bill was made: the payment switches on nothing at all
+ok 9 - a private website uses none of its paid days before it opens
+ok 10 - a bill names the words it is made under and the owner’s yes to them; a later change of the words does not change the bill
+ok 11 - credits: only what the owner asked for, only after the money, once
+ok 12 - the money goes back: days, plan and unused credits go back once; used credits are named
+ok 13 - the check finds what does not add up
+ok 14 - what comes from a phone is checked; without Vyra’s accounts there are no bills
+ok 15 - the whole thing as somebody at Vyra does it
+ok 16 - one payment, two bills, at the same moment: one is paid, the other is refused in plain words and written down
+ok 17 - a payment that paid a bill cannot also be written down by hand, one after the other or at the same moment
+ok 18 - a bill’s money goes back while its credits are set aside: when they are freed they are taken for the bill, not given to the owner
+ok 19 - a bill’s money goes back after its credits were used: a charge undone later pays the bill’s credits first, also after new credits were bought
+# tests 19
+# pass 19
+# fail 0

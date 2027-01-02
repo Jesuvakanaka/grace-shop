@@ -1,0 +1,8 @@
+ok 1 - one payment number, however it is typed
+ok 2 - one account, however it is written: taken as the same
+ok 3 - accounts that are two: not the same, so a claim is held (not refused) and a person decides
+ok 4 - the known price of that: two accounts of which one number is inside the other look the same and are refused
+ok 5 - two receipt descriptions: the same however typed, different when an amount, a day or a word differs
+# tests 5
+# pass 5
+# fail 0

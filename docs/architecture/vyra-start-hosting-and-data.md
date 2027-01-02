@@ -37,16 +37,13 @@ machine; it is not running yet. Merging, and applying the migrations to Grace Sh
   memory, a second database server (they are counted apart), or a pooler. Tried with four copies of the server on a limit of 100:
   20 shops failed about 1 request in 4, 11 shops failed none and used 88. The guard was tried on a real small Postgres: 3 shops are
   refused at a limit of 33 with no table made, and go through at 34.
-- Connections that Vyra's own commands take, 1 January 2027 (checkpoint 24, measured with four made-up businesses):
-  a payment command looks in every business's database and, while it works, keeps one connection open at each other
-  business and two at its own: N + 1 for N businesses (5 for four; it was 9 before 1 January, two at each). The nightly
-  work goes through the businesses one after the other: one for its turn and up to two for the work, at one business
-  at a time. **The count above leaves 10 spare for everything else. One payment command alone needs 12 with 11
-  businesses and 24 with 23, so the spare 10 is too small for it when the websites are busy.** Not changed here (it
-  changes how many businesses fit, which is a capacity decision): either the spare grows with the number of
-  businesses, or payment commands read the other businesses a few at a time. Tried with a login that allows one
-  connection at one other business: the payment is not counted and says that business could not be read; with two it
-  is counted (`payment-held`, "no room left"). A whole server that is full was not tried.
+- Connections that Vyra's own commands take (2 January 2027, checkpoint 25): a payment command holds the payment
+  number at its own business only and looks at each other business for a moment, one after the other: two connections
+  while it works and three at its busiest, however many businesses there are (measured with four; on 1 January it was
+  one at every business, N + 1, which did not fit the 10 spare from 11 businesses on). The nightly work goes through
+  the businesses one after the other: one for its turn and up to two for the work. Both fit the spare 10. A business
+  whose login allows no connection: the payment is not counted and says that business could not be read
+  (`payment-held`, "no room left"). A whole server that is full was not tried.
 - Load, 30 December (`experiments/vs11-isolation/load/`): 20 shops, 40 websites, 250 products each, one core, small drawn photos. A
   visit is 3 pages and 6 photos. Before: 3 visits a second and 999 MB, of the 1 GB the server has on Google. After three changes:
   about 10 to 12 visits a second and 560 MB. The changes: one small read decides if a photo may be shown, a page unpacks the kept

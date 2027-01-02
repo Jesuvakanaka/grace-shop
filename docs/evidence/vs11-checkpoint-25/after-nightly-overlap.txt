@@ -1,0 +1,17 @@
+ok 1 - the nightly program, four copies at the same moment, twice over: none reports a failure, and the counts are those of one run
+ok 2 - a copy that is stopped in the middle does not keep the next night out
+ok 3 - the counting while new visits arrive: a run that overlaps never leaves half a day, and the run that comes last has them all
+ok 4 - the ordering of products by interest, six runs at the same moment: one after the other, the same result
+ok 5 - a release changes a table while the counting runs: the counting waits, then finishes with the right counts
+ok 6 - the turn cannot be taken (another copy has it and the database cuts the wait short): nothing is run or written, it says so, and a later run does the work
+ok 7 - the database ends idle work after 3 seconds while the counting is made to wait: the turn stays, and a second copy waits for it
+ok 8 - the turn's connection is ended in the middle: the step that runs is stopped at its next question (the turn is asked about before each), the steps after it are not run, it is reported as failed, and a later run works
+ok 9 - quiet connections are ended after 3 seconds while the counting is made to wait 9: the turn says a word every second and stays; a second copy waits
+ok 10 - the turn is lost while a step is in the middle (the turn asks every second): that step is stopped at its next question, the steps after it are not run, a later run works
+ok 11 - through a real pooler that hands connections on after every statement, with other programs busy on it: four copies at once never work beside each other, the counts are those of one run, and no turn is left behind
+ok 12 - the older nightly script (scripts/analytics-rollup.ts) takes the same turn: while the nightly program of the business has it, the script waits and runs after it; with the turn held for good it gives up and runs nothing
+ok 13 - a copy loses its turn while its statement is still at the database: a second copy takes the turn and waits until that statement has ended before it asks the database for anything of its own
+ok 14 - a connection of an earlier copy is left in the middle of a transaction: the next run waits half its time, runs nothing, and says why
+# tests 14
+# pass 14
+# fail 0
