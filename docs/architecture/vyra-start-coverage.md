@@ -17,7 +17,7 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 
 | Count (of 69 points) | |
 |---|---|
-| Implemented | 47 |
+| Implemented | 48 |
 | Partial | 8 |
 | Missing | 1 |
 | Blocked | 10 |
@@ -33,7 +33,7 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Photos restored with a business | Implemented | `server` (backup and restore) |
 | Photo check for each request at 3,000 photos | Implemented | `scale`: 1.5 ms; no index needed at this size |
 | Measured cost of delivering photos | Blocked | needs a real host and real visitors (hosting is on hold) |
-| Customer website with 10,000 or more products | Partial | it keeps its whole catalogue in memory (existing design); fine at 1,000, not measured above |
+| Customer website with 10,000 or more products | Partial | it keeps its whole catalogue in memory (existing design). Measured 2 Jan 2027 (`experiments/vs11-isolation/catalogue-big.ts`, `docs/evidence/vs11-checkpoint-25/catalogue-big.json`): reading it takes about 0.2 s at 1,000, 2 s at 10,000, 4 s at 20,000; choosing a page 8 to 15 ms; memory 17 to 25 MB. **The catch: the kept copy is 0.6 MB at 1,000 and 6.3 MB at 10,000, and Next does not keep entries over 2 MB (its own code, `incremental-cache/index.js`), so above roughly 3,000 products every page would read the whole catalogue again.** Not run on the real server at that size. Needs its own slice (pages read from the database, or the kept copy cut in parts) before a shop of that size |
 
 ## Keeping businesses apart (ZP-979, ZP-1550)
 | Point | State | Where |
@@ -78,9 +78,10 @@ Tests: `real-app` = `experiments/vs11-isolation/real-app.test.ts` (81), `server`
 | Limits checked on the server; a full plan refuses one more and hides nothing | Implemented | `real-app` |
 | Late 1 to 7 online, 8 to 30 offline, 31 to 90 stored, then a review; nothing erased by itself | Implemented | `tests/service-plans`, `real-app`, `server` |
 | Wrong shop, bill, amount, currency, account or day switches on nothing | Implemented | `tests/vyra-bills` |
-| One payment counts once: inside a business, and across businesses (same account refused; another account or by hand held until a written review of two receipts: Michael, 1 Jan) | Partial | `payment-once` (9), `payment-across` (11), `payment-held` (17), `payment-rules` (4). Reported as "Implemented" twice on 1 Jan while faults were still found (checkpoints 20, 21, and and more by the two separate checks of checkpoint 22). What is tried and what is not: `docs/evidence/vs11-checkpoint-22/README.md`. Partial because the program cannot see a receipt and judges "the same account" by its digits |
+| One payment counts once: inside a business, and across businesses (same account refused; another account or by hand held until a written review of two receipts: Michael, 1 Jan) | Partial | `payment-once` (9), `payment-across` (11), `payment-held` (32), `payment-rules` (5). Since checkpoint 25 the number is held at the command's own business and the others are looked at for a moment (two connections for any number of businesses). Reported as "Implemented" twice on 1 Jan while faults were still found (checkpoints 20, 21, and and more by the two separate checks of checkpoint 22). What is tried and what is not: `docs/evidence/vs11-checkpoint-22/README.md`. Partial because the program cannot see a receipt and judges "the same account" by its digits |
 | Late money found later without a second charge | Implemented | `tests/vyra-bills` (check and reconcile) |
-| Counted payments against an account statement (made-up statements) | Partial | `statement`, `payment-held`; part returns, impossible days and by-hand credits paid back (checkpoints 23, 24) |
+| Counted payments against an account statement (made-up statements) | Partial | `statement`, `payment-held`; part returns, impossible days and by-hand credits paid back (checkpoints 23, 24); part refunds of by-hand credits as a share (checkpoint 25) |
+| Credits paid back in money: against the payment that bought them, never more than it bought; part refunds; credits that come back after a bill's money went back | Implemented | `payment-held` (the reviewer's case, part refunds, six at once), `vyra-bills` (two tests), checkpoint 25. Open for Michael: should new purchases pay old unpaid credits |
 | The same against a real bank or EcoCash export | Blocked | BLOCKED until Michael provides one real export (with names removed): no real format has been read |
 | Payments through a payment company | Blocked | BLOCKED until a provider is chosen and gives a test account |
 | Payment checking across countries | Deferred | works for one country; choices and questions for Michael in `vyra-start-payment-boundaries.md` |

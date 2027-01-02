@@ -1,0 +1,38 @@
+[
+  {
+    "products": 1000,
+    "inCatalogue": 1000,
+    "loadMs": [
+      201,
+      176,
+      213
+    ],
+    "pageMsWorst": 1.5,
+    "heapMb": 2,
+    "jsonMb": 0.6
+  },
+  {
+    "products": 10000,
+    "inCatalogue": 10000,
+    "loadMs": [
+      1987,
+      1881,
+      1954
+    ],
+    "pageMsWorst": 8.2,
+    "heapMb": 17,
+    "jsonMb": 6.3
+  },
+  {
+    "products": 20000,
+    "inCatalogue": 20000,
+    "loadMs": [
+      4236,
+      4297,
+      3674
+    ],
+    "pageMsWorst": 15,
+    "heapMb": 25,
+    "jsonMb": 12.6
+  }
+]

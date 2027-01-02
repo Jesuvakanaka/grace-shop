@@ -132,3 +132,21 @@ Nightly
 
 Blocked until real evidence exists (unchanged): a real statement format, real AI, a real payment provider, a real
 sender. International requirements: deferred by Michael.
+
+## 8. After the report: a customer website with 10,000 products (ZP-981 / ZP-982 coverage)
+
+`experiments/vs11-isolation/catalogue-big.ts` (made-up products, three photos each, one business's website without
+per-website offers; `catalogue-big.json`):
+
+| Products | Reading the whole catalogue | Choosing a page (worst of 20) | Memory | Size of the kept copy |
+| --- | --- | --- | --- | --- |
+| 1,000 | 0.18 to 0.21 s | 1.5 ms | 2 MB | 0.6 MB |
+| 10,000 | 1.9 to 2.0 s | 8 ms | 17 MB | 6.3 MB |
+| 20,000 | 3.7 to 4.3 s | 15 ms | 25 MB | 12.6 MB |
+
+The website keeps the catalogue with Next's `unstable_cache`. Next's own code
+(`node_modules/next/dist/server/lib/incremental-cache/index.js`, "items over 2MB can not be cached") does not keep an
+entry over 2 MB. So from roughly 3,000 products of this kind on, the copy would not be kept and every page would
+read the whole catalogue again (2 s at 10,000). **This is read from Next's code and the measured size; it was not run
+on the real server at that size.** Not corrected: it needs its own slice. The first customer's shops are far below
+this.
