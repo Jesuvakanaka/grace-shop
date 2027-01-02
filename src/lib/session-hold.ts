@@ -65,6 +65,28 @@ export async function takeHold(url: string, classId: number, key: { text: string
   }
 }
 
+/**
+ * Takes the lock (classId, key) for a moment only, reads under it, and lets it go: one connection, opened and closed
+ * here. Whoever holds that lock for their own work is waited for (at most `waitMs`), so what is read is what they left.
+ * Throws NoHold (busy) when the wait ends first.
+ */
+export async function lookUnder<T>(url: string, classId: number, key: { text: string }, waitMs: number, read: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  let one = url
+  try { const u = new URL(url); u.searchParams.set('connection_limit', '1'); one = u.toString() } catch { /* the client says what is wrong with it */ }
+  const client = new PrismaClient({ datasources: { db: { url: one } }, log: [] })
+  try {
+    return await client.$transaction(async (t) => {
+      await t.$executeRawUnsafe(`SET LOCAL lock_timeout = ${Math.max(1, Math.floor(waitMs))}`)
+      await t.$executeRaw`SELECT pg_advisory_xact_lock(${classId}::int, hashtext(${key.text}))`
+      return read(t)
+    }, { timeout: waitMs + 30_000, maxWait: Math.min(waitMs, 20_000) })
+  } catch (e) {
+    const words = String((e as { message?: string })?.message ?? e)
+    if (/55P03|lock timeout|lock_timeout/i.test(words)) throw new NoHold(true, words)
+    throw e
+  } finally { await client.$disconnect().catch(() => {}) }
+}
+
 /** A database client that answers nothing more once `stopped()` gives a reason: a step in the middle of its work stops there. */
 export function refusing(base: PrismaClient, stopped: () => string | null): PrismaClient {
   return base.$extends({ query: { $allOperations: ({ args, query }) => { const why = stopped(); if (why) throw new Error(why); return query(args) } } }) as unknown as PrismaClient

@@ -283,7 +283,8 @@ test('the holds are lost while the work is stuck (the database ends idle work af
       let free!: () => void; const gate = new Promise<void>((r) => { free = r }); let has!: () => void; const holding = new Promise<void>((r) => { has = r })
       const stuck = db.moyo.$transaction(async (tx) => { await tx.$executeRawUnsafe('SET LOCAL idle_in_transaction_session_timeout = 0'); await tx.$queryRaw`SELECT 1 FROM "VyraBill" FOR UPDATE`; has(); await gate }, { timeout: 120_000, maxWait: 20_000 }); await holding
       const a = paid('moyo', m, ref, 'ecocash'); await new Promise((r) => setTimeout(r, 9_000))
-      if (how === 'idle') for (const id of IDS) assert.strictEqual((await holders(id)).length, 1, `after 9 seconds moyo's claim no longer holds the number at ${id}`)
+      // (Since checkpoint 25 the number is held at the command's own business only; the others are looked at for a moment.)
+      if (how === 'idle') for (const id of IDS) assert.strictEqual((await holders(id)).length, id === 'moyo' ? 1 : 0, `after 9 seconds: the holders of the number at ${id}`)
       else for (const id of IDS) for (const h of await holders(id)) await db[id].$executeRaw`SELECT pg_terminate_backend(${h.pid}::int)`
       // kuda claims the same payment into the same account while moyo's work is still stuck.
       const b = await paid('kuda', k, ref, 'ecocash', { VYRA_CLAIM_SECONDS: '8' }); free(); await stuck; const first = await a
@@ -418,7 +419,7 @@ test('credits by hand, all paid back: passes with all of the money going back, s
 
 // ZP-976 (room on the database server): a payment command looks in EVERY business's database. What it keeps open while
 // it works must stay small, or one command takes the room of many websites.
-test('a payment command keeps one connection open at each other business and two at its own, not more, while it works', async () => {
+test('a payment command keeps two connections open at its own business and none at the others while it works, however many businesses there are', async () => {
   const m = await bill('moyo'); await sleep(300)
   // Counted by the connections' own numbers, so that this test's own connections (there before, or holding the bill) are left out.
   const pids = async (id: Id) => (await db[id].$queryRaw<{ pid: number }[]>`SELECT pid FROM pg_stat_activity WHERE datname = current_database()`).map((x) => x.pid)
@@ -429,19 +430,19 @@ test('a payment command keeps one connection open at each other business and two
   const more = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, (await pids(id)).filter((p) => !before[id].has(p) && p !== mine).length] as const)))
   free(); await stuck; const r = await a
   assert.strictEqual(r.code, 0, r.out)
-  assert.deepStrictEqual(more, { moyo: 2, kuda: 1, zuva: 1, nora: 1 })
+  assert.deepStrictEqual(more, { moyo: 2, kuda: 0, zuva: 0, nora: 0 })
 })
 
-test('no room left at another business (its login allows one connection): the payment is not counted, and says that business could not be read; with room for two it is counted', async () => {
+test('no room left at another business (its login allows no connection): the payment is not counted, and says that business could not be read; with room for one it is counted', async () => {
   // A login of this test's own that may hold only so many connections: the nearest thing here to a full database server.
-  await db.kuda.$executeRawUnsafe('DROP OWNED BY vs11_room').catch(() => {}); await admin(`DROP ROLE IF EXISTS vs11_room`); await admin(`CREATE ROLE vs11_room LOGIN PASSWORD 'vs11_room_only' CONNECTION LIMIT 1`)
+  await db.kuda.$executeRawUnsafe('DROP OWNED BY vs11_room').catch(() => {}); await admin(`DROP ROLE IF EXISTS vs11_room`); await admin(`CREATE ROLE vs11_room LOGIN PASSWORD 'vs11_room_only' CONNECTION LIMIT 0`)
   await db.kuda.$executeRawUnsafe('GRANT USAGE ON SCHEMA public TO vs11_room'); await db.kuda.$executeRawUnsafe('GRANT SELECT ON ALL TABLES IN SCHEMA public TO vs11_room')
   try {
     const narrow = (() => { const u = new URL(url(name('kuda'))); u.username = 'vs11_room'; u.password = 'vs11_room_only'; return u.toString() })()
     const m = await bill('moyo'), was = await journal('moyo')
     const r = await paid('moyo', m, 'ROOM 2', 'ecocash', { VYRA_DB_KUDA: narrow })
     assert.strictEqual(r.code, 1, r.out); assert.match(r.out, /kuda could not be read/); assert.strictEqual(await journal('moyo'), was)
-    await admin(`ALTER ROLE vs11_room CONNECTION LIMIT 2`)
+    await admin(`ALTER ROLE vs11_room CONNECTION LIMIT 1`)
     const again = await paid('moyo', m, 'ROOM 2', 'ecocash', { VYRA_DB_KUDA: narrow }); assert.strictEqual(again.code, 0, again.out); assert.strictEqual(await until('moyo'), month)
   } finally { await sleep(300); await db.kuda.$executeRawUnsafe('DROP OWNED BY vs11_room').catch(() => {}); await admin(`DROP ROLE IF EXISTS vs11_room`) }
 })

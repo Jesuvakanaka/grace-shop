@@ -12,7 +12,7 @@
 //    who has seen two different receipts writes that down (`reviewDistinct`, server/bills.ts <business> distinct ...), for
 //    exactly what was counted there; then the claim goes through. A later, third use is held again.
 // A business that cannot be read stops everything: it is not known whether the payment was used there.
-import { NoHold, takeHold, type Hold } from '../src/lib/session-hold'
+import { lookUnder, NoHold, takeHold, type Hold } from '../src/lib/session-hold'
 import { PrismaClient } from '@prisma/client'
 import { billUses, byHand, sameDestination, tidyReference, type StillHeld, receiptKey } from '../src/lib/plans/payment-once'
 import type { DirectoryEntry } from './directory'
@@ -22,6 +22,8 @@ const ACROSS = 1678
 /** How long one claim may wait before its work begins. VYRA_CLAIM_SECONDS shortens it for tests. */
 /** How often a hold says a word while it waits for the work. VYRA_TURN_PING_SECONDS shortens it for tests. */
 export const pingMs = () => { const n = Number(process.env.VYRA_TURN_PING_SECONDS ?? 20); return (n > 0 ? n : 20) * 1000 }
+/** How long a command whose business comes later in the list waits for an earlier one that is busy with the same number. */
+const shortWaitMs = () => { const n = Number(process.env.VYRA_CLAIM_SHORT_SECONDS ?? 3); return (n > 0 ? n : 3) * 1000 }
 const holdMs = () => { const n = Number(process.env.VYRA_CLAIM_SECONDS ?? 120); return (n > 0 ? n : 120) * 1000 }
 
 export class Claimed extends Error {}
@@ -65,39 +67,53 @@ export async function claimPayment<T>(businesses: DirectoryEntry[], own: string,
   // written when a dash still counted is found.
   const slow = new Promise<never>((_, no) => setTimeout(() => no(new Claimed(LATE)), HOLD_MS - room).unref())
   const reviewed = new Set((await Promise.race([ownDb.paymentReview.findMany({ select: { reference: true, business: true, use: true } }), slow]).catch((e: unknown) => { throw e instanceof Claimed ? e : new Claimed(`${own} could not be read, or its database is not brought up to date. Nothing was switched on.`) }).finally(() => { void ownDb.$disconnect().catch(() => {}) })).filter((r) => tidyReference(r.reference) === ref).map((r) => `${r.business}\n${r.use}`))
-  const holds: { id: string; hold: Hold }[] = []
+  // (ZP-976, checkpoint 25.) The hold is kept at this command's OWN business only, for the whole of its work. Every
+  // other business is looked at for a moment under that business's lock for the same number, and let go. That keeps
+  // "one payment number, one business" without a connection at every business:
+  //   - whoever counts this number at business B holds B's lock from before their look elsewhere until their write is
+  //     done. So a look at B under B's lock either waits for them and then sees their write, or comes before they began;
+  //   - and whoever begins at B after that look must look HERE, under the lock this command holds until its own write is
+  //     done: they wait, and then see it.
+  // Two commands for one number at two businesses could wait for each other. The one whose business comes later in the
+  // list waits only a short time for the earlier one, gives up and says so; the earlier one goes on.
+  let hold: Hold | null = null
   const stillHeld: StillHeld = async () => {
-    for (const h of holds) if (!(await h.hold.still())) throw new Claimed(`The hold on payment ${ref} at ${h.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
+    if (!hold || !(await hold.still())) throw new Claimed(`The hold on payment ${ref} at ${mine.id} was lost in the middle, so this was undone before anything was switched on. Try again.`)
   }
+  const BUSY = `Somebody else is busy with payment ${ref}. ${LATE}`
   try {
-    for (const b of inOrder) {
+    // Each round is the whole of it: the own hold, then a look at every other business. A round that finds an earlier
+    // business busy with this number lets its own hold go (so that the other command, which may be waiting to look
+    // here, can go on), waits a moment and begins again: it then sees what the other one wrote.
+    for (let round = 0; ; round++) {
       const left = Math.floor(HOLD_MS - room - (Date.now() - started))
-      if (left < 1) throw new Claimed(LATE)
-      try {
-        // The hold is a lock inside one open transaction (session-hold.ts): it is this program's own on any kind of
-        // database address, and it ends with the transaction. The database itself ends the wait for it.
-        const hold = await takeHold(b.databaseUrl, ACROSS, { text: ref }, { waitMs: left, keepMs: HOLD_MS + 60_000 })
-        holds.push({ id: b.id, hold })
-        if (b.id !== own) {
-          // Read on a connection of its own that is closed again at once: with many businesses a command that kept a second
-          // connection open at each would take the room of many websites on the database server (ZP-976).
-          const db = single(b.databaseUrl)
-          const uses = await usesOf(db, ref).finally(() => db.$disconnect().catch(() => {}))
-          for (const u of uses) {
-            if (sameDestination(destination, u.destination)) throw new Claimed(`Payment ${ref} already paid ${u.words} of ${b.id}, into the same account. Nothing was switched on.`)
-            if (!reviewed.has(`${b.id}\n${u.key}`)) throw new Claimed(`Payment ${ref} was already counted at ${b.id} (${u.words}). It is HELD until two different receipts are seen: then write "server/bills.ts ${own} distinct ${ref} ${b.id} <this receipt> <their receipt> <who>". Nothing was switched on.`)
-          }
-        }
-      } catch (error) {
-        if (error instanceof Claimed) throw error
-        if (error instanceof NoHold && error.busy) throw new Claimed(`Somebody else is busy with payment ${ref}. ${LATE}`)
-        throw new Claimed(`${b.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`)
+      if (left < 1) throw new Claimed(round ? BUSY : LATE)
+      try { hold = await takeHold(mine.databaseUrl, ACROSS, { text: ref }, { waitMs: left, keepMs: HOLD_MS + 60_000 }) } catch (error) {
+        throw new Claimed(error instanceof NoHold && error.busy ? BUSY : `${mine.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`)
       }
+      let again = false
+      for (const b of inOrder) {
+        if (b.id === mine.id) continue
+        const now = Math.floor(HOLD_MS - room - (Date.now() - started))
+        if (now < 1) throw new Claimed(LATE)
+        let uses: Use[]
+        try { uses = await lookUnder(b.databaseUrl, ACROSS, { text: ref }, b.id < mine.id ? Math.min(now, shortWaitMs()) : now, (tx) => usesOf(tx, ref)) } catch (error) {
+          if (error instanceof NoHold && error.busy) { if (b.id < mine.id) { again = true; break } throw new Claimed(BUSY) }
+          throw new Claimed(`${b.id} could not be read, so it is not known whether this payment was used there. Nothing was switched on.`)
+        }
+        for (const u of uses) {
+          if (sameDestination(destination, u.destination)) throw new Claimed(`Payment ${ref} already paid ${u.words} of ${b.id}, into the same account. Nothing was switched on.`)
+          if (!reviewed.has(`${b.id}\n${u.key}`)) throw new Claimed(`Payment ${ref} was already counted at ${b.id} (${u.words}). It is HELD until two different receipts are seen: then write "server/bills.ts ${own} distinct ${ref} ${b.id} <this receipt> <their receipt> <who>". Nothing was switched on.`)
+        }
+      }
+      if (!again) break
+      await hold.release().catch(() => {}); hold = null
+      await new Promise((r) => setTimeout(r, 200 + Math.floor(Math.random() * 300)))
     }
     if (Date.now() - started > HOLD_MS - room) throw new Claimed(LATE)
     await stillHeld()
     return await work(stillHeld)
-  } finally { for (const h of holds) await h.hold.release().catch(() => {}) }
+  } finally { await hold?.release().catch(() => {}); await ownDb.$disconnect().catch(() => {}) }
 }
 
 /**
